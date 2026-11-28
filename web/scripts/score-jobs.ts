@@ -125,7 +125,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
   // 3. Fetch jobs to score
   let query = supabase
     .from("jobs")
-    .select("job_id, job_title, company, description, level, location, salary_min, salary_max, salary_currency, salary_period")
+    .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period")
     .eq("is_active", true);
 
   if (cli.jobId) {
@@ -154,6 +154,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
   console.log(`Found ${jobsToScore.length} job(s) to process.`);
   let successfulScores = 0;
   let failedScores = 0;
+  const companyIntelMemo = new Map<string, any>();
 
   for (let i = 0; i < jobsToScore.length; i++) {
     const job = jobsToScore[i];
@@ -161,16 +162,26 @@ async function runJobScorer(ctx?: TelemetryContext) {
 
     try {
       let companyIntel = null;
-      if (job.company) {
-        try {
-          companyIntel = await getCompanyIntelligence(
-            job.company,
-            job.location || "Singapore",
-            supabase,
-            Boolean(cli.force || cli.rescore)
-          );
-        } catch (intelErr: any) {
-          console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
+      if (searchMode === "dream_hunter" && job.company) {
+        const memoKey = job.company.trim().toLowerCase();
+        if (companyIntelMemo.has(memoKey)) {
+          companyIntel = companyIntelMemo.get(memoKey);
+        } else {
+          try {
+            companyIntel = await getCompanyIntelligence(
+              job.company,
+              job.location || "Singapore",
+              supabase,
+              Boolean(cli.force || cli.rescore),
+              {
+                applicationUrl: job.application_url,
+                jobTitle: job.job_title,
+              }
+            );
+            companyIntelMemo.set(memoKey, companyIntel);
+          } catch (intelErr: any) {
+            console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
+          }
         }
       }
 

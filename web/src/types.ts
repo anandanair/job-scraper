@@ -51,10 +51,16 @@ export interface ScoreBreakdown {
   // Grounded Company Intelligence transparency
   company_intel?: {
     company_name?: string;
+    domain?: string | null;
+    ticker?: string | null;
+    industry?: string | null;
+    headquarters?: string | null;
     glassdoor_rating?: number | null;
     glassdoor_reviews_count?: number | null;
     summary?: string | null;
     source_snippets?: Array<{ title: string; snippet: string; link: string }>;
+    risk_signals?: string[];
+    pulse_summary?: string | null;
     is_cached?: boolean;
     retrieved_at?: string;
   };
@@ -65,9 +71,79 @@ export interface ScoreBreakdown {
   actionable_advice?: string;
 }
 
+export interface CompanyCommunityItem {
+  id: string;
+  source: "hackernews" | "reddit" | "news" | "github";
+  title: string;
+  url: string;
+  snippet: string;
+  published_at?: string | null;
+  author?: string | null;
+  subreddit?: string | null;
+  points?: number | null;
+  comments_count?: number | null;
+  top_comment?: {
+    author: string;
+    text: string;
+    score?: number | null;
+    url?: string | null;
+  } | null;
+}
+
+export interface CompanyGitHubActivity {
+  org: string;
+  org_url: string;
+  top_repos: Array<{
+    name: string;
+    description?: string | null;
+    stars: number;
+    language?: string | null;
+    url: string;
+    pushed_at?: string | null;
+  }>;
+  recent_releases: Array<{
+    repo: string;
+    tag: string;
+    name?: string | null;
+    published_at?: string | null;
+    url: string;
+  }>;
+}
+
+export interface CompanyPulseData {
+  news: CompanyCommunityItem[];
+  hn_stories: CompanyCommunityItem[];
+  reddit_threads: CompanyCommunityItem[];
+  github_activity?: CompanyGitHubActivity | null;
+  risk_signals: string[];
+  entity_confidence?: "wikidata" | "job_url" | "web_only";
+}
+
+export interface HiringSnapshot {
+  provider?: string | null;
+  board_url?: string | null;
+  total_open_roles: number;
+  top_departments: Array<{ name: string; count: number }>;
+  notable_roles: Array<{ title: string; location?: string | null; url?: string | null }>;
+  fetched_at?: string | null;
+}
+
+export interface CompanyDossier {
+  overview: string;
+  recent_30d_events: string[];
+  culture_pros: string[];
+  culture_cons: string[];
+  engineering_reality?: string | null;
+  red_flags: string[];
+  interview_angles: string[];
+  outreach_hooks: string[];
+  generated_at?: string;
+}
+
 export interface CompanyProfile {
   company_name: string;
   domain?: string | null;
+  ticker?: string | null;
   industry?: string | null;
   size_band?: string | null;
   headquarters?: string | null;
@@ -75,9 +151,15 @@ export interface CompanyProfile {
   glassdoor_reviews_count?: number | null;
   culture_summary?: string | null;
   source_snippets?: Array<{ title: string; snippet: string; link: string }>;
+  pulse_data?: CompanyPulseData | null;
+  hiring_snapshot?: HiringSnapshot | null;
+  dossier?: CompanyDossier | null;
+  pulse_updated_at?: string | null;
+  deep_updated_at?: string | null;
   created_at?: string;
   updated_at?: string;
   is_cached?: boolean;
+  is_deep_cached?: boolean;
 }
 
 // Append-only record of a single status transition

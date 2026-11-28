@@ -963,7 +963,8 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261110_03_company_profiles_and_grounded_scoring'),
        ('20261110_04_realtime_jobs_publication'),
        ('20261110_05_dashboard_stats_ats_remoteok'),
-       ('20261114_01_heal_tailored_jobs_status')
+       ('20261114_01_heal_tailored_jobs_status'),
+       ('20261127_01_company_intel_v2_pulse_and_dossier')
 ON CONFLICT ("version") DO NOTHING;
 
 -- Automation Runs Telemetry Table
@@ -1048,6 +1049,12 @@ CREATE TABLE IF NOT EXISTS "public"."company_profiles" (
     "glassdoor_reviews_count" integer,
     "culture_summary" text,
     "source_snippets" jsonb DEFAULT '[]'::jsonb,
+    "ticker" text,
+    "pulse_data" jsonb DEFAULT '{}'::jsonb,
+    "hiring_snapshot" jsonb DEFAULT '{}'::jsonb,
+    "dossier" jsonb DEFAULT '{}'::jsonb,
+    "pulse_updated_at" timestamp with time zone,
+    "deep_updated_at" timestamp with time zone,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );

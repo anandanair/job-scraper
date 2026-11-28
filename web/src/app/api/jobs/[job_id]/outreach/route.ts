@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getJobById, getUserProfileByEmail } from "@/lib/supabase/queries";
 import { generateOutreachNotesWithLLM } from "@/lib/llm";
+import { getDeepCompanyIntelligence } from "@/lib/company-intel";
 
 export async function POST(
   request: Request,
@@ -28,6 +29,21 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const { recipientName, tone, customNote } = body;
 
+    let companyIntel = null;
+    if (job.company) {
+      try {
+        companyIntel = await getDeepCompanyIntelligence(
+          job.company,
+          job.location || "Singapore",
+          null,
+          false,
+          { applicationUrl: job.application_url, jobTitle: job.job_title }
+        );
+      } catch (intelErr: any) {
+        console.warn("[Outreach] Non-fatal company intel error:", intelErr?.message || intelErr);
+      }
+    }
+
     const outreach = await generateOutreachNotesWithLLM(
       baseResume,
       {
@@ -36,7 +52,7 @@ export async function POST(
         description: job.description,
         location: job.location,
       },
-      { recipientName, tone, customNote }
+      { recipientName, tone, customNote, companyIntel }
     );
 
     return NextResponse.json({ success: true, outreach });

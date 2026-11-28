@@ -52,16 +52,22 @@ export async function POST(
     const settings = await getAppSettings();
     const resumeText = formatResumeToText(resumeData);
 
-    // 3. Fetch real-world company intelligence (Glassdoor, public sentiment, reviews)
+    const searchMode = settings?.job_search_mode || "get_hired_fast";
+
+    // 3. Fetch real-world company intelligence in Dream Hunter mode
     let companyIntel = null;
-    if (job.company) {
+    if (searchMode === "dream_hunter" && job.company) {
       try {
         // In on-demand testing rescore, always live fetch to bypass the cache completely as requested
         companyIntel = await getCompanyIntelligence(
           job.company,
           job.location || "Singapore",
           null,
-          true // forceLive: true for on-demand test rescores
+          true, // forceLive: true for on-demand test rescores
+          {
+            applicationUrl: job.application_url,
+            jobTitle: job.job_title,
+          }
         );
       } catch (err: any) {
         console.warn(`[Rescore] Error fetching company intel for ${job.company}:`, err.message);
@@ -82,7 +88,7 @@ export async function POST(
         salary_period: job.salary_period,
       },
       settings?.dream_job_profile,
-      settings?.job_search_mode || "get_hired_fast",
+      searchMode,
       companyIntel
     );
 

@@ -7,6 +7,7 @@ import {
   deleteCoverLetterByJobId,
 } from "@/lib/supabase/queries";
 import { generateCoverLetterWithLLM } from "@/lib/llm";
+import { getDeepCompanyIntelligence } from "@/lib/company-intel";
 import { CoverLetterTone } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,22 @@ export async function POST(
       );
     }
 
-    // 3. Generate tailored cover letter content
+    // 3. Fetch Stage 2 company intelligence (non-fatal) & generate tailored cover letter
+    let companyIntel = null;
+    if (job.company) {
+      try {
+        companyIntel = await getDeepCompanyIntelligence(
+          job.company,
+          job.location || "Singapore",
+          null,
+          false,
+          { applicationUrl: job.application_url, jobTitle: job.job_title }
+        );
+      } catch (intelErr: any) {
+        console.warn("[CoverLetter] Non-fatal company intel error:", intelErr?.message || intelErr);
+      }
+    }
+
     const letterContent = await generateCoverLetterWithLLM(
       baseResume,
       {
@@ -86,6 +102,7 @@ export async function POST(
         tone,
         customInstructions,
         senderName: baseResume.name,
+        companyIntel,
       }
     );
 

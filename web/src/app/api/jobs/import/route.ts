@@ -281,14 +281,21 @@ export async function POST(request: Request) {
           .limit(1)
           .maybeSingle();
 
-        // Fetch company intelligence (Glassdoor, public sentiment, reviews)
+        const searchMode = (dbSettings?.job_search_mode as any) || "get_hired_fast";
+
+        // Fetch Stage 1 company intelligence only in Dream Hunter mode
         let companyIntel = null;
-        if (finalCompany) {
+        if (searchMode === "dream_hunter" && finalCompany) {
           try {
             companyIntel = await getCompanyIntelligence(
               finalCompany,
               finalLocation !== "Not specified" ? finalLocation : "Singapore",
-              supabase
+              supabase,
+              false,
+              {
+                applicationUrl: url ? url.trim() : null,
+                jobTitle: finalTitle,
+              }
             );
           } catch (intelErr: any) {
             console.warn("[ImportJob] Could not fetch company intel:", intelErr.message);
@@ -306,7 +313,7 @@ export async function POST(request: Request) {
             description: finalDescription,
           },
           dbSettings?.dream_job_profile,
-          (dbSettings?.job_search_mode as any) || "get_hired_fast",
+          searchMode,
           companyIntel
         );
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/utils/supabase/server";
 import { getJobById, getUserProfileByEmail } from "@/lib/supabase/queries";
 import { generateInterviewPrepWithLLM } from "@/lib/llm";
+import { getDeepCompanyIntelligence } from "@/lib/company-intel";
 
 export async function GET(
   request: Request,
@@ -68,6 +69,21 @@ export async function POST(
       return NextResponse.json({ success: true, prep: existingPrep });
     }
 
+    let companyIntel = null;
+    if (job.company) {
+      try {
+        companyIntel = await getDeepCompanyIntelligence(
+          job.company,
+          job.location || "Singapore",
+          supabase,
+          false,
+          { applicationUrl: job.application_url, jobTitle: job.job_title }
+        );
+      } catch (intelErr: any) {
+        console.warn("[InterviewPrep] Non-fatal company intel error:", intelErr?.message || intelErr);
+      }
+    }
+
     const generated = await generateInterviewPrepWithLLM(
       baseResume,
       {
@@ -76,7 +92,7 @@ export async function POST(
         company: job.company,
         description: job.description,
       },
-      { tone, customNotes }
+      { tone, customNotes, companyIntel }
     );
 
     const payload = {

@@ -94,6 +94,7 @@ graph TD
 │   │   ├── app/                # App Router (Pages & REST API route handlers)
 │   │   │   ├── api/            # Server-side API endpoints
 │   │   │   │   ├── base-resume/       # Base resume CRUD
+│   │   │   │   ├── companies/         # Deep company intelligence endpoint (/api/companies/[company]/intel)
 │   │   │   │   ├── customized_resumes/# Tailored resume endpoints
 │   │   │   │   ├── jobs/              # Job actions, rescore, customize, import, outreach, interview-prep, cover-letter
 │   │   │   │   ├── resume-style/      # ATS style configuration
@@ -169,9 +170,9 @@ graph TD
    - On-demand AI interview preparation guides. Links 1:1 to `jobs.job_id` with cascade delete.
    - Fields: `id` (uuid), `job_id` (text unique fk), `guide` (JSONB: company_overview, 30_second_pitch, technical_questions with key focus, behavioral_star_answers with STAR breakdown, smart_questions_to_ask), `created_at`, `updated_at`.
 
-11. **`company_profiles`** (migration `20261110_03_company_profiles_and_grounded_scoring`):
-   - Zero-cost public company intelligence and employee sentiment cache. Caches Glassdoor star ratings, review counts, culture summaries, and raw source snippets with 30-day TTL to ground Dream Job evaluations.
-   - Fields: `company_name` (text PK, normalized lowercase), `domain` (text), `industry` (text), `size_band` (text), `headquarters` (text), `glassdoor_rating` (numeric 3,1), `glassdoor_reviews_count` (int), `culture_summary` (text), `source_snippets` (JSONB array of `{title, snippet, link}`), `created_at`, `updated_at`.
+11. **`company_profiles`** (migrations `20261110_03_company_profiles_and_grounded_scoring`, `20261127_01_company_intel_v2_pulse_and_dossier`):
+   - Two-stage public company intelligence cache: Stage 1 (30d Glassdoor/firmographics + 7d 30-day news & HN pulse) and Stage 2 (7d deep dossier: validated Reddit threads, HN comments, GitHub org activity, ATS hiring snapshot, and synthesized AI dossier).
+   - Fields: `company_name` (text PK, normalized lowercase), `domain` (text), `ticker` (text), `industry` (text), `size_band` (text), `headquarters` (text), `glassdoor_rating` (numeric 3,1), `glassdoor_reviews_count` (int), `culture_summary` (text), `source_snippets` (JSONB array of `{title, snippet, link}`), `pulse_data` (JSONB), `hiring_snapshot` (JSONB), `dossier` (JSONB), `pulse_updated_at` (timestamptz), `deep_updated_at` (timestamptz), `created_at`, `updated_at`.
 
 12. **Supabase Realtime Publication** (migration `20261110_04_realtime_jobs_publication`):
    - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and public RLS select policy.
@@ -223,9 +224,9 @@ graph TD
     - **Dream Hunter**: Computes both `resume_score` (0-100 ATS fit) and `dream_score` (0-100 grounded alignment). `total_score = round(resume_score*0.5 + dream_score*0.5)`, Top Matches and automated tailoring strictly gate on `dream_score >= 60`.
       - **Semantic Seniority Downgrade Gating**: The LLM infers seniority tier from responsibilities, autonomy, and requirements across the entire JD. If the candidate targets Mid/Senior/Lead and the role is evaluated as Entry-level / Junior / Tier 1 Support / Intern, `dream_seniority_score` is set to 0, `dream_score` is hard-capped at $\le 40$, and a `"Career Downgrade"` flag is added to `red_flags`, strictly disqualifying it from Top Matches and custom resume tailoring while retaining it in the general feed.
       - **Salary Floor Enforcement**: Scraped compensation (`salary_min`, `salary_max`, `salary_currency`, `salary_period`) is forwarded to the LLM. Undisclosed salary is treated as Neutral (0 penalty), while disclosed pay with `salary_max < salary_floor_min` is capped at $\le 40$ with a `"Below Salary Floor"` red flag.
-  - **Grounded Company Intelligence & Zero-Cost Intel Pipeline (`web/src/lib/company-intel.ts`)**:
-    - Queries public DuckDuckGo search indexes (`"{company}" "{location}" working culture reviews glassdoor`) to extract real employee review sentiment, Glassdoor star ratings, review counts, and source URLs with zero paid APIs or bot blockers.
-    - Caches intelligence in Supabase `company_profiles` table with 30-day TTL (`is_cached: true`). On-demand testing rescore button (`/api/jobs/[job_id]/rescore`), scheduled scoring (`score-jobs.ts`), and interactive job import (`/api/jobs/import`) query web intelligence and cache profiles.
+  - **Grounded Company Intelligence v2 Pipeline (`web/src/lib/company-intel.ts` & `web/src/lib/company-intel/*`)**:
+    - **Stage 1 (Fast Scoring Intel — Dream Hunter mode only; `get_hired_fast` remains 100% ATS-only):** Combines job URL / Wikidata entity resolution (`domain`, `ticker`, `industry`, `headquarters`), resilient 3-rung keyless web search (`Brave HTML -> DuckDuckGo HTML -> Startpage HTML` with per-run `RungHealth` circuit breaking) for Glassdoor (30d TTL) + 30-day risk/news (7d TTL), and Hacker News Algolia search (7d TTL). Excludes Reddit from Stage 1 to prevent noise in batch scoring.
+    - **Stage 2 (On-Demand Deep Dossier — `/api/companies/[company]/intel` & AI Copilots):** Triggered on-demand in `CompanyIntelModal.tsx` (available for both `get_hired_fast` and `dream_hunter` jobs) and consumed by `interview-prep`, `outreach`, and `cover-letter`. Adds strictly validated keyless Reddit search + comments (5-layer entity + employer-context + consumer-noise + engagement gate), HN Firebase comments, GitHub org activity, ATS hiring signals (`greenhouse`, `lever`, `ashby`, `workable`, `smartrecruiters`), and a 7-day cached AI dossier synthesis.
     - **Transparent 4-Part Rubric for Dream Score**:
       1. `dream_craft_score` (0-35 pts): Favorite tech stack matches vs dealbreakers avoided.
       2. `dream_workplace_score` (0-25 pts): Remote, Hybrid, or Onsite preference match.

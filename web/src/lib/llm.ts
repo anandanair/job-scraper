@@ -545,6 +545,15 @@ export async function evaluateJobFit(
     let companyIntelBlock = "";
     if (companyIntel) {
       const parts: string[] = [];
+      if (companyIntel.domain || companyIntel.industry || companyIntel.headquarters || companyIntel.ticker) {
+        const meta = [
+          companyIntel.domain ? `Domain: ${companyIntel.domain}` : "",
+          companyIntel.ticker ? `Ticker: ${companyIntel.ticker}` : "",
+          companyIntel.industry ? `Industry: ${companyIntel.industry}` : "",
+          companyIntel.headquarters ? `HQ: ${companyIntel.headquarters}` : "",
+        ].filter(Boolean);
+        parts.push(`- Verified Firmographics: ${meta.join(" | ")}`);
+      }
       if (companyIntel.glassdoor_rating) {
         parts.push(`- Public / Glassdoor Rating: ${companyIntel.glassdoor_rating}/5.0 ${companyIntel.glassdoor_reviews_count ? `(based on ${companyIntel.glassdoor_reviews_count.toLocaleString()} employee reviews)` : ""}`);
       }
@@ -558,8 +567,26 @@ export async function evaluateJobFit(
           .join("\n");
         parts.push(`- Verifiable Employee Excerpts:\n${snippetList}`);
       }
+      const pulse = companyIntel.pulse_data;
+      if (pulse?.risk_signals && pulse.risk_signals.length > 0) {
+        parts.push(`- Last 30 Days Risk Signals:\n  - ${pulse.risk_signals.join("\n  - ")}`);
+      }
+      if (pulse?.news && pulse.news.length > 0) {
+        const newsList = pulse.news
+          .slice(0, 3)
+          .map((n, idx) => `  [N${idx + 1}] (${n.published_at || "recent"}) "${n.title}": ${n.snippet}`)
+          .join("\n");
+        parts.push(`- Last 30 Days News:\n${newsList}`);
+      }
+      if (pulse?.hn_stories && pulse.hn_stories.length > 0) {
+        const hnList = pulse.hn_stories
+          .slice(0, 3)
+          .map((h, idx) => `  [HN${idx + 1}] (${h.published_at || "recent"}, ${h.points ?? 0} pts) "${h.title}"`)
+          .join("\n");
+        parts.push(`- Last 30 Days Hacker News Discussions:\n${hnList}`);
+      }
       if (parts.length > 0) {
-        companyIntelBlock = `\n--- VERIFIED COMPANY INTELLIGENCE & EMPLOYEE SENTIMENT ---\nCompany: ${companyIntel.company_name}\n${parts.join("\n")}\n--- END COMPANY INTELLIGENCE ---\n`;
+        companyIntelBlock = `\n--- VERIFIED COMPANY INTELLIGENCE & LAST 30 DAYS PULSE ---\nCompany: ${companyIntel.company_name}\n${parts.join("\n")}\nNote: If community discussions or reviews are absent, treat that as Neutral (13-14/20), NEVER penalize for missing data.\n--- END COMPANY INTELLIGENCE ---\n`;
       }
     }
 
@@ -715,12 +742,24 @@ Output strictly valid JSON only.`;
     };
 
     if (companyIntel) {
+      const pulseItemsCount =
+        (companyIntel.pulse_data?.news?.length || 0) +
+        (companyIntel.pulse_data?.hn_stories?.length || 0);
       breakdown.company_intel = {
         company_name: companyIntel.company_name,
+        domain: companyIntel.domain,
+        ticker: companyIntel.ticker,
+        industry: companyIntel.industry,
+        headquarters: companyIntel.headquarters,
         glassdoor_rating: companyIntel.glassdoor_rating,
         glassdoor_reviews_count: companyIntel.glassdoor_reviews_count,
         summary: companyIntel.culture_summary,
         source_snippets: companyIntel.source_snippets,
+        risk_signals: companyIntel.pulse_data?.risk_signals || [],
+        pulse_summary:
+          pulseItemsCount > 0
+            ? `${companyIntel.pulse_data?.news?.length || 0} recent news, ${companyIntel.pulse_data?.hn_stories?.length || 0} HN threads`
+            : null,
         is_cached: companyIntel.is_cached,
         retrieved_at: companyIntel.updated_at || new Date().toISOString(),
       };
@@ -1301,10 +1340,87 @@ export async function customizeResumeWithLLM(
 
 // --- On-Demand Cover Letter Generation ---
 
+function formatCompanyIntelForCopilot(companyIntel?: CompanyProfile | null): string {
+  if (!companyIntel) return "";
+  const lines: string[] = [];
+
+  const meta = [
+    companyIntel.domain ? `Domain: ${companyIntel.domain}` : "",
+    companyIntel.ticker ? `Ticker: ${companyIntel.ticker}` : "",
+    companyIntel.industry ? `Industry: ${companyIntel.industry}` : "",
+    companyIntel.headquarters ? `HQ: ${companyIntel.headquarters}` : "",
+    companyIntel.glassdoor_rating
+      ? `Glassdoor: ${companyIntel.glassdoor_rating}/5.0${companyIntel.glassdoor_reviews_count ? ` (${companyIntel.glassdoor_reviews_count} reviews)` : ""}`
+      : "",
+  ].filter(Boolean);
+  if (meta.length > 0) {
+    lines.push(`Firmographics & Ratings: ${meta.join(" | ")}`);
+  }
+
+  const dossier = companyIntel.dossier;
+  if (dossier) {
+    if (dossier.overview) lines.push(`Overview: ${dossier.overview}`);
+    if (dossier.recent_30d_events?.length) {
+      lines.push(`Recent 30d Events: ${dossier.recent_30d_events.join("; ")}`);
+    }
+    if (dossier.engineering_reality) {
+      lines.push(`Engineering Reality: ${dossier.engineering_reality}`);
+    }
+    if (dossier.culture_pros?.length) {
+      lines.push(`Culture Strengths: ${dossier.culture_pros.join("; ")}`);
+    }
+    if (dossier.culture_cons?.length) {
+      lines.push(`Culture Friction / Watchouts: ${dossier.culture_cons.join("; ")}`);
+    }
+    if (dossier.red_flags?.length) {
+      lines.push(`Risk Signals: ${dossier.red_flags.join("; ")}`);
+    }
+    if (dossier.interview_angles?.length) {
+      lines.push(`Suggested Interview Angles: ${dossier.interview_angles.join("; ")}`);
+    }
+    if (dossier.outreach_hooks?.length) {
+      lines.push(`Grounded Outreach Hooks: ${dossier.outreach_hooks.join("; ")}`);
+    }
+  } else if (companyIntel.culture_summary) {
+    lines.push(`Employee Sentiment: ${companyIntel.culture_summary}`);
+  }
+
+  const hiring = companyIntel.hiring_snapshot;
+  if (hiring && hiring.total_open_roles > 0) {
+    lines.push(
+      `Active Hiring (${hiring.provider || "ATS"}): ${hiring.total_open_roles} open roles; top teams: ${hiring.top_departments.map((d) => `${d.name} (${d.count})`).join(", ")}`
+    );
+  }
+
+  const pulse = companyIntel.pulse_data;
+  if (pulse?.hn_stories?.length) {
+    lines.push(
+      "Recent HN Discussions: " +
+        pulse.hn_stories
+          .slice(0, 2)
+          .map((h) => `"${h.title}" (${h.points ?? 0} pts${h.top_comment ? ` — ${h.top_comment.author}: "${h.top_comment.text.slice(0, 140)}"` : ""})`)
+          .join(" | ")
+    );
+  }
+  if (pulse?.reddit_threads?.length) {
+    lines.push(
+      "Recent Reddit Discussions: " +
+        pulse.reddit_threads
+          .slice(0, 2)
+          .map((r) => `"${r.title}" (r/${r.subreddit || "reddit"}${r.top_comment ? ` — ${r.top_comment.author}: "${r.top_comment.text.slice(0, 140)}"` : ""})`)
+          .join(" | ")
+    );
+  }
+
+  if (lines.length === 0) return "";
+  return `\n--- VERIFIED COMPANY INTELLIGENCE (LAST 30 DAYS) ---\nUse only verified facts below if relevant; never invent external company events.\n${lines.join("\n")}\n--- END COMPANY INTELLIGENCE ---\n`;
+}
+
 export interface GenerateCoverLetterOptions {
   tone?: CoverLetterTone;
   customInstructions?: string;
   senderName?: string;
+  companyIntel?: CompanyProfile | null;
 }
 
 /**
@@ -1394,13 +1510,15 @@ ${candidateName}
 
 Output ONLY the final cover letter text. No preamble, no postscript, no commentary.`;
 
+  const companyIntelBlock = formatCompanyIntelForCopilot(options.companyIntel);
+
   const userPrompt = `TARGET ROLE & COMPANY:
 Company: ${jobDetails.company}
 Job Title: ${jobDetails.job_title}
 ${jobDetails.level ? `Level: ${jobDetails.level}\n` : ""}${jobDetails.location ? `Location: ${jobDetails.location}\n` : ""}
 JOB DESCRIPTION:
 ${jobDetails.description.slice(0, 3500)}
-
+${companyIntelBlock}
 ---
 
 CANDIDATE PROFILE:
@@ -1442,6 +1560,7 @@ export async function generateOutreachNotesWithLLM(
     recipientName?: string;
     tone?: string;
     customNote?: string;
+    companyIntel?: CompanyProfile | null;
   } = {}
 ): Promise<OutreachVariants> {
   const candidateName = baseResume.name || "Candidate";
@@ -1453,6 +1572,7 @@ export async function generateOutreachNotesWithLLM(
     .slice(0, 2)
     .map((p) => `${p.name} (${(p.technologies || []).slice(0, 3).join(", ")})`)
     .join(", ");
+  const companyIntelBlock = formatCompanyIntelForCopilot(options.companyIntel);
 
   const prompt = `You are an elite career networking strategist and recruiter outreach expert.
 Generate 3 distinct, high-conversion outreach messages for the candidate reaching out regarding the ${jobDetails.job_title} position at ${jobDetails.company}.
@@ -1465,6 +1585,7 @@ Candidate Core Skills: ${topSkills}
 Key Projects: ${topProjects}
 Tone: ${tone}
 ${options.customNote ? `Special Context to Include: "${options.customNote}"` : ""}
+${companyIntelBlock}
 
 CRITICAL RULES:
 1. "linkedin_connection_note" MUST BE STRICTLY UNDER 300 CHARACTERS including spaces. Concise, respectful, hooks the recipient immediately.
@@ -1523,6 +1644,7 @@ export async function generateInterviewPrepWithLLM(
   options: {
     tone?: string;
     customNotes?: string;
+    companyIntel?: CompanyProfile | null;
   } = {}
 ): Promise<Omit<JobInterviewPrep, "id" | "created_at" | "updated_at">> {
   const candidateName = baseResume.name || "Candidate";
@@ -1564,13 +1686,15 @@ export async function generateInterviewPrepWithLLM(
     toneGuidance = "Style/Tone: Executive & Strategic. Emphasize strategic business alignment, engineering culture, team scaling, organizational impact, and high-level strategic reverse questions.";
   }
 
+  const companyIntelBlock = formatCompanyIntelForCopilot(options.companyIntel);
+
   const prompt = `You are a Principal Engineering Interviewer and Executive Career Coach.
 Create a comprehensive, personalized Interview Preparation Guide for ${candidateName} interviewing for the role of "${jobDetails.job_title}" at "${jobDetails.company}".
 
 --- JOB DESCRIPTION ---
 ${jobDetails.description.slice(0, 3000)}
 --- END JOB DESCRIPTION ---
-
+${companyIntelBlock}
 --- CANDIDATE BACKGROUND ---
 Experience:
 ${experienceSummary}

@@ -1,377 +1,447 @@
-import { Impit } from "impit";
-import * as cheerio from "cheerio";
 import { SupabaseClient } from "@supabase/supabase-js";
-import { CompanyProfile } from "@/types";
+import { CompanyProfile, CompanyPulseData, HiringSnapshot } from "@/types";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
+import {
+  cleanCompanyName,
+  EntityContext,
+  extractRiskSignals,
+  isValidCompanyIntelItem,
+} from "./company-intel/validators";
+import { extractRatingAndReviews, RungHealth, searchKeylessWeb } from "./company-intel/web-search";
+import { resolveCompanyEntity } from "./company-intel/entity-resolve";
+import { enrichHackerNewsComments, fetchHackerNewsPulse } from "./company-intel/sources/hackernews";
+import { fetchValidatedRedditPulse } from "./company-intel/sources/reddit";
+import { fetchCompanyGitHubActivity } from "./company-intel/sources/github";
+import { fetchCompanyHiringSnapshot } from "./company-intel/sources/ats-hiring";
+import { synthesizeCompanyDossier } from "./company-intel/dossier";
 
-const CACHE_TTL_DAYS = 30;
-const CACHE_TTL_MS = CACHE_TTL_DAYS * 24 * 60 * 60 * 1000;
+export { cleanCompanyName };
 
-// Impit client with native Chrome TLS (JA3/JA4) fingerprint emulation to prevent bot challenges
-const browserClient = new Impit({ browser: "chrome" });
+const EVERGREEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days for Glassdoor & firmographics
+const PULSE_TTL_MS = 7 * 24 * 60 * 60 * 1000;      // 7 days for 30-day pulse & deep dossier
 
-/**
- * Normalizes company names by stripping corporate suffixes, locations, and punctuation
- * so searches and database cache keys match reliably.
- * e.g. "Grab Holdings Pte. Ltd. (Singapore)" -> "Grab"
- * e.g. "KAISHI PARTNERS PTE. LTD." -> "KAISHI PARTNERS"
- */
-export function cleanCompanyName(rawName: string): string {
-  if (!rawName) return "";
-
-  let cleaned = rawName
-    // Strip parenthetical location/department notes: (Singapore), (SG), [APAC]
-    .replace(/\s*[\(\[][^\)\]]*[\)\]]/g, " ")
-    // Strip trailing descriptions after hyphen or pipe: e.g. " - Government Technology Agency", " | Singapore"
-    .replace(/\s*[-|–—]\s*.*$/i, " ")
-    // Strip common legal entity words
-    .replace(
-      /\b(pte\.?\s*ltd\.?|private\s+limited|ltd\.?|limited|inc\.?|incorporated|llc|corp\.?|corporation|holdings?|group|co\.?)\b/gi,
-      " "
-    )
-    // Strip trailing regional noise only if at the end of the name (e.g. "Shopee Singapore" -> "Shopee", but preserve "Singapore Airlines")
-    .replace(/\s+\b(singapore|apac|sg)\b\s*$/gi, " ")
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  // If stripping left nothing or too short, revert to rawName stripped of punctuation
-  if (cleaned.length < 2) {
-    cleaned = rawName.replace(/[^\w\s]/g, " ").trim();
-  }
-
-  return cleaned;
+export interface CompanyIntelCallContext {
+  applicationUrl?: string | null;
+  jobTitle?: string | null;
 }
 
-/**
- * Unwraps DuckDuckGo redirect URLs (uddg=...) into direct, clean web URLs.
- */
-function unwrapDuckDuckGoUrl(rawUrl: string): string {
-  if (!rawUrl) return "";
-  try {
-    if (rawUrl.includes("uddg=")) {
-      const match = rawUrl.match(/uddg=([^&]+)/);
-      if (match && match[1]) {
-        return decodeURIComponent(match[1]);
-      }
-    }
-    if (rawUrl.startsWith("//")) {
-      return `https:${rawUrl}`;
-    }
-    return rawUrl;
-  } catch {
-    return rawUrl;
-  }
+function isWithinTtl(isoDate: string | null | undefined, ttlMs: number): boolean {
+  if (!isoDate) return false;
+  const ts = Date.parse(isoDate);
+  if (Number.isNaN(ts)) return false;
+  return Date.now() - ts < ttlMs;
 }
 
-/**
- * Parses Glassdoor/Trustpilot/Indeed star ratings and review counts from snippet text or titles.
- */
-function extractRatingAndReviews(text: string): { rating: number | null; reviewsCount: number | null } {
-  let rating: number | null = null;
-  let reviewsCount: number | null = null;
-
-  // Match rating e.g. "4.0 out of 5", "rating of 3.8", "4.2 stars", "3.5 / 5", "Rating: 4.1", "4-star rating"
-  const ratingMatch =
-    text.match(/(?:rating(?:\s+of)?:\s*|rated\s*|employee rating of\s*)?([1-5](?:\.[0-9])?)\s*(?:out of 5|\/5|\s*stars|\s*★)/i) ||
-    text.match(/Rating:\s*([1-5]\.[0-9])/i) ||
-    text.match(/\b([1-5]\.[0-9])\s*·/) ||
-    text.match(/([1-5](?:\.[0-9])?)\s*out of 5/i) ||
-    text.match(/([1-5])-star rating/i);
-
-  if (ratingMatch && ratingMatch[1]) {
-    const parsed = parseFloat(ratingMatch[1]);
-    if (parsed >= 1.0 && parsed <= 5.0) {
-      rating = Math.round(parsed * 10) / 10;
-    }
-  }
-
-  // Match review count e.g. "25 company reviews", "1,284 reviews", "2.5k reviews", "20 Alignerr reviews", "3,095 people have written"
-  const reviewMatch =
-    text.match(/([0-9]+(?:,[0-9]+)?|\d+(?:\.\d+)?k)\s+(?:[a-zA-Z0-9&'.-]+\s+)?reviews/i) ||
-    text.match(/([0-9]+(?:,[0-9]+)?)\s+people have written/i) ||
-    text.match(/([0-9]+(?:,[0-9]+)?)\s+Reddit comments/i);
-
-  if (reviewMatch && reviewMatch[1]) {
-    const rawVal = reviewMatch[1].toLowerCase().replace(/,/g, "");
-    if (rawVal.endsWith("k")) {
-      reviewsCount = Math.round(parseFloat(rawVal.replace("k", "")) * 1000);
-    } else {
-      const parsed = parseInt(rawVal, 10);
-      if (!isNaN(parsed)) {
-        reviewsCount = parsed;
-      }
-    }
-  }
-
-  return { rating, reviewsCount };
-}
-
-/**
- * Executes a single search query against DuckDuckGo using impit browser impersonation.
- */
-async function searchDuckDuckGo(query: string): Promise<Array<{ title: string; link: string; snippet: string }>> {
-  const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-  try {
-    const res = await browserClient.fetch(url, {
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Sec-Ch-Ua": '"Chromium";v="128", "Not;A=Brand";v="24", "Google Chrome";v="128"',
-        "Sec-Ch-Ua-Mobile": "?0",
-        "Sec-Ch-Ua-Platform": '"Windows"',
-        "Sec-Fetch-Dest": "document",
-        "Sec-Fetch-Mode": "navigate",
-        "Sec-Fetch-Site": "none",
-        "Sec-Fetch-User": "?1",
-        "Upgrade-Insecure-Requests": "1",
-      },
-    });
-
-    if (!res.ok) {
-      console.warn(`[CompanyIntel] DuckDuckGo returned HTTP ${res.status} for query: "${query}"`);
-      return [];
-    }
-
-    const html = await res.text();
-    const $ = cheerio.load(html);
-    const results: Array<{ title: string; link: string; snippet: string }> = [];
-
-    $(".result").each((_, el) => {
-      const title = $(el).find(".result__title").text().replace(/\s+/g, " ").trim();
-      const snippet = $(el).find(".result__snippet").text().replace(/\s+/g, " ").trim();
-      const rawLink =
-        $(el).find(".result__url").attr("href") ||
-        $(el).find("a.result__title").attr("href") ||
-        "";
-      const link = unwrapDuckDuckGoUrl(rawLink);
-
-      if (title && snippet) {
-        results.push({ title, link, snippet });
-      }
-    });
-
-    return results;
-  } catch (err: any) {
-    console.warn(`[CompanyIntel] Error fetching DuckDuckGo query "${query}":`, err.message);
-    return [];
-  }
-}
-
-/**
- * Verifies that a search result is genuinely about the target company
- * and not an off-topic forum post or generic discussion mentioning common words.
- */
-function isSnippetRelevant(title: string, snippet: string, link: string, company: string): boolean {
-  const compLower = company.toLowerCase().trim();
-  const titleLower = title.toLowerCase();
-  const snippetLower = snippet.toLowerCase();
-  const linkLower = link.toLowerCase();
-
-  // If source is a general forum (like reddit), strictly require company name in title or dedicated subreddit
-  if (linkLower.includes("reddit.com")) {
-    const subMatch = linkLower.match(/reddit\.com\/r\/([^/?#]+)/);
-    const subreddit = subMatch ? subMatch[1] : "";
-    const isCompanySubreddit = subreddit.includes(compLower.replace(/\s+/g, ""));
-    const titleMentionsCompany = titleLower.includes(compLower);
-    if (!isCompanySubreddit && !titleMentionsCompany) {
-      return false; // Discard off-topic forum posts
-    }
-  }
-
-  // Check relevance against company brand/phrase
-  if (compLower.includes(" ")) {
-    if (titleLower.includes(compLower) || snippetLower.includes(compLower)) return true;
-    const slug = compLower.replace(/\s+/g, "-");
-    return linkLower.includes(slug);
-  } else {
-    const regex = new RegExp(`\\b${compLower}\\b`, "i");
-    return regex.test(title) || regex.test(snippet) || linkLower.includes(compLower);
-  }
-}
-
-/**
- * Queries public search indexes using a multi-stage strategy:
- * Stage 1: Verified employer reviews (Glassdoor, Indeed, Jobstreet).
- * Stage 2: Localized reviews and star ratings.
- * Deduplicates and filters for verified relevance before extracting ratings.
- */
-export async function searchPublicCompanyIntel(
-  company: string,
-  location: string = "Singapore"
-): Promise<{
-  glassdoorRating: number | null;
-  glassdoorReviewsCount: number | null;
-  snippets: Array<{ title: string; snippet: string; link: string }>;
-  cultureSummary: string;
-}> {
-  const clean = cleanCompanyName(company);
-  if (!clean || clean.length < 2) {
-    return { glassdoorRating: null, glassdoorReviewsCount: null, snippets: [], cultureSummary: "" };
-  }
-
-  // Clean location (e.g. "Singapore, Singapore" -> "Singapore")
-  const cleanLoc = (location || "Singapore").split(",")[0].trim();
-
-  // Multi-query search: focus on verified employer reviews and ratings
-  const q1 = `${clean} company reviews glassdoor`;
-  const q2 = `${clean} ${cleanLoc} reviews glassdoor rating`;
-
-  console.log(`[CompanyIntel] Searching verified employer intel for "${clean}"...`);
-  const [res1, res2] = await Promise.all([
-    searchDuckDuckGo(q1),
-    searchDuckDuckGo(q2),
-  ]);
-
-  const seenUrls = new Set<string>();
-  const snippets: Array<{ title: string; snippet: string; link: string }> = [];
-  let glassdoorRating: number | null = null;
-  let glassdoorReviewsCount: number | null = null;
-
-  for (const item of [...res1, ...res2]) {
-    if (snippets.length >= 8) break;
-
-    // Filter out off-topic forum posts or mismatched company names
-    if (!isSnippetRelevant(item.title, item.snippet, item.link, clean)) {
-      continue;
-    }
-
-    // Deduplicate by normalized URL
-    const normUrl = item.link.replace(/https?:\/\//, "").replace(/\/$/, "");
-    if (seenUrls.has(normUrl)) continue;
-    seenUrls.add(normUrl);
-
-    snippets.push(item);
-
-    // Extract rating and review count from snippet or title
-    if (!glassdoorRating || !glassdoorReviewsCount) {
-      const extracted = extractRatingAndReviews(`${item.title} ${item.snippet}`);
-      if (!glassdoorRating && extracted.rating) {
-        glassdoorRating = extracted.rating;
-      }
-      if (!glassdoorReviewsCount && extracted.reviewsCount) {
-        glassdoorReviewsCount = extracted.reviewsCount;
-      }
-    }
-  }
-
-  // Synthesize a concise culture summary from top snippets
-  let cultureSummary = "";
-  if (snippets.length > 0) {
-    cultureSummary = snippets
-      .slice(0, 4)
-      .map((s) => s.snippet)
-      .join(" ")
-      .slice(0, 500);
-  }
-
+function buildEntityContext(
+  cleanName: string,
+  location: string,
+  resolved: {
+    aliases?: string[];
+    domain?: string | null;
+    industry?: string | null;
+    atsProvider?: string | null;
+    atsSlug?: string | null;
+  },
+  context?: CompanyIntelCallContext
+): EntityContext {
   return {
-    glassdoorRating,
-    glassdoorReviewsCount,
-    snippets,
-    cultureSummary,
+    cleanName,
+    aliases: resolved.aliases || [],
+    domain: resolved.domain || null,
+    location,
+    industry: resolved.industry || null,
+    jobTitle: context?.jobTitle || null,
+    atsProvider: resolved.atsProvider || null,
+    atsSlug: resolved.atsSlug || null,
   };
 }
 
+function rowToCompanyProfile(
+  row: any,
+  cleanName: string,
+  flags: { isCached: boolean; isDeepCached: boolean }
+): CompanyProfile {
+  return {
+    company_name: cleanName,
+    domain: row.domain ?? null,
+    ticker: row.ticker ?? null,
+    industry: row.industry ?? null,
+    size_band: row.size_band ?? null,
+    headquarters: row.headquarters ?? null,
+    glassdoor_rating: row.glassdoor_rating ? Number(row.glassdoor_rating) : null,
+    glassdoor_reviews_count: row.glassdoor_reviews_count ? Number(row.glassdoor_reviews_count) : null,
+    culture_summary: row.culture_summary ?? null,
+    source_snippets: Array.isArray(row.source_snippets) ? row.source_snippets : [],
+    pulse_data: (row.pulse_data && Object.keys(row.pulse_data).length > 0 ? row.pulse_data : null) as CompanyPulseData | null,
+    hiring_snapshot: (row.hiring_snapshot && Object.keys(row.hiring_snapshot).length > 0 ? row.hiring_snapshot : null) as HiringSnapshot | null,
+    dossier: row.dossier && Object.keys(row.dossier).length > 0 ? row.dossier : null,
+    pulse_updated_at: row.pulse_updated_at ?? null,
+    deep_updated_at: row.deep_updated_at ?? null,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    is_cached: flags.isCached,
+    is_deep_cached: flags.isDeepCached,
+  };
+}
+
+async function fetchRowByKey(supabase: SupabaseClient, cacheKey: string): Promise<any | null> {
+  try {
+    const { data, error } = await supabase
+      .from("company_profiles")
+      .select("*")
+      .eq("company_name", cacheKey)
+      .maybeSingle();
+    if (error) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+async function upsertProfileRow(
+  supabase: SupabaseClient,
+  cacheKey: string,
+  payload: Record<string, any>
+): Promise<void> {
+  try {
+    await supabase.from("company_profiles").upsert(
+      {
+        company_name: cacheKey,
+        ...payload,
+      },
+      { onConflict: "company_name" }
+    );
+  } catch (err: any) {
+    console.warn(`[CompanyIntel] Failed to cache profile for "${cacheKey}":`, err?.message || err);
+  }
+}
+
 /**
- * Retrieves company intelligence, first checking the Supabase cache.
- * If cached and < 30 days old, returns the cached profile immediately.
- * If forceLive is true, bypasses the cache and performs live zero-cost public search.
- * Updates the Supabase cache with the latest intel and returns the profile.
+ * Stage 1 (Fast Scoring Intel):
+ * Runs Wikidata/URL entity resolution, resilient 3-rung Glassdoor + 30-day news search,
+ * and Hacker News 30-day story pulse. Deliberately excludes Reddit to prevent noise in scoring.
  */
 export async function getCompanyIntelligence(
   companyName: string,
   location: string = "Singapore",
   customSupabaseClient?: SupabaseClient | null,
-  forceLive: boolean = false
+  forceLive: boolean = false,
+  context?: CompanyIntelCallContext
 ): Promise<CompanyProfile | null> {
-  if (!companyName || typeof companyName !== "string") {
-    return null;
-  }
+  if (!companyName || typeof companyName !== "string") return null;
 
   const cleanName = cleanCompanyName(companyName);
-  if (!cleanName || cleanName.length < 2) {
-    return null;
-  }
+  if (!cleanName || cleanName.length < 2) return null;
 
   const supabase = customSupabaseClient || createSupabaseStaticClient();
   const cacheKey = cleanName.toLowerCase();
 
-  // 1. Check Supabase cache (skipped if forceLive is true)
-  if (!forceLive) {
-    try {
-      const { data: cached, error } = await supabase
-        .from("company_profiles")
-        .select("*")
-        .eq("company_name", cacheKey)
-        .maybeSingle();
+  const cached = !forceLive ? await fetchRowByKey(supabase, cacheKey) : await fetchRowByKey(supabase, cacheKey);
 
-      if (!error && cached) {
-        const updatedAt = cached.updated_at ? new Date(cached.updated_at).getTime() : 0;
-        const isFresh = Date.now() - updatedAt < CACHE_TTL_MS;
+  const hasEvergreenContent = Boolean(
+    cached &&
+      (cached.glassdoor_rating ||
+        (Array.isArray(cached.source_snippets) && cached.source_snippets.length >= 2) ||
+        (cached.culture_summary && cached.culture_summary.length > 50))
+  );
+  const evergreenFresh = !forceLive && hasEvergreenContent && isWithinTtl(cached?.updated_at, EVERGREEN_TTL_MS);
+  const pulseFresh = !forceLive && isWithinTtl(cached?.pulse_updated_at, PULSE_TTL_MS);
 
-        // Ensure cached entry has at least 2 snippets or valid rating/summary to qualify as good cache
-        const hasContent =
-          cached.glassdoor_rating ||
-          (cached.source_snippets && cached.source_snippets.length >= 2) ||
-          (cached.culture_summary && cached.culture_summary.length > 50);
-
-        if (isFresh && hasContent) {
-          return {
-            company_name: cleanName,
-            domain: cached.domain,
-            industry: cached.industry,
-            size_band: cached.size_band,
-            headquarters: cached.headquarters,
-            glassdoor_rating: cached.glassdoor_rating ? Number(cached.glassdoor_rating) : null,
-            glassdoor_reviews_count: cached.glassdoor_reviews_count ? Number(cached.glassdoor_reviews_count) : null,
-            culture_summary: cached.culture_summary,
-            source_snippets: cached.source_snippets || [],
-            created_at: cached.created_at,
-            updated_at: cached.updated_at,
-            is_cached: true,
-          };
-        }
-      }
-    } catch (err: any) {
-      console.warn(`[CompanyIntel] Cache lookup error for "${cacheKey}":`, err.message);
-    }
-  } else {
-    console.log(`[CompanyIntel] Force live mode active for "${cleanName}". Skipping database cache.`);
+  if (evergreenFresh && pulseFresh && cached) {
+    return rowToCompanyProfile(cached, cleanName, {
+      isCached: true,
+      isDeepCached: isWithinTtl(cached.deep_updated_at, PULSE_TTL_MS),
+    });
   }
 
-  // 2. Perform live multi-source public search
-  console.log(`[CompanyIntel] Fetching live public intelligence for "${cleanName}"...`);
-  const liveData = await searchPublicCompanyIntel(cleanName, location);
+  console.log(`[CompanyIntel] Stage 1 fetch for "${cleanName}" (evergreenFresh=${evergreenFresh}, pulseFresh=${pulseFresh})...`);
+
+  // Resolve entity hints (URL + Wikidata) when needed
+  const resolved = await resolveCompanyEntity(companyName, context?.applicationUrl);
+  const effectiveDomain = resolved.domain || cached?.domain || null;
+  const effectiveIndustry = resolved.industry || cached?.industry || null;
+  const effectiveHq = resolved.headquarters || cached?.headquarters || null;
+  const effectiveTicker = resolved.ticker || cached?.ticker || null;
+
+  const entityCtx = buildEntityContext(
+    cleanName,
+    location,
+    { ...resolved, domain: effectiveDomain, industry: effectiveIndustry },
+    context
+  );
+
+  const cleanLoc = (location || "Singapore").split(",")[0].trim();
+  const rungHealth = new RungHealth();
+
+  // 1. Evergreen Glassdoor / Employer Reviews (when stale)
+  const fetchEvergreen = async () => {
+    if (evergreenFresh && cached) {
+      return {
+        glassdoorRating: cached.glassdoor_rating ? Number(cached.glassdoor_rating) : null,
+        glassdoorReviewsCount: cached.glassdoor_reviews_count ? Number(cached.glassdoor_reviews_count) : null,
+        snippets: Array.isArray(cached.source_snippets) ? cached.source_snippets : [],
+        cultureSummary: cached.culture_summary || null,
+      };
+    }
+
+    const q1 = `"${cleanName}" company reviews glassdoor`;
+    const q2 = `"${cleanName}" ${cleanLoc} reviews glassdoor rating`;
+    const [res1, res2] = await Promise.all([
+      searchKeylessWeb(q1, { freshness: "any", health: rungHealth, limit: 8 }),
+      searchKeylessWeb(q2, { freshness: "any", health: rungHealth, limit: 8 }),
+    ]);
+
+    const seenUrls = new Set<string>();
+    const snippets: Array<{ title: string; snippet: string; link: string }> = [];
+    let glassdoorRating: number | null = null;
+    let glassdoorReviewsCount: number | null = null;
+
+    for (const item of [...res1, ...res2]) {
+      if (snippets.length >= 8) break;
+      const valid = isValidCompanyIntelItem(
+        {
+          source: "glassdoor",
+          title: item.title,
+          snippet: item.snippet,
+          url: item.link,
+        },
+        entityCtx
+      );
+      if (!valid) continue;
+
+      const normUrl = item.link.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      if (seenUrls.has(normUrl)) continue;
+      seenUrls.add(normUrl);
+
+      snippets.push({ title: item.title, snippet: item.snippet, link: item.link });
+
+      if (!glassdoorRating || !glassdoorReviewsCount) {
+        const extracted = extractRatingAndReviews(`${item.title} ${item.snippet}`);
+        if (!glassdoorRating && extracted.rating) glassdoorRating = extracted.rating;
+        if (!glassdoorReviewsCount && extracted.reviewsCount) glassdoorReviewsCount = extracted.reviewsCount;
+      }
+    }
+
+    const cultureSummary =
+      snippets.length > 0
+        ? snippets
+            .slice(0, 4)
+            .map((s) => s.snippet)
+            .join(" ")
+            .slice(0, 500)
+        : null;
+
+    return { glassdoorRating, glassdoorReviewsCount, snippets, cultureSummary };
+  };
+
+  // 2. Last 30 Days News / Risk + Hacker News (when stale)
+  const fetchPulse = async () => {
+    if (pulseFresh && cached?.pulse_data && Object.keys(cached.pulse_data).length > 0) {
+      return cached.pulse_data as CompanyPulseData;
+    }
+
+    const newsQuery = `"${cleanName}" (layoffs OR "hiring freeze" OR funding OR restructuring OR acquisition OR engineering)`;
+    const [rawNews, hnStories] = await Promise.all([
+      searchKeylessWeb(newsQuery, { freshness: "month", health: rungHealth, limit: 10 }),
+      fetchHackerNewsPulse(entityCtx, 30),
+    ]);
+
+    const seenNews = new Set<string>();
+    const verifiedNews = [];
+    for (const item of rawNews) {
+      if (verifiedNews.length >= 5) break;
+      const valid = isValidCompanyIntelItem(
+        {
+          source: "news",
+          title: item.title,
+          snippet: item.snippet,
+          url: item.link,
+        },
+        entityCtx
+      );
+      if (!valid) continue;
+
+      const normUrl = item.link.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+      if (seenNews.has(normUrl)) continue;
+      seenNews.add(normUrl);
+
+      verifiedNews.push({
+        id: `news_${verifiedNews.length + 1}`,
+        source: "news" as const,
+        title: item.title,
+        url: item.link,
+        snippet: item.snippet.slice(0, 320),
+        published_at: item.date || null,
+      });
+    }
+
+    const existingDeepReddit = Array.isArray(cached?.pulse_data?.reddit_threads)
+      ? cached.pulse_data.reddit_threads
+      : [];
+    const existingGh = cached?.pulse_data?.github_activity || null;
+
+    const allForRisks = [...verifiedNews, ...hnStories, ...existingDeepReddit];
+    return {
+      news: verifiedNews,
+      hn_stories: hnStories,
+      reddit_threads: forceLive ? [] : existingDeepReddit,
+      github_activity: forceLive ? null : existingGh,
+      risk_signals: extractRiskSignals(allForRisks),
+      entity_confidence: resolved.confidence,
+    } satisfies CompanyPulseData;
+  };
+
+  const [evergreen, pulseData] = await Promise.all([fetchEvergreen(), fetchPulse()]);
+  const nowIso = new Date().toISOString();
 
   const profile: CompanyProfile = {
     company_name: cleanName,
-    glassdoor_rating: liveData.glassdoorRating,
-    glassdoor_reviews_count: liveData.glassdoorReviewsCount,
-    culture_summary: liveData.cultureSummary || null,
-    source_snippets: liveData.snippets,
-    updated_at: new Date().toISOString(),
-    is_cached: false,
+    domain: effectiveDomain,
+    ticker: effectiveTicker,
+    industry: effectiveIndustry,
+    size_band: cached?.size_band ?? null,
+    headquarters: effectiveHq,
+    glassdoor_rating: evergreen.glassdoorRating,
+    glassdoor_reviews_count: evergreen.glassdoorReviewsCount,
+    culture_summary: evergreen.cultureSummary,
+    source_snippets: evergreen.snippets,
+    pulse_data: pulseData,
+    hiring_snapshot: cached?.hiring_snapshot && Object.keys(cached.hiring_snapshot).length > 0 ? cached.hiring_snapshot : null,
+    dossier: forceLive ? null : (cached?.dossier && Object.keys(cached.dossier).length > 0 ? cached.dossier : null),
+    pulse_updated_at: pulseFresh ? (cached?.pulse_updated_at ?? nowIso) : nowIso,
+    deep_updated_at: forceLive ? null : (cached?.deep_updated_at ?? null),
+    updated_at: evergreenFresh ? (cached?.updated_at ?? nowIso) : nowIso,
+    is_cached: evergreenFresh && pulseFresh,
+    is_deep_cached: !forceLive && isWithinTtl(cached?.deep_updated_at, PULSE_TTL_MS),
   };
 
-  // 3. Upsert into Supabase cache asynchronously
-  try {
-    await supabase.from("company_profiles").upsert(
-      {
-        company_name: cacheKey,
-        glassdoor_rating: profile.glassdoor_rating,
-        glassdoor_reviews_count: profile.glassdoor_reviews_count,
-        culture_summary: profile.culture_summary,
-        source_snippets: profile.source_snippets,
-        updated_at: profile.updated_at,
-      },
-      { onConflict: "company_name" }
-    );
-    console.log(`[CompanyIntel] Cached intelligence for "${cleanName}" in Supabase (${profile.source_snippets?.length || 0} sources).`);
-  } catch (err: any) {
-    console.warn(`[CompanyIntel] Failed to cache profile for "${cleanName}":`, err.message);
-  }
+  await upsertProfileRow(supabase, cacheKey, {
+    domain: profile.domain,
+    ticker: profile.ticker,
+    industry: profile.industry,
+    headquarters: profile.headquarters,
+    glassdoor_rating: profile.glassdoor_rating,
+    glassdoor_reviews_count: profile.glassdoor_reviews_count,
+    culture_summary: profile.culture_summary,
+    source_snippets: profile.source_snippets,
+    pulse_data: profile.pulse_data,
+    pulse_updated_at: profile.pulse_updated_at,
+    ...(forceLive ? { dossier: {}, deep_updated_at: null } : {}),
+    updated_at: profile.updated_at,
+  });
 
   return profile;
+}
+
+/**
+ * Stage 2 (Deep On-Demand Dossier):
+ * Ensures Stage 1 is fresh, then adds strictly-validated Reddit threads + comments,
+ * HN comments, GitHub org activity, ATS Hiring Signals, and a 7-day cached AI Dossier.
+ */
+export async function getDeepCompanyIntelligence(
+  companyName: string,
+  location: string = "Singapore",
+  customSupabaseClient?: SupabaseClient | null,
+  forceLive: boolean = false,
+  context?: CompanyIntelCallContext
+): Promise<CompanyProfile | null> {
+  if (!companyName || typeof companyName !== "string") return null;
+
+  const cleanName = cleanCompanyName(companyName);
+  if (!cleanName || cleanName.length < 2) return null;
+
+  const supabase = customSupabaseClient || createSupabaseStaticClient();
+  const cacheKey = cleanName.toLowerCase();
+
+  // Check if deep dossier is already fresh
+  if (!forceLive) {
+    const cached = await fetchRowByKey(supabase, cacheKey);
+    if (cached && isWithinTtl(cached.deep_updated_at, PULSE_TTL_MS)) {
+      return rowToCompanyProfile(cached, cleanName, {
+        isCached: isWithinTtl(cached.updated_at, EVERGREEN_TTL_MS),
+        isDeepCached: true,
+      });
+    }
+  }
+
+  // Ensure Stage 1 baseline is populated first
+  const stage1 = await getCompanyIntelligence(
+    companyName,
+    location,
+    supabase,
+    forceLive,
+    context
+  );
+  if (!stage1) return null;
+
+  console.log(`[CompanyIntel] Stage 2 deep research for "${cleanName}"...`);
+
+  const resolved = await resolveCompanyEntity(companyName, context?.applicationUrl);
+  const entityCtx = buildEntityContext(
+    cleanName,
+    location,
+    {
+      ...resolved,
+      domain: stage1.domain || resolved.domain,
+      industry: stage1.industry || resolved.industry,
+    },
+    context
+  );
+
+  const stage1Hn = stage1.pulse_data?.hn_stories || [];
+  const stage1News = stage1.pulse_data?.news || [];
+
+  const [enrichedHn, redditThreads, githubActivity, hiringSnapshot] = await Promise.all([
+    enrichHackerNewsComments([...stage1Hn]),
+    fetchValidatedRedditPulse(entityCtx),
+    fetchCompanyGitHubActivity(entityCtx),
+    fetchCompanyHiringSnapshot(entityCtx),
+  ]);
+
+  const combinedItems = [...stage1News, ...enrichedHn, ...redditThreads];
+  const mergedPulse: CompanyPulseData = {
+    news: stage1News,
+    hn_stories: enrichedHn,
+    reddit_threads: redditThreads,
+    github_activity: githubActivity,
+    risk_signals: extractRiskSignals(combinedItems),
+    entity_confidence: stage1.pulse_data?.entity_confidence || resolved.confidence,
+  };
+
+  let sizeBand = stage1.size_band || null;
+  if (!sizeBand && hiringSnapshot?.total_open_roles) {
+    sizeBand =
+      hiringSnapshot.total_open_roles >= 150
+        ? "Large Enterprise"
+        : hiringSnapshot.total_open_roles >= 30
+          ? "Growth / Mid-Market"
+          : "Startup / Lean";
+  }
+
+  const enrichedProfile: CompanyProfile = {
+    ...stage1,
+    size_band: sizeBand,
+    pulse_data: mergedPulse,
+    hiring_snapshot: hiringSnapshot,
+  };
+
+  // Synthesize cached AI dossier (gracefully null if LLM is unconfigured or fails)
+  const dossier = await synthesizeCompanyDossier(enrichedProfile, location);
+  const nowIso = new Date().toISOString();
+
+  enrichedProfile.dossier = dossier;
+  enrichedProfile.deep_updated_at = nowIso;
+  enrichedProfile.is_deep_cached = false;
+
+  await upsertProfileRow(supabase, cacheKey, {
+    size_band: enrichedProfile.size_band,
+    pulse_data: enrichedProfile.pulse_data,
+    hiring_snapshot: enrichedProfile.hiring_snapshot || {},
+    dossier: enrichedProfile.dossier || {},
+    pulse_updated_at: enrichedProfile.pulse_updated_at || nowIso,
+    deep_updated_at: nowIso,
+    updated_at: enrichedProfile.updated_at || nowIso,
+  });
+
+  return enrichedProfile;
 }

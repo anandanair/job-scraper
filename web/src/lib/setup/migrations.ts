@@ -508,6 +508,23 @@ WHERE "status" = 'tailored' AND "is_active" = true;
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261114_01_heal_tailored_jobs_status') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261127_01_company_intel_v2_pulse_and_dossier",
+    title: "Company Intel v2: 30-Day Pulse, Hiring Signals & AI Dossier",
+    description:
+      "Extends company_profiles with ticker, 30-day pulse_data, ATS hiring_snapshot, cached AI dossier, and split pulse/deep freshness timestamps.",
+    sql: `-- 1. Extend company_profiles for Stage 1 & Stage 2 intelligence
+ALTER TABLE "public"."company_profiles"
+    ADD COLUMN IF NOT EXISTS "ticker" text,
+    ADD COLUMN IF NOT EXISTS "pulse_data" jsonb DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS "hiring_snapshot" jsonb DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS "dossier" jsonb DEFAULT '{}'::jsonb,
+    ADD COLUMN IF NOT EXISTS "pulse_updated_at" timestamp with time zone,
+    ADD COLUMN IF NOT EXISTS "deep_updated_at" timestamp with time zone;
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261127_01_company_intel_v2_pulse_and_dossier') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**
