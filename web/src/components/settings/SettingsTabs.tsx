@@ -1,9 +1,9 @@
 "use client";
 
 import React from "react";
-import { Bot, Briefcase, Zap, GitFork, Terminal, Flame } from "lucide-react";
+import { Bot, Briefcase, Zap, GitFork, Terminal, Flame, UserCheck } from "lucide-react";
 
-export type SettingsTabId = "ai" | "search" | "dream" | "automation" | "cloud" | "logs";
+export type SettingsTabId = "ai" | "search" | "dream" | "apply_profile" | "automation" | "cloud" | "logs";
 
 interface SettingsTabsProps {
   activeTab: SettingsTabId;
@@ -14,6 +14,7 @@ const TABS: { id: SettingsTabId; label: string; icon: React.ComponentType<{ clas
   { id: "ai", label: "AI Engine & Models", icon: Bot },
   { id: "search", label: "Job Search Preferences", icon: Briefcase },
   { id: "dream", label: "Strategy & Dream Checklist", icon: Flame },
+  { id: "apply_profile", label: "Application Profile", icon: UserCheck },
   { id: "automation", label: "Automation & Budget", icon: Zap },
   { id: "cloud", label: "Cloud Workflows", icon: GitFork },
   { id: "logs", label: "Execution Logs", icon: Terminal },

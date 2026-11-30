@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   Sparkles,
   Banknote,
+  Wand2,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import Toast, { ToastData } from "./applied/Toast";
@@ -31,6 +32,7 @@ import { CompanyIntelModal } from "./CompanyIntelModal";
 import { Job } from "@/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
+import { resolveJobListingUrl } from "@/lib/jobs/url";
 
 interface TopMatchesListProps {
   jobs: Job[];
@@ -643,17 +645,8 @@ export default function TopMatchesList({
     return "bg-rose-50 text-rose-800 border-rose-300";
   };
 
-  const getJobListingUrl = (job: Job): string => {
-    if (job.application_url && job.application_url.startsWith("http")) {
-      return job.application_url;
-    }
-    if (job.provider === "careers_future") {
-      return `https://www.mycareersfuture.gov.sg/job/${job.job_id}`;
-    }
-    if (job.provider === "remote_ok") {
-      return `https://remoteok.com/remote-jobs/${job.job_id}`;
-    }
-    return `https://www.linkedin.com/jobs/view/${job.job_id}`;
+  const getJobListingUrl = (job: Job): string | null => {
+    return resolveJobListingUrl(job);
   };
 
   const EmptyState = () => (
@@ -954,15 +947,57 @@ export default function TopMatchesList({
               <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   {/* Primary Action: View / Apply on Job Listing (Indigo Brand) */}
-                  <Link
-                    href={getJobListingUrl(selectedJob)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
-                  >
-                    <span>View Job Listing</span>
-                    <ExternalLink size={14} />
-                  </Link>
+                  {(() => {
+                    const listingUrl = getJobListingUrl(selectedJob);
+                    return (
+                      <>
+                        {listingUrl ? (
+                          <Link
+                            href={listingUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+                          >
+                            <span>View Job Listing</span>
+                            <ExternalLink size={14} />
+                          </Link>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled
+                            title="No application URL is associated with this imported job."
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 text-zinc-400 text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-zinc-200"
+                          >
+                            <span>No Listing URL</span>
+                          </button>
+                        )}
+
+                        {selectedJob.status !== "applied" && selectedJob.is_interested !== false && (
+                          listingUrl ? (
+                            <Link
+                              href={`/jobs/${selectedJob.job_id}/apply?source=${encodeURIComponent(
+                                currentPathWithSearch
+                              )}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+                            >
+                              <Wand2 size={14} />
+                              <span>Auto Apply</span>
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled
+                              title="Auto Apply is disabled because this job has no application URL."
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 text-zinc-400 text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-zinc-200"
+                            >
+                              <Wand2 size={14} />
+                              <span>Auto Apply</span>
+                            </button>
+                          )
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* Tailored Resume Action (Emerald when ready / Purple when tailor available) */}
                   {hasCustomResume ? (

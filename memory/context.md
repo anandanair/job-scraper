@@ -174,9 +174,14 @@ graph TD
    - Two-stage public company intelligence cache: Stage 1 (30d Glassdoor/firmographics + 7d 30-day news & HN pulse) and Stage 2 (7d deep dossier: validated Reddit threads, HN comments, GitHub org activity, ATS hiring snapshot, and synthesized AI dossier).
    - Fields: `company_name` (text PK, normalized lowercase), `domain` (text), `ticker` (text), `industry` (text), `size_band` (text), `headquarters` (text), `glassdoor_rating` (numeric 3,1), `glassdoor_reviews_count` (int), `culture_summary` (text), `source_snippets` (JSONB array of `{title, snippet, link}`), `pulse_data` (JSONB), `hiring_snapshot` (JSONB), `dossier` (JSONB), `pulse_updated_at` (timestamptz), `deep_updated_at` (timestamptz), `created_at`, `updated_at`.
 
-12. **Supabase Realtime Publication** (migration `20261110_04_realtime_jobs_publication`):
-   - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and public RLS select policy.
-   - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateBanner`) across all pages for background scrapes, cloud workflows, and local CLI runs. Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
+12. **Supabase Realtime Publication** (migrations `20261110_04_realtime_jobs_publication`, `20261128_01_auto_apply_foundation`):
+   - `jobs` and `application_sessions` tables added to `supabase_realtime` publication with `REPLICA IDENTITY FULL`.
+   - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateBanner`) and live Human-Approved Auto Apply session state sync (`AutoApplyWorkspaceClient`). Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
+
+13. **`candidate_answer_bank` & `application_sessions`** (migration `20261128_01_auto_apply_foundation`):
+   - **`app_settings.application_profile`** (JSONB): User-confirmed country-scoped work authorization/sponsorship rules, notice period, salary disclosure policy, EEO self-ID preference, and LinkedIn Easy Apply daily soft warning limit.
+   - **`candidate_answer_bank`**: Stores confirmed Q&A pairs keyed by `(question_fingerprint, country_code)` with `is_sensitive` flag for deterministic reuse across ATS applications.
+   - **`application_sessions`**: Tracks the Human-Approved Auto Apply lifecycle (`preparing` -> `in_progress` -> `waiting_for_user_input` -> `ready_for_review` -> `approved_to_fill` -> `awaiting_final_approval` -> `submitted` / `submission_verification_required` / `failed` / `cancelled`) with a partial unique index (`idx_one_active_session_per_job`) preventing concurrent active sessions or duplicate submissions.
 
 ### Storage Architecture (On-Demand Streaming)
 - **Supabase Storage Buckets (`resumes`, `personalized_resumes`)**: Fully deprecated.
@@ -192,6 +197,7 @@ graph TD
 | **PDF Generation** | PDFKit (server-side 1:1 typesetting), React-PDF (client preview) |
 | **Database & Auth** | Supabase (PostgreSQL, Row Level Security, Storage Buckets, `@supabase/ssr`) |
 | **Job Scraper** | TypeScript, `impit` (Rust TLS/JA4 impersonation), `cheerio`, `node-html-markdown` |
+| **Auto Apply Engine** | `playwright-core` (attaching via CDP `127.0.0.1:9222` to Chrome/Edge/Brave/Chromium), classic & LinkedIn SDUI (`/safety/go/`) handoff, client-safe `resolveJobListingUrl` guard (`web/src/lib/jobs/url.ts`), 5-tier classifier + anti-hallucination fact guardrail |
 | **AI LLM Engine** | Universal caller supporting Google Gemini, Fireworks AI, OpenAI, Anthropic, Groq |
 | **Security & Secrets** | Tweetsodium (libsodium sealed-box encryption for GitHub Actions secrets) |
 | **CLI Execution** | `tsx` for TypeScript worker execution without separate build steps |
@@ -282,6 +288,7 @@ npm run score:force      # Evaluate jobs bypassing default batch limits
 npm run customize        # Tailor custom resumes for top matches (score >= 60)
 npm run manage           # Verify job availability & expire listings >30 days
 npm run parse-resume     # Parse master resume.pdf into base_resume table
+npm run test:auto-apply  # Run Auto Apply unit & Chromium fixture diagnostic suite
 
 # --- On-Demand Local Automation Runner (Web UI) ---
 # Accessible directly in Settings -> Cloud Workflows & Execution Logs tabs.

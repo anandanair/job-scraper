@@ -16,7 +16,9 @@
     "scrape:force": "tsx scripts/scrape-jobs.ts --force",
     "check-schedule": "tsx scripts/check-schedule.ts",
     "migrate": "tsx scripts/migrate.ts",
-    "test:scraper": "tsx scripts/test-scraper.ts"
+    "apply-worker": "tsx scripts/apply-worker.ts",
+    "test:scraper": "tsx scripts/test-scraper.ts",
+    "test:auto-apply": "tsx scripts/test-auto-apply.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.9.0",
@@ -28,6 +30,7 @@
     "next": "^16.4.6",
     "node-html-markdown": "^2.0.0",
     "pdfkit": "^0.17.2",
+    "playwright-core": "^1.65.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",

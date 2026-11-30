@@ -9,6 +9,7 @@ import { SettingsTabs, SettingsTabId } from "./SettingsTabs";
 import { AiEngineSettings } from "./AiEngineSettings";
 import { JobSearchSettings } from "./JobSearchSettings";
 import { DreamJobSettings } from "./DreamJobSettings";
+import { ApplicationProfileSettings } from "./ApplicationProfileSettings";
 import { AutomationBudgetSettings } from "./AutomationBudgetSettings";
 import { CloudWorkflowsSettings } from "./CloudWorkflowsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
@@ -23,6 +24,7 @@ const VALID_TABS: readonly SettingsTabId[] = [
   "ai",
   "search",
   "dream",
+  "apply_profile",
   "automation",
   "cloud",
   "logs",
@@ -341,6 +343,10 @@ export default function SettingsClient({
 
       {activeTab === "dream" && (
         <DreamJobSettings settings={settings} onChange={handleFieldChange} />
+      )}
+
+      {activeTab === "apply_profile" && (
+        <ApplicationProfileSettings settings={settings} onChange={handleFieldChange} />
       )}
 
       {activeTab === "automation" && (

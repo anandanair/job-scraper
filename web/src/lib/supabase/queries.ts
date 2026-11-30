@@ -1,5 +1,25 @@
-import { Job, Resume, DashboardStats, ResumeThemeConfig, ResumeStyleSetting, AppSettings, CoverLetter, CoverLetterTone, JobSearchMode } from "@/types";
+import {
+  Job,
+  Resume,
+  DashboardStats,
+  ResumeThemeConfig,
+  ResumeStyleSetting,
+  AppSettings,
+  CoverLetter,
+  CoverLetterTone,
+  JobSearchMode,
+  AnswerBankEntry,
+  ApplicationSession,
+  ApplicationSessionState,
+  AtsProviderId,
+  NormalizedFormField,
+  SubmissionEvidence,
+  TabBinding,
+  StatusHistoryEntry,
+} from "@/types";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
+import { parseStatusHistory } from "@/lib/applied-status";
+import { normalizeCanonicalApplyUrl } from "@/lib/auto-apply/url-resolver";
 import { createSupabaseServerClient, createSupabaseStaticClient } from "@/utils/supabase/server";
 import { unstable_cache } from "next/cache";
 import { PostgrestError } from "@supabase/supabase-js";
@@ -1682,4 +1702,404 @@ export async function deleteCoverLetterByJobId(
     throw new Error(error.message);
   }
   return true;
+}
+
+// --- Auto Apply Queries (Static-client safe for Next.js APIs and CLI workers) ---
+
+export const ACTIVE_APPLICATION_SESSION_STATES: readonly ApplicationSessionState[] = [
+  "preparing",
+  "in_progress",
+  "waiting_for_user_input",
+  "ready_for_review",
+  "approved_to_fill",
+  "awaiting_final_approval",
+  "submission_verification_required",
+];
+
+export async function getJobByIdStatic(job_id: string): Promise<Job | null> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
+    .eq("job_id", job_id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching job statically:", error);
+    throw new Error(error.message);
+  }
+  return data as Job | null;
+}
+
+export async function getCustomizedResumeByIdStatic(resume_id: string): Promise<Resume | null> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("customized_resumes")
+    .select("*")
+    .eq("id", resume_id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching customized resume statically:", error);
+    throw new Error(error.message);
+  }
+  return data as Resume | null;
+}
+
+export async function getCoverLetterByJobIdStatic(job_id: string): Promise<CoverLetter | null> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("cover_letters")
+    .select("*")
+    .eq("job_id", job_id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching cover letter statically:", error);
+    throw new Error(error.message);
+  }
+  return data as CoverLetter | null;
+}
+
+export async function checkDuplicateApplication(params: {
+  jobId: string;
+  company?: string | null;
+  jobTitle?: string | null;
+  canonicalApplyUrl?: string | null;
+}): Promise<{
+  isDuplicate: boolean;
+  reason?: string;
+  existingSessionId?: string;
+  existingJobId?: string;
+}> {
+  const supabase = createSupabaseStaticClient();
+  const { jobId, company, jobTitle, canonicalApplyUrl } = params;
+
+  // 1. Check current job status
+  const { data: thisJob } = await supabase
+    .from("jobs")
+    .select("job_id, status")
+    .eq("job_id", jobId)
+    .maybeSingle();
+
+  if (thisJob && ["applied", "interviewing", "offer", "rejected"].includes(thisJob.status)) {
+    return {
+      isDuplicate: true,
+      reason: `This job is already marked as "${thisJob.status}".`,
+      existingJobId: jobId,
+    };
+  }
+
+  // 2. Check existing active or submitted sessions for this job_id
+  const { data: sessions } = await supabase
+    .from("application_sessions")
+    .select("id, job_id, state, target_apply_url")
+    .eq("job_id", jobId)
+    .in("state", [...ACTIVE_APPLICATION_SESSION_STATES, "submitted"])
+    .order("started_at", { ascending: false })
+    .limit(1);
+
+  if (sessions && sessions.length > 0) {
+    const s = sessions[0];
+    return {
+      isDuplicate: true,
+      reason:
+        s.state === "submitted"
+          ? "An Auto Apply session already submitted this application."
+          : `An active Auto Apply session already exists (state: ${s.state}).`,
+      existingSessionId: s.id,
+      existingJobId: s.job_id,
+    };
+  }
+
+  // 3. Cross-source check by normalized (company, job_title) or canonical URL
+  if (company && jobTitle) {
+    const { data: appliedSameRole } = await supabase
+      .from("jobs")
+      .select("job_id, status")
+      .ilike("company", company.trim())
+      .ilike("job_title", jobTitle.trim())
+      .in("status", ["applied", "interviewing", "offer"])
+      .neq("job_id", jobId)
+      .limit(1);
+
+    if (appliedSameRole && appliedSameRole.length > 0) {
+      return {
+        isDuplicate: true,
+        reason: `You already have an application (${appliedSameRole[0].status}) for "${jobTitle}" at ${company} (ID: ${appliedSameRole[0].job_id}).`,
+        existingJobId: appliedSameRole[0].job_id,
+      };
+    }
+  }
+
+  if (canonicalApplyUrl) {
+    const { data: submittedSessions } = await supabase
+      .from("application_sessions")
+      .select("id, job_id, target_apply_url, state")
+      .in("state", ["submitted", "submission_verification_required"])
+      .limit(100);
+
+    const match = (submittedSessions || []).find(
+      (s: any) => normalizeCanonicalApplyUrl(s.target_apply_url) === canonicalApplyUrl
+    );
+    if (match) {
+      return {
+        isDuplicate: true,
+        reason: `This destination application URL already has a "${match.state}" session (Job ID: ${match.job_id}).`,
+        existingSessionId: match.id,
+        existingJobId: match.job_id,
+      };
+    }
+  }
+
+  return { isDuplicate: false };
+}
+
+export async function createApplicationSession(input: {
+  job_id: string;
+  customized_resume_id?: string | null;
+  cover_letter_id?: string | null;
+  ats_provider: AtsProviderId;
+  target_apply_url: string;
+  state?: ApplicationSessionState;
+  blocker_type?: ApplicationSession["blocker_type"];
+  blocker_message?: string | null;
+}): Promise<ApplicationSession> {
+  const supabase = createSupabaseStaticClient();
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("application_sessions")
+    .insert({
+      job_id: input.job_id,
+      customized_resume_id: input.customized_resume_id ?? null,
+      cover_letter_id: input.cover_letter_id ?? null,
+      ats_provider: input.ats_provider,
+      target_apply_url: input.target_apply_url,
+      state: input.state || "preparing",
+      blocker_type: input.blocker_type ?? null,
+      blocker_message: input.blocker_message ?? null,
+      started_at: now,
+      updated_at: now,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error creating application session:", error);
+    throw new Error(error.message);
+  }
+  return data as ApplicationSession;
+}
+
+export async function getApplicationSessionById(id: string): Promise<ApplicationSession | null> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("application_sessions")
+    .select("*")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching application session:", error);
+    throw new Error(error.message);
+  }
+  return data as ApplicationSession | null;
+}
+
+export async function getLatestSessionForJob(job_id: string): Promise<ApplicationSession | null> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("application_sessions")
+    .select("*")
+    .eq("job_id", job_id)
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("Error fetching latest session for job:", error);
+    throw new Error(error.message);
+  }
+  return data as ApplicationSession | null;
+}
+
+export async function updateApplicationSession(
+  id: string,
+  updates: Partial<{
+    customized_resume_id: string | null;
+    cover_letter_id: string | null;
+    ats_provider: AtsProviderId;
+    target_apply_url: string;
+    state: ApplicationSessionState;
+    blocker_type: ApplicationSession["blocker_type"];
+    blocker_message: string | null;
+    current_step_index: number;
+    current_step_label: string | null;
+    form_schema: NormalizedFormField[];
+    field_drafts: NormalizedFormField[];
+    submission_evidence: SubmissionEvidence | null;
+    tab_binding: TabBinding | null;
+    worker_pid: number | null;
+    error_message: string | null;
+    completed_at: string | null;
+  }>
+): Promise<ApplicationSession> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("application_sessions")
+    .update({
+      ...updates,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error updating application session:", error);
+    throw new Error(error.message);
+  }
+  return data as ApplicationSession;
+}
+
+export async function getCandidateAnswerBank(): Promise<AnswerBankEntry[]> {
+  const supabase = createSupabaseStaticClient();
+  const { data, error } = await supabase
+    .from("candidate_answer_bank")
+    .select("*")
+    .order("updated_at", { ascending: false });
+
+  if (error) {
+    console.warn("Error fetching candidate_answer_bank:", error.message);
+    return [];
+  }
+  return (data || []) as AnswerBankEntry[];
+}
+
+export async function upsertAnswerBankEntry(input: {
+  question_fingerprint: string;
+  prompt_text: string;
+  country_code?: string;
+  answer_value: string;
+  answer_type?: AnswerBankEntry["answer_type"];
+  is_sensitive?: boolean;
+}): Promise<AnswerBankEntry> {
+  const supabase = createSupabaseStaticClient();
+  const now = new Date().toISOString();
+  const countryCode = (input.country_code || "").trim();
+
+  const { data: existing } = await supabase
+    .from("candidate_answer_bank")
+    .select("id, use_count")
+    .eq("question_fingerprint", input.question_fingerprint)
+    .eq("country_code", countryCode)
+    .maybeSingle();
+
+  const { data, error } = await supabase
+    .from("candidate_answer_bank")
+    .upsert(
+      {
+        question_fingerprint: input.question_fingerprint,
+        prompt_text: input.prompt_text.trim().slice(0, 500),
+        country_code: countryCode,
+        answer_value: input.answer_value,
+        answer_type: input.answer_type || "text",
+        is_sensitive: Boolean(input.is_sensitive),
+        confirmed_by_user: true,
+        use_count: existing ? (existing.use_count || 1) + 1 : 1,
+        updated_at: now,
+      },
+      { onConflict: "question_fingerprint,country_code" }
+    )
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Error upserting answer bank entry:", error);
+    throw new Error(error.message);
+  }
+  return data as AnswerBankEntry;
+}
+
+export async function deleteAnswerBankEntry(id: string): Promise<boolean> {
+  const supabase = createSupabaseStaticClient();
+  const { error } = await supabase
+    .from("candidate_answer_bank")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    console.error("Error deleting answer bank entry:", error);
+    throw new Error(error.message);
+  }
+  return true;
+}
+
+export async function countTodayLinkedInEasyApplies(): Promise<number> {
+  const supabase = createSupabaseStaticClient();
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count, error } = await supabase
+    .from("application_sessions")
+    .select("*", { count: "exact", head: true })
+    .eq("ats_provider", "linkedin_easy_apply")
+    .gte("started_at", since)
+    .neq("state", "cancelled")
+    .neq("state", "failed");
+
+  if (error) {
+    console.warn("Error counting LinkedIn Easy Apply sessions:", error.message);
+    return 0;
+  }
+  return count ?? 0;
+}
+
+/**
+ * Transitions a job to 'applied', appends status_history, and snapshots active theme_config
+ * onto its customized resume. Safe from both API route handlers and CLI workers.
+ */
+export async function markJobAppliedFromSession(
+  jobId: string,
+  note: string
+): Promise<void> {
+  const supabase = createSupabaseStaticClient();
+  const currentJob = await getJobByIdStatic(jobId);
+  if (!currentJob) return;
+
+  const history = parseStatusHistory(currentJob.status_history);
+  const lastEntry = history[history.length - 1];
+  const newEntry: StatusHistoryEntry = {
+    from: lastEntry ? lastEntry.to : currentJob.status ?? null,
+    to: "applied",
+    at: new Date().toISOString(),
+    note,
+  };
+  if (!lastEntry || lastEntry.to !== "applied") {
+    history.push(newEntry);
+  }
+
+  await supabase
+    .from("jobs")
+    .update({
+      status: "applied",
+      application_date: new Date().toISOString(),
+      status_history: history,
+    })
+    .eq("job_id", jobId);
+
+  if (currentJob.customized_resume_id) {
+    try {
+      const customResume = await getCustomizedResumeByIdStatic(currentJob.customized_resume_id);
+      if (customResume && !customResume.theme_config) {
+        const activeStyle = await getActiveResumeStyle();
+        if (activeStyle) {
+          await supabase
+            .from("customized_resumes")
+            .update({ theme_config: activeStyle })
+            .eq("id", currentJob.customized_resume_id);
+        }
+      }
+    } catch (err) {
+      console.warn("[AutoApply] Non-fatal theme snapshot error:", err);
+    }
+  }
 }

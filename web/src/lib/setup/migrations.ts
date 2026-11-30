@@ -525,6 +525,105 @@ ALTER TABLE "public"."company_profiles"
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261127_01_company_intel_v2_pulse_and_dossier') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261128_01_auto_apply_foundation",
+    title: "Human-Approved Auto Apply Foundation",
+    description:
+      "Adds app_settings.application_profile, candidate_answer_bank, and application_sessions with duplicate-guard unique active index and Realtime publication.",
+    sql: `-- 1. Extend app_settings with application_profile
+ALTER TABLE "public"."app_settings"
+  ADD COLUMN IF NOT EXISTS "application_profile" jsonb DEFAULT '{}'::jsonb;
+
+-- 2. Candidate Answer Bank
+CREATE TABLE IF NOT EXISTS "public"."candidate_answer_bank" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "question_fingerprint" text NOT NULL,
+    "prompt_text" text NOT NULL,
+    "country_code" text DEFAULT '' NOT NULL,
+    "answer_value" text NOT NULL,
+    "answer_type" text DEFAULT 'text' NOT NULL,
+    "is_sensitive" boolean DEFAULT false NOT NULL,
+    "confirmed_by_user" boolean DEFAULT true NOT NULL,
+    "use_count" integer DEFAULT 1 NOT NULL,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+    UNIQUE ("question_fingerprint", "country_code")
+);
+
+CREATE INDEX IF NOT EXISTS "idx_candidate_answer_bank_fp"
+  ON "public"."candidate_answer_bank" ("question_fingerprint");
+
+ALTER TABLE "public"."candidate_answer_bank" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON TABLE "public"."candidate_answer_bank" TO "anon", "authenticated", "service_role";
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'candidate_answer_bank' AND policyname = 'Allow public all access on candidate_answer_bank'
+    ) THEN
+        CREATE POLICY "Allow public all access on candidate_answer_bank" ON "public"."candidate_answer_bank" FOR ALL USING (true);
+    END IF;
+END $$;
+
+-- 3. Application Sessions (Human-Approved Auto Apply state machine)
+CREATE TABLE IF NOT EXISTS "public"."application_sessions" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "job_id" text NOT NULL REFERENCES "public"."jobs"("job_id") ON DELETE CASCADE,
+    "customized_resume_id" uuid REFERENCES "public"."customized_resumes"("id") ON DELETE SET NULL,
+    "cover_letter_id" uuid REFERENCES "public"."cover_letters"("id") ON DELETE SET NULL,
+    "ats_provider" text NOT NULL,
+    "target_apply_url" text NOT NULL,
+    "state" text DEFAULT 'preparing' NOT NULL,
+    "blocker_type" text,
+    "blocker_message" text,
+    "current_step_index" integer DEFAULT 0 NOT NULL,
+    "current_step_label" text,
+    "form_schema" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "field_drafts" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "submission_evidence" jsonb,
+    "tab_binding" jsonb,
+    "worker_pid" integer,
+    "error_message" text,
+    "started_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "completed_at" timestamp with time zone
+);
+
+CREATE INDEX IF NOT EXISTS "idx_application_sessions_job_id"
+  ON "public"."application_sessions" ("job_id", "started_at" DESC);
+CREATE INDEX IF NOT EXISTS "idx_application_sessions_state"
+  ON "public"."application_sessions" ("state");
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_one_active_session_per_job"
+  ON "public"."application_sessions" ("job_id")
+  WHERE "state" IN (
+    'preparing', 'in_progress', 'waiting_for_user_input',
+    'ready_for_review', 'approved_to_fill', 'awaiting_final_approval',
+    'submission_verification_required'
+  );
+
+ALTER TABLE "public"."application_sessions" ENABLE ROW LEVEL SECURITY;
+GRANT ALL ON TABLE "public"."application_sessions" TO "anon", "authenticated", "service_role";
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies WHERE tablename = 'application_sessions' AND policyname = 'Allow public all access on application_sessions'
+    ) THEN
+        CREATE POLICY "Allow public all access on application_sessions" ON "public"."application_sessions" FOR ALL USING (true);
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND tablename = 'application_sessions'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE "public"."application_sessions";
+    END IF;
+END $$;
+
+ALTER TABLE "public"."application_sessions" REPLICA IDENTITY FULL;
+
+-- 4. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261128_01_auto_apply_foundation') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

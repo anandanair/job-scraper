@@ -378,6 +378,7 @@ export interface AppSettings {
   last_scraped_at?: string | null;
   dream_job_profile?: DreamJobProfile | null;
   search_locations?: SearchLocation[] | null;
+  application_profile?: CandidateApplicationProfile | null;
   setup_step?: number;
   setup_completed?: boolean;
   created_at?: string;
@@ -487,4 +488,166 @@ export interface JobInterviewPrep {
   company_brief?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+// --- Human-Approved Auto Apply Interfaces ---
+
+export interface WorkAuthorizationRule {
+  country: string;
+  authorized: boolean;
+  requires_sponsorship: boolean;
+}
+
+export type SalaryDisclosurePolicy =
+  | "ask_every_time"
+  | "use_saved_expectation"
+  | "prefer_not_to_disclose";
+
+export type EeoDisclosurePolicy = "decline_all" | "ask_every_time";
+
+export interface CandidateApplicationProfile {
+  work_authorizations: WorkAuthorizationRule[];
+  notice_period?: string | null;
+  earliest_start_date?: string | null;
+  willing_to_relocate?: boolean | null;
+  salary_disclosure_policy: SalaryDisclosurePolicy;
+  expected_salary_text?: string | null;
+  eeo_policy: EeoDisclosurePolicy;
+  default_referral_source?: string | null;
+  linkedin_easy_apply_daily_warn_limit?: number;
+  follow_company_on_linkedin?: boolean;
+}
+
+export interface AnswerBankEntry {
+  id: string;
+  question_fingerprint: string;
+  prompt_text: string;
+  country_code: string;
+  answer_value: string;
+  answer_type: "text" | "select" | "radio" | "checkbox" | "number" | "textarea";
+  is_sensitive: boolean;
+  confirmed_by_user: boolean;
+  use_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AtsProviderId =
+  | "greenhouse"
+  | "lever"
+  | "ashby"
+  | "linkedin_easy_apply"
+  | "careers_future_external"
+  | "unsupported_singpass"
+  | "workday"
+  | "generic";
+
+export type ApplicationSessionState =
+  | "not_started"
+  | "preparing"
+  | "in_progress"
+  | "waiting_for_user_input"
+  | "ready_for_review"
+  | "approved_to_fill"
+  | "awaiting_final_approval"
+  | "submitted"
+  | "submission_verification_required"
+  | "failed"
+  | "cancelled";
+
+export type ApplicationBlockerType =
+  | "login"
+  | "mfa"
+  | "captcha"
+  | "email_verification_code"
+  | "ai_discouraged"
+  | "unsupported_portal"
+  | "missing_required_input"
+  | "session_expired"
+  | "tab_drift"
+  | "closed_posting";
+
+export type FieldTier = 1 | 2 | 3 | 4 | 5;
+
+export type FieldProvenanceSource =
+  | "base_resume"
+  | "answer_bank"
+  | "ai_draft"
+  | "user_rule"
+  | "user_input";
+
+export type FormControlType =
+  | "text"
+  | "email"
+  | "tel"
+  | "url"
+  | "number"
+  | "textarea"
+  | "select"
+  | "combobox"
+  | "radio"
+  | "checkbox"
+  | "file"
+  | "date";
+
+export interface NormalizedFormField {
+  fieldId: string;
+  stepIndex: number;
+  label: string;
+  controlType: FormControlType;
+  required: boolean;
+  options?: string[];
+  maxLength?: number | null;
+  tier: FieldTier;
+  value: string;
+  provenance: FieldProvenanceSource;
+  provenanceDetail?: string | null;
+  confidence?: number;
+  warnings: string[];
+  userConfirmed: boolean;
+  verifiedLanded: boolean;
+  aiSuppressedReason?: string | null;
+  saveToAnswerBank?: boolean;
+  isSensitive?: boolean;
+  selectorHint?: string;
+}
+
+export interface SubmissionEvidence {
+  confirmedAt?: string;
+  confirmationText?: string | null;
+  finalUrl?: string | null;
+  method: "ats_dom_confirmation" | "url_transition" | "user_confirmed";
+}
+
+export interface TabBinding {
+  browserName: string;
+  browserPath?: string | null;
+  profileDir: string;
+  targetUrl: string;
+  expectedHost: string;
+  pageUrl?: string | null;
+  boundAt: string;
+}
+
+export interface ApplicationSession {
+  id: string;
+  job_id: string;
+  customized_resume_id?: string | null;
+  cover_letter_id?: string | null;
+  ats_provider: AtsProviderId;
+  target_apply_url: string;
+  state: ApplicationSessionState;
+  blocker_type?: ApplicationBlockerType | null;
+  blocker_message?: string | null;
+  current_step_index: number;
+  current_step_label?: string | null;
+  form_schema: NormalizedFormField[];
+  field_drafts: NormalizedFormField[];
+  submission_evidence?: SubmissionEvidence | null;
+  tab_binding?: TabBinding | null;
+  worker_pid?: number | null;
+  error_message?: string | null;
+  started_at: string;
+  updated_at: string;
+  completed_at?: string | null;
 }

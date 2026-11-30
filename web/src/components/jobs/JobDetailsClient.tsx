@@ -21,6 +21,7 @@ import {
   Banknote,
   CheckCircle2,
   Sparkles,
+  Wand2,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import Toast, { ToastData } from "./applied/Toast";
@@ -28,6 +29,7 @@ import { OutreachDrawer } from "./OutreachDrawer";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { CompanyIntelModal } from "./CompanyIntelModal";
 import { Job } from "@/types";
+import { resolveJobListingUrl } from "@/lib/jobs/url";
 
 interface JobDetailsClientProps {
   initialJob: Job;
@@ -270,18 +272,11 @@ export default function JobDetailsClient({
     }
   };
 
-  const getJobListingUrl = (currentJob: Job): string => {
-    if (currentJob.application_url && currentJob.application_url.startsWith("http")) {
-      return currentJob.application_url;
-    }
-    if (currentJob.provider === "careers_future") {
-      return `https://www.mycareersfuture.gov.sg/job/${currentJob.job_id}`;
-    }
-    if (currentJob.provider === "remote_ok") {
-      return `https://remoteok.com/remote-jobs/${currentJob.job_id}`;
-    }
-    return `https://www.linkedin.com/jobs/view/${currentJob.job_id}`;
+  const getJobListingUrl = (currentJob: Job): string | null => {
+    return resolveJobListingUrl(currentJob);
   };
+
+  const jobListingUrl = getJobListingUrl(job);
 
   return (
     <div className="bg-white border border-zinc-200/90 rounded-2xl shadow-xs overflow-hidden">
@@ -382,15 +377,50 @@ export default function JobDetailsClient({
         {/* Row 2: Primary Workflow Actions (Functional Colors) */}
         <div className="flex items-center justify-between gap-3 flex-wrap pt-2">
           <div className="flex items-center gap-2 flex-wrap">
-            <Link
-              href={getJobListingUrl(job)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
-            >
-              <span>View Job Listing</span>
-              <ExternalLink size={14} />
-            </Link>
+            {jobListingUrl ? (
+              <Link
+                href={jobListingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+              >
+                <span>View Job Listing</span>
+                <ExternalLink size={14} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="No application URL is associated with this imported job."
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 text-zinc-400 text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-zinc-200"
+              >
+                <span>No Listing URL</span>
+              </button>
+            )}
+
+            {job.status !== "applied" && job.is_interested !== false && (
+              jobListingUrl ? (
+                <Link
+                  href={`/jobs/${job.job_id}/apply?source=${encodeURIComponent(
+                    source || `/jobs/${job.job_id}`
+                  )}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+                >
+                  <Wand2 size={14} />
+                  <span>Auto Apply</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  title="Auto Apply is disabled because this job has no application URL."
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 text-zinc-400 text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-zinc-200"
+                >
+                  <Wand2 size={14} />
+                  <span>Auto Apply</span>
+                </button>
+              )
+            )}
 
             {hasCustomResume ? (
               <button

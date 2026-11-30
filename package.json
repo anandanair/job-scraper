@@ -13,6 +13,7 @@
     "check-schedule": "npm --prefix web run check-schedule --",
     "migrate": "npm --prefix web run migrate --",
     "test:scraper": "npm --prefix web run test:scraper --",
+    "test:auto-apply": "npm --prefix web run test:auto-apply --",
     "score": "npm --prefix web run score --",
     "customize": "npm --prefix web run customize --",
     "manage": "npm --prefix web run manage --",
