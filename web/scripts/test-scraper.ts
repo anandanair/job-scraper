@@ -290,14 +290,24 @@ async function runDiagnostics() {
           query: queries[0],
           queryIndex: 0,
           candidates: [
-            { job_id: "t1", job_title: "Full Stack Developer - Singapore", company: "COVA", location: "Singapore" },
-            { job_id: "t2", job_title: "Application Support Engineer (Linux)", company: "PeopleLogic", location: "Singapore" },
-            { job_id: "t3", job_title: "Hardware Support Engineer", company: "LionsBot International", location: "Singapore" },
-            { job_id: "t4", job_title: "Service Support Engineer", company: "Miltenyi Biotec", location: "Singapore" },
-            { job_id: "t5", job_title: "Forward Deployed Engineer", company: "Sea", location: "Singapore" },
-            { job_id: "t6", job_title: "Technical Recruiter", company: "TalentCo", location: "Singapore" },
-            { job_id: "t7", job_title: "Account Executive", company: "SaaSCo", location: "Singapore" },
-            { job_id: "t8", job_title: "Solutions Architect", company: "Databricks", location: "Singapore" },
+            { job_id: "t01", job_title: "Full Stack Developer - Singapore", company: "COVA", location: "Singapore" },
+            { job_id: "t02", job_title: "Application Support Engineer (Linux)", company: "PeopleLogic", location: "Singapore" },
+            { job_id: "t03", job_title: "Hardware Support Engineer", company: "LionsBot International", location: "Singapore" },
+            { job_id: "t04", job_title: "Service Support Engineer", company: "Miltenyi Biotec", location: "Singapore" },
+            { job_id: "t05", job_title: "Forward Deployed Engineer", company: "Sea", location: "Singapore" },
+            { job_id: "t06", job_title: "Technical Recruiter", company: "TalentCo", location: "Singapore" },
+            { job_id: "t07", job_title: "Account Executive", company: "SaaSCo", location: "Singapore" },
+            { job_id: "t08", job_title: "Solutions Architect", company: "Databricks", location: "Singapore" },
+            { job_id: "t09", job_title: "Senior Support Engineer - Singapore", company: "OpenAI", location: "Singapore" },
+            { job_id: "t10", job_title: "Support Engineer, GPU Infrastructure", company: "Hydra Host", location: "Singapore" },
+            { job_id: "t11", job_title: "Forward Deployed Engineer, Triage", company: "AssemblyAI", location: "Singapore" },
+            { job_id: "t12", job_title: "Principal Engineer, Production Support - TV Studios & OB", company: "Mediacorp Pte Ltd", location: "Singapore" },
+            { job_id: "t13", job_title: "Technical Support Engineer - Singapore", company: "Solace", location: "Singapore" },
+            { job_id: "t14", job_title: "L1 Production Engineer", company: "Dymon Asia Capital", location: "Singapore" },
+            { job_id: "t15", job_title: "Lead Engineer (L2 Production Support)", company: "NETS", location: "Singapore" },
+            { job_id: "t16", job_title: "Customer Services Engineer", company: "Malvern Panalytical", location: "Singapore" },
+            { job_id: "t17", job_title: "Full Stack Engineer (Java, React)", company: "Kris Infotech", location: "Singapore" },
+            { job_id: "t18", job_title: "Electronic Trading Support Specialist", company: "Virtu Financial", location: "Singapore" },
           ],
         },
       ],
@@ -310,7 +320,7 @@ async function runDiagnostics() {
       useLlmTriage: true,
     });
     const elapsed = ((Date.now() - startedAt) / 1000).toFixed(2);
-    console.log(`✓ Live LLM Triage finished in ${elapsed}s | llmTriageUsed=${liveRes.llmTriageUsed}`);
+    console.log(`✓ Live LLM Triage (18 candidates) finished in ${elapsed}s | llmTriageUsed=${liveRes.llmTriageUsed}`);
     console.log("  Kept:", liveRes.winners.map((w) => `${w.job_id} (${w.job_title})`).join(", ") || "none");
     console.log("  Rejected:", liveRes.sampleRejections.map((r) => `${r.job_id} (${r.job_title} -> ${r.reason})`).join("; "));
     if (!liveRes.llmTriageUsed) {

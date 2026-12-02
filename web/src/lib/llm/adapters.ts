@@ -137,6 +137,28 @@ function stripInlineThinkTags(content: string): string {
   return content.replace(/<think>[\s\S]*?<\/think>\s*/gi, "").trim();
 }
 
+/**
+ * Determines whether sampling parameters (temperature, top_p) should be sent.
+ * Thinking/reasoning models perform best at their native default temperature (1.0 / omitted)
+ * while thinking is active; custom temperatures are sent only for non-thinking models
+ * or when thinking/reasoning is explicitly disabled.
+ */
+export function shouldSendSamplingParams(
+  req: AdapterRequest,
+  options?: { resolvedEffort?: ReasoningEffortLevel; geminiThinkingConfig?: ThinkingConfig }
+): boolean {
+  if (!req.capabilities.supportsTemperature) {
+    return false;
+  }
+  if (!req.capabilities.supportsThinking) {
+    return true;
+  }
+  if (req.provider === "gemini") {
+    return options?.geminiThinkingConfig?.thinkingBudget === 0;
+  }
+  return options?.resolvedEffort === "none";
+}
+
 function buildGeminiThinkingConfig(req: AdapterRequest): ThinkingConfig | undefined {
   const { capabilities, thinkingMode, reasoningEffort, thinkingBudget } = req;
   if (!capabilities.supportsThinking) {
@@ -190,14 +212,17 @@ function buildGeminiThinkingConfig(req: AdapterRequest): ThinkingConfig | undefi
 async function geminiAdapter(req: AdapterRequest): Promise<LLMResult> {
   const ai = new GoogleGenAI({ apiKey: req.apiKey });
   const thinkingConfig = buildGeminiThinkingConfig(req);
+  const allowSamplingParams = shouldSendSamplingParams(req, {
+    geminiThinkingConfig: thinkingConfig,
+  });
 
   const response = await ai.models.generateContent({
     model: req.model,
     contents: req.prompt,
     config: {
       ...(req.systemPrompt ? { systemInstruction: req.systemPrompt } : {}),
-      ...(req.capabilities.supportsTemperature ? { temperature: req.temperature } : {}),
-      ...(req.topP !== undefined ? { topP: req.topP } : {}),
+      ...(allowSamplingParams ? { temperature: req.temperature } : {}),
+      ...(allowSamplingParams && req.topP !== undefined ? { topP: req.topP } : {}),
       ...(req.maxTokens !== undefined ? { maxOutputTokens: req.maxTokens } : {}),
       ...(req.stopSequences?.length ? { stopSequences: req.stopSequences } : {}),
       ...(thinkingConfig ? { thinkingConfig } : {}),
@@ -380,8 +405,7 @@ async function openaiAdapter(req: AdapterRequest): Promise<LLMResult> {
 
   const resolvedEffort = resolveOpenAIReasoningEffort(req);
   const isOSeries = /^o\d/i.test(req.model);
-  const reasoningActive = Boolean(resolvedEffort && resolvedEffort !== "none");
-  const allowSamplingParams = req.capabilities.supportsTemperature && !isOSeries && !reasoningActive;
+  const allowSamplingParams = !isOSeries && shouldSendSamplingParams(req, { resolvedEffort });
 
   const response = await client.responses.create({
     model: req.model,
@@ -487,7 +511,7 @@ function createOpenAIChatAdapter(mode: "fireworks" | "openai_compatible"): Provi
 
     let useResponseFormat = req.jsonMode;
     let useReasoningEffort = initialEffort;
-    let useTemperature = req.capabilities.supportsTemperature;
+    let useTemperature = shouldSendSamplingParams(req, { resolvedEffort: initialEffort });
 
     const executeChat = async (): Promise<LLMResult> => {
       const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [];

@@ -1549,7 +1549,7 @@ ${strictnessGuidance}
 2. Query-Anchored + Resume-Guided: Search queries define acceptable role families (respect intentional pivots). Use the resume digest to drop clear domain/stack mismatches (e.g. Biotech/Medical Field Service, Hardware Support, Embedded C++, SAP Basis for a software/IT candidate unless queried).
 3. Drop LinkedIn Body-Text False Positives: Drop Recruiter, Sales, Account Executive, Mechanical/Electrical Engineer, or unrelated roles matched only by company boilerplate.
 4. Respect seniority guardrails: Drop Distinguished/Fellow/VP/Director or Intern when targeting mid/senior roles unless queried.
-5. Output ONLY the exact job_id strings to keep, ordered from strongest fit to acceptable fit.
+5. Output ONLY the exact job_id strings to keep (no sorting needed).
 
 --- CANDIDATES (${candidates.length}) ---
 ${candidateLines}
@@ -1562,7 +1562,20 @@ Return strictly valid JSON with only this field:
   const raw = await callLLM({
     prompt,
     temperature: 0.1,
+    maxTokens: 16384,
+    reasoningEffort: "low",
     jsonMode: true,
+    jsonSchema: {
+      type: "object",
+      properties: {
+        keep: {
+          type: "array",
+          items: { type: "string" },
+        },
+      },
+      required: ["keep"],
+      additionalProperties: false,
+    },
     timeoutMs: 60000,
   });
 

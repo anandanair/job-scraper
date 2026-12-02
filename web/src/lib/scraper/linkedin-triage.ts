@@ -128,8 +128,9 @@ export async function triageLinkedInCandidates(
 
         const totalKept = Math.max(1, keepIds.length);
         keepIds.forEach((jid, idx) => {
-          const rankScore = Math.round(95 - (idx / totalKept) * 25);
-          llmKeepScore.set(jid, Math.max(threshold, rankScore));
+          // Flat AI-approved baseline with tiny tiebreaker so query priority & deterministic alignment dominate rank
+          const tiebreak = Math.round(4 - (idx / totalKept) * 4);
+          llmKeepScore.set(jid, Math.max(threshold, 84 + tiebreak));
         });
       } catch (err: any) {
         console.warn(
