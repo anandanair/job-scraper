@@ -127,14 +127,22 @@ async function runJobScorer(ctx?: TelemetryContext) {
   // 3. Fetch jobs to score
   let query = supabase
     .from("jobs")
-    .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period")
+    .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period, is_interested")
     .eq("is_active", true);
 
   if (cli.jobId) {
     query = query.eq("job_id", cli.jobId);
-  } else if (!cli.rescore) {
-    // ALWAYS score only pending unscored jobs unless explicit --rescore flag is passed
-    query = query.is("resume_score", null);
+  } else {
+    // Exclude jobs marked as Not Interested (is_interested = false) from batch scoring
+    query = query.or("is_interested.is.null,is_interested.eq.true");
+
+    if (!cli.rescore) {
+      // ALWAYS score only pending unscored jobs unless explicit --rescore flag is passed
+      query = query.is("resume_score", null);
+    }
+
+    // Prioritize explicitly Interested jobs before unreviewed jobs, then newest scraped first
+    query = query.order("is_interested", { ascending: false, nullsFirst: false });
   }
 
   query = query.order("scraped_at", { ascending: false }).limit(batchLimit);
