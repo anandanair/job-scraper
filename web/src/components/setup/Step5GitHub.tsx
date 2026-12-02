@@ -28,7 +28,9 @@ import {
 } from "lucide-react";
 import {
   ModelDefinition,
+  CostCalculationOptions,
   calculateMonthlyCost,
+  estimateScrapeTriageCalls,
   resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
 
@@ -95,6 +97,7 @@ export function Step5GitHub({
   // Defaults to initial values from Step 2 or 10 jobs/day & 2 resumes/day
   const [jobsPerDay, setJobsPerDay] = useState(() => initialJobsPerDay || 10);
   const [resumesPerDay, setResumesPerDay] = useState(() => initialResumesPerDay || 2);
+  const [costOptions, setCostOptions] = useState<CostCalculationOptions | undefined>(undefined);
 
   // Computed batch limits per run (both run every 4 hours = 6 runs/day)
   const jobsPerRun = Math.max(1, Math.ceil(jobsPerDay / 6));
@@ -102,22 +105,23 @@ export function Step5GitHub({
 
   // Cost & Rate-limit calculations
   const costCalc = useMemo(() => {
-    return calculateMonthlyCost(activeModelDef, llmTier, jobsPerDay, resumesPerDay);
-  }, [activeModelDef, llmTier, jobsPerDay, resumesPerDay]);
+    return calculateMonthlyCost(activeModelDef, llmTier, jobsPerDay, resumesPerDay, costOptions);
+  }, [activeModelDef, llmTier, jobsPerDay, resumesPerDay, costOptions]);
 
-  // Dynamic slider limits
+  const triageCalls = useMemo(() => estimateScrapeTriageCalls(costOptions?.triage), [costOptions]);
+
+  // Dynamic slider limits (accounting for Stage 1 scrape triage calls)
   const maxJobsAllowed = useMemo(() => {
     if (!isFreeTier) return 100;
-    // Keep at least 3 calls for 1 resume if possible
-    const availableForJobs = Math.max(1, maxFreeRpd - (resumesPerDay * 3));
+    const availableForJobs = Math.max(1, maxFreeRpd - triageCalls - resumesPerDay * 3);
     return Math.min(availableForJobs, 60);
-  }, [isFreeTier, maxFreeRpd, resumesPerDay]);
+  }, [isFreeTier, maxFreeRpd, triageCalls, resumesPerDay]);
 
   const maxResumesAllowed = useMemo(() => {
     if (!isFreeTier) return 20;
-    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - jobsPerDay) / 3));
+    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - triageCalls - jobsPerDay) / 3));
     return Math.min(Math.max(1, availableForResumes), 10);
-  }, [isFreeTier, maxFreeRpd, jobsPerDay]);
+  }, [isFreeTier, maxFreeRpd, triageCalls, jobsPerDay]);
 
   // Adjust sliders if current selection exceeds dynamic cap
   useEffect(() => {
@@ -149,6 +153,23 @@ export function Step5GitHub({
           } else if (s.jobs_to_customize_per_run && !initialResumesPerDay) {
             setResumesPerDay(s.jobs_to_customize_per_run * 6);
           }
+          const sources: string[] = Array.isArray(s.scraping_sources) ? s.scraping_sources : ["linkedin"];
+          const lQueries: string[] = Array.isArray(s.linkedin_search_queries) ? s.linkedin_search_queries : [];
+          const cfQueries: string[] =
+            Array.isArray(s.careers_future_search_queries) && s.careers_future_search_queries.length > 0
+              ? s.careers_future_search_queries
+              : lQueries;
+          setCostOptions({
+            searchMode: s.job_search_mode || "get_hired_fast",
+            triage: {
+              linkedinActive: sources.includes("linkedin"),
+              linkedinDailyScrape: s.max_jobs_per_search?.daily_scrape_linkedin ?? 15,
+              linkedinQueryCount: lQueries.length,
+              careersFutureActive: sources.includes("careers_future"),
+              careersFutureDailyScrape: s.max_jobs_per_search?.daily_scrape_careers_future ?? 15,
+              careersFutureQueryCount: cfQueries.length,
+            },
+          });
         }
       })
       .catch(() => {});

@@ -18,6 +18,7 @@ import { AppSettings } from "@/types";
 import {
   ModelDefinition,
   calculateMonthlyCost,
+  estimateScrapeTriageUsage,
   resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
 
@@ -150,15 +151,50 @@ export function AutomationBudgetSettings({
     settings.jobs_to_customize_per_run,
   ]);
 
-  // Calculate live budget & quota metrics
+  const triageConfig = useMemo(
+    () => ({
+      linkedinActive: isLinkedinActive,
+      linkedinDailyScrape: dailyScrapeLinkedin,
+      linkedinQueryCount: linkedinQueries.length,
+      careersFutureActive: isCfActive,
+      careersFutureDailyScrape: dailyScrapeCf,
+      careersFutureQueryCount: cfQueries.length,
+    }),
+    [
+      isLinkedinActive,
+      dailyScrapeLinkedin,
+      linkedinQueries.length,
+      isCfActive,
+      dailyScrapeCf,
+      cfQueries.length,
+    ]
+  );
+
+  const triageUsage = useMemo(
+    () => estimateScrapeTriageUsage(triageConfig),
+    [triageConfig]
+  );
+
+  // Calculate live budget & quota metrics (including Stage 1 scrape LLM triage & search mode weight)
   const costCalc = useMemo(() => {
     return calculateMonthlyCost(
       activeModel,
       settings.llm_tier,
       dailyJobs,
-      dailyResumes
+      dailyResumes,
+      {
+        searchMode: settings.job_search_mode,
+        triage: triageConfig,
+      }
     );
-  }, [activeModel, settings.llm_tier, dailyJobs, dailyResumes]);
+  }, [
+    activeModel,
+    settings.llm_tier,
+    settings.job_search_mode,
+    dailyJobs,
+    dailyResumes,
+    triageConfig,
+  ]);
 
   // Total daily scraped postings across all active platforms
   const totalDailyScraped =
@@ -428,7 +464,7 @@ export function AutomationBudgetSettings({
                 <span>30 (Safety Max)</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-0.5">
-                Spreads across <strong>{linkedinQueries.length} target titles</strong> (~{Math.max(1, Math.floor(dailyScrapeLinkedin / Math.max(1, linkedinQueries.length)))} jobs per title).
+                Spreads across <strong>{linkedinQueries.length} target titles</strong> (~{Math.max(1, Math.floor(dailyScrapeLinkedin / Math.max(1, linkedinQueries.length)))} jobs per title) · <span className="font-semibold text-indigo-700">~{triageUsage.linkedinCalls} AI triage calls/day</span>.
               </p>
             </div>
           )}
@@ -462,7 +498,7 @@ export function AutomationBudgetSettings({
                 <span>30 (Safety Max)</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-0.5">
-                Spreads across <strong>{cfQueries.length} target titles</strong> (~{Math.max(1, Math.floor(dailyScrapeCf / Math.max(1, cfQueries.length)))} jobs per title).
+                Spreads across <strong>{cfQueries.length} target titles</strong> (~{Math.max(1, Math.floor(dailyScrapeCf / Math.max(1, cfQueries.length)))} jobs per title) · <span className="font-semibold text-indigo-700">~{triageUsage.careersFutureCalls} AI triage calls/day</span>.
               </p>
             </div>
           )}
@@ -496,7 +532,7 @@ export function AutomationBudgetSettings({
                 <span>30 (Safety Max)</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-0.5">
-                Ranks & extracts top worldwide remote postings matching your role concepts & tech stack.
+                Ranks & extracts top worldwide remote postings matching your role concepts & tech stack · <span className="font-semibold text-emerald-700">0 AI triage calls</span>.
               </p>
             </div>
           )}
@@ -530,7 +566,7 @@ export function AutomationBudgetSettings({
                 <span>30 (Safety Max)</span>
               </div>
               <p className="text-[11px] text-slate-500 pt-0.5">
-                Pulls directly from target company boards (Greenhouse, Lever, Ashby).
+                Pulls directly from target company boards (Greenhouse, Lever, Ashby) · <span className="font-semibold text-emerald-700">0 AI triage calls</span>.
               </p>
             </div>
           )}
@@ -633,10 +669,17 @@ export function AutomationBudgetSettings({
         {/* Quota Usage Gauge & Alerts */}
         <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700">Daily Request Budget Usage</span>
+            <span className="font-bold text-slate-700">Estimated Daily Request Usage</span>
             <span className="font-mono font-bold text-slate-900">
-              {costCalc.dailyCalls} / {costCalc.rpdCap ? `${costCalc.rpdCap} RPD` : "Unlimited (Paid)"}
+              ~{costCalc.dailyCalls} / {costCalc.rpdCap ? `${costCalc.rpdCap} RPD` : "Unlimited (Paid)"}
             </span>
+          </div>
+
+          <div className="text-[11px] text-slate-600 font-mono bg-slate-50 px-3 py-2 rounded-lg border border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              ~{costCalc.triageCalls} scrape triage (LinkedIn/CF) + {costCalc.scoringCalls} scoring (1/job) + {costCalc.tailoringCalls} tailoring (3/res)
+            </span>
+            <span className="font-bold text-slate-800">= ~{costCalc.dailyCalls} calls/day</span>
           </div>
 
           {/* Progress Bar */}
@@ -660,24 +703,32 @@ export function AutomationBudgetSettings({
             <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
               <span>
-                <strong>Quota Warning:</strong> Daily workload ({costCalc.dailyCalls} calls) exceeds the free tier cap ({costCalc.rpdCap} RPD) for {activeModel.name}. Lower your daily volume or switch to a paid API key.
+                <strong>Quota Warning:</strong> Estimated daily workload (~{costCalc.dailyCalls} calls) exceeds the free tier cap ({costCalc.rpdCap} RPD) for {activeModel.name}. Lower your daily volume or switch to a paid API key.
               </span>
             </div>
           ) : costCalc.isBufferLow ? (
             <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                <strong>Buffer Alert:</strong> Only {costCalc.bufferRemaining} calls remaining before reaching the daily free quota.
+                <strong>Buffer Alert:</strong> Only ~{costCalc.bufferRemaining} calls remaining before reaching the daily free quota.
               </span>
             </div>
-          ) : (
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-              <span>Monthly Token Consumption:</span>
-              <span className="font-mono text-slate-700 font-semibold">
-                ~{(costCalc.totalTokens / 1_000_000).toFixed(2)}M Tokens / mo
+          ) : null}
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs text-slate-500 pt-1">
+            <span>
+              Monthly Token Estimate ({settings.job_search_mode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}):
+            </span>
+            <span className="font-mono text-slate-700 font-semibold">
+              ~{(costCalc.totalTokens / 1_000_000).toFixed(2)}M Tokens / mo{" "}
+              <span className="text-slate-400 font-normal">
+                (In {(costCalc.monthlyInputTokens / 1_000_000).toFixed(2)}M · Out {(costCalc.monthlyOutputTokens / 1_000_000).toFixed(2)}M)
               </span>
-            </div>
-          )}
+            </span>
+          </div>
+          <p className="text-[11px] text-slate-400 leading-snug">
+            Includes automated Stage 1 scrape triage, Stage 2 scoring, and Stage 3 tailoring. Manual on-demand tools (Cover Letter, Outreach, Interview Prep, Deep Dossier) only consume calls when triggered.
+          </p>
         </div>
       </div>
 

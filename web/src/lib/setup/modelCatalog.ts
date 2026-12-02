@@ -880,16 +880,95 @@ export function resolveModelCatalogEntry(
   };
 }
 
+export interface ScrapeTriageEstimateConfig {
+  linkedinActive?: boolean;
+  linkedinDailyScrape?: number;
+  linkedinQueryCount?: number;
+  careersFutureActive?: boolean;
+  careersFutureDailyScrape?: number;
+  careersFutureQueryCount?: number;
+}
+
+export interface CostCalculationOptions {
+  searchMode?: "get_hired_fast" | "dream_hunter";
+  triage?: ScrapeTriageEstimateConfig;
+}
+
+const TRIAGE_CHUNK_SIZE = 18;
+const MAX_TRIAGE_CANDIDATES_PER_FUNNEL = 120;
+
+function estimateFunnelTriageUsage(
+  dailyScrape: number,
+  queryCount: number
+): { calls: number; candidates: number } {
+  const safeQueries = Math.max(1, queryCount);
+  const safeScrape = Math.max(1, dailyScrape);
+  // Scales continuously with daily scrape target (~2.5 candidates per kept job) + query card pool
+  const candidates = Math.min(
+    MAX_TRIAGE_CANDIDATES_PER_FUNNEL,
+    Math.round(safeScrape * 2.5 + safeQueries * 4)
+  );
+  const calls = Math.max(1, Math.ceil(candidates / TRIAGE_CHUNK_SIZE));
+  return { calls, candidates };
+}
+
+export function estimateScrapeTriageCalls(triage?: ScrapeTriageEstimateConfig): number {
+  return estimateScrapeTriageUsage(triage).calls;
+}
+
+export function estimateScrapeTriageUsage(triage?: ScrapeTriageEstimateConfig): {
+  calls: number;
+  candidates: number;
+  linkedinCalls: number;
+  careersFutureCalls: number;
+} {
+  // Default onboarding fallback before Step 3 preferences are configured: 1 active LinkedIn funnel (15/day, 3 queries)
+  if (!triage) {
+    const li = estimateFunnelTriageUsage(15, 3);
+    return {
+      calls: li.calls,
+      candidates: li.candidates,
+      linkedinCalls: li.calls,
+      careersFutureCalls: 0,
+    };
+  }
+  let calls = 0;
+  let candidates = 0;
+  let linkedinCalls = 0;
+  let careersFutureCalls = 0;
+  if (triage.linkedinActive && (triage.linkedinQueryCount ?? 1) > 0) {
+    const li = estimateFunnelTriageUsage(
+      triage.linkedinDailyScrape ?? 15,
+      triage.linkedinQueryCount ?? 3
+    );
+    calls += li.calls;
+    candidates += li.candidates;
+    linkedinCalls = li.calls;
+  }
+  if (triage.careersFutureActive && (triage.careersFutureQueryCount ?? 1) > 0) {
+    const cf = estimateFunnelTriageUsage(
+      triage.careersFutureDailyScrape ?? 15,
+      triage.careersFutureQueryCount ?? 3
+    );
+    calls += cf.calls;
+    candidates += cf.candidates;
+    careersFutureCalls = cf.calls;
+  }
+  return { calls, candidates, linkedinCalls, careersFutureCalls };
+}
+
 /**
- * Calculates estimated monthly cost and quota usage based on daily volume and tier.
- * Note: Job scoring = 1 LLM request call (initial scoring of scraped jobs).
- *       Resume tailoring = 3 LLM request calls (Stage 1 curation plan + Stage 2 deep tailoring + Stage 3 tailored resume rescore).
+ * Calculates estimated monthly cost and quota usage based on daily volume, scrape triage, search mode, and tier.
+ * Note: Stage 1 Scrape Triage = ~1-7 chunked calls/active funnel (LinkedIn/CareersFuture, <=18 cards/call).
+ *       Stage 2 Job Scoring = 1 LLM request call per scored job.
+ *       Stage 3 Resume Tailoring = 3 LLM request calls (Strategist + Copywriter + Rescore).
  */
 export function calculateMonthlyCost(
   model: ModelDefinition,
   tier: "free" | "paid",
   jobsPerDay: number,
-  resumesPerDay: number
+  resumesPerDay: number,
+  options?: CostCalculationOptions
 ): {
   monthlyInputTokens: number;
   monthlyOutputTokens: number;
@@ -897,6 +976,7 @@ export function calculateMonthlyCost(
   estimatedCost: number;
   formattedCost: string;
   isCustomPricing: boolean;
+  triageCalls: number;
   scoringCalls: number;
   tailoringCalls: number;
   dailyCalls: number;
@@ -908,12 +988,31 @@ export function calculateMonthlyCost(
   recommendedDelaySeconds: number;
   recommendedDelayNote: string;
 } {
+  const isDreamMode = options?.searchMode === "dream_hunter";
+  const triageUsage = estimateScrapeTriageUsage(options?.triage);
+  const triageCalls = triageUsage.calls;
   const scoringCalls = jobsPerDay * 1;
   const tailoringCalls = resumesPerDay * 3;
-  const dailyCalls = scoringCalls + tailoringCalls;
+  const dailyCalls = triageCalls + scoringCalls + tailoringCalls;
 
-  const monthlyInputTokens = (jobsPerDay * 2000 + resumesPerDay * 5300) * 30;
-  const monthlyOutputTokens = (jobsPerDay * 300 + resumesPerDay * 1500) * 30;
+  const scoringInputPerJob = isDreamMode ? 3200 : 2000;
+  const scoringOutputPerJob = isDreamMode ? 550 : 300;
+  const tailoringInputPerResume = 7500;
+  const tailoringOutputPerResume = 2200;
+  // Base prompt + resume digest per chunk (~700 in, ~150 out) plus per-card tokens (~35 in, ~6 out)
+  const triageInputPerDay = triageCalls * 700 + triageUsage.candidates * 35;
+  const triageOutputPerDay = triageCalls * 150 + triageUsage.candidates * 6;
+
+  const monthlyInputTokens =
+    (triageInputPerDay +
+      jobsPerDay * scoringInputPerJob +
+      resumesPerDay * tailoringInputPerResume) *
+    30;
+  const monthlyOutputTokens =
+    (triageOutputPerDay +
+      jobsPerDay * scoringOutputPerJob +
+      resumesPerDay * tailoringOutputPerResume) *
+    30;
   const totalTokens = monthlyInputTokens + monthlyOutputTokens;
 
   if (model.isCustomPricing) {
@@ -924,6 +1023,7 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "Custom / Provider-Billed",
       isCustomPricing: true,
+      triageCalls,
       scoringCalls,
       tailoringCalls,
       dailyCalls,
@@ -954,6 +1054,7 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "$0.00 / mo (100% Free)",
       isCustomPricing: false,
+      triageCalls,
       scoringCalls,
       tailoringCalls,
       dailyCalls,
@@ -971,13 +1072,17 @@ export function calculateMonthlyCost(
     (monthlyInputTokens / 1_000_000) * model.paidInputCostPerM +
     (monthlyOutputTokens / 1_000_000) * model.paidOutputCostPerM;
 
+  const formattedAmount =
+    cost > 0 && cost < 1 ? cost.toFixed(3) : cost.toFixed(2);
+
   return {
     monthlyInputTokens,
     monthlyOutputTokens,
     totalTokens,
     estimatedCost: cost,
-    formattedCost: `~$${cost.toFixed(2)} / mo`,
+    formattedCost: `~$${formattedAmount} / mo`,
     isCustomPricing: false,
+    triageCalls,
     scoringCalls,
     tailoringCalls,
     dailyCalls,

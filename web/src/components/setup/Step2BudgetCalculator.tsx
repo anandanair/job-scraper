@@ -5,6 +5,7 @@ import { Calculator, ShieldCheck, Zap, AlertTriangle, Info, AlertOctagon } from 
 import {
   ModelDefinition,
   calculateMonthlyCost,
+  resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
 
 interface Step2BudgetCalculatorProps {
@@ -25,6 +26,14 @@ export function Step2BudgetCalculator({
   onChangeResumesPerDay,
 }: Step2BudgetCalculatorProps) {
   const costCalc = calculateMonthlyCost(model, tier, jobsPerDay, resumesPerDay);
+  const haikuDef = resolveModelCatalogEntry("anthropic", "claude-haiku-5-5");
+  const glmFlashDef = resolveModelCatalogEntry("fireworks", "glm-5p3-flash");
+  const haikuCost =
+    (costCalc.monthlyInputTokens / 1e6) * haikuDef.paidInputCostPerM +
+    (costCalc.monthlyOutputTokens / 1e6) * haikuDef.paidOutputCostPerM;
+  const glmFlashCost =
+    (costCalc.monthlyInputTokens / 1e6) * glmFlashDef.paidInputCostPerM +
+    (costCalc.monthlyOutputTokens / 1e6) * glmFlashDef.paidOutputCostPerM;
 
   return (
     <div className="bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 rounded-2xl border border-indigo-100/80 p-5 shadow-sm space-y-4">
@@ -179,9 +188,9 @@ export function Step2BudgetCalculator({
             </span>
           </div>
 
-          <div className="text-[11px] text-slate-600 font-mono bg-slate-50 p-2 rounded-lg border border-slate-100 flex items-center justify-between">
-            <span>{costCalc.scoringCalls} scoring (1/job) + {costCalc.tailoringCalls} tailoring (3/res)</span>
-            <span className="font-bold text-slate-800">= {costCalc.dailyCalls} total calls/day</span>
+          <div className="text-[11px] text-slate-600 font-mono bg-slate-50 p-2 rounded-lg border border-slate-100 flex flex-wrap items-center justify-between gap-1">
+            <span>~{costCalc.triageCalls} triage + {costCalc.scoringCalls} scoring + {costCalc.tailoringCalls} tailoring</span>
+            <span className="font-bold text-slate-800">= ~{costCalc.dailyCalls} calls/day</span>
           </div>
 
           {costCalc.rpdCap && (
@@ -235,14 +244,14 @@ export function Step2BudgetCalculator({
           <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
             <span className="text-[10px] text-blue-800 font-bold block">Claude Haiku 5.5</span>
             <span className="font-mono font-extrabold text-blue-900">
-              ~${(((jobsPerDay * 2000 + resumesPerDay * 5300) * 30 / 1e6 * 0.1) + ((jobsPerDay * 300 + resumesPerDay * 1500) * 30 / 1e6 * 0.5)).toFixed(2)}/mo
+              ~${haikuCost.toFixed(2)}/mo
             </span>
             <span className="text-[9px] text-blue-700 block mt-0.5">Paid ($0.10/$0.50)</span>
           </div>
           <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
             <span className="text-[10px] text-blue-800 font-bold block">Fireworks GLM-5.3 Flash</span>
             <span className="font-mono font-extrabold text-blue-900">
-              ~${(((jobsPerDay * 2000 + resumesPerDay * 5300) * 30 / 1e6 * 0.15) + ((jobsPerDay * 300 + resumesPerDay * 1500) * 30 / 1e6 * 0.6)).toFixed(2)}/mo
+              ~${glmFlashCost.toFixed(2)}/mo
             </span>
             <span className="text-[9px] text-blue-700 block mt-0.5">Paid ($0.15/$0.60)</span>
           </div>
