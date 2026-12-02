@@ -527,20 +527,25 @@ export function ExecutionLogsTab() {
                         <p className="text-xs text-slate-600 line-clamp-1">{run.summary}</p>
                       )}
 
-                      {/* Metrics tags */}
+                      {/* Metrics tags (render compact scalars & short arrays only) */}
                       {run.metrics && Object.keys(run.metrics).length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {Object.entries(run.metrics).slice(0, 4).map(([k, v]) => (
-                            <span
-                              key={k}
-                              className="text-[11px] px-2 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 font-mono"
-                            >
-                              <span className="text-slate-400">{k}:</span>{" "}
-                              <span className="font-semibold text-slate-700">
-                                {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                              </span>
-                            </span>
-                          ))}
+                          {Object.entries(run.metrics)
+                            .filter(([, v]) => v === null || typeof v !== "object" || Array.isArray(v))
+                            .slice(0, 6)
+                            .map(([k, v]) => {
+                              const rawStr = Array.isArray(v) ? v.join(", ") : String(v);
+                              const displayVal = rawStr.length > 48 ? `${rawStr.slice(0, 45)}...` : rawStr;
+                              return (
+                                <span
+                                  key={k}
+                                  className="text-[11px] px-2 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 font-mono"
+                                >
+                                  <span className="text-slate-400">{k}:</span>{" "}
+                                  <span className="font-semibold text-slate-700">{displayVal}</span>
+                                </span>
+                              );
+                            })}
                         </div>
                       )}
                     </div>

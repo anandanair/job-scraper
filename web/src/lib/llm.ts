@@ -10,6 +10,7 @@ import {
   TechnicalQuestionItem,
   BehavioralStarAnswer,
   CompanyProfile,
+  LinkedInRelevanceStrictness,
 } from "@/types";
 
 export interface JobEvaluationResult {
@@ -24,6 +25,7 @@ interface CallLLMOptions {
   systemPrompt?: string;
   temperature?: number;
   jsonMode?: boolean;
+  timeoutMs?: number;
   apiKeyOverride?: string;
   modelOverride?: string;
   providerOverride?: string;
@@ -72,6 +74,7 @@ async function executeCallLLM({
   systemPrompt,
   temperature = 0.2,
   jsonMode = false,
+  timeoutMs = 35000,
   apiKeyOverride,
   modelOverride,
   providerOverride,
@@ -141,6 +144,7 @@ async function executeCallLLM({
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!res.ok) {
@@ -149,7 +153,11 @@ async function executeCallLLM({
     }
 
     const data = await res.json();
-    return data.content?.[0]?.text || "";
+    const text = data.content?.find((b: any) => b?.type === "text" && b?.text)?.text || data.content?.[0]?.text || "";
+    if (!text) {
+      throw new Error(`Anthropic returned empty content (stop_reason=${data.stop_reason || "unknown"})`);
+    }
+    return text;
   }
 
   // 2. Detect Fireworks AI
@@ -175,6 +183,7 @@ async function executeCallLLM({
         ? fireworksModel
         : `accounts/fireworks/models/${fireworksModel}`,
       messages,
+      max_tokens: 4096,
       temperature,
     };
 
@@ -191,6 +200,7 @@ async function executeCallLLM({
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
       },
     );
 
@@ -200,7 +210,11 @@ async function executeCallLLM({
     }
 
     const data = await res.json();
-    return data.choices?.[0]?.message?.content || "";
+    const text = data.choices?.[0]?.message?.content || "";
+    if (!text) {
+      throw new Error(`Fireworks returned empty content (finish_reason=${data.choices?.[0]?.finish_reason || "unknown"})`);
+    }
+    return text;
   }
 
   // 3. Detect OpenAI
@@ -235,6 +249,7 @@ async function executeCallLLM({
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
     });
 
     if (!res.ok) {
@@ -243,7 +258,11 @@ async function executeCallLLM({
     }
 
     const data = await res.json();
-    return data.choices?.[0]?.message?.content || "";
+    const text = data.choices?.[0]?.message?.content || "";
+    if (!text) {
+      throw new Error(`OpenAI returned empty content (finish_reason=${data.choices?.[0]?.finish_reason || "unknown"})`);
+    }
+    return text;
   }
 
   // 4. Default: Google Gemini
@@ -304,7 +323,7 @@ async function executeCallLLM({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(requestBody),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
       if (!res.ok) {
@@ -315,10 +334,17 @@ async function executeCallLLM({
       }
 
       const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      const partsList = data.candidates?.[0]?.content?.parts || [];
+      const text =
+        partsList
+          .filter((p: any) => !p?.thought && typeof p?.text === "string")
+          .map((p: any) => p.text)
+          .join("") || partsList[0]?.text;
       if (text) {
         return text;
       }
+      const finishReason = data.candidates?.[0]?.finishReason || "unknown";
+      throw new Error(`Gemini model ${m} returned empty text (finishReason=${finishReason})`);
     } catch (err: any) {
       lastError = err;
       if (
@@ -1759,4 +1785,126 @@ Output strictly valid JSON only.`;
     console.error("Error generating interview prep with LLM:", err);
     throw new Error("Failed to generate interview prep guide");
   }
+}
+
+export interface LinkedInTriageCandidateInput {
+  job_id: string;
+  job_title: string | null;
+  company: string | null;
+  location: string | null;
+  matchedQueries: string[];
+}
+
+/**
+ * Performs lightweight batch LLM title triage across Phase 1 candidate cards,
+ * returning ordered job_ids to keep before committing to slow Phase 2 detail scrapes.
+ */
+export async function triageLinkedInCandidatesWithLLM(
+  candidates: LinkedInTriageCandidateInput[],
+  options: {
+    queries: string[];
+    baseResume?: Resume | null;
+    dreamJobProfile?: DreamJobProfile | null;
+    strictness?: LinkedInRelevanceStrictness;
+  }
+): Promise<string[]> {
+  if (candidates.length === 0) return [];
+
+  const strictness = options.strictness || "balanced";
+  const strictnessGuidance =
+    strictness === "strict"
+      ? "STRICT mode: Keep only direct, high-precision role, domain, and seniority matches. Drop adjacent or ambiguous titles."
+      : strictness === "broad"
+        ? "BROAD mode: Keep direct matches plus plausible adjacent/transferable roles unless clearly unrelated."
+        : "BALANCED mode: Keep direct matches and strong adjacent roles matching the candidate's domain/level; drop body-text false positives and clear domain/stack/seniority mismatches.";
+
+  const resumeSection = options.baseResume
+    ? [
+        `Recent Roles: ${(options.baseResume.experience || [])
+          .slice(0, 4)
+          .map((e) => `${e.job_title} @ ${e.company}`)
+          .join("; ") || "N/A"}`,
+        `Key Skills: ${(options.baseResume.skills || []).slice(0, 22).join(", ") || "N/A"}`,
+        options.baseResume.summary
+          ? `Summary: ${options.baseResume.summary.slice(0, 320)}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : "No parsed master resume available (rely strictly on search queries & profile guardrails).";
+
+  const profileParts: string[] = [];
+  if (options.dreamJobProfile?.target_seniorities?.length) {
+    profileParts.push(`Target Seniorities: ${options.dreamJobProfile.target_seniorities.join(", ")}`);
+  }
+  if (options.dreamJobProfile?.favorite_tech_stack?.length) {
+    profileParts.push(`Favorite Stack: ${options.dreamJobProfile.favorite_tech_stack.join(", ")}`);
+  }
+  if (options.dreamJobProfile?.dealbreaker_tech_stack?.length) {
+    profileParts.push(`Dealbreaker Stack: ${options.dreamJobProfile.dealbreaker_tech_stack.join(", ")}`);
+  }
+  const profileSection = profileParts.length > 0 ? profileParts.join("\n") : "No extra profile guardrails.";
+
+  const candidateLines = candidates
+    .map(
+      (c) =>
+        `${c.job_id} | "${(c.job_title || "Unknown").replace(/"/g, "'")}" @ "${(c.company || "Unknown").replace(/"/g, "'")}" | queries=[${c.matchedQueries.join(", ")}]`
+    )
+    .join("\n");
+
+  const validIds = new Set(candidates.map((c) => String(c.job_id)));
+
+  const prompt = `You are a precision job-search triage filter. Decide which job cards below are worth scraping full descriptions for.
+
+--- USER SEARCH QUERIES (Priority Order) ---
+${options.queries.map((q, idx) => `${idx + 1}. ${q}`).join("\n")}
+
+--- CANDIDATE RESUME DIGEST ---
+${resumeSection}
+
+--- PROFILE GUARDRAILS ---
+${profileSection}
+
+--- STRICTNESS MODE ---
+${strictnessGuidance}
+
+--- RULES ---
+1. DO NOT MISS GOOD JOBS: Keep direct matches AND strong adjacent role families (e.g. Product Support Engineer <-> Application Support Engineer <-> Technical Solutions Engineer <-> Forward Deployed Engineer).
+2. Query-Anchored + Resume-Guided: Search queries define acceptable role families (respect intentional pivots). Use the resume digest to drop clear domain/stack mismatches (e.g. Biotech/Medical Field Service, Hardware Support, Embedded C++, SAP Basis for a software/IT candidate unless queried).
+3. Drop LinkedIn Body-Text False Positives: Drop Recruiter, Sales, Account Executive, Mechanical/Electrical Engineer, or unrelated roles matched only by company boilerplate.
+4. Respect seniority guardrails: Drop Distinguished/Fellow/VP/Director or Intern when targeting mid/senior roles unless queried.
+5. Output ONLY the exact job_id strings to keep, ordered from strongest fit to acceptable fit.
+
+--- CANDIDATES (${candidates.length}) ---
+${candidateLines}
+
+Return strictly valid JSON with only this field:
+{
+  "keep": ["<job_id>", ...]
+}`;
+
+  const raw = await callLLM({
+    prompt,
+    temperature: 0.1,
+    jsonMode: true,
+    timeoutMs: 60000,
+  });
+
+  const parsed = extractJsonFromText(raw);
+  const rawKeep = parsed?.keep;
+  if (!Array.isArray(rawKeep)) {
+    throw new Error("LLM triage response missing 'keep' array.");
+  }
+
+  const keepIds: string[] = [];
+  const seen = new Set<string>();
+  for (const id of rawKeep) {
+    const normalized = String(id).trim();
+    if (validIds.has(normalized) && !seen.has(normalized)) {
+      seen.add(normalized);
+      keepIds.push(normalized);
+    }
+  }
+
+  return keepIds;
 }

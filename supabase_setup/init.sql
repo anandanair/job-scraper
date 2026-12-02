@@ -803,6 +803,8 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
     "dream_job_profile" jsonb DEFAULT '{}'::jsonb,
     "search_locations" jsonb DEFAULT '[]'::jsonb,
     "job_search_mode" text DEFAULT 'get_hired_fast',
+    "linkedin_relevance_strictness" text NOT NULL DEFAULT 'balanced',
+    "linkedin_sort_by" text NOT NULL DEFAULT 'relevance',
     "setup_step" integer NOT NULL DEFAULT 1,
     "setup_completed" boolean NOT NULL DEFAULT false,
     "created_at" timestamp with time zone DEFAULT now(),
@@ -834,6 +836,8 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "llm_daily_request_
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "dream_job_profile" jsonb DEFAULT '{}'::jsonb;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "search_locations" jsonb DEFAULT '[]'::jsonb;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "job_search_mode" text DEFAULT 'get_hired_fast';
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_relevance_strictness" text NOT NULL DEFAULT 'balanced';
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_sort_by" text NOT NULL DEFAULT 'relevance';
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)
@@ -964,7 +968,8 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261110_04_realtime_jobs_publication'),
        ('20261110_05_dashboard_stats_ats_remoteok'),
        ('20261114_01_heal_tailored_jobs_status'),
-       ('20261127_01_company_intel_v2_pulse_and_dossier')
+       ('20261127_01_company_intel_v2_pulse_and_dossier'),
+       ('20261130_01_linkedin_smart_funnel_settings')
 ON CONFLICT ("version") DO NOTHING;
 
 -- Automation Runs Telemetry Table

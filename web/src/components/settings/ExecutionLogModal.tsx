@@ -324,17 +324,21 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
                 <Layers className="w-3.5 h-3.5" />
                 Metrics:
               </span>
-              {Object.entries(liveMetrics).map(([key, val]) => (
-                <span
-                  key={key}
-                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-mono bg-slate-800/80 text-indigo-300 border border-slate-700"
-                >
-                  <span className="text-slate-400">{key}:</span>
-                  <span className="font-semibold text-slate-200">
-                    {typeof val === "object" ? JSON.stringify(val) : String(val)}
-                  </span>
-                </span>
-              ))}
+              {Object.entries(liveMetrics)
+                .filter(([, val]) => val === null || typeof val !== "object" || Array.isArray(val))
+                .map(([key, val]) => {
+                  const rawStr = Array.isArray(val) ? val.join(", ") : String(val);
+                  const displayVal = rawStr.length > 64 ? `${rawStr.slice(0, 61)}...` : rawStr;
+                  return (
+                    <span
+                      key={key}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-mono bg-slate-800/80 text-indigo-300 border border-slate-700"
+                    >
+                      <span className="text-slate-400">{key}:</span>
+                      <span className="font-semibold text-slate-200">{displayVal}</span>
+                    </span>
+                  );
+                })}
             </div>
           )}
         </div>

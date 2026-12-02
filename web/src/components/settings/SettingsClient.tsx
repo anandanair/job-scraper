@@ -43,6 +43,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   linkedin_job_type: "F",
   linkedin_job_posting_date: "r86400",
   linkedin_f_wt: "1,2,3",
+  linkedin_relevance_strictness: "balanced",
+  linkedin_sort_by: "relevance",
   careers_future_search_queries: ["Software Engineer", "Frontend Developer"],
   careers_future_search_categories: ["Information Technology"],
   careers_future_search_employment_types: ["Full Time"],
@@ -103,6 +105,8 @@ export default function SettingsClient({
 
     return {
       ...raw,
+      linkedin_relevance_strictness: raw.linkedin_relevance_strictness || "balanced",
+      linkedin_sort_by: raw.linkedin_sort_by || "relevance",
       max_jobs_per_search: {
         ...(raw.max_jobs_per_search || {}),
         daily_scrape_linkedin: dailyScrapeLinkedin,

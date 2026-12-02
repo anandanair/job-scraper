@@ -12,22 +12,16 @@ if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import {
   loadScraperSettings,
-  processLinkedInQuery,
-  processCareersFutureQuery,
+  loadBaseResumeForScraper,
+  runLinkedInGlobalFunnel,
+  runCareersFutureGlobalFunnel,
   scrapeTargetCompanies,
   fetchRemoteOkJobs,
   saveJobsToSupabase,
   SAFE_MAX_SCRAPE_PER_SOURCE,
+  LinkedInFunnelMetrics,
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function randomBetween(min: number, max: number): number {
-  return Math.random() * (max - min) + min;
-}
 
 interface CliArgs {
   source?: "all" | "linkedin" | "careers_future" | "ats" | "remote_ok";
@@ -122,18 +116,27 @@ async function runScraper(ctx?: any) {
   }
 
   let totalNewJobsSaved = 0;
+  let linkedinFunnelMetrics: LinkedInFunnelMetrics | null = null;
+  let cfFunnelStats: { discovered: number; unseen: number; saved: number } | null = null;
 
-  // 1. LinkedIn Scraping
+  const needsBaseResume =
+    activeSources.includes("linkedin") || activeSources.includes("careers_future");
+  const baseResume = needsBaseResume ? await loadBaseResumeForScraper(supabase) : null;
+  if (needsBaseResume) {
+    if (baseResume) {
+      console.log(`[Scraper] Loaded master resume context for Phase 1 Hybrid Triage (${(baseResume.skills || []).length} skills).`);
+    } else {
+      console.log("[Scraper] No parsed master resume found; running Phase 1 Triage in Query-Anchored + Guardrails mode.");
+    }
+  }
+
+  // 1. LinkedIn Scraping (Smart Global Funnel)
   if (activeSources.includes("linkedin")) {
-    console.log("\n==================== Starting LinkedIn Scraping ====================");
+    console.log("\n==================== Starting LinkedIn Smart Global Funnel ====================");
     const queries = cli.query ? [cli.query] : settings.linkedinQueries;
     const dailyTarget = Math.min(
       SAFE_MAX_SCRAPE_PER_SOURCE,
       settings.maxJobsPerSearch.daily_scrape_linkedin ?? 15
-    );
-    const perQueryLimit = Math.min(
-      SAFE_MAX_SCRAPE_PER_SOURCE,
-      cli.limit ?? (settings.maxJobsPerSearch.linkedin ?? 5)
     );
 
     if (queries.length === 0) {
@@ -169,69 +172,45 @@ async function runScraper(ctx?: any) {
 
     if (!cli.force && remainingDailyTarget <= 0) {
       console.log(`[LinkedIn] Daily safety limit of ${dailyTarget} jobs already reached today. Halting LinkedIn scraping.`);
-    } else {
-      let totalLinkedinScrapedThisRun = 0;
+    } else if (queries.length > 0) {
+      const funnelResult = await runLinkedInGlobalFunnel({
+        queries,
+        location: settings.linkedinConfig.location,
+        supabase,
+        config: settings.linkedinConfig,
+        dailyCap: dailyTarget,
+        remainingQuota: remainingDailyTarget,
+        baseResume,
+        dreamJobProfile: settings.dreamJobProfile,
+        useLlmTriage: Boolean(settings.hasLlmApiKey),
+      });
 
-      for (let i = 0; i < queries.length; i++) {
-        if (totalLinkedinScrapedThisRun >= remainingDailyTarget) {
-          console.log(`[LinkedIn] Reached daily safety limit of ${totalLinkedinScrapedThisRun}/${remainingDailyTarget} jobs. Halting further queries.`);
-          break;
-        }
+      linkedinFunnelMetrics = funnelResult.metrics;
 
-        const query = queries[i];
-        const remainingQuota = remainingDailyTarget - totalLinkedinScrapedThisRun;
-        const queryLimit = Math.min(perQueryLimit, remainingQuota);
-
-        console.log(`\n------------------------------------------------------------`);
-        console.log(`[LinkedIn] Processing Query (${i + 1}/${queries.length}): "${query}" (Limit: ${queryLimit}, Daily Cap: ${dailyTarget}, Remaining Quota: ${remainingQuota})`);
-        console.log(`------------------------------------------------------------`);
-
-        const scrapedJobs = await processLinkedInQuery(
-          query,
-          settings.linkedinConfig.location,
-          supabase,
-          settings.linkedinConfig,
-          queryLimit
-        );
-
-        if (scrapedJobs.length > 0) {
-          totalLinkedinScrapedThisRun += scrapedJobs.length;
-          if (!cli.dryRun) {
-            const savedCount = await saveJobsToSupabase(supabase, scrapedJobs);
-            totalNewJobsSaved += savedCount;
-          } else {
-            console.log(`[Dry-Run] Extracted ${scrapedJobs.length} LinkedIn jobs for "${query}":`);
-            scrapedJobs.forEach((j, idx) => console.log(`  ${idx + 1}. [${j.job_id}] ${j.job_title} @ ${j.company}`));
-          }
+      if (funnelResult.jobs.length > 0) {
+        if (!cli.dryRun) {
+          const savedCount = await saveJobsToSupabase(supabase, funnelResult.jobs);
+          totalNewJobsSaved += savedCount;
+          linkedinFunnelMetrics.jobs_saved = savedCount;
         } else {
-          console.log(`[LinkedIn] No new jobs fetched for query "${query}".`);
+          console.log(`[Dry-Run] Extracted ${funnelResult.jobs.length} qualifying LinkedIn jobs:`);
+          funnelResult.jobs.forEach((j, idx) => console.log(`  ${idx + 1}. [${j.job_id}] ${j.job_title} @ ${j.company}`));
         }
-
-        if (i < queries.length - 1 && totalLinkedinScrapedThisRun < remainingDailyTarget) {
-          const queryDelay = randomBetween(
-            settings.linkedinConfig.searchQueryMinDelay,
-            settings.linkedinConfig.searchQueryMaxDelay
-          );
-          console.log(`[LinkedIn] Waiting ${queryDelay.toFixed(2)}s before next query...`);
-          await sleep(queryDelay * 1000);
-        }
+      } else {
+        console.log("[LinkedIn] No new qualifying jobs found across global funnel.");
       }
     }
   } else {
     console.log("\nℹ️ Skipping LinkedIn Scraping (disabled in arguments / settings).");
   }
 
-  // 2. CareersFuture Scraping
+  // 2. CareersFuture Scraping (Smart Global Funnel)
   if (activeSources.includes("careers_future")) {
-    console.log("\n================= Starting CareersFuture Scraping =================");
+    console.log("\n================= Starting CareersFuture Smart Global Funnel =================");
     const queries = cli.query ? [cli.query] : settings.careersFutureQueries;
     const dailyTarget = Math.min(
       SAFE_MAX_SCRAPE_PER_SOURCE,
       settings.maxJobsPerSearch.daily_scrape_careers_future ?? 15
-    );
-    const perQueryLimit = Math.min(
-      SAFE_MAX_SCRAPE_PER_SOURCE,
-      cli.limit ?? (settings.maxJobsPerSearch.careers_future ?? 5)
     );
 
     if (queries.length === 0) {
@@ -267,49 +246,37 @@ async function runScraper(ctx?: any) {
 
     if (!cli.force && remainingDailyTarget <= 0) {
       console.log(`[CareersFuture] Daily safety limit of ${dailyTarget} jobs already reached today. Halting CareersFuture scraping.`);
-    } else {
-      let totalCfScrapedThisRun = 0;
+    } else if (queries.length > 0) {
+      const cfResult = await runCareersFutureGlobalFunnel({
+        queries,
+        supabase,
+        config: settings.careersFutureConfig,
+        remainingQuota: remainingDailyTarget,
+        baseResume,
+        dreamJobProfile: settings.dreamJobProfile,
+        strictness: settings.linkedinConfig.relevanceStrictness || "balanced",
+        useLlmTriage: Boolean(settings.hasLlmApiKey),
+      });
 
-      for (let i = 0; i < queries.length; i++) {
-        if (totalCfScrapedThisRun >= remainingDailyTarget) {
-          console.log(`[CareersFuture] Reached daily safety limit of ${totalCfScrapedThisRun}/${remainingDailyTarget} jobs. Halting further queries.`);
-          break;
-        }
-
-        const query = queries[i];
-        const remainingQuota = remainingDailyTarget - totalCfScrapedThisRun;
-        const queryLimit = Math.min(perQueryLimit, remainingQuota);
-
-        console.log(`\n------------------------------------------------------------`);
-        console.log(`[CareersFuture] Processing Query (${i + 1}/${queries.length}): "${query}" (Limit: ${queryLimit}, Daily Cap: ${dailyTarget}, Remaining Quota: ${remainingQuota})`);
-        console.log(`------------------------------------------------------------`);
-
-        const scrapedJobs = await processCareersFutureQuery(
-          query,
-          supabase,
-          settings.careersFutureConfig,
-          queryLimit
-        );
-
-        if (scrapedJobs.length > 0) {
-          totalCfScrapedThisRun += scrapedJobs.length;
-          if (!cli.dryRun) {
-            const savedCount = await saveJobsToSupabase(supabase, scrapedJobs);
-            totalNewJobsSaved += savedCount;
-          } else {
-            console.log(`[Dry-Run] Extracted ${scrapedJobs.length} CareersFuture jobs for "${query}":`);
-            scrapedJobs.forEach((j, idx) => console.log(`  ${idx + 1}. [${j.job_id}] ${j.job_title} @ ${j.company}`));
-          }
+      let cfSaved = 0;
+      if (cfResult.jobs.length > 0) {
+        if (!cli.dryRun) {
+          cfSaved = await saveJobsToSupabase(supabase, cfResult.jobs);
+          totalNewJobsSaved += cfSaved;
         } else {
-          console.log(`[CareersFuture] No new jobs fetched for query "${query}".`);
+          cfSaved = cfResult.jobs.length;
+          console.log(`[Dry-Run] Extracted ${cfResult.jobs.length} qualifying CareersFuture jobs:`);
+          cfResult.jobs.forEach((j, idx) => console.log(`  ${idx + 1}. [${j.job_id}] ${j.job_title} @ ${j.company}`));
         }
-
-        if (i < queries.length - 1 && totalCfScrapedThisRun < remainingDailyTarget) {
-          const queryDelay = randomBetween(5.0, 10.0);
-          console.log(`[CareersFuture] Waiting ${queryDelay.toFixed(2)}s before next query...`);
-          await sleep(queryDelay * 1000);
-        }
+      } else {
+        console.log("[CareersFuture] No new qualifying jobs found across global funnel.");
       }
+
+      cfFunnelStats = {
+        discovered: cfResult.discoveredRaw,
+        unseen: cfResult.uniqueCandidates,
+        saved: cfSaved,
+      };
     }
   } else {
     console.log("\nℹ️ Skipping CareersFuture Scraping (disabled in arguments / settings).");
@@ -460,15 +427,36 @@ async function runScraper(ctx?: any) {
   }
 
   if (ctx) {
-    ctx.setMetrics({
+    const metricsPayload: Record<string, any> = {
       jobs_saved: totalNewJobsSaved,
       sources: activeSources,
       dry_run: Boolean(cli.dryRun),
-    });
+    };
+
+    if (linkedinFunnelMetrics) {
+      metricsPayload.linkedin_discovered = linkedinFunnelMetrics.discovered_raw;
+      metricsPayload.linkedin_unseen = linkedinFunnelMetrics.unique_candidates;
+      metricsPayload.linkedin_passed = linkedinFunnelMetrics.passed_quality_floor;
+      metricsPayload.linkedin_rejected =
+        linkedinFunnelMetrics.hard_rejected + linkedinFunnelMetrics.rejected_below_floor;
+      metricsPayload.linkedin_strictness = linkedinFunnelMetrics.strictness;
+      metricsPayload.linkedin_llm_triage = linkedinFunnelMetrics.llm_triage_used;
+    }
+
+    if (cfFunnelStats) {
+      metricsPayload.cf_saved = cfFunnelStats.saved;
+    }
+
+    ctx.setMetrics(metricsPayload);
+
+    const funnelNote = linkedinFunnelMetrics
+      ? ` LinkedIn funnel: ${linkedinFunnelMetrics.discovered_raw} discovered -> ${linkedinFunnelMetrics.unique_candidates} unseen -> ${linkedinFunnelMetrics.passed_quality_floor} passed (${linkedinFunnelMetrics.strictness}) -> ${linkedinFunnelMetrics.details_fetched} fetched.`
+      : "";
+
     ctx.setSummary(
       cli.dryRun
-        ? `Dry-run completed. Extracted job listings across ${activeSources.join(", ")}.`
-        : `Scraped and saved ${totalNewJobsSaved} new job listing(s) across ${activeSources.join(", ")}.`
+        ? `Dry-run completed across ${activeSources.join(", ")}.${funnelNote}`
+        : `Scraped and saved ${totalNewJobsSaved} new job listing(s) across ${activeSources.join(", ")}.${funnelNote}`
     );
   }
 }

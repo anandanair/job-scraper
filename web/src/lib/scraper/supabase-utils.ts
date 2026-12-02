@@ -1,6 +1,6 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { ScrapedJob, LinkedInConfig, CareersFutureConfig } from "./types";
-import { DreamJobProfile, SearchLocation } from "@/types";
+import { DreamJobProfile, Resume, SearchLocation } from "@/types";
 import { resolveGeoLocation } from "../setup/geoLocations";
 
 export interface LoadedScraperSettings {
@@ -13,6 +13,7 @@ export interface LoadedScraperSettings {
   dreamJobProfile?: DreamJobProfile | null;
   searchLocations?: SearchLocation[];
   targetAtsCompanies?: string[];
+  hasLlmApiKey?: boolean;
 }
 
 // Module-level cache for in-memory deduplication across multiple queries in a single execution
@@ -35,6 +36,8 @@ export const DEFAULT_LINKEDIN_CONFIG: LinkedInConfig = {
   jobType: "F",
   jobPostingDate: "r86400",
   f_WT: "1,2,3",
+  sortBy: "relevance",
+  relevanceStrictness: "balanced",
 };
 
 export const DEFAULT_CAREERS_FUTURE_CONFIG: CareersFutureConfig = {
@@ -160,6 +163,11 @@ export async function loadScraperSettings(
         jobType: data.linkedin_job_type || DEFAULT_LINKEDIN_CONFIG.jobType,
         jobPostingDate: data.linkedin_job_posting_date || DEFAULT_LINKEDIN_CONFIG.jobPostingDate,
         f_WT: data.linkedin_f_wt || DEFAULT_LINKEDIN_CONFIG.f_WT,
+        sortBy: data.linkedin_sort_by === "recent" ? "recent" : "relevance",
+        relevanceStrictness:
+          data.linkedin_relevance_strictness === "strict" || data.linkedin_relevance_strictness === "broad"
+            ? data.linkedin_relevance_strictness
+            : "balanced",
       },
       careersFutureQueries: data.careers_future_search_queries || [],
       careersFutureConfig: {
@@ -172,6 +180,7 @@ export async function loadScraperSettings(
       targetAtsCompanies: Array.isArray(data.dream_job_profile?.target_ats_companies)
         ? data.dream_job_profile.target_ats_companies
         : [],
+      hasLlmApiKey: Boolean(typeof data.llm_api_key === "string" && data.llm_api_key.trim().length > 0),
     };
   } catch (err) {
     console.warn("⚠️ Error fetching app_settings from Supabase:", err);
@@ -312,5 +321,28 @@ export async function saveJobsToSupabase(
   } catch (err) {
     console.error("✗ Exception occurred while upserting jobs to Supabase:", err);
     return 0;
+  }
+}
+
+/**
+ * Loads the candidate's parsed master resume from `base_resume` for scraper Phase 1 triage.
+ * Returns null cleanly if unconfigured or not yet parsed.
+ */
+export async function loadBaseResumeForScraper(
+  supabase?: SupabaseClient | null
+): Promise<Resume | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from("base_resume")
+      .select("resume_data")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !data?.resume_data) return null;
+    return data.resume_data as Resume;
+  } catch {
+    return null;
   }
 }

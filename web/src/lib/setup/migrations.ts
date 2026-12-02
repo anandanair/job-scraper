@@ -525,6 +525,19 @@ ALTER TABLE "public"."company_profiles"
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261127_01_company_intel_v2_pulse_and_dossier') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261130_01_linkedin_smart_funnel_settings",
+    title: "LinkedIn Smart Funnel Strictness & Sort Settings",
+    description:
+      "Adds linkedin_relevance_strictness and linkedin_sort_by columns to app_settings for configurable Phase 1 pre-fetch triage strictness and LinkedIn result sorting.",
+    sql: `-- 1. Add LinkedIn smart funnel columns to app_settings
+ALTER TABLE "public"."app_settings"
+    ADD COLUMN IF NOT EXISTS "linkedin_relevance_strictness" text NOT NULL DEFAULT 'balanced',
+    ADD COLUMN IF NOT EXISTS "linkedin_sort_by" text NOT NULL DEFAULT 'relevance';
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261130_01_linkedin_smart_funnel_settings') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

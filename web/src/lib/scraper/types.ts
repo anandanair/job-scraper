@@ -1,3 +1,5 @@
+import type { LinkedInRelevanceStrictness, LinkedInSortBy } from "@/types";
+
 export interface ScrapedJob {
   job_id: string;
   company: string | null;
@@ -22,6 +24,53 @@ export interface CandidateJob {
   location?: string | null;
 }
 
+export interface MergedCandidate extends CandidateJob {
+  matchedQueries: string[];
+  bestQueryIndex: number;
+  bestSearchRank: number;
+}
+
+export interface TriagedCandidate extends MergedCandidate {
+  deterministicScore: number;
+  llmScore?: number;
+  finalScore: number;
+  passed: boolean;
+  reason: string;
+  hardRejected?: boolean;
+}
+
+export interface TriageRejectionSample {
+  job_id: string;
+  job_title: string | null;
+  company: string | null;
+  reason: string;
+  score: number;
+}
+
+export interface LinkedInFunnelMetrics {
+  queries_executed: number;
+  strictness: LinkedInRelevanceStrictness;
+  sort_by: LinkedInSortBy;
+  discovered_raw: number;
+  unique_candidates: number;
+  skipped_already_in_db: number;
+  hard_rejected: number;
+  llm_triage_used: boolean;
+  passed_quality_floor: number;
+  rejected_below_floor: number;
+  details_fetched: number;
+  jobs_saved: number;
+  daily_cap: number;
+  remaining_quota: number;
+  per_query_yield: Record<string, { raw: number; selected: number }>;
+  sample_rejections: TriageRejectionSample[];
+}
+
+export interface LinkedInFunnelResult {
+  jobs: ScrapedJob[];
+  metrics: LinkedInFunnelMetrics;
+}
+
 export interface ScraperOptions {
   source?: "all" | "linkedin" | "careers_future" | "ats" | "remote_ok";
   query?: string;
@@ -43,6 +92,8 @@ export interface LinkedInConfig {
   jobType: string;
   jobPostingDate: string;
   f_WT: string;
+  sortBy?: LinkedInSortBy;
+  relevanceStrictness?: LinkedInRelevanceStrictness;
 }
 
 export interface CareersFutureConfig {

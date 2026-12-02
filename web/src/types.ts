@@ -348,6 +348,8 @@ export type LLMProvider =
   | "anthropic";
 export type LLMTier = "free" | "paid";
 export type JobSearchMode = "get_hired_fast" | "dream_hunter";
+export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
+export type LinkedInSortBy = "relevance" | "recent";
 
 export interface AppSettings {
   id?: string;
@@ -362,6 +364,8 @@ export interface AppSettings {
   linkedin_job_type?: string;
   linkedin_job_posting_date?: string;
   linkedin_f_wt?: string;
+  linkedin_relevance_strictness?: LinkedInRelevanceStrictness;
+  linkedin_sort_by?: LinkedInSortBy;
   careers_future_search_queries: string[];
   careers_future_search_categories?: string[];
   careers_future_search_employment_types?: string[];
