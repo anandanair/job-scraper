@@ -17,6 +17,7 @@ import {
   runCareersFutureGlobalFunnel,
   scrapeTargetCompanies,
   fetchRemoteOkJobs,
+  getExistingJobsCache,
   saveJobsToSupabase,
   SAFE_MAX_SCRAPE_PER_SOURCE,
   LinkedInFunnelMetrics,
@@ -324,7 +325,8 @@ async function runScraper(ctx?: any) {
         console.log(`[Direct ATS] Daily safety limit of ${dailyTarget} jobs already reached today. Halting Direct ATS scraping.`);
       } else {
         const queries = cli.query ? [cli.query] : settings.linkedinQueries;
-        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget);
+        const dedupCache = await getExistingJobsCache(supabase);
+        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache);
         if (atsJobs.length > 0) {
           if (!cli.dryRun) {
             const savedCount = await saveJobsToSupabase(supabase, atsJobs);
@@ -384,7 +386,8 @@ async function runScraper(ctx?: any) {
     } else {
       const queries = cli.query ? [cli.query] : settings.linkedinQueries;
       const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
-      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech);
+      const dedupCache = await getExistingJobsCache(supabase);
+      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache);
       if (remoteJobs.length > 0) {
         if (!cli.dryRun) {
           const savedCount = await saveJobsToSupabase(supabase, remoteJobs);

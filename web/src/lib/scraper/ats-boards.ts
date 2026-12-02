@@ -1,5 +1,6 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
+import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
 
 interface GreenhouseJobItem {
   id: number | string;
@@ -305,7 +306,8 @@ export async function fetchAshbyCompanyJobs(
 export async function scrapeTargetCompanies(
   companies: string[],
   filterKeywords: string[] = [],
-  limit?: number
+  limit?: number,
+  dedupCache?: Partial<ExistingJobsCache> | null
 ): Promise<ScrapedJob[]> {
   const allJobs: ScrapedJob[] = [];
   const maxLimit = typeof limit === "number" && limit > 0 ? limit : Infinity;
@@ -325,7 +327,11 @@ export async function scrapeTargetCompanies(
       // Try Ashby
       found = await fetchAshbyCompanyJobs(clean, filterKeywords);
     }
-    allJobs.push(...found);
+
+    const unseen = found.filter(
+      (j) => !isDuplicateJob(j.job_id, j.company, j.job_title, dedupCache)
+    );
+    allJobs.push(...unseen);
   }
   return allJobs.slice(0, maxLimit);
 }

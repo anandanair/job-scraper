@@ -1,5 +1,6 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
+import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
 
 interface RemoteOkItem {
   id?: string | number;
@@ -87,7 +88,8 @@ function extractConcepts(queryList: string[]): ConceptRule[] {
 export async function fetchRemoteOkJobs(
   keywords: string[] = [],
   limit: number = 10,
-  favoriteTechStack: string[] = []
+  favoriteTechStack: string[] = [],
+  dedupCache?: Partial<ExistingJobsCache> | null
 ): Promise<ScrapedJob[]> {
   try {
     const urls = [
@@ -155,6 +157,9 @@ export async function fetchRemoteOkJobs(
       const title = (item.position || "").trim();
       const company = (item.company || "").trim();
       if (!title || !company) continue;
+
+      const jobId = `remoteok_${item.id}`;
+      if (isDuplicateJob(jobId, company, title, dedupCache)) continue;
 
       // Filter out non-tech jobs
       if (NON_TECH_REGEX.test(title)) continue;

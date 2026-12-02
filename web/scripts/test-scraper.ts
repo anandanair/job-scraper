@@ -16,6 +16,8 @@ import {
   mergeLinkedInCandidates,
   scoreCandidatesDeterministically,
   triageLinkedInCandidates,
+  isDuplicateJob,
+  makeCompanyTitleKey,
   DEFAULT_CAREERS_FUTURE_CONFIG,
   DEFAULT_LINKEDIN_CONFIG,
 } from "../src/lib/scraper";
@@ -258,6 +260,16 @@ async function runSmartFunnelUnitTests() {
     "Should keep and order only LLM-selected IDs"
   );
   assert.equal(llmMockRes.rejectedBelowFloor, 1, "Non-kept ID 502 should be rejected");
+
+  // 4. Shared deduplication helper (RemoteOK / Direct ATS / LinkedIn consistency)
+  const dedupCache = {
+    existingIds: new Set(["remoteok_12345", "gh_stripe_999"]),
+    companyTitleKeys: new Set([makeCompanyTitleKey("Acme Corp", "Full Stack Engineer")]),
+  };
+  assert.equal(isDuplicateJob("remoteok_12345", "Other", "Other", dedupCache), true, "Should match existing job_id");
+  assert.equal(isDuplicateJob("remoteok_99999", "  acme corp ", "full stack engineer ", dedupCache), true, "Should match normalized company:::title");
+  assert.equal(isDuplicateJob("remoteok_99999", "NewCo", "Backend Engineer", dedupCache), false, "Should allow unseen job");
+
   console.log("✓ [Unit Tests] All LinkedIn Smart Funnel assertions PASSED!\n");
 }
 

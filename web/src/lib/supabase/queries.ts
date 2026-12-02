@@ -97,18 +97,21 @@ export async function getTopScoredJobs(
       .order("dream_score", { ascending: false, nullsFirst: false })
       .order("total_score", { ascending: false, nullsFirst: false })
       .order("resume_score", { ascending: false })
-      .order("scraped_at", { ascending: false });
+      .order("scraped_at", { ascending: false })
+      .order("job_id", { ascending: false });
   } else if (sortBy === "ats") {
     query = query
       .order("resume_score", { ascending: false })
       .order("total_score", { ascending: false, nullsFirst: false })
-      .order("scraped_at", { ascending: false });
+      .order("scraped_at", { ascending: false })
+      .order("job_id", { ascending: false });
   } else {
     // Default: Overall composite match score (50% ATS + 50% Dream)
     query = query
       .order("total_score", { ascending: false, nullsFirst: false })
       .order("resume_score", { ascending: false })
-      .order("scraped_at", { ascending: false });
+      .order("scraped_at", { ascending: false })
+      .order("job_id", { ascending: false });
   }
 
   query = query.range(from, to);
@@ -245,9 +248,10 @@ export async function getNewJobs(
     );
   }
 
-  // Order strictly by newest scraped_at first (pure intake feed)
+  // Order strictly by newest scraped_at first with deterministic job_id tie-breaker
   query = query
     .order("scraped_at", { ascending: false })
+    .order("job_id", { ascending: false })
     .range(from, to);
 
   const response = await query;
@@ -284,15 +288,16 @@ export async function getAllActiveJobsCount(
     query = query.eq("provider", provider);
   }
 
-  // Add interest filter if specified
+  // Add interest filter if specified (default excludes Not Interested to match getNewJobs & tab counts)
   if (isInterested === true) {
     query = query.is("is_interested", true);
   } else if (isInterested === false) {
     query = query.is("is_interested", false);
   } else if (isInterested === null) {
     query = query.is("is_interested", null);
+  } else {
+    query = query.or("is_interested.is.null,is_interested.eq.true");
   }
-  // If isInterested is undefined, no additional filter is applied for interest status.
 
   // Add search query filter if specified
   if (searchQuery) {
@@ -363,6 +368,7 @@ export async function getTailoredJobs(
   query = query
     .order("resume_score", { ascending: false })
     .order("scraped_at", { ascending: false })
+    .order("job_id", { ascending: false })
     .range(from, to);
 
   const response = await query;

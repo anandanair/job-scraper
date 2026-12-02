@@ -74,6 +74,7 @@ export default async function NewJobsPage({
           jobs={newJobs}
           currentPage={currentPage}
           totalPages={totalPages}
+          sortLabel="Newest First"
           title="New Jobs Feed"
           emptyTitle="No new jobs found"
           emptyMessage="No new jobs found matching your filters. Run a scrape or check back soon."

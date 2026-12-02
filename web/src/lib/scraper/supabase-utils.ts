@@ -188,6 +188,29 @@ export async function loadScraperSettings(
   }
 }
 
+export interface ExistingJobsCache {
+  existingIds: Set<string>;
+  companyTitleKeys: Set<string>;
+}
+
+export function makeCompanyTitleKey(company: string, title: string): string {
+  return `${company.trim().toLowerCase()}:::${title.trim().toLowerCase()}`;
+}
+
+export function isDuplicateJob(
+  jobId: string,
+  company: string | null | undefined,
+  title: string | null | undefined,
+  cache?: Partial<ExistingJobsCache> | null
+): boolean {
+  if (!cache) return false;
+  if (cache.existingIds?.has(String(jobId))) return true;
+  if (company && title && cache.companyTitleKeys?.has(makeCompanyTitleKey(company, title))) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Fetches all existing job IDs and company-title pairs from the Supabase `jobs` table.
  * Caches results in memory so subsequent query runs don't re-query Supabase.
@@ -196,7 +219,7 @@ export async function getExistingJobsCache(
   supabase?: SupabaseClient | null,
   batchSize: number = 1000,
   forceRefresh: boolean = false
-): Promise<{ existingIds: Set<string>; companyTitleKeys: Set<string> }> {
+): Promise<ExistingJobsCache> {
   if (!forceRefresh && cachedExistingIds !== null && cachedCompanyTitleKeys !== null) {
     return { existingIds: cachedExistingIds, companyTitleKeys: cachedCompanyTitleKeys };
   }
@@ -232,8 +255,7 @@ export async function getExistingJobsCache(
           existingIds.add(String(item.job_id));
         }
         if (item.company && item.job_title) {
-          const comboKey = `${item.company.trim().toLowerCase()}:::${item.job_title.trim().toLowerCase()}`;
-          companyTitleKeys.add(comboKey);
+          companyTitleKeys.add(makeCompanyTitleKey(item.company, item.job_title));
         }
       }
 
@@ -264,7 +286,13 @@ export async function saveJobsToSupabase(
     return 0;
   }
 
-  const validJobs = jobs.filter((j) => j.job_id && j.job_id.trim() !== "");
+  const seenJobIds = new Set<string>();
+  const validJobs = jobs.filter((j) => {
+    const id = j.job_id?.trim();
+    if (!id || seenJobIds.has(id)) return false;
+    seenJobIds.add(id);
+    return true;
+  });
   if (validJobs.length === 0) {
     return 0;
   }
@@ -275,28 +303,34 @@ export async function saveJobsToSupabase(
   }
 
   try {
-    const payload = validJobs.map((j) => ({
-      job_id: String(j.job_id),
-      company: j.company,
-      job_title: j.job_title,
-      level: j.level,
-      location: j.location,
-      description: j.description,
-      provider: j.provider,
-      posted_at: j.posted_at || null,
-      salary_min: j.salary_min ?? null,
-      salary_max: j.salary_max ?? null,
-      salary_currency: j.salary_currency ?? null,
-      salary_period: j.salary_period ?? null,
-      workplace_type: j.workplace_type ?? null,
-      application_url: j.application_url ?? null,
-      scraped_at: new Date().toISOString(),
-      last_checked: new Date().toISOString(),
-    }));
+    const baseMs = Date.now();
+    const payload = validJobs.map((j, idx) => {
+      // Preserve batch priority order with distinct 1ms timestamps so pagination stays deterministic
+      const ts = new Date(baseMs - idx).toISOString();
+      return {
+        job_id: String(j.job_id),
+        company: j.company,
+        job_title: j.job_title,
+        level: j.level,
+        location: j.location,
+        description: j.description,
+        provider: j.provider,
+        posted_at: j.posted_at || null,
+        salary_min: j.salary_min ?? null,
+        salary_max: j.salary_max ?? null,
+        salary_currency: j.salary_currency ?? null,
+        salary_period: j.salary_period ?? null,
+        workplace_type: j.workplace_type ?? null,
+        application_url: j.application_url ?? null,
+        scraped_at: ts,
+        last_checked: ts,
+      };
+    });
 
+    // ignoreDuplicates prevents re-scraped existing rows from overwriting their original scraped_at timestamp
     const { data, error } = await supabase
       .from("jobs")
-      .upsert(payload, { onConflict: "job_id" })
+      .upsert(payload, { onConflict: "job_id", ignoreDuplicates: true })
       .select("job_id");
 
     if (error) {
@@ -304,15 +338,20 @@ export async function saveJobsToSupabase(
       return 0;
     }
 
-    const savedCount = data ? data.length : validJobs.length;
-    console.log(`✓ Successfully upserted ${savedCount} job(s) to Supabase.`);
+    const savedCount = Array.isArray(data) ? data.length : validJobs.length;
+    const skippedCount = validJobs.length - savedCount;
+    console.log(
+      skippedCount > 0
+        ? `✓ Inserted ${savedCount} new job(s) to Supabase (${skippedCount} existing duplicate(s) preserved).`
+        : `✓ Successfully inserted ${savedCount} new job(s) to Supabase.`
+    );
 
     // Update in-memory deduplication cache
     if (cachedExistingIds && cachedCompanyTitleKeys) {
       for (const j of validJobs) {
         cachedExistingIds.add(String(j.job_id));
         if (j.company && j.job_title) {
-          cachedCompanyTitleKeys.add(`${j.company.trim().toLowerCase()}:::${j.job_title.trim().toLowerCase()}`);
+          cachedCompanyTitleKeys.add(makeCompanyTitleKey(j.company, j.job_title));
         }
       }
     }

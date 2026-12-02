@@ -74,6 +74,7 @@ export default async function TailoredJobsPage({
           jobs={tailoredJobs}
           currentPage={currentPage}
           totalPages={totalPages}
+          sortLabel="Best ATS Fit"
           title="Tailored Resumes"
           emptyTitle="No tailored resumes yet"
           emptyMessage="No customized resumes found for this filter. Go to Top Matches to tailor your first resume for a high-matching job."

@@ -37,6 +37,7 @@ interface TopMatchesListProps {
   currentPage: number;
   totalPages: number;
   currentSort?: "total" | "dream" | "ats";
+  sortLabel?: string;
   title?: string;
   emptyTitle?: string;
   emptyMessage?: string;
@@ -46,7 +47,8 @@ export default function TopMatchesList({
   jobs,
   currentPage,
   totalPages,
-  currentSort = "total",
+  currentSort,
+  sortLabel,
   title = "Job Matches",
   emptyTitle = "No jobs found",
   emptyMessage = "No jobs found for this view. Try adjusting your search or checking back later.",
@@ -689,18 +691,24 @@ export default function TopMatchesList({
               {visibleJobs.length} {visibleJobs.length === 1 ? "listing" : "listings"}
             </p>
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-            <span className="font-medium text-[11px] text-zinc-400">Sort:</span>
-            <select
-              value={currentSort || "total"}
-              onChange={(e) => handleSortChange(e.target.value)}
-              className="px-2 py-1 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-semibold text-zinc-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
-            >
-              <option value="total">Overall Match</option>
-              <option value="dream">Dream Alignment</option>
-              <option value="ats">ATS Resume Fit</option>
-            </select>
-          </div>
+          {currentSort ? (
+            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+              <span className="font-medium text-[11px] text-zinc-400">Sort:</span>
+              <select
+                value={currentSort}
+                onChange={(e) => handleSortChange(e.target.value)}
+                className="px-2 py-1 bg-white hover:bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-semibold text-zinc-700 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
+              >
+                <option value="total">Overall Match</option>
+                <option value="dream">Dream Alignment</option>
+                <option value="ats">ATS Resume Fit</option>
+              </select>
+            </div>
+          ) : sortLabel ? (
+            <span className="px-2 py-1 bg-zinc-100/80 border border-zinc-200/80 rounded-lg text-[11px] font-semibold text-zinc-600">
+              {sortLabel}
+            </span>
+          ) : null}
         </div>
 
         {visibleJobs.length > 0 ? (
