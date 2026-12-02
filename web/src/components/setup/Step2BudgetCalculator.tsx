@@ -40,8 +40,16 @@ export function Step2BudgetCalculator({
             </h3>
             <p className="text-[11px] text-slate-500">
               Live simulation for <span className="font-semibold text-slate-800">{model.name}</span> (
-              <span className={tier === "free" ? "text-emerald-700 font-bold" : "text-indigo-700 font-bold"}>
-                {tier === "free" ? "Free Tier" : "Paid Tier"}
+              <span
+                className={
+                  costCalc.isCustomPricing
+                    ? "text-slate-700 font-bold"
+                    : tier === "free"
+                    ? "text-emerald-700 font-bold"
+                    : "text-indigo-700 font-bold"
+                }
+              >
+                {costCalc.isCustomPricing ? "Custom Model" : tier === "free" ? "Free Tier" : "Paid Tier"}
               </span>)
             </p>
           </div>
@@ -135,14 +143,26 @@ export function Step2BudgetCalculator({
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
               Estimated Monthly Cost
             </span>
-            <span className={`text-xl font-black font-mono mt-0.5 block ${tier === "free" ? "text-emerald-600" : "text-indigo-600"}`}>
+            <span
+              className={`font-black font-mono mt-0.5 block ${
+                costCalc.isCustomPricing
+                  ? "text-sm text-slate-800"
+                  : tier === "free"
+                  ? "text-xl text-emerald-600"
+                  : "text-xl text-indigo-600"
+              }`}
+            >
               {costCalc.formattedCost}
             </span>
           </div>
           <span className={`text-[10px] font-bold px-2 py-1 rounded-full border ${
-            tier === "free" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-indigo-50 text-indigo-700 border-indigo-200"
+            costCalc.isCustomPricing
+              ? "bg-slate-100 text-slate-700 border-slate-200"
+              : tier === "free"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : "bg-indigo-50 text-indigo-700 border-indigo-200"
           }`}>
-            {tier === "free" ? "Unbilled Free Tier" : "Pay-As-You-Go"}
+            {costCalc.isCustomPricing ? "Provider-Billed" : tier === "free" ? "Unbilled Free Tier" : "Pay-As-You-Go"}
           </span>
         </div>
 
@@ -208,9 +228,9 @@ export function Step2BudgetCalculator({
             <span className="text-[9px] text-emerald-700 block mt-0.5">20 RPD Free</span>
           </div>
           <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200/80">
-            <span className="text-[10px] text-emerald-800 font-bold block">Gemini 3.6 Flash</span>
+            <span className="text-[10px] text-emerald-800 font-bold block">Gemini 3.5 Flash-Lite</span>
             <span className="font-mono font-extrabold text-emerald-900">$0.00 / mo</span>
-            <span className="text-[9px] text-emerald-700 block mt-0.5">1.5k RPD Free</span>
+            <span className="text-[9px] text-emerald-700 block mt-0.5">500 RPD Free</span>
           </div>
           <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
             <span className="text-[10px] text-blue-800 font-bold block">Claude Haiku 5.5</span>
@@ -220,7 +240,7 @@ export function Step2BudgetCalculator({
             <span className="text-[9px] text-blue-700 block mt-0.5">Paid ($0.10/$0.50)</span>
           </div>
           <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
-            <span className="text-[10px] text-blue-800 font-bold block">Fireworks GLM-5p3</span>
+            <span className="text-[10px] text-blue-800 font-bold block">Fireworks GLM-5.3 Flash</span>
             <span className="font-mono font-extrabold text-blue-900">
               ~${(((jobsPerDay * 2000 + resumesPerDay * 5300) * 30 / 1e6 * 0.15) + ((jobsPerDay * 300 + resumesPerDay * 1500) * 30 / 1e6 * 0.6)).toFixed(2)}/mo
             </span>

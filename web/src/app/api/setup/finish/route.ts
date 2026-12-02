@@ -18,6 +18,7 @@ export async function POST(req: Request) {
       llmApiKey,
       llmModel,
       llmProvider,
+      llmBaseUrl,
       llmTier,
       llmMaxRpm,
       llmRequestDelaySeconds,
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
 
       if (llmProvider && typeof llmProvider === "string") updatePayload.llm_provider = llmProvider;
       if (llmModel && typeof llmModel === "string") updatePayload.llm_model = llmModel;
+      if (typeof llmBaseUrl === "string") updatePayload.llm_base_url = llmBaseUrl.trim() || null;
       if (llmTier && typeof llmTier === "string") updatePayload.llm_tier = llmTier;
       if (llmMaxRpm !== undefined && llmMaxRpm !== null) updatePayload.llm_max_rpm = Number(llmMaxRpm);
       if (llmRequestDelaySeconds !== undefined && llmRequestDelaySeconds !== null) {

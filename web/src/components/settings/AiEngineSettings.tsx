@@ -10,11 +10,19 @@ import {
   RefreshCw,
   ExternalLink,
   ShieldCheck,
-  Zap,
   Cpu,
 } from "lucide-react";
 import { AppSettings, LLMProvider, LLMTier } from "@/types";
-import { CURATED_MODELS, ModelDefinition } from "@/lib/setup/modelCatalog";
+import {
+  PROVIDER_DEFINITIONS,
+  ModelDefinition,
+  isKnownProvider,
+  resolveModelCatalogEntry,
+} from "@/lib/setup/modelCatalog";
+import {
+  ProviderModelSelector,
+  isLocalhostEndpointUrl,
+} from "@/components/ai/ProviderModelSelector";
 
 interface AiEngineSettingsProps {
   settings: AppSettings;
@@ -39,39 +47,57 @@ export function AiEngineSettings({
   testResult,
 }: AiEngineSettingsProps) {
   const [showApiKey, setShowApiKey] = useState(false);
-  const [modelFilterTab, setModelFilterTab] = useState<"all" | "free" | "budget" | "flagship" | "custom">(() => {
-    const isCurated = CURATED_MODELS.some((m) => m.id === settings.llm_model);
-    return isCurated ? "all" : "custom";
-  });
-  const [customModelInput, setCustomModelInput] = useState(settings.llm_model);
 
-  // Check if current model is a custom LiteLLM model
-  const isCustomModel = useMemo(() => {
-    return !CURATED_MODELS.some((m) => m.id === settings.llm_model);
-  }, [settings.llm_model]);
+  const knownProvider = isKnownProvider(settings.llm_provider);
+  const activeProviderMeta = useMemo(() => {
+    const pid: LLMProvider = knownProvider ? settings.llm_provider : "gemini";
+    return PROVIDER_DEFINITIONS[pid];
+  }, [knownProvider, settings.llm_provider]);
 
-  // Current active curated model definition (if any)
-  const activeModel = useMemo<ModelDefinition>(() => {
-    const found = CURATED_MODELS.find((m) => m.id === settings.llm_model);
-    return found || CURATED_MODELS[0];
-  }, [settings.llm_model]);
+  const activeModel = useMemo<ModelDefinition>(
+    () => resolveModelCatalogEntry(settings.llm_provider, settings.llm_model),
+    [settings.llm_provider, settings.llm_model]
+  );
 
-  // Filtered models for display matching setup
-  const displayedModels = useMemo(() => {
-    if (modelFilterTab === "free") return CURATED_MODELS.filter((m) => m.supportsFreeTier);
-    if (modelFilterTab === "budget") return CURATED_MODELS.filter((m) => m.category === "budget");
-    if (modelFilterTab === "flagship") return CURATED_MODELS.filter((m) => m.category === "flagship");
-    return CURATED_MODELS;
-  }, [modelFilterTab]);
+  const isLocalhostOpenAICompatible =
+    settings.llm_provider === "openai_compatible" &&
+    isLocalhostEndpointUrl(settings.llm_base_url);
 
-  // Select a model from the curated list
+  const handleSelectProvider = (
+    provider: LLMProvider,
+    defaultModel: string,
+    defaultBaseUrl?: string
+  ) => {
+    onChange("llm_provider", provider);
+    onChange("llm_model", defaultModel);
+    onChange(
+      "llm_base_url",
+      provider === "openai_compatible" ? defaultBaseUrl ?? settings.llm_base_url ?? "" : null
+    );
+
+    const modelEntry = resolveModelCatalogEntry(provider, defaultModel);
+    if (modelEntry.supportsFreeTier) {
+      const tier: LLMTier = settings.llm_tier === "paid" ? "paid" : "free";
+      onChange("llm_tier", tier);
+      onChange(
+        "llm_request_delay_seconds",
+        tier === "free" ? modelEntry.recommendedFreeDelaySeconds : modelEntry.recommendedPaidDelaySeconds
+      );
+      onChange("llm_max_rpm", tier === "free" ? modelEntry.recommendedFreeRpm : 60);
+    } else {
+      onChange("llm_tier", "paid");
+      onChange("llm_request_delay_seconds", modelEntry.recommendedPaidDelaySeconds || 1);
+      onChange("llm_max_rpm", 60);
+    }
+  };
+
   const handleSelectModel = (model: ModelDefinition) => {
+    onChange("llm_provider", model.provider);
     onChange("llm_model", model.id);
-    onChange("llm_provider", model.provider as LLMProvider);
+    onChange("llm_base_url", null);
 
     if (model.supportsFreeTier) {
-      // Keep existing tier or default to free
-      const tier = settings.llm_tier === "paid" ? "paid" : "free";
+      const tier: LLMTier = settings.llm_tier === "paid" ? "paid" : "free";
       onChange("llm_tier", tier);
       onChange(
         "llm_request_delay_seconds",
@@ -79,30 +105,29 @@ export function AiEngineSettings({
       );
       onChange("llm_max_rpm", tier === "free" ? model.recommendedFreeRpm : 60);
     } else {
-      // Paid-only models
       onChange("llm_tier", "paid");
-      onChange("llm_request_delay_seconds", model.recommendedPaidDelaySeconds);
+      onChange("llm_request_delay_seconds", model.recommendedPaidDelaySeconds || 1);
       onChange("llm_max_rpm", 60);
     }
   };
 
-  const handleCustomModelSubmit = () => {
-    if (customModelInput.trim()) {
-      const trimmed = customModelInput.trim();
-      onChange("llm_model", trimmed);
-
-      // Determine provider prefix if available e.g. "openai/gpt-4o" -> "openai"
-      let provider: LLMProvider = "openai";
-      if (trimmed.startsWith("gemini/")) provider = "gemini";
-      else if (trimmed.startsWith("anthropic/")) provider = "anthropic";
-      else if (trimmed.startsWith("fireworks/")) provider = "fireworks";
-
-      onChange("llm_provider", provider);
-      onChange("llm_tier", "paid");
-      onChange("llm_request_delay_seconds", 1);
-      onChange("llm_max_rpm", 60);
-    }
+  const handleCustomModelChange = (modelId: string) => {
+    onChange("llm_model", modelId);
+    onChange("llm_tier", "paid");
+    onChange("llm_request_delay_seconds", 1);
+    onChange("llm_max_rpm", 60);
   };
+
+  const handleBaseUrlChange = (url: string) => {
+    onChange("llm_base_url", url);
+  };
+
+  const canTestConnection =
+    !isTesting &&
+    knownProvider &&
+    Boolean(settings.llm_model?.trim()) &&
+    (settings.llm_provider !== "openai_compatible" || Boolean(settings.llm_base_url?.trim())) &&
+    (Boolean(settings.llm_api_key?.trim()) || isLocalhostOpenAICompatible);
 
   return (
     <div className="space-y-6">
@@ -117,13 +142,19 @@ export function AiEngineSettings({
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
                 Active AI Engine
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-                Currently Selected
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                  knownProvider
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    : "bg-amber-100 text-amber-800 border-amber-200"
+                }`}
+              >
+                {knownProvider ? "Unified SDK Gateway" : "Action Required"}
               </span>
             </div>
             <p className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">
-              {isCustomModel ? "Custom LiteLLM" : activeModel.providerName} •{" "}
-              <span className="font-mono text-indigo-900">{settings.llm_model}</span>
+              {knownProvider ? activeProviderMeta.name : `Unsupported (${settings.llm_provider || "none"})`} •{" "}
+              <span className="font-mono text-indigo-900">{settings.llm_model || "Not set"}</span>
             </p>
           </div>
         </div>
@@ -131,12 +162,18 @@ export function AiEngineSettings({
         <div className="flex items-center gap-2">
           <span
             className={`px-3 py-1 text-xs font-bold rounded-lg border ${
-              settings.llm_tier === "free"
+              activeModel.isCustomPricing
+                ? "bg-slate-100 text-slate-700 border-slate-200"
+                : settings.llm_tier === "free" && activeModel.supportsFreeTier
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                 : "bg-indigo-50 text-indigo-700 border-indigo-200"
             }`}
           >
-            {settings.llm_tier === "free" ? "Free Tier (Unbilled)" : "Paid Pay-As-You-Go"}
+            {activeModel.isCustomPricing
+              ? "Custom / Provider-Billed"
+              : settings.llm_tier === "free" && activeModel.supportsFreeTier
+              ? "Free Tier (Unbilled)"
+              : "Paid Pay-As-You-Go"}
           </span>
           <span className="text-xs text-slate-500 font-mono">
             Delay: {settings.llm_request_delay_seconds}s
@@ -144,247 +181,45 @@ export function AiEngineSettings({
         </div>
       </div>
 
-      {/* 1. Model Selection from Curated Catalog */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-              AI Models Catalog
-            </label>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Select from curated models across Google Gemini, OpenAI, Anthropic, Fireworks AI, or enter a custom LiteLLM identifier.
-            </p>
-          </div>
-
-          {/* Category Filter Tabs matching Setup */}
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200 text-xs">
-            <button
-              type="button"
-              onClick={() => setModelFilterTab("all")}
-              className={`px-2.5 py-1.5 rounded-lg font-bold transition ${
-                modelFilterTab === "all"
-                  ? "bg-white text-indigo-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              All Models
-            </button>
-            <button
-              type="button"
-              onClick={() => setModelFilterTab("free")}
-              className={`px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1 ${
-                modelFilterTab === "free"
-                  ? "bg-white text-emerald-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-              <span>100% Free Tier</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setModelFilterTab("budget")}
-              className={`px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1 ${
-                modelFilterTab === "budget"
-                  ? "bg-white text-blue-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
-              <span>Budget (&lt;$1/mo)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setModelFilterTab("flagship")}
-              className={`px-2.5 py-1.5 rounded-lg font-bold transition flex items-center gap-1 ${
-                modelFilterTab === "flagship"
-                  ? "bg-white text-purple-700 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-purple-500 inline-block" />
-              <span>Flagship</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setModelFilterTab("custom")}
-              className={`px-2.5 py-1.5 rounded-lg font-bold transition ${
-                modelFilterTab === "custom"
-                  ? "bg-white text-slate-900 shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Custom LiteLLM
-            </button>
-          </div>
-        </div>
-
-        {/* Model Grid */}
-        {modelFilterTab !== "custom" ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {displayedModels.map((m) => {
-              const isSelected = settings.llm_model === m.id;
-              return (
-                <div
-                  key={m.id}
-                  onClick={() => handleSelectModel(m)}
-                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition relative flex flex-col justify-between ${
-                    isSelected
-                      ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-500/20 shadow-xs"
-                      : "border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/50"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                        {m.providerName}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                          m.badgeType === "free"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : m.badgeType === "budget"
-                            ? "bg-blue-50 text-blue-700 border-blue-200"
-                            : "bg-purple-50 text-purple-700 border-purple-200"
-                        }`}
-                      >
-                        {m.badge}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-bold text-slate-900">{m.name}</h4>
-                      {isSelected && (
-                        <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                      )}
-                    </div>
-
-                    <p className="text-xs text-slate-600 mt-1 leading-snug line-clamp-2">
-                      {m.description}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                    <span className="font-mono">{m.rateLimitNote}</span>
-                    <span className="font-semibold text-slate-400">
-                      {m.supportsFreeTier ? "Free / Paid" : "Paid Only"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-            <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">
-                Custom LiteLLM Model Identifier
-              </label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={customModelInput}
-                  onChange={(e) => setCustomModelInput(e.target.value)}
-                  placeholder="e.g. openai/gpt-4o-mini or anthropic/claude-3-5-sonnet-latest"
-                  className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleCustomModelSubmit}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition"
-                >
-                  Apply Model
-                </button>
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-500">
-              Any model identifier supported by LiteLLM can be specified here using the provider prefix.
-            </p>
-          </div>
-        )}
+      {/* 1 & 2. Provider-First Selection */}
+      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6">
+        <ProviderModelSelector
+          provider={settings.llm_provider}
+          model={settings.llm_model}
+          baseUrl={settings.llm_base_url}
+          tier={settings.llm_tier}
+          onSelectProvider={handleSelectProvider}
+          onSelectModel={handleSelectModel}
+          onCustomModelChange={handleCustomModelChange}
+          onBaseUrlChange={handleBaseUrlChange}
+          onTierChange={onApplyTierPreset}
+        />
       </div>
-
-      {/* 2. Billing Tier Switcher (when model supports Free Tier) */}
-      {!isCustomModel && activeModel.supportsFreeTier && (
-        <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Project Tier for {activeModel.name}:
-            </span>
-            <span className="text-xs text-slate-500 font-medium">
-              {settings.llm_tier === "free" ? "Default Unbilled AI Studio Project" : "Paid Cloud Project"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => onApplyTierPreset("free")}
-              className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
-                settings.llm_tier === "free"
-                  ? "border-emerald-500 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-500 shadow-xs"
-                  : "border-slate-200 hover:border-slate-300 bg-white text-slate-600"
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-                <div>
-                  <span className="text-xs font-bold block">Free Tier (Unbilled)</span>
-                  <span className="text-[11px] text-slate-500 block">
-                    Capped at {activeModel.freeRpd || 1500} RPD • 100% Free
-                  </span>
-                </div>
-              </div>
-              {settings.llm_tier === "free" && (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onApplyTierPreset("paid")}
-              className={`p-3.5 rounded-xl border text-left transition flex items-center justify-between ${
-                settings.llm_tier === "paid"
-                  ? "border-indigo-500 bg-indigo-50/70 text-indigo-950 ring-1 ring-indigo-500 shadow-xs"
-                  : "border-slate-200 hover:border-slate-300 bg-white text-slate-600"
-              }`}
-            >
-              <div className="flex items-center gap-2.5">
-                <Zap className="w-5 h-5 text-indigo-600 shrink-0" />
-                <div>
-                  <span className="text-xs font-bold block">Paid Tier (Pay-As-You-Go)</span>
-                  <span className="text-[11px] text-slate-500 block">
-                    High throughput • ~$0.40 to $2.00 / mo
-                  </span>
-                </div>
-              </div>
-              {settings.llm_tier === "paid" && (
-                <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-              )}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* 3. API Key & Live Connection Test */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-              {isCustomModel ? "LiteLLM API Key" : activeModel.keyName}
+              3. {activeProviderMeta.keyName}
+              {isLocalhostOpenAICompatible && (
+                <span className="ml-2 text-[11px] font-semibold normal-case text-emerald-700">
+                  (Optional for localhost)
+                </span>
+              )}
             </label>
             <p className="text-xs text-slate-500 mt-0.5">
-              Saved in your Supabase database and used for automated scoring and tailoring.
+              Saved in your Supabase database and used across scoring, tailoring, cover letters, and interview prep.
             </p>
           </div>
-          {!isCustomModel && activeModel.keyUrl && (
+          {knownProvider && activeProviderMeta.keyUrl && (
             <a
-              href={activeModel.keyUrl}
+              href={activeProviderMeta.keyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1"
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 shrink-0"
             >
-              <span>Get key from {activeModel.providerName}</span>
+              <span>Get key from {activeProviderMeta.shortName}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           )}
@@ -399,7 +234,11 @@ export function AiEngineSettings({
               type={showApiKey ? "text" : "password"}
               value={settings.llm_api_key || ""}
               onChange={(e) => onChange("llm_api_key", e.target.value)}
-              placeholder={isCustomModel ? "sk-... or api key" : activeModel.keyPlaceholder}
+              placeholder={
+                isLocalhostOpenAICompatible
+                  ? "Optional for localhost servers (e.g. Ollama)"
+                  : activeProviderMeta.keyPlaceholder
+              }
               className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
             />
             <button
@@ -413,7 +252,7 @@ export function AiEngineSettings({
 
           <button
             type="button"
-            disabled={isTesting || !settings.llm_api_key}
+            disabled={!canTestConnection}
             onClick={onTestConnection}
             className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >

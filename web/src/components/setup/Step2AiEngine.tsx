@@ -11,14 +11,18 @@ import {
   EyeOff,
   Loader2,
   ArrowRight,
-  ShieldCheck,
-  Zap,
-  Lock,
 } from "lucide-react";
+import type { LLMProvider, LLMTier } from "@/types";
 import {
-  CURATED_MODELS,
+  PROVIDER_DEFINITIONS,
   ModelDefinition,
+  isKnownProvider,
+  resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
+import {
+  ProviderModelSelector,
+  isLocalhostEndpointUrl,
+} from "@/components/ai/ProviderModelSelector";
 import { Step2BudgetCalculator } from "./Step2BudgetCalculator";
 
 interface Step2AiEngineProps {
@@ -27,6 +31,7 @@ interface Step2AiEngineProps {
   aiConnected?: boolean;
   savedModel?: string;
   savedProvider?: string;
+  savedBaseUrl?: string | null;
   savedTier?: "free" | "paid";
   savedJobsPerDay?: number;
   savedResumesPerDay?: number;
@@ -36,6 +41,7 @@ interface Step2AiEngineProps {
     apiKey: string;
     model: string;
     provider: string;
+    baseUrl?: string;
     tier: "free" | "paid";
     maxRpm: number;
     requestDelaySeconds: number;
@@ -50,6 +56,7 @@ export function Step2AiEngine({
   aiConnected = false,
   savedModel,
   savedProvider,
+  savedBaseUrl,
   savedTier = "free",
   savedJobsPerDay,
   savedResumesPerDay,
@@ -57,17 +64,20 @@ export function Step2AiEngine({
   onNextStep,
   onSuccess,
 }: Step2AiEngineProps) {
-  const [selectedModelId, setSelectedModelId] = useState(() => savedModel || "gemini-3.8-flash");
-  // User's persistent tier preference across model selections
-  const [userTierPreference, setUserTierPreference] = useState<"free" | "paid">(() => savedTier || "free");
+  const [selectedProvider, setSelectedProvider] = useState<string>(
+    () => savedProvider || "gemini"
+  );
+  const [selectedModelId, setSelectedModelId] = useState<string>(
+    () => savedModel || "gemini-3.8-flash"
+  );
+  const [baseUrl, setBaseUrl] = useState<string>(() => savedBaseUrl || "");
+  const [userTierPreference, setUserTierPreference] = useState<LLMTier>(
+    () => savedTier || "free"
+  );
   const [aiApiKey, setAiApiKey] = useState("");
   const [showAiApiKey, setShowAiApiKey] = useState(false);
-  const [modelFilterTab, setModelFilterTab] = useState<"all" | "free" | "budget" | "flagship" | "custom">("all");
-  const [customModelInput, setCustomModelInput] = useState("");
-  const [isCustomModel, setIsCustomModel] = useState(false);
 
   // Stable volume sliders: Initialized once to 10 jobs + 2 resumes (16 calls/day)
-  // They DO NOT reset when switching models or toggling Free/Paid!
   const [calcJobsPerDay, setCalcJobsPerDay] = useState(() => savedJobsPerDay || 10);
   const [calcResumesPerDay, setCalcResumesPerDay] = useState(() => savedResumesPerDay || 2);
 
@@ -77,57 +87,83 @@ export function Step2AiEngine({
   const [aiTestSuccess, setAiTestSuccess] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
 
-  // Current model definition
-  const selectedModel = useMemo<ModelDefinition>(() => {
-    const found = CURATED_MODELS.find((m) => m.id === selectedModelId);
-    return found || CURATED_MODELS[0];
-  }, [selectedModelId]);
+  const activeProviderMeta = useMemo(() => {
+    const pid: LLMProvider = isKnownProvider(selectedProvider) ? selectedProvider : "gemini";
+    return PROVIDER_DEFINITIONS[pid];
+  }, [selectedProvider]);
 
-  // Effective tier: If model supports free tier, use user's preference; otherwise, strictly "paid"
-  const effectiveTier: "free" | "paid" = useMemo(() => {
-    if (isCustomModel) return "paid";
-    return selectedModel.supportsFreeTier ? userTierPreference : "paid";
-  }, [isCustomModel, selectedModel, userTierPreference]);
+  const resolvedModel = useMemo<ModelDefinition>(
+    () => resolveModelCatalogEntry(selectedProvider, selectedModelId),
+    [selectedProvider, selectedModelId]
+  );
 
-  // Select model without resetting sliders or userTierPreference
+  const effectiveTier: LLMTier = useMemo(() => {
+    return resolvedModel.supportsFreeTier ? userTierPreference : "paid";
+  }, [resolvedModel, userTierPreference]);
+
+  const isLocalhostOpenAICompatible =
+    selectedProvider === "openai_compatible" && isLocalhostEndpointUrl(baseUrl);
+
+  const handleSelectProvider = (
+    provider: LLMProvider,
+    defaultModel: string,
+    defaultBaseUrl?: string
+  ) => {
+    setSelectedProvider(provider);
+    setSelectedModelId(defaultModel);
+    if (provider === "openai_compatible") {
+      setBaseUrl(defaultBaseUrl ?? baseUrl);
+    } else {
+      setBaseUrl("");
+    }
+    setStep2Error(null);
+  };
+
   const handleSelectModel = (m: ModelDefinition) => {
+    setSelectedProvider(m.provider);
     setSelectedModelId(m.id);
     setStep2Error(null);
   };
 
-  // Filtered models for display
-  const displayedModels = useMemo(() => {
-    if (modelFilterTab === "all") return CURATED_MODELS;
-    if (modelFilterTab === "free") return CURATED_MODELS.filter((m) => m.supportsFreeTier);
-    if (modelFilterTab === "budget") return CURATED_MODELS.filter((m) => m.category === "budget");
-    if (modelFilterTab === "flagship") return CURATED_MODELS.filter((m) => m.category === "flagship");
-    return [];
-  }, [modelFilterTab]);
-
-  // Test and save immediately
   const handleTestAndSaveAi = async () => {
-    const activeModel = isCustomModel ? customModelInput.trim() : selectedModel.id;
-    const activeProvider = isCustomModel ? "custom" : selectedModel.provider;
-    const activeRpm = isCustomModel
-      ? 60
-      : effectiveTier === "free"
-      ? selectedModel.recommendedFreeRpm
-      : 60;
-    const activeDelay = isCustomModel
-      ? 1
-      : effectiveTier === "free"
-      ? selectedModel.recommendedFreeDelaySeconds
-      : 1;
+    const trimmedModel = selectedModelId.trim();
+    const trimmedBaseUrl = baseUrl.trim();
+    const trimmedKey = aiApiKey.trim();
 
-    // If already configured and user didn't enter a new key, update settings and advance
-    if (aiConnected && !aiApiKey.trim() && !isCustomModel) {
+    if (!isKnownProvider(selectedProvider)) {
+      setStep2Error("Please select one of the supported AI providers above.");
+      return;
+    }
+
+    if (!trimmedModel) {
+      setStep2Error(`Please select or enter a model ID for ${activeProviderMeta.name}.`);
+      return;
+    }
+
+    if (selectedProvider === "openai_compatible" && !trimmedBaseUrl) {
+      setStep2Error("Please enter a Base URL for your OpenAI-Compatible endpoint.");
+      return;
+    }
+
+    const activeRpm =
+      effectiveTier === "free" && resolvedModel.supportsFreeTier
+        ? resolvedModel.recommendedFreeRpm
+        : 60;
+    const activeDelay =
+      effectiveTier === "free" && resolvedModel.supportsFreeTier
+        ? resolvedModel.recommendedFreeDelaySeconds
+        : resolvedModel.recommendedPaidDelaySeconds || 1;
+
+    // If already configured and user didn't enter a new key (or using localhost), update settings and advance
+    if (aiConnected && !trimmedKey && !isLocalhostOpenAICompatible) {
       try {
         await fetch("/api/setup/ai", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            model: activeModel,
-            provider: activeProvider,
+            model: trimmedModel,
+            provider: selectedProvider,
+            baseUrl: selectedProvider === "openai_compatible" ? trimmedBaseUrl : null,
             tier: effectiveTier,
             maxRpm: activeRpm,
             requestDelaySeconds: activeDelay,
@@ -141,8 +177,9 @@ export function Step2AiEngine({
 
       onSuccess({
         apiKey: "",
-        model: activeModel,
-        provider: activeProvider,
+        model: trimmedModel,
+        provider: selectedProvider,
+        baseUrl: selectedProvider === "openai_compatible" ? trimmedBaseUrl : undefined,
         tier: effectiveTier,
         maxRpm: activeRpm,
         requestDelaySeconds: activeDelay,
@@ -152,12 +189,8 @@ export function Step2AiEngine({
       return;
     }
 
-    if (!aiApiKey.trim()) {
-      setStep2Error(`Please enter your ${isCustomModel ? "AI" : selectedModel.providerName} API key.`);
-      return;
-    }
-    if (isCustomModel && !customModelInput.trim()) {
-      setStep2Error("Please enter a custom LiteLLM model identifier.");
+    if (!trimmedKey && !isLocalhostOpenAICompatible) {
+      setStep2Error(`Please enter your ${activeProviderMeta.name} API key.`);
       return;
     }
 
@@ -166,32 +199,36 @@ export function Step2AiEngine({
     setTestLatencyMs(null);
 
     try {
-      // 1. Perform lightweight ping test
+      // 1. Perform lightweight ping test through unified LLM Gateway
       const testRes = await fetch("/api/settings/test-llm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider: activeProvider,
-          model: activeModel,
-          apiKey: aiApiKey.trim(),
+          provider: selectedProvider,
+          model: trimmedModel,
+          apiKey: trimmedKey,
+          baseUrl: selectedProvider === "openai_compatible" ? trimmedBaseUrl : undefined,
         }),
       });
       const testData = await testRes.json();
 
       if (!testRes.ok || !testData.success) {
-        throw new Error(testData.error || "AI connection test failed. Check your API key and model endpoint.");
+        throw new Error(
+          testData.error || "AI connection test failed. Check your API key, provider, and model ID."
+        );
       }
 
       setTestLatencyMs(testData.latencyMs || 250);
 
-      // 2. Immediately persist AI configuration to Supabase app_settings!
+      // 2. Persist AI configuration to Supabase app_settings
       const saveRes = await fetch("/api/setup/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          apiKey: aiApiKey.trim(),
-          model: activeModel,
-          provider: activeProvider,
+          apiKey: trimmedKey,
+          model: trimmedModel,
+          provider: selectedProvider,
+          baseUrl: selectedProvider === "openai_compatible" ? trimmedBaseUrl : null,
           tier: effectiveTier,
           maxRpm: activeRpm,
           requestDelaySeconds: activeDelay,
@@ -202,16 +239,17 @@ export function Step2AiEngine({
 
       if (!saveRes.ok) {
         const saveData = await saveRes.json();
-        console.warn("Failed to persist AI key to Supabase:", saveData.error);
+        console.warn("Failed to persist AI settings to Supabase:", saveData.error);
       }
 
       setAiTestSuccess(true);
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       onSuccess({
-        apiKey: aiApiKey.trim(),
-        model: activeModel,
-        provider: activeProvider,
+        apiKey: trimmedKey,
+        model: trimmedModel,
+        provider: selectedProvider,
+        baseUrl: selectedProvider === "openai_compatible" ? trimmedBaseUrl : undefined,
         tier: effectiveTier,
         maxRpm: activeRpm,
         requestDelaySeconds: activeDelay,
@@ -225,6 +263,13 @@ export function Step2AiEngine({
     }
   };
 
+  const canSubmitTest =
+    !isTestingAi &&
+    isKnownProvider(selectedProvider) &&
+    Boolean(selectedModelId.trim()) &&
+    (selectedProvider !== "openai_compatible" || Boolean(baseUrl.trim())) &&
+    (Boolean(aiApiKey.trim()) || isLocalhostOpenAICompatible);
+
   return (
     <div>
       {/* Header */}
@@ -235,7 +280,7 @@ export function Step2AiEngine({
         <div>
           <h2 className="text-xl font-bold text-slate-900">Connect Your AI Engine</h2>
           <p className="text-xs text-slate-500">
-            Select from 100% free models or ultra-economical pay-as-you-go providers for ATS match scoring and 1:1 resume personalization.
+            Choose your AI provider first, then select a model or connect any OpenAI-compatible endpoint.
           </p>
         </div>
       </div>
@@ -266,9 +311,9 @@ export function Step2AiEngine({
           <div className="flex items-start gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-sm text-emerald-950">AI Engine Already Configured & Verified!</p>
+              <p className="font-bold text-sm text-emerald-950">AI Engine Already Configured &amp; Verified!</p>
               <p className="text-emerald-800 text-[11px] mt-0.5">
-                Configured with <strong>{savedModel || selectedModel.name}</strong> ({savedTier || effectiveTier} tier). You can update your key below, or continue directly to Step 3.
+                Configured with <strong>{savedModel || resolvedModel.name}</strong> ({savedTier || effectiveTier} tier). You can update your provider or key below, or continue directly to Step 3.
               </p>
             </div>
           </div>
@@ -297,7 +342,7 @@ export function Step2AiEngine({
         <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <p className="font-medium">
-            {isCustomModel ? customModelInput : selectedModel.name} connection verified & saved successfully
+            {resolvedModel.name} connection verified &amp; saved successfully
             {testLatencyMs ? ` (${testLatencyMs}ms latency)` : ""}! Proceeding to preferences...
           </p>
         </div>
@@ -305,259 +350,44 @@ export function Step2AiEngine({
 
       {/* RESPONSIVE SIDE-BY-SIDE LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* LEFT COLUMN: MODEL SELECTION & API KEY (7 Cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Category Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-xl border border-slate-200 text-xs">
-            <button
-              type="button"
-              onClick={() => {
-                setModelFilterTab("all");
-                setIsCustomModel(false);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition ${
-                modelFilterTab === "all" && !isCustomModel
-                  ? "bg-white text-indigo-700 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              All Models
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModelFilterTab("free");
-                setIsCustomModel(false);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1 ${
-                modelFilterTab === "free" && !isCustomModel
-                  ? "bg-white text-emerald-700 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
-              <span>100% Free Tier</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModelFilterTab("budget");
-                setIsCustomModel(false);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1 ${
-                modelFilterTab === "budget" && !isCustomModel
-                  ? "bg-white text-blue-700 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-blue-500 inline-block" />
-              <span>Budget (&lt;$1/mo)</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModelFilterTab("flagship");
-                setIsCustomModel(false);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1 ${
-                modelFilterTab === "flagship" && !isCustomModel
-                  ? "bg-white text-purple-700 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span className="w-2 h-2 rounded-full bg-purple-500 inline-block" />
-              <span>Flagship</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModelFilterTab("custom");
-                setIsCustomModel(true);
-              }}
-              className={`px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1 ${
-                isCustomModel
-                  ? "bg-white text-slate-900 font-bold shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>Custom LiteLLM</span>
-            </button>
-          </div>
-
-          {/* Model Cards Grid */}
-          {!isCustomModel ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[360px] overflow-y-auto pr-1">
-              {displayedModels.map((m) => {
-                const isSelected = selectedModelId === m.id;
-                return (
-                  <div
-                    key={m.id}
-                    onClick={() => handleSelectModel(m)}
-                    className={`p-3.5 rounded-xl border text-left cursor-pointer transition relative flex flex-col justify-between ${
-                      isSelected
-                        ? "border-indigo-600 bg-indigo-50/40 ring-2 ring-indigo-500/20 shadow-sm"
-                        : "border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50/50"
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          {m.providerName}
-                        </span>
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            m.badgeType === "free"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              : m.badgeType === "budget"
-                              ? "bg-blue-50 text-blue-700 border-blue-200"
-                              : "bg-purple-50 text-purple-700 border-purple-200"
-                          }`}
-                        >
-                          {m.badge}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-sm font-bold text-slate-900">{m.name}</h3>
-                        {isSelected && (
-                          <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                        )}
-                      </div>
-
-                      <p className="text-xs text-slate-600 mt-1 leading-snug line-clamp-2">
-                        {m.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="font-mono">{m.rateLimitNote}</span>
-                      <span className="font-medium text-slate-400">
-                        {m.supportsFreeTier ? "Free / Paid" : "Paid Only"}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-1">
-                  Custom LiteLLM Model Identifier
-                </label>
-                <input
-                  type="text"
-                  value={customModelInput}
-                  onChange={(e) => setCustomModelInput(e.target.value)}
-                  placeholder="e.g., openai/gpt-6-luna or anthropic/claude-haiku-5-5 or deepseek/deepseek-chat"
-                  className="block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                />
-              </div>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                JobTrack supports any model supported by{" "}
-                <a
-                  href="https://docs.litellm.ai/docs/providers"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-indigo-600 font-bold underline inline-flex items-center gap-0.5"
-                >
-                  <span>LiteLLM</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-                . Use the provider prefix (e.g., <code className="bg-slate-200 px-1 py-0.5 rounded text-indigo-800">openai/...</code>, <code className="bg-slate-200 px-1 py-0.5 rounded text-indigo-800">anthropic/...</code>).
-              </p>
-            </div>
-          )}
-
-          {/* BILLING TIER SELECTOR: When model supports Free Tier */}
-          {!isCustomModel && selectedModel.supportsFreeTier ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold text-slate-800">
-                  Select Project Tier for {selectedModel.name}:
-                </span>
-                <span className="text-[11px] text-slate-500 font-medium">
-                  {effectiveTier === "free" ? "Default Unbilled AI Studio Project" : "Paid Cloud Project"}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setUserTierPreference("free")}
-                  className={`p-2.5 rounded-lg border text-left transition flex items-center justify-between ${
-                    effectiveTier === "free"
-                      ? "border-emerald-500 bg-emerald-50/70 text-emerald-950 ring-1 ring-emerald-500"
-                      : "border-slate-200 hover:border-slate-300 bg-white text-slate-600"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="text-xs font-bold block">Free Tier (Unbilled)</span>
-                      <span className="text-[10px] text-slate-500 block">
-                        Capped at {selectedModel.freeRpd} RPD • 100% Free
-                      </span>
-                    </div>
-                  </div>
-                  {effectiveTier === "free" && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setUserTierPreference("paid")}
-                  className={`p-2.5 rounded-lg border text-left transition flex items-center justify-between ${
-                    effectiveTier === "paid"
-                      ? "border-indigo-500 bg-indigo-50/70 text-indigo-950 ring-1 ring-indigo-500"
-                      : "border-slate-200 hover:border-slate-300 bg-white text-slate-600"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-indigo-600 shrink-0" />
-                    <div>
-                      <span className="text-xs font-bold block">Paid Tier (Pay-As-You-Go)</span>
-                      <span className="text-[10px] text-slate-500 block">
-                        ${selectedModel.paidInputCostPerM} in / ${selectedModel.paidOutputCostPerM} out MTok
-                      </span>
-                    </div>
-                  </div>
-                  {effectiveTier === "paid" && <CheckCircle2 className="w-4 h-4 text-indigo-600" />}
-                </button>
-              </div>
-            </div>
-          ) : !isCustomModel ? (
-            /* PAID ONLY CALLOUT: When model has no free tier */
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-slate-500 shrink-0" />
-                <div>
-                  <span className="font-bold text-slate-800 block">
-                    Pay-As-You-Go Only for {selectedModel.name}
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    This provider does not offer an unbilled free tier. Billed at ${selectedModel.paidInputCostPerM} input / ${selectedModel.paidOutputCostPerM} output per million tokens.
-                  </span>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700 shrink-0">
-                Paid Only
-              </span>
-            </div>
-          ) : null}
+        {/* LEFT COLUMN: PROVIDER + MODEL + API KEY (7 Cols) */}
+        <div className="lg:col-span-7 space-y-5">
+          <ProviderModelSelector
+            provider={selectedProvider}
+            model={selectedModelId}
+            baseUrl={baseUrl}
+            tier={effectiveTier}
+            onSelectProvider={handleSelectProvider}
+            onSelectModel={handleSelectModel}
+            onCustomModelChange={(val) => {
+              setSelectedModelId(val);
+              setStep2Error(null);
+            }}
+            onBaseUrlChange={(val) => {
+              setBaseUrl(val);
+              setStep2Error(null);
+            }}
+            onTierChange={setUserTierPreference}
+            compactGrid
+          />
 
           {/* Dynamic API Key Input */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-xs font-bold text-slate-800">
-                {isCustomModel ? "Provider API Key" : selectedModel.keyName}
+                3. {activeProviderMeta.keyName}
+                {isLocalhostOpenAICompatible && (
+                  <span className="ml-1.5 text-[11px] font-medium text-emerald-700">(Optional for localhost)</span>
+                )}
               </label>
-              {!isCustomModel && (
+              {activeProviderMeta.keyUrl && (
                 <a
-                  href={selectedModel.keyUrl}
+                  href={activeProviderMeta.keyUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
                 >
-                  <span>Get API Key at {selectedModel.providerName}</span>
+                  <span>Get API Key at {activeProviderMeta.shortName}</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               )}
@@ -574,9 +404,9 @@ export function Step2AiEngine({
                 placeholder={
                   aiConnected && !aiApiKey
                     ? "••••••••••••••••••••••••• (Key already saved & verified)"
-                    : isCustomModel
-                    ? "Enter provider API key..."
-                    : selectedModel.keyPlaceholder
+                    : isLocalhostOpenAICompatible
+                    ? "Optional for localhost servers (e.g. Ollama)"
+                    : activeProviderMeta.keyPlaceholder
                 }
                 className="block w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
               />
@@ -590,9 +420,9 @@ export function Step2AiEngine({
             </div>
 
             <p className="mt-1.5 text-[11px] text-slate-500">
-              {effectiveTier === "free" && selectedModel.supportsFreeTier
-                ? `✨ Free tier key. Safe rate-limit delay will be set to ${selectedModel.recommendedFreeDelaySeconds}s to prevent 429s.`
-                : "💳 Pay-as-you-go key. Fast rate-limit delay will be set to 1s."}
+              {effectiveTier === "free" && resolvedModel.supportsFreeTier
+                ? `Free tier key. Safe rate-limit delay will be set to ${resolvedModel.recommendedFreeDelaySeconds}s to prevent 429s.`
+                : "Pay-as-you-go / custom key. Request delay will be set to 1s."}
             </p>
           </div>
         </div>
@@ -600,7 +430,7 @@ export function Step2AiEngine({
         {/* RIGHT COLUMN: REAL-TIME BUDGET CALCULATOR (5 Cols - Sticky on Desktop) */}
         <div className="lg:col-span-5 lg:sticky lg:top-6">
           <Step2BudgetCalculator
-            model={selectedModel}
+            model={resolvedModel}
             tier={effectiveTier}
             jobsPerDay={calcJobsPerDay}
             resumesPerDay={calcResumesPerDay}
@@ -620,7 +450,7 @@ export function Step2AiEngine({
           Back to Step 1
         </button>
 
-        {aiConnected && !aiApiKey.trim() ? (
+        {aiConnected && !aiApiKey.trim() && !isLocalhostOpenAICompatible ? (
           <button
             type="button"
             onClick={onNextStep}
@@ -633,17 +463,17 @@ export function Step2AiEngine({
           <button
             type="button"
             onClick={handleTestAndSaveAi}
-            disabled={isTestingAi || !aiApiKey.trim() || (isCustomModel && !customModelInput.trim())}
+            disabled={!canSubmitTest}
             className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-xs"
           >
             {isTestingAi ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying & Saving {isCustomModel ? customModelInput : selectedModel.providerName}...</span>
+                <span>Verifying &amp; Saving {activeProviderMeta.name}...</span>
               </>
             ) : (
               <>
-                <span>Test Connection, Save & Continue</span>
+                <span>Test Connection, Save &amp; Continue</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

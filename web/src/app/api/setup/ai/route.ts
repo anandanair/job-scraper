@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
+import { validateLLMSettings } from "@/lib/llm/gateway";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export async function POST(req: Request) {
       apiKey,
       model = "gemini-3.8-flash",
       provider = "gemini",
+      baseUrl,
       tier = "free",
       maxRpm = 4,
       requestDelaySeconds = 15,
@@ -24,23 +26,32 @@ export async function POST(req: Request) {
       // ignore
     }
 
-    const cleanApiKey =
+    const candidateApiKey =
       typeof apiKey === "string" && apiKey.trim()
         ? apiKey.trim()
-        : existingSettings?.llm_api_key;
+        : existingSettings?.llm_api_key || "";
 
-    if (!cleanApiKey) {
+    let validated;
+    try {
+      validated = validateLLMSettings({
+        provider,
+        model,
+        apiKey: candidateApiKey,
+        baseUrl: typeof baseUrl === "string" ? baseUrl : existingSettings?.llm_base_url,
+      });
+    } catch (validationErr: any) {
       return NextResponse.json(
-        { error: "API key is required." },
+        { error: validationErr.message || "Invalid AI configuration." },
         { status: 400 }
       );
     }
 
     // Build payload to update app_settings in Supabase as single source of truth
     const payload: Parameters<typeof updateAppSettings>[0] = {
-      llm_provider: provider,
-      llm_model: model,
-      llm_api_key: cleanApiKey,
+      llm_provider: validated.provider,
+      llm_model: validated.model,
+      llm_api_key: validated.apiKey,
+      llm_base_url: validated.provider === "openai_compatible" ? validated.baseUrl || null : null,
       llm_tier: tier,
       llm_max_rpm: Number(maxRpm) || 4,
       llm_request_delay_seconds: Number(requestDelaySeconds) || 15,

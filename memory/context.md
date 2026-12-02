@@ -1,7 +1,7 @@
 # JobTrack: System Architecture & Technical Context
 
 > **Single Source of Truth for AI Coding Agents and Developers**  
-> *Last Updated: November 2026*
+> *Last Updated: December 2026*
 
 ---
 
@@ -28,7 +28,7 @@ graph TD
     subgraph FullstackWebApp ["Fullstack Next.js App (web/)"]
         UI[Next.js 16 App Router UI] -->|App Pages| Pages["/setup, /settings, /resume-studio, /jobs"]
         API[API Route Handlers] -->|/api/*| DB
-        LLM[Universal LLM Engine<br/>web/src/lib/llm.ts] -->|Gemini / Fireworks / OpenAI / Claude / Groq| AI_OPS[Scoring & Tailoring]
+        LLM[Unified LLM Gateway<br/>web/src/lib/llm/gateway.ts] -->|Gemini / OpenAI / Anthropic / Fireworks / OpenAI-Compat| AI_OPS[Scoring & Tailoring]
         PDF[ATS Typesetting Engine<br/>web/src/lib/pdf.ts] -->|PDFKit 1:1 Engine| RES_PDF[ATS PDF Resumes]
     end
 
@@ -143,7 +143,7 @@ graph TD
    - ATS theme configurations. Stores font family (`Helvetica`, `Times-Roman`, `Courier`), font scale (`compact`, `normal`, `spacious`), line spacing (`tight`, `normal`, `relaxed`), header layout, section order, margins, and accent colors.
 5. **`app_settings`**:
    - Single-row table storing global application preferences:
-     - AI provider (`gemini`, `fireworks`, `openai`, `anthropic`, `groq`), model name, API key, RPM rate limits, daily budget.
+     - AI provider (`gemini`, `openai`, `anthropic`, `fireworks`, `openai_compatible`), model name, API key, optional `llm_base_url` (migration `20261202_01_llm_gateway_base_url`), RPM rate limits, daily budget.
      - Search preferences: LinkedIn queries (ordered by user priority), GeoID, job type, date posted, `linkedin_relevance_strictness` (`strict` | `balanced` | `broad`, migration `20261130_01_linkedin_smart_funnel_settings`), `linkedin_sort_by` (`relevance` | `recent`), CareersFuture queries, categories, active platforms (`linkedin`, `careers_future`, `ats`, `remote_ok`). Direct ATS target companies are configured under Job Search Settings.
       - Search strategy mode (migration `20261110_02_job_search_mode_and_strategy`): `job_search_mode` (text, default 'get_hired_fast'). Supports 'get_hired_fast' (pure ATS qualification, dream checklist dormant, zero gating penalty) and 'dream_hunter' (dual ATS + dream checklist evaluation, strict gating).
      - Multi-country preferences (migration `20261109_01_dream_job_enhancements`): `search_locations` (JSONB array of `{label, country, query, active}`).
@@ -193,23 +193,25 @@ graph TD
 | **PDF Generation** | PDFKit (server-side 1:1 typesetting), React-PDF (client preview) |
 | **Database & Auth** | Supabase (PostgreSQL, Row Level Security, Storage Buckets, `@supabase/ssr`) |
 | **Job Scraper** | TypeScript, `impit` (Rust TLS/JA4 impersonation), `cheerio`, `node-html-markdown` |
-| **AI LLM Engine** | Universal caller supporting Google Gemini, Fireworks AI, OpenAI, Anthropic, Groq |
+| **AI LLM Gateway** | Unified official-SDK gateway (`@google/genai`, `@anthropic-ai/sdk`, `openai`) supporting Google Gemini, OpenAI, Anthropic, Fireworks AI, and OpenAI-Compatible endpoints |
 | **Security & Secrets** | Tweetsodium (libsodium sealed-box encryption for GitHub Actions secrets) |
 | **CLI Execution** | `tsx` for TypeScript worker execution without separate build steps |
 
 ---
 
-## 6. Universal LLM Engine (`web/src/lib/llm.ts`)
+## 6. Unified LLM Gateway (`web/src/lib/llm/gateway.ts` & `web/src/lib/llm.ts`)
 
-- Dynamically selects provider and model from `app_settings` in Supabase.
-- Supports:
-  - **Google Gemini**: Gemini 2.5 Flash, Gemini 3 Flash Preview
-  - **Fireworks AI**: Llama 3 models, DeepSeek models
-  - **OpenAI**: GPT-4o, GPT-4o-mini
-  - **Anthropic**: Claude 3.5 Sonnet, Claude 3.5 Haiku
-  - **Groq**: Llama 3.3 70B, Mixtral
+- Single gateway entrypoint (`callLLM` / `callLLMWithResult`) routing strictly by explicit `llm_provider` from `app_settings` (with `validateLLMSettings` rejecting unsupported/legacy providers cleanly and zero cross-provider or cross-model silent fallback).
+- Unified `CallLLMOptions` across all 5 providers: `prompt`, `systemPrompt`, `temperature`, `topP`, `maxTokens` (auto-clamped to model `capabilities.maxOutputTokens`), `stopSequences`, `jsonMode`, `jsonSchema`, `thinkingMode` (`off` | `auto` | `enabled`), `reasoningEffort` (`none` | `minimal` | `low` | `medium` | `high` | `xhigh` | `max` — auto-snapped to each model's supported efforts), and `thinkingBudget`, returning normalized `LLMResult` (`text`, `usage`, `finishReason`).
+- Official SDK adapters (`web/src/lib/llm/adapters.ts`) backed by typed `ModelCapabilities` in `web/src/lib/setup/modelCatalog.ts`:
+  - **Google Gemini (`@google/genai`)**: `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-argon` (native `systemInstruction`, `thinkingConfig`, and `responseMimeType` / `responseJsonSchema`).
+  - **OpenAI (`openai` Responses API)**: `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra` (`client.responses.create` with `reasoning.effort` and `text.format`).
+  - **Anthropic (`@anthropic-ai/sdk`)**: `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` (adaptive `thinking`, `output_config.effort`, and `output_config.format` JSON schema enforcement).
+  - **Fireworks AI (`openai` Chat Completions)**: `deepseek-v4p1-flash`, `glm-5p3-flash`, `glm-5p3`, `qwen3p8-max`, `kimi-k3p1-pro` (`baseURL: "https://api.fireworks.ai/inference/v1"` with `reasoning_effort` and inline `<think>` stripping).
+  - **OpenAI-Compatible (`openai` Chat Completions)**: Custom `llm_base_url` (OpenRouter, DeepSeek, Together AI, Ollama/localhost with optional API key, and automatic 400/422 fallback for optional params).
+- Provider-first model selection UI shared between Setup (`Step2AiEngine.tsx`) and Settings (`AiEngineSettings.tsx`) via `ProviderModelSelector.tsx` and `modelCatalog.ts`.
 - Respects `llm_max_rpm` and `llm_request_delay_seconds` to prevent quota exhaustion.
-- Automated HTTP 429 / quota exponential backoff retry inside `callLLM`.
+- Exponential backoff with jitter only on transient `429` / `5xx` / timeout errors (failing fast on `400`/`401`/`403`/`404`).
 - **Multi-Stage Resume Tailoring Pipeline (3-Call Agentic Flow)**:
   - **Exclusion of 'Not Interested' Postings**: Postings marked as Not Interested (`is_interested = false`) are strictly excluded from automated batch tailoring (`customize-resumes.ts`) and API routes, regardless of fit score (even 100/100). Candidate selection prioritizes explicitly marked interested jobs (`is_interested = true`) before unreviewed jobs (`is_interested = null`) via `.or("is_interested.is.null,is_interested.eq.true")` and `.order("is_interested", { ascending: false, nullsFirst: false })`.
   - **Stage 1 (The Strategist)**: `curateResumeStrategy` analyzes target role pain points, curates 8-15 matching skills, selects 1-3 best projects, defines anti-hallucination forbidden list, and creates role-by-role guidance without referencing hiring company names or third-person narration.

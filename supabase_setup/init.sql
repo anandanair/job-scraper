@@ -779,6 +779,7 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
     "llm_provider" "text" NOT NULL DEFAULT 'gemini',
     "llm_model" "text" NOT NULL DEFAULT 'gemini-3.8-flash',
     "llm_api_key" "text",
+    "llm_base_url" "text",
     "llm_tier" "text" NOT NULL DEFAULT 'free',
     "linkedin_search_queries" "jsonb" NOT NULL DEFAULT '["Software Engineer", "Full Stack Developer"]'::"jsonb",
     "linkedin_location" "text" NOT NULL DEFAULT 'Singapore',
@@ -838,6 +839,7 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "search_locations" 
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "job_search_mode" text DEFAULT 'get_hired_fast';
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_relevance_strictness" text NOT NULL DEFAULT 'balanced';
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_sort_by" text NOT NULL DEFAULT 'relevance';
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "llm_base_url" "text";
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)
@@ -969,7 +971,8 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261110_05_dashboard_stats_ats_remoteok'),
        ('20261114_01_heal_tailored_jobs_status'),
        ('20261127_01_company_intel_v2_pulse_and_dossier'),
-       ('20261130_01_linkedin_smart_funnel_settings')
+       ('20261130_01_linkedin_smart_funnel_settings'),
+       ('20261202_01_llm_gateway_base_url')
 ON CONFLICT ("version") DO NOTHING;
 
 -- Automation Runs Telemetry Table

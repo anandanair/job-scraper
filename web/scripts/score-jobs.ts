@@ -65,25 +65,27 @@ async function runJobScorer(ctx?: TelemetryContext) {
   // 1. Load dynamic AI configuration from Supabase app_settings (Single Source of Truth)
   const { data: dbSettings } = await supabase
     .from("app_settings")
-    .select("llm_api_key, llm_model, llm_provider, llm_tier, jobs_to_score_per_run, llm_request_delay_seconds, dream_job_profile, job_search_mode")
+    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, llm_request_delay_seconds, dream_job_profile, job_search_mode")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  if (!dbSettings?.llm_api_key) {
-    const errorMsg = "LLM API key not configured in Supabase 'app_settings'. Please configure your AI provider and API key in Settings.";
-    console.error(`✗ Error: ${errorMsg}`);
-    throw new Error(errorMsg);
-  }
+  const { validateLLMSettings } = await import("../src/lib/llm/gateway");
+  const validatedLLM = validateLLMSettings({
+    provider: dbSettings?.llm_provider,
+    model: dbSettings?.llm_model,
+    apiKey: dbSettings?.llm_api_key,
+    baseUrl: dbSettings?.llm_base_url,
+  });
 
-  const defaultBatch = dbSettings.jobs_to_score_per_run || BATCH_LIMIT;
+  const defaultBatch = dbSettings?.jobs_to_score_per_run || BATCH_LIMIT;
   const batchLimit = cli.limit || (cli.force ? Math.max(defaultBatch, 50) : defaultBatch);
-  const delayMs = (dbSettings.llm_request_delay_seconds ?? 8) * 1000;
-  const activeModel = dbSettings.llm_model || "gemini-3.8-flash";
-  const searchMode = (dbSettings.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";
+  const delayMs = (dbSettings?.llm_request_delay_seconds ?? 8) * 1000;
+  const activeModel = validatedLLM.model;
+  const searchMode = (dbSettings?.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";
 
   console.log(
-    `✓ Using AI Model: "${activeModel}" from Supabase app_settings ` +
+    `✓ Using AI Engine: ${validatedLLM.provider} / "${activeModel}" from Supabase app_settings ` +
     `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s, Strategy: ${searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}).`
   );
 
@@ -198,7 +200,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
           salary_currency: job.salary_currency,
           salary_period: job.salary_period,
         },
-        dbSettings.dream_job_profile,
+        dbSettings?.dream_job_profile,
         searchMode,
         companyIntel
       );

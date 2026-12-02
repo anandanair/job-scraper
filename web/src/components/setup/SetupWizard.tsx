@@ -22,6 +22,7 @@ interface SetupWizardProps {
   initialAiApiKey?: string;
   initialAiModel?: string;
   initialAiProvider?: string;
+  initialAiBaseUrl?: string | null;
   initialAiTier?: "free" | "paid";
   initialSettings?: AppSettings | null;
 }
@@ -36,6 +37,7 @@ export default function SetupWizard({
   initialAiApiKey = "",
   initialAiModel,
   initialAiProvider,
+  initialAiBaseUrl,
   initialAiTier,
   initialSettings = null,
 }: SetupWizardProps) {
@@ -52,6 +54,7 @@ export default function SetupWizard({
     apiKey: string;
     model: string;
     provider: string;
+    baseUrl?: string;
     tier: "free" | "paid";
     maxRpm: number;
     requestDelaySeconds: number;
@@ -61,6 +64,7 @@ export default function SetupWizard({
     apiKey: initialAiApiKey || "",
     model: initialAiModel || "gemini-3.8-flash",
     provider: initialAiProvider || "gemini",
+    baseUrl: initialAiBaseUrl || undefined,
     tier: initialAiTier || "free",
     maxRpm: 4,
     requestDelaySeconds: 15,
@@ -117,6 +121,7 @@ export default function SetupWizard({
               apiKey: s.llm_api_key || prev.apiKey,
               model: s.llm_model || prev.model,
               provider: s.llm_provider || prev.provider,
+              baseUrl: s.llm_base_url || prev.baseUrl,
               tier: s.llm_tier || prev.tier,
               maxRpm: s.llm_max_rpm || prev.maxRpm,
               requestDelaySeconds: s.llm_request_delay_seconds || prev.requestDelaySeconds,
@@ -268,6 +273,7 @@ export default function SetupWizard({
               aiConnected={aiConnected}
               savedModel={aiConfig.model}
               savedProvider={aiConfig.provider}
+              savedBaseUrl={aiConfig.baseUrl}
               savedTier={aiConfig.tier}
               savedJobsPerDay={aiConfig.jobsPerDay}
               savedResumesPerDay={aiConfig.resumesPerDay}

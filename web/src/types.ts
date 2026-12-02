@@ -342,10 +342,10 @@ export interface ResumeStyleSetting {
 
 export type LLMProvider =
   | "gemini"
-  | "fireworks"
   | "openai"
-  | "groq"
-  | "anthropic";
+  | "anthropic"
+  | "fireworks"
+  | "openai_compatible";
 export type LLMTier = "free" | "paid";
 export type JobSearchMode = "get_hired_fast" | "dream_hunter";
 export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
@@ -357,6 +357,7 @@ export interface AppSettings {
   llm_provider: LLMProvider;
   llm_model: string;
   llm_api_key?: string | null;
+  llm_base_url?: string | null;
   llm_tier: LLMTier;
   linkedin_search_queries: string[];
   linkedin_location: string;

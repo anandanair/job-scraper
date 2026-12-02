@@ -18,6 +18,7 @@ async function getInitialSetupStatus(): Promise<{
   aiApiKey?: string;
   savedModel?: string;
   savedProvider?: string;
+  savedBaseUrl?: string | null;
   savedTier?: "free" | "paid";
   savedSettings?: AppSettings | null;
   isComplete: boolean;
@@ -117,6 +118,7 @@ async function getInitialSetupStatus(): Promise<{
       const hasAiKey = Boolean(settings?.llm_api_key && settings.llm_api_key.trim().length > 0);
       const savedModel = settings?.llm_model || "gemini-3.8-flash";
       const savedProvider = settings?.llm_provider || "gemini";
+      const savedBaseUrl = settings?.llm_base_url || null;
       const savedTier = (settings?.llm_tier as "free" | "paid") || "free";
 
       if (!hasAiKey) {
@@ -129,6 +131,7 @@ async function getInitialSetupStatus(): Promise<{
           aiApiKey: effectiveAiKey,
           savedModel,
           savedProvider,
+          savedBaseUrl,
           savedTier,
           savedSettings: (settings as AppSettings) || null,
           isComplete: false,
@@ -155,6 +158,7 @@ async function getInitialSetupStatus(): Promise<{
           aiApiKey: effectiveAiKey,
           savedModel,
           savedProvider,
+          savedBaseUrl,
           savedTier,
           savedSettings: (settings as AppSettings) || null,
           isComplete: false,
@@ -178,6 +182,7 @@ async function getInitialSetupStatus(): Promise<{
         aiApiKey: effectiveAiKey,
         savedModel,
         savedProvider,
+        savedBaseUrl,
         savedTier,
         savedSettings: (settings as AppSettings) || null,
         isComplete: false,
@@ -234,6 +239,7 @@ export default async function SetupPage({ searchParams }: SetupPageProps) {
       initialAiApiKey={status.aiApiKey}
       initialAiModel={status.savedModel}
       initialAiProvider={status.savedProvider}
+      initialAiBaseUrl={status.savedBaseUrl}
       initialAiTier={status.savedTier}
       initialSettings={status.savedSettings}
     />

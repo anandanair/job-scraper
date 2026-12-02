@@ -1,11 +1,61 @@
+import type { LLMProvider } from "@/types";
+
+export type ThinkingStyle = "level" | "budget" | "adaptive" | "reasoning_effort";
+export type ReasoningEffortLevel =
+  | "none"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh"
+  | "max";
+
+export interface ModelCapabilities {
+  contextWindow: number;
+  maxOutputTokens: number;
+  supportsThinking: boolean;
+  thinkingStyle?: ThinkingStyle;
+  supportedEfforts?: readonly ReasoningEffortLevel[];
+  supportsTemperature: boolean;
+  supportsJsonMode: boolean;
+  supportsJsonSchema: boolean;
+}
+
+export interface BaseUrlPreset {
+  id: string;
+  label: string;
+  baseUrl: string;
+  defaultModel: string;
+  placeholderKey: string;
+  isLocal?: boolean;
+}
+
+export interface ProviderDefinition {
+  id: LLMProvider;
+  name: string;
+  shortName: string;
+  tagline: string;
+  sdkBadge: string;
+  tierHighlight: string;
+  keyUrl: string;
+  keyName: string;
+  keyPlaceholder: string;
+  supportsCuratedModels: boolean;
+  requiresBaseUrl: boolean;
+  defaultModel: string;
+  modelPlaceholder: string;
+  baseUrlPresets?: BaseUrlPreset[];
+}
+
 export interface ModelDefinition {
   id: string;
   name: string;
-  provider: "gemini" | "fireworks" | "openai" | "anthropic" | "custom";
+  provider: LLMProvider;
   providerName: string;
   category: "free" | "budget" | "flagship";
   tier: "free" | "paid";
   supportsFreeTier: boolean;
+  isCustomPricing?: boolean;
   freeRpm?: number;
   freeRpd?: number;
   paidInputCostPerM: number; // in USD per million tokens
@@ -20,10 +70,130 @@ export interface ModelDefinition {
   recommendedFreeRpm: number;
   recommendedFreeDelaySeconds: number;
   recommendedPaidDelaySeconds: number;
+  capabilities: ModelCapabilities;
 }
 
+export const PROVIDER_ORDER: readonly LLMProvider[] = [
+  "gemini",
+  "openai",
+  "anthropic",
+  "fireworks",
+  "openai_compatible",
+] as const;
+
+export const OPENAI_COMPATIBLE_PRESETS: readonly BaseUrlPreset[] = [
+  {
+    id: "openrouter",
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "deepseek/deepseek-chat",
+    placeholderKey: "sk-or-v1-...",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    baseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-chat",
+    placeholderKey: "sk-...",
+  },
+  {
+    id: "together",
+    label: "Together AI",
+    baseUrl: "https://api.together.xyz/v1",
+    defaultModel: "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    placeholderKey: "...",
+  },
+  {
+    id: "ollama",
+    label: "Ollama (Local)",
+    baseUrl: "http://localhost:11434/v1",
+    defaultModel: "qwen2.5:14b",
+    placeholderKey: "Optional for localhost",
+    isLocal: true,
+  },
+] as const;
+
+export const PROVIDER_DEFINITIONS: Record<LLMProvider, ProviderDefinition> = {
+  gemini: {
+    id: "gemini",
+    name: "Google Gemini",
+    shortName: "Gemini",
+    tagline: "Free AI Studio tier & Gemini 3.8 / 4 reasoning models.",
+    sdkBadge: "@google/genai",
+    tierHighlight: "Free & Paid",
+    keyUrl: "https://aistudio.google.com/app/apikey",
+    keyName: "Google AI Studio API Key",
+    keyPlaceholder: "AIzaSy...",
+    supportsCuratedModels: true,
+    requiresBaseUrl: false,
+    defaultModel: "gemini-3.8-flash",
+    modelPlaceholder: "e.g. gemini-3.8-flash or gemini-4-hydrogen",
+  },
+  openai: {
+    id: "openai",
+    name: "OpenAI",
+    shortName: "OpenAI",
+    tagline: "GPT-6 series via OpenAI's modern Responses API.",
+    sdkBadge: "openai (Responses API)",
+    tierHighlight: "Pay-As-You-Go",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyName: "OpenAI API Key",
+    keyPlaceholder: "sk-proj-...",
+    supportsCuratedModels: true,
+    requiresBaseUrl: false,
+    defaultModel: "gpt-6-luna",
+    modelPlaceholder: "e.g. gpt-6-luna or gpt-6.2-sol",
+  },
+  anthropic: {
+    id: "anthropic",
+    name: "Anthropic",
+    shortName: "Anthropic",
+    tagline: "Claude 5.5 models with native structured JSON outputs.",
+    sdkBadge: "@anthropic-ai/sdk",
+    tierHighlight: "Pay-As-You-Go",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyName: "Anthropic API Key",
+    keyPlaceholder: "sk-ant-...",
+    supportsCuratedModels: true,
+    requiresBaseUrl: false,
+    defaultModel: "claude-haiku-5-5",
+    modelPlaceholder: "e.g. claude-haiku-5-5 or claude-sonnet-5-5",
+  },
+  fireworks: {
+    id: "fireworks",
+    name: "Fireworks AI",
+    shortName: "Fireworks",
+    tagline: "High-speed serverless open weights (DeepSeek, GLM, Qwen, Kimi).",
+    sdkBadge: "openai (Fireworks)",
+    tierHighlight: "Pay-As-You-Go",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    supportsCuratedModels: true,
+    requiresBaseUrl: false,
+    defaultModel: "accounts/fireworks/models/deepseek-v4p1-flash",
+    modelPlaceholder: "e.g. accounts/fireworks/models/deepseek-v4p1-flash",
+  },
+  openai_compatible: {
+    id: "openai_compatible",
+    name: "OpenAI-Compatible",
+    shortName: "OpenAI-Compatible",
+    tagline: "OpenRouter, DeepSeek, Together AI, Ollama, or any custom v1 endpoint.",
+    sdkBadge: "openai (Custom URL)",
+    tierHighlight: "Custom / Local",
+    keyUrl: "",
+    keyName: "Endpoint API Key",
+    keyPlaceholder: "sk-... (optional for localhost)",
+    supportsCuratedModels: false,
+    requiresBaseUrl: true,
+    defaultModel: "",
+    modelPlaceholder: "e.g. deepseek/deepseek-chat or qwen2.5:14b",
+    baseUrlPresets: [...OPENAI_COMPATIBLE_PRESETS],
+  },
+};
+
 export const CURATED_MODELS: ModelDefinition[] = [
-  // 🟢 Google Gemini Generation
+  // Google Gemini
   {
     id: "gemini-3.8-flash",
     name: "Gemini 3.8 Flash",
@@ -33,19 +203,29 @@ export const CURATED_MODELS: ModelDefinition[] = [
     tier: "free",
     supportsFreeTier: true,
     freeRpm: 5,
-    freeRpd: 20, // 5 RPM / 20 RPD on unbilled projects
+    freeRpd: 20,
     paidInputCostPerM: 0.75,
     paidOutputCostPerM: 3.75,
-    badge: "Recommended Flagship",
+    badge: "Recommended Flash",
     badgeType: "free",
-    description: "Google's most intelligent Flash model with unified 1M context. Unbilled free tier capped at 20 RPD.",
-    rateLimitNote: "Free: 5 RPM / 20 RPD • Paid: 60+ RPM",
+    description: "Google's balanced Flash model with 1M context. Unbilled free tier capped at ~20 RPD.",
+    rateLimitNote: "Free: 5 RPM / 20 RPD • Paid: $0.75 / $3.75 MTok",
     keyUrl: "https://aistudio.google.com/app/apikey",
     keyName: "Google AI Studio API Key",
     keyPlaceholder: "AIzaSy...",
     recommendedFreeRpm: 4,
-    recommendedFreeDelaySeconds: 15, // 15s delay avoids 429s on 5 RPM limit
+    recommendedFreeDelaySeconds: 15,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["minimal", "low", "medium", "high"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
     id: "gemini-3.6-flash",
@@ -55,20 +235,30 @@ export const CURATED_MODELS: ModelDefinition[] = [
     category: "free",
     tier: "free",
     supportsFreeTier: true,
-    freeRpm: 15,
-    freeRpd: 1500, // 15 RPM / 1,500 RPD
+    freeRpm: 5,
+    freeRpd: 50,
     paidInputCostPerM: 0.75,
     paidOutputCostPerM: 3.75,
-    badge: "High Daily Quota (1.5k RPD)",
+    badge: "Stable Flash",
     badgeType: "free",
-    description: "Stable, high-capacity Flash model offering a massive 1,500 daily requests on the free tier.",
-    rateLimitNote: "Free: 15 RPM / 1,500 RPD • Paid: 60+ RPM",
+    description: "Reliable Flash workhorse for fast ATS scoring and structured extraction.",
+    rateLimitNote: "Free: 5 RPM • Paid: $0.75 / $3.75 MTok",
     keyUrl: "https://aistudio.google.com/app/apikey",
     keyName: "Google AI Studio API Key",
     keyPlaceholder: "AIzaSy...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 8, // 8s delay comfortably safe for 15 RPM
+    recommendedFreeRpm: 4,
+    recommendedFreeDelaySeconds: 15,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["minimal", "low", "medium", "high"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
     id: "gemini-3.5-flash-lite",
@@ -78,20 +268,92 @@ export const CURATED_MODELS: ModelDefinition[] = [
     category: "free",
     tier: "free",
     supportsFreeTier: true,
-    freeRpm: 30,
-    freeRpd: 500, // 30 RPM / 500 RPD
-    paidInputCostPerM: 0.30,
-    paidOutputCostPerM: 2.50,
-    badge: "Ultra-Fast (30 RPM)",
+    freeRpm: 15,
+    freeRpd: 500,
+    paidInputCostPerM: 0.3,
+    paidOutputCostPerM: 2.5,
+    badge: "High Free Quota (500 RPD)",
     badgeType: "free",
-    description: "Fastest execution speed and lowest latency. 30 RPM with 500 requests per day on free tier.",
-    rateLimitNote: "Free: 30 RPM / 500 RPD • Paid: $0.30 / $2.50 MTok",
+    description: "Ultra-fast, budget-optimized model offering up to 500 RPD on the free tier.",
+    rateLimitNote: "Free: 15 RPM / 500 RPD • Paid: $0.30 / $2.50 MTok",
     keyUrl: "https://aistudio.google.com/app/apikey",
     keyName: "Google AI Studio API Key",
     keyPlaceholder: "AIzaSy...",
-    recommendedFreeRpm: 20,
-    recommendedFreeDelaySeconds: 5, // 5s delay safe for 30 RPM
+    recommendedFreeRpm: 12,
+    recommendedFreeDelaySeconds: 6,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["minimal", "low", "medium", "high"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    provider: "gemini",
+    providerName: "Google Gemini",
+    category: "budget",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 1.5,
+    paidOutputCostPerM: 7.5,
+    badge: "Gen-4 Fast",
+    badgeType: "budget",
+    description: "Fast Gemini 4 execution tier with shared 1M unified context and thinking levels.",
+    rateLimitNote: "Paid: $1.50 / $7.50 per MTok",
+    keyUrl: "https://aistudio.google.com/app/apikey",
+    keyName: "Google AI Studio API Key",
+    keyPlaceholder: "AIzaSy...",
+    recommendedFreeRpm: 10,
+    recommendedFreeDelaySeconds: 6,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["low", "medium", "high", "xhigh"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "gemini-4-neon",
+    name: "Gemini 4 Neon",
+    provider: "gemini",
+    providerName: "Google Gemini",
+    category: "flagship",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 3.0,
+    paidOutputCostPerM: 15.0,
+    badge: "Reasoning & Coding",
+    badgeType: "flagship",
+    description: "High-tier Gemini 4 intelligence for nuanced candidate and company intelligence analysis.",
+    rateLimitNote: "Paid: $3.00 / $15.00 per MTok",
+    keyUrl: "https://aistudio.google.com/app/apikey",
+    keyName: "Google AI Studio API Key",
+    keyPlaceholder: "AIzaSy...",
+    recommendedFreeRpm: 10,
+    recommendedFreeDelaySeconds: 6,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["low", "medium", "high", "xhigh"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
     id: "gemini-4-argon",
@@ -101,42 +363,31 @@ export const CURATED_MODELS: ModelDefinition[] = [
     category: "flagship",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 2.00,
-    paidOutputCostPerM: 8.00,
+    paidInputCostPerM: 2.0,
+    paidOutputCostPerM: 10.0,
     badge: "Deep Reasoning Flagship",
     badgeType: "flagship",
-    description: "Google's reasoning flagship for deep candidate profiling (Requires Paid Billing Key).",
-    rateLimitNote: "Paid Only: $2.00 / $8.00 per MTok",
+    description: "Google's flagship reasoning model (Requires Paid Billing Project).",
+    rateLimitNote: "Paid Only: $2.00 / $10.00 per MTok",
     keyUrl: "https://aistudio.google.com/app/apikey",
     keyName: "Google Cloud / AI Studio API Key",
     keyPlaceholder: "AIzaSy...",
-    recommendedFreeRpm: 5,
-    recommendedFreeDelaySeconds: 10,
+    recommendedFreeRpm: 10,
+    recommendedFreeDelaySeconds: 6,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["low", "medium", "high", "xhigh"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
 
-  // 🔵 Budget Workhorses (< $1/mo)
-  {
-    id: "claude-haiku-5-5",
-    name: "Claude Haiku 5.5",
-    provider: "anthropic",
-    providerName: "Anthropic",
-    category: "budget",
-    tier: "paid",
-    supportsFreeTier: false,
-    paidInputCostPerM: 0.10,
-    paidOutputCostPerM: 0.50,
-    badge: "~$0.40 / mo",
-    badgeType: "budget",
-    description: "Fastest Claude model. Extraordinary natural tone and accuracy at fractions of a penny.",
-    rateLimitNote: "Pay-As-You-Go ($0.10 / $0.50 per MTok)",
-    keyUrl: "https://console.anthropic.com/settings/keys",
-    keyName: "Anthropic API Key",
-    keyPlaceholder: "sk-ant-...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
-    recommendedPaidDelaySeconds: 1,
-  },
+  // OpenAI (Responses API)
   {
     id: "gpt-6-luna",
     name: "GPT-6 Luna",
@@ -145,63 +396,155 @@ export const CURATED_MODELS: ModelDefinition[] = [
     category: "budget",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 0.10,
-    paidOutputCostPerM: 0.50,
-    badge: "~$0.40 / mo",
+    paidInputCostPerM: 0.1,
+    paidOutputCostPerM: 0.5,
+    badge: "Best Value",
     badgeType: "budget",
-    description: "High-throughput OpenAI workhorse engineered for reliable structured JSON output.",
+    description: "High-volume OpenAI workhorse engineered for fast, low-cost JSON scoring and triage.",
     rateLimitNote: "Pay-As-You-Go ($0.10 / $0.50 per MTok)",
     keyUrl: "https://platform.openai.com/api-keys",
     keyName: "OpenAI API Key",
-    keyPlaceholder: "sk-proj-... or sk-...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
+    keyPlaceholder: "sk-proj-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "minimal", "low", "medium"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
-    id: "accounts/fireworks/models/glm-5p3-flash",
-    name: "GLM-5p3 Flash",
-    provider: "fireworks",
-    providerName: "Fireworks AI",
+    id: "gpt-6.1-terra",
+    name: "GPT-6.1 Terra",
+    provider: "openai",
+    providerName: "OpenAI",
     category: "budget",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 0.15,
-    paidOutputCostPerM: 0.60,
-    badge: "~$0.53 / mo",
+    paidInputCostPerM: 1.0,
+    paidOutputCostPerM: 5.0,
+    badge: "Fast & Balanced",
     badgeType: "budget",
-    description: "Accelerated serverless inference balancing rapid speed and rock-bottom prices.",
-    rateLimitNote: "Pay-As-You-Go ($0.15 / $0.60 per MTok)",
-    keyUrl: "https://fireworks.ai/api-keys",
-    keyName: "Fireworks AI API Key",
-    keyPlaceholder: "fw_...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
+    description: "Natural writing quality for resume tailoring, cover letters, and interview prep.",
+    rateLimitNote: "Pay-As-You-Go ($1.00 / $5.00 per MTok)",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyName: "OpenAI API Key",
+    keyPlaceholder: "sk-proj-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "medium", "high"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
-    id: "accounts/fireworks/models/deepseek-v4p1-flash-1017",
-    name: "DeepSeek-v4p1 Flash",
-    provider: "fireworks",
-    providerName: "Fireworks AI",
-    category: "budget",
+    id: "gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
+    provider: "openai",
+    providerName: "OpenAI",
+    category: "flagship",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 0.30,
-    paidOutputCostPerM: 1.20,
-    badge: "~$1.07 / mo",
-    badgeType: "budget",
-    description: "Deep reasoning open-weights architecture with Fireworks speed optimizations.",
-    rateLimitNote: "Pay-As-You-Go ($0.30 / $1.20 per MTok)",
-    keyUrl: "https://fireworks.ai/api-keys",
-    keyName: "Fireworks AI API Key",
-    keyPlaceholder: "fw_...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
+    paidInputCostPerM: 2.0,
+    paidOutputCostPerM: 10.0,
+    badge: "Mid-Tier Flagship",
+    badgeType: "flagship",
+    description: "Balanced frontier intelligence across scoring, dossier synthesis, and tailoring.",
+    rateLimitNote: "Pay-As-You-Go ($2.00 / $10.00 per MTok)",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyName: "OpenAI API Key",
+    keyPlaceholder: "sk-proj-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "medium", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "gpt-6.2-astra",
+    name: "GPT-6.2 Astra",
+    provider: "openai",
+    providerName: "OpenAI",
+    category: "flagship",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 8.0,
+    paidOutputCostPerM: 40.0,
+    badge: "Maximum Reasoning",
+    badgeType: "flagship",
+    description: "OpenAI's top reasoning model for maximum precision on complex executive roles.",
+    rateLimitNote: "Pay-As-You-Go ($8.00 / $40.00 per MTok)",
+    keyUrl: "https://platform.openai.com/api-keys",
+    keyName: "OpenAI API Key",
+    keyPlaceholder: "sk-proj-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
 
-  // ✨ Flagship Models
+  // Anthropic
+  {
+    id: "claude-haiku-5-5",
+    name: "Claude Haiku 5.5",
+    provider: "anthropic",
+    providerName: "Anthropic",
+    category: "budget",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 0.1,
+    paidOutputCostPerM: 0.5,
+    badge: "Ultra Economical",
+    badgeType: "budget",
+    description: "Fastest Claude 5.5 model with adaptive thinking and crisp tone at low cost.",
+    rateLimitNote: "Pay-As-You-Go ($0.10 / $0.50 per MTok)",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyName: "Anthropic API Key",
+    keyPlaceholder: "sk-ant-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "adaptive",
+      supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: false,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
   {
     id: "claude-sonnet-5-5",
     name: "Claude Sonnet 5.5",
@@ -210,41 +553,332 @@ export const CURATED_MODELS: ModelDefinition[] = [
     category: "flagship",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 2.00,
-    paidOutputCostPerM: 10.00,
+    paidInputCostPerM: 2.0,
+    paidOutputCostPerM: 10.0,
     badge: "Premier Tailoring",
     badgeType: "flagship",
-    description: "Gold-standard nuanced prose for impactful, human-sounding resume personalization.",
+    description: "Nuanced, human-sounding prose ideal for resume tailoring, cover letters, and outreach.",
     rateLimitNote: "Pay-As-You-Go ($2.00 / $10.00 per MTok)",
     keyUrl: "https://console.anthropic.com/settings/keys",
     keyName: "Anthropic API Key",
     keyPlaceholder: "sk-ant-...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "adaptive",
+      supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: false,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
   {
-    id: "gpt-6.1-terra",
-    name: "GPT-6.1 Terra",
-    provider: "openai",
-    providerName: "OpenAI",
+    id: "claude-opus-5-5",
+    name: "Claude Opus 5.5",
+    provider: "anthropic",
+    providerName: "Anthropic",
     category: "flagship",
     tier: "paid",
     supportsFreeTier: false,
-    paidInputCostPerM: 1.00,
-    paidOutputCostPerM: 5.00,
-    badge: "Balanced Flagship",
+    paidInputCostPerM: 4.0,
+    paidOutputCostPerM: 20.0,
+    badge: "Top Intelligence",
     badgeType: "flagship",
-    description: "Balanced multi-modal intelligence and rigorous schema validation.",
-    rateLimitNote: "Pay-As-You-Go ($1.00 / $5.00 per MTok)",
-    keyUrl: "https://platform.openai.com/api-keys",
-    keyName: "OpenAI API Key",
-    keyPlaceholder: "sk-proj-... or sk-...",
-    recommendedFreeRpm: 10,
-    recommendedFreeDelaySeconds: 5,
+    description: "Anthropic's high-capability reasoning model for deep career strategy and complex dossiers.",
+    rateLimitNote: "Pay-As-You-Go ($4.00 / $20.00 per MTok)",
+    keyUrl: "https://console.anthropic.com/settings/keys",
+    keyName: "Anthropic API Key",
+    keyPlaceholder: "sk-ant-...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
     recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_000_000,
+      maxOutputTokens: 128_000,
+      supportsThinking: true,
+      thinkingStyle: "adaptive",
+      supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: false,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+
+  // Fireworks AI
+  {
+    id: "accounts/fireworks/models/deepseek-v4p1-flash",
+    name: "DeepSeek V4.1 Flash",
+    provider: "fireworks",
+    providerName: "Fireworks AI",
+    category: "budget",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 0.3,
+    paidOutputCostPerM: 1.2,
+    badge: "Fast Reasoning",
+    badgeType: "budget",
+    description: "DeepSeek V4.1 Flash accelerated on Fireworks with 384K max output and reasoning effort.",
+    rateLimitNote: "Pay-As-You-Go ($0.30 / $1.20 per MTok)",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_000_000,
+      maxOutputTokens: 384_000,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "accounts/fireworks/models/glm-5p3-flash",
+    name: "GLM-5.3 Flash",
+    provider: "fireworks",
+    providerName: "Fireworks AI",
+    category: "budget",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 0.15,
+    paidOutputCostPerM: 0.6,
+    badge: "Ultra-Low Cost",
+    badgeType: "budget",
+    description: "High-speed serverless open-weights inference at rock-bottom token pricing.",
+    rateLimitNote: "Pay-As-You-Go ($0.15 / $0.60 per MTok)",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 131_072,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["low", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "accounts/fireworks/models/glm-5p3",
+    name: "GLM-5.3",
+    provider: "fireworks",
+    providerName: "Fireworks AI",
+    category: "flagship",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 1.4,
+    paidOutputCostPerM: 4.4,
+    badge: "Balanced Open-Weights",
+    badgeType: "flagship",
+    description: "Full-size GLM-5.3 reasoning and writing on Fireworks serverless endpoints.",
+    rateLimitNote: "Pay-As-You-Go ($1.40 / $4.40 per MTok)",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 262_144,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["low", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "accounts/fireworks/models/qwen3p8-max",
+    name: "Qwen 3.8 Max",
+    provider: "fireworks",
+    providerName: "Fireworks AI",
+    category: "flagship",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 2.0,
+    paidOutputCostPerM: 6.0,
+    badge: "High Capability",
+    badgeType: "flagship",
+    description: "Alibaba Qwen 3.8 Max serverless deployment with hybrid thinking and JSON adherence.",
+    rateLimitNote: "Pay-As-You-Go ($2.00 / $6.00 per MTok)",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 262_144,
+      maxOutputTokens: 131_072,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
+  },
+  {
+    id: "accounts/fireworks/models/kimi-k3p1-pro",
+    name: "Kimi K3.1 Pro",
+    provider: "fireworks",
+    providerName: "Fireworks AI",
+    category: "flagship",
+    tier: "paid",
+    supportsFreeTier: false,
+    paidInputCostPerM: 2.0,
+    paidOutputCostPerM: 10.0,
+    badge: "Long-Context Flagship",
+    badgeType: "flagship",
+    description: "Moonshot Kimi K3.1 Pro for long job descriptions and comprehensive career vaults.",
+    rateLimitNote: "Pay-As-You-Go ($2.00 / $10.00 per MTok)",
+    keyUrl: "https://fireworks.ai/api-keys",
+    keyName: "Fireworks AI API Key",
+    keyPlaceholder: "fw_...",
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 1_048_576,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "low", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    },
   },
 ];
+
+export function isKnownProvider(provider: string | null | undefined): provider is LLMProvider {
+  if (!provider) return false;
+  return Object.prototype.hasOwnProperty.call(PROVIDER_DEFINITIONS, provider);
+}
+
+export function getModelsForProvider(provider: LLMProvider): ModelDefinition[] {
+  return CURATED_MODELS.filter((m) => m.provider === provider);
+}
+
+export function formatTokenLimit(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    return `${Math.round(tokens / 100_000) / 10}M`.replace(/\.0M$/, "M");
+  }
+  return `${Math.round(tokens / 1024)}K`;
+}
+
+function getDefaultCapabilitiesForProvider(provider: LLMProvider): ModelCapabilities {
+  if (provider === "anthropic") {
+    return {
+      contextWindow: 200_000,
+      maxOutputTokens: 64_000,
+      supportsThinking: true,
+      thinkingStyle: "adaptive",
+      supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+      supportsTemperature: false,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    };
+  }
+  if (provider === "gemini") {
+    return {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 65_536,
+      supportsThinking: true,
+      thinkingStyle: "level",
+      supportedEfforts: ["minimal", "low", "medium", "high"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    };
+  }
+  if (provider === "openai") {
+    return {
+      contextWindow: 128_000,
+      maxOutputTokens: 32_768,
+      supportsThinking: true,
+      thinkingStyle: "reasoning_effort",
+      supportedEfforts: ["none", "minimal", "low", "medium", "high", "max"],
+      supportsTemperature: true,
+      supportsJsonMode: true,
+      supportsJsonSchema: true,
+    };
+  }
+  return {
+    contextWindow: 128_000,
+    maxOutputTokens: 16_384,
+    supportsThinking: false,
+    thinkingStyle: "reasoning_effort",
+    supportedEfforts: ["none", "low", "medium", "high"],
+    supportsTemperature: true,
+    supportsJsonMode: true,
+    supportsJsonSchema: false,
+  };
+}
+
+/**
+ * Resolves a model definition from the curated catalog, or synthesizes a
+ * non-free-tier custom entry with safe provider-appropriate capabilities.
+ */
+export function resolveModelCatalogEntry(
+  provider: string | null | undefined,
+  modelId: string | null | undefined
+): ModelDefinition {
+  const cleanId = (modelId || "").trim();
+  const normalizedId =
+    provider === "fireworks" && cleanId && !cleanId.includes("/")
+      ? `accounts/fireworks/models/${cleanId}`
+      : cleanId;
+
+  const curated = CURATED_MODELS.find(
+    (m) => (m.id === cleanId || m.id === normalizedId) && (!provider || m.provider === provider)
+  );
+  if (curated) {
+    return curated;
+  }
+
+  const resolvedProvider: LLMProvider = isKnownProvider(provider) ? provider : "openai_compatible";
+  const providerMeta = PROVIDER_DEFINITIONS[resolvedProvider];
+
+  return {
+    id: cleanId || providerMeta.defaultModel || "custom-model",
+    name: cleanId || `${providerMeta.shortName} Custom Model`,
+    provider: resolvedProvider,
+    providerName: providerMeta.name,
+    category: "budget",
+    tier: "paid",
+    supportsFreeTier: false,
+    isCustomPricing: true,
+    paidInputCostPerM: 0,
+    paidOutputCostPerM: 0,
+    badge: "Custom Model",
+    badgeType: "budget",
+    description: "Custom model identifier billed directly by your selected provider.",
+    rateLimitNote: "Custom / Provider-Billed",
+    keyUrl: providerMeta.keyUrl,
+    keyName: providerMeta.keyName,
+    keyPlaceholder: providerMeta.keyPlaceholder,
+    recommendedFreeRpm: 60,
+    recommendedFreeDelaySeconds: 1,
+    recommendedPaidDelaySeconds: 1,
+    capabilities: getDefaultCapabilitiesForProvider(resolvedProvider),
+  };
+}
 
 /**
  * Calculates estimated monthly cost and quota usage based on daily volume and tier.
@@ -262,6 +896,7 @@ export function calculateMonthlyCost(
   totalTokens: number;
   estimatedCost: number;
   formattedCost: string;
+  isCustomPricing: boolean;
   scoringCalls: number;
   tailoringCalls: number;
   dailyCalls: number;
@@ -273,9 +908,6 @@ export function calculateMonthlyCost(
   recommendedDelaySeconds: number;
   recommendedDelayNote: string;
 } {
-  // Scoring: 1 request, ~2,000 input tokens + ~300 output tokens
-  // Resume Personalization: 3 requests (Stage 1 plan + Stage 2 tailoring + Stage 3 rescore)
-  // ~5,300 input tokens + ~1,500 output tokens total across all 3 stages
   const scoringCalls = jobsPerDay * 1;
   const tailoringCalls = resumesPerDay * 3;
   const dailyCalls = scoringCalls + tailoringCalls;
@@ -284,29 +916,44 @@ export function calculateMonthlyCost(
   const monthlyOutputTokens = (jobsPerDay * 300 + resumesPerDay * 1500) * 30;
   const totalTokens = monthlyInputTokens + monthlyOutputTokens;
 
+  if (model.isCustomPricing) {
+    return {
+      monthlyInputTokens,
+      monthlyOutputTokens,
+      totalTokens,
+      estimatedCost: 0,
+      formattedCost: "Custom / Provider-Billed",
+      isCustomPricing: true,
+      scoringCalls,
+      tailoringCalls,
+      dailyCalls,
+      rpdCap: null,
+      rpdUsagePercent: 0,
+      bufferRemaining: null,
+      isBufferLow: false,
+      isOverRpdQuota: false,
+      recommendedDelaySeconds: 1,
+      recommendedDelayNote: "1s delay (Adjust manually if your endpoint enforces lower RPM)",
+    };
+  }
+
   const isFree = tier === "free" && model.supportsFreeTier;
-  const rpdCap = isFree ? model.freeRpd || 1500 : null;
+  const rpdCap = isFree ? model.freeRpd || 500 : null;
 
   const rpdUsagePercent = rpdCap ? Math.round((dailyCalls / rpdCap) * 100) : 0;
   const bufferRemaining = rpdCap !== null ? rpdCap - dailyCalls : null;
   const isBufferLow = bufferRemaining !== null && bufferRemaining < 5 && bufferRemaining >= 0;
   const isOverRpdQuota = rpdCap !== null && dailyCalls > rpdCap;
 
-  let recommendedDelaySeconds = 1;
-  let recommendedDelayNote = "1s delay (Fast paid execution)";
-
   if (isFree) {
-    recommendedDelaySeconds = model.recommendedFreeDelaySeconds;
-    recommendedDelayNote = `${recommendedDelaySeconds}s delay between requests (Safe for ${model.freeRpm || 15} RPM free tier limit)`;
-  }
-
-  if (isFree) {
+    const recommendedDelaySeconds = model.recommendedFreeDelaySeconds;
     return {
       monthlyInputTokens,
       monthlyOutputTokens,
       totalTokens,
       estimatedCost: 0,
       formattedCost: "$0.00 / mo (100% Free)",
+      isCustomPricing: false,
       scoringCalls,
       tailoringCalls,
       dailyCalls,
@@ -316,7 +963,7 @@ export function calculateMonthlyCost(
       isBufferLow,
       isOverRpdQuota,
       recommendedDelaySeconds,
-      recommendedDelayNote,
+      recommendedDelayNote: `${recommendedDelaySeconds}s delay between requests (Safe for ${model.freeRpm || 5} RPM free tier limit)`,
     };
   }
 
@@ -330,6 +977,7 @@ export function calculateMonthlyCost(
     totalTokens,
     estimatedCost: cost,
     formattedCost: `~$${cost.toFixed(2)} / mo`,
+    isCustomPricing: false,
     scoringCalls,
     tailoringCalls,
     dailyCalls,
@@ -338,7 +986,7 @@ export function calculateMonthlyCost(
     bufferRemaining: null,
     isBufferLow: false,
     isOverRpdQuota: false,
-    recommendedDelaySeconds: 1,
+    recommendedDelaySeconds: model.recommendedPaidDelaySeconds || 1,
     recommendedDelayNote: "1s delay (Pay-as-you-go high throughput)",
   };
 }

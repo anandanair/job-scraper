@@ -27,9 +27,9 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import {
-  CURATED_MODELS,
   ModelDefinition,
   calculateMonthlyCost,
+  resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
 
 interface Step5GitHubProps {
@@ -82,11 +82,8 @@ export function Step5GitHub({
 
   // --- Model & Tier Definition ---
   const activeModelDef = useMemo<ModelDefinition>(() => {
-    return (
-      CURATED_MODELS.find((m) => m.id === llmModel) ||
-      CURATED_MODELS[0]
-    );
-  }, [llmModel]);
+    return resolveModelCatalogEntry(llmProvider, llmModel);
+  }, [llmProvider, llmModel]);
 
   const isFreeTier = llmTier === "free" && activeModelDef.supportsFreeTier;
 

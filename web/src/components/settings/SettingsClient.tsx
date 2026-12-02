@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import { useRouter, useSearchParams } from "next/navigation";
 import { CheckCircle2, AlertTriangle, X } from "lucide-react";
 import { AppSettings, LLMTier } from "@/types";
+import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import { SettingsHeader } from "./SettingsHeader";
 import { SettingsTabs, SettingsTabId } from "./SettingsTabs";
 import { AiEngineSettings } from "./AiEngineSettings";
@@ -36,6 +37,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   llm_provider: "gemini",
   llm_model: "gemini-3.8-flash",
   llm_api_key: "",
+  llm_base_url: null,
   llm_tier: "free",
   linkedin_search_queries: ["Software Engineer", "Full Stack Developer"],
   linkedin_location: "Singapore",
@@ -188,21 +190,23 @@ export default function SettingsClient({
 
   // Apply Tier Presets
   const handleApplyTierPreset = (tier: LLMTier) => {
-    if (tier === "free") {
-      setSettings((prev) => ({
-        ...prev,
-        llm_tier: "free",
-        llm_max_rpm: 5,
-        llm_request_delay_seconds: 15,
-      }));
-    } else {
-      setSettings((prev) => ({
+    setSettings((prev) => {
+      const modelEntry = resolveModelCatalogEntry(prev.llm_provider, prev.llm_model);
+      if (tier === "free" && modelEntry.supportsFreeTier) {
+        return {
+          ...prev,
+          llm_tier: "free",
+          llm_max_rpm: modelEntry.recommendedFreeRpm,
+          llm_request_delay_seconds: modelEntry.recommendedFreeDelaySeconds,
+        };
+      }
+      return {
         ...prev,
         llm_tier: "paid",
         llm_max_rpm: 60,
-        llm_request_delay_seconds: 1,
-      }));
-    }
+        llm_request_delay_seconds: modelEntry.recommendedPaidDelaySeconds || 1,
+      };
+    });
   };
 
   // Run Test Connection
@@ -218,6 +222,7 @@ export default function SettingsClient({
           provider: settings.llm_provider,
           model: settings.llm_model,
           apiKey: settings.llm_api_key,
+          baseUrl: settings.llm_base_url,
         }),
       });
 

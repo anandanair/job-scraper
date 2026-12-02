@@ -3,22 +3,16 @@
 import React from "react";
 import { Bot, MapPin, Sliders } from "lucide-react";
 import { AppSettings } from "@/types";
+import { PROVIDER_DEFINITIONS, isKnownProvider } from "@/lib/setup/modelCatalog";
 
 interface SettingsHeaderProps {
   settings: AppSettings;
 }
 
 export function SettingsHeader({ settings }: SettingsHeaderProps) {
-  const providerLabel =
-    settings.llm_provider === "gemini"
-      ? "Google Gemini"
-      : settings.llm_provider === "fireworks"
-      ? "Fireworks AI"
-      : settings.llm_provider === "openai"
-      ? "OpenAI"
-      : settings.llm_provider === "anthropic"
-      ? "Anthropic"
-      : "Custom Model";
+  const providerLabel = isKnownProvider(settings.llm_provider)
+    ? PROVIDER_DEFINITIONS[settings.llm_provider].name
+    : `Unsupported (${settings.llm_provider || "none"})`;
 
   const dailyJobs =
     typeof settings.max_jobs_per_search?.daily_jobs === "number"

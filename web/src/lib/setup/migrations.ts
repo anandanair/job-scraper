@@ -538,6 +538,20 @@ ALTER TABLE "public"."app_settings"
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261130_01_linkedin_smart_funnel_settings') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261202_01_llm_gateway_base_url",
+    title: "OpenAI-Compatible Base URL for LLM Gateway",
+    description:
+      "Adds llm_base_url column to app_settings to support custom OpenAI-compatible inference endpoints (OpenRouter, DeepSeek, Together AI, Ollama, vLLM).",
+    sql: `-- 1. Add llm_base_url column to app_settings
+ALTER TABLE "public"."app_settings"
+    ADD COLUMN IF NOT EXISTS "llm_base_url" text;
+
+COMMENT ON COLUMN "public"."app_settings"."llm_base_url" IS 'Optional custom base URL for the openai_compatible LLM provider';
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261202_01_llm_gateway_base_url') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

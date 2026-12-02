@@ -16,9 +16,9 @@ import {
 } from "lucide-react";
 import { AppSettings } from "@/types";
 import {
-  CURATED_MODELS,
   ModelDefinition,
   calculateMonthlyCost,
+  resolveModelCatalogEntry,
 } from "@/lib/setup/modelCatalog";
 
 interface AutomationBudgetSettingsProps {
@@ -32,13 +32,10 @@ export function AutomationBudgetSettings({
   settings,
   onChange,
 }: AutomationBudgetSettingsProps) {
-  // Current active curated model definition (fallback to first if custom)
+  // Current active curated or custom model definition
   const activeModel = useMemo<ModelDefinition>(() => {
-    return (
-      CURATED_MODELS.find((m) => m.id === settings.llm_model) ||
-      CURATED_MODELS[0]
-    );
-  }, [settings.llm_model]);
+    return resolveModelCatalogEntry(settings.llm_provider, settings.llm_model);
+  }, [settings.llm_provider, settings.llm_model]);
 
   const isFreeTier =
     settings.llm_tier === "free" && activeModel.supportsFreeTier;
@@ -561,8 +558,8 @@ export function AutomationBudgetSettings({
               </h3>
               <p className="text-xs text-slate-500">
                 Live simulation for <span className="font-semibold text-slate-800">{activeModel.name}</span> (
-                <span className={isFreeTier ? "text-emerald-700 font-bold" : "text-indigo-700 font-bold"}>
-                  {isFreeTier ? "Free Tier" : "Paid Tier"}
+                <span className={costCalc.isCustomPricing ? "text-slate-700 font-bold" : isFreeTier ? "text-emerald-700 font-bold" : "text-indigo-700 font-bold"}>
+                  {costCalc.isCustomPricing ? "Custom Model" : isFreeTier ? "Free Tier" : "Paid Tier"}
                 </span>)
               </p>
             </div>
