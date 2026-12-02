@@ -1,36 +1,132 @@
-# JobTrack: Autonomous Job Scraper & AI Resume Studio
+# JobTrack — Autonomous Job Scraper, AI Resume Tailor & ATS Studio
 
 <div align="center">
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Next.js](https://img.shields.io/badge/Next.js-16%20(React%2019)-black.svg)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)
-![Supabase](https://img.shields.io/badge/Database-Supabase-emerald.svg)
-![AI Providers](https://img.shields.io/badge/AI-Gemini%20%7C%20Fireworks%20%7C%20OpenAI%20%7C%20Claude%20%7C%20Groq-purple.svg)
+[![GitHub stars](https://img.shields.io/github/stars/anandanair/job-scraper?style=flat-square&logo=github)](https://github.com/anandanair/job-scraper/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/anandanair/job-scraper?style=flat-square&logo=github)](https://github.com/anandanair/job-scraper/network/members)
+[![GitHub release](https://img.shields.io/github/v/release/anandanair/job-scraper?style=flat-square&color=indigo)](https://github.com/anandanair/job-scraper/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
+[![Next.js](https://img.shields.io/badge/Next.js-16%20(React%2019)-black?style=flat-square&logo=next.js)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20Realtime-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
 
-**An autonomous multi-platform job hunting, AI resume tailoring, and ATS typesetting platform.**
+**Self-hosted, 100% TypeScript job discovery, grounded company intelligence, 3-stage AI resume tailoring, and 1:1 ATS PDF typesetting — running for \$0 hosting on Vercel + Supabase + GitHub Actions (or locally with a 1-line install).**
 
-[Quick Start](#-quick-start) • [Daily Usage](#-daily-usage-day-2) • [Architecture](#-architecture) • [Features](#-core-features) • [Setup Wizard](#-setup-wizard-flow-setup) • [CLI & Commands](#-commands--scripts) • [AI Instructions](AGENTS.md)
+[Walkthrough](#-screenshots--walkthrough) • [Core Features](#-core-features) • [Quick Start](#-quick-start) • [Architecture](#-architecture) • [Setup Wizard](#-6-step-setup-wizard-setup) • [CLI & Workflows](#-commands--scripts) • [Contributing](CONTRIBUTING.md)
 
-<div style="margin-top: 12px;">
+<br />
 
-[![Download ZIP](https://img.shields.io/badge/⬇️%20Download-JobTrack%20(.zip)-blue?style=for-the-badge)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)
+[![Download ZIP](https://img.shields.io/badge/⬇️%20Download-JobTrack%20(.zip)-2563EB?style=for-the-badge)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)
 [![Deploy with Vercel](https://img.shields.io/badge/▲%20Deploy-with%20Vercel-black?style=for-the-badge)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
-</div>
+<br />
+
+<img src="docs/images/jobtrack-demo.gif" alt="JobTrack Walkthrough" width="900" />
 
 </div>
+
+> **Forking to run GitHub Actions automation?** Please consider leaving a **⭐ Star** on this repository — it helps other job seekers and open-source contributors discover JobTrack!
+
+---
+
+## ✨ Why JobTrack?
+
+Most job tools either wrap a single ChatGPT prompt around a resume or require brittle Python/Selenium browsers. **JobTrack** is an end-to-end, self-hosted career operating system built in pure TypeScript:
+
+- **No Python, Selenium, or Puppeteer bloat** — Native Chrome TLS (`JA3/JA4`) impersonation via `impit` + fast `cheerio` parsing + local `node-html-markdown` conversion.
+- **No Supabase Storage buckets required** — ATS PDFs are compiled in-memory on demand via `PDFKit` in ~25ms directly from PostgreSQL.
+- **Bring Your Own AI — Cloud or 100% Local** — Official SDK gateway for **Google Gemini**, **OpenAI** (Responses API), **Anthropic Claude**, **Fireworks AI**, and **OpenAI-Compatible** endpoints (**Ollama**, **OpenRouter**, **DeepSeek**, **Together AI**).
+- **Grounded, Anti-Hallucination Tailoring** — A 3-stage pipeline preserves your exact career timeline while rewriting bullets using Google's XYZ formula without leaking target company names.
+
+---
+
+## 📸 Screenshots & Walkthrough
+
+<details open>
+<summary><strong>1. Command Center Dashboard & Real-Time Pipeline Funnel</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/dashboard.png" alt="JobTrack Dashboard & Pipeline Funnel" width="900" />
+</p>
+Track freshly scraped roles, top matches, tailored resumes ready to send, conversion funnel across LinkedIn / CareersFuture / RemoteOK / Direct ATS, and 14-day application velocity.
+</details>
+
+<details open>
+<summary><strong>2. Top Matches Split-Pane with Skill Gap Analysis & AI Copilots</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/top-matches.png" alt="Top Matches Split Pane" width="900" />
+</p>
+Inspect matched core skills, missing skill gaps, detected red flags, and launch on-demand **Cover Letters**, **Recruiter Outreach Notes**, **AI Interview Prep**, **Tailored Resumes**, or **Company Intel** side-by-side.
+</details>
+
+<details open>
+<summary><strong>3. Grounded Company Intelligence v2 (Glassdoor, HN, Reddit, GitHub & ATS Signals)</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/company-intel.png" alt="Company Intel v2 Modal" width="900" />
+</p>
+Verify company reputation before investing time: combines Glassdoor ratings, Wikidata firmographics, 30-day Hacker News & news pulse, 5-layer validated Reddit discussions, GitHub org activity, and an AI risk/culture dossier.
+</details>
+
+<details>
+<summary><strong>4. Resume Studio — Master Vault & ATS Design Personas</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/resume-studio.png" alt="Resume Studio Design & Personas" width="900" />
+</p>
+Store a multi-page Master Career Data Vault, customize ATS typography/presets/margins/section ordering with saved personas, and verify output with a live 1:1 PDF preview (`react-pdf` + `PDFKit`).
+</details>
+
+<details>
+<summary><strong>5. Application Tracker with Reminders & Timeline</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/applied-tracker.png" alt="Application Tracker" width="900" />
+</p>
+Filter by status (`Applied`, `Interviewing`, `Offer`, `Rejected`), flag follow-up reminders, schedule interview countdowns, and keep inline notes + full status transition history.
+</details>
+
+<details>
+<summary><strong>6. Unified SDK LLM Gateway (Cloud & Local Ollama)</strong></summary>
+<br />
+<p align="center">
+  <img src="docs/images/ai-engine-settings.png" alt="Unified SDK LLM Gateway Settings" width="900" />
+</p>
+Switch seamlessly between Gemini, OpenAI, Anthropic, Fireworks AI, or any OpenAI-compatible local/custom endpoint (`Ollama`, `OpenRouter`, `DeepSeek`) with built-in RPM throttling and monthly budget estimation.
+</details>
 
 ---
 
 ## 🌟 Core Features
 
-- **Multi-Platform Scraper**: Resilient, rate-limited scraping for **LinkedIn** and **CareersFuture** with rotating user-agents, automatic exponential backoffs, and local HTML-to-Markdown conversion (zero LLM overhead).
-- **Interactive 5-Step Setup Wizard**: Set up Supabase, test AI model credentials, configure target locations and job queries, upload and parse your resume, and auto-provision GitHub Actions secrets in minutes.
-- **Master Resume Studio**: Dual-mode master resume editor (`Resume Content` + `Design & Style`) with live ATS persona switching, tag chip editors, and 1:1 pixel-calibrated PDF preview with page budget protections.
-- **Universal LLM Engine**: Native support for **Google Gemini** (Gemini 2.5 Flash, 3 Flash Preview), **Fireworks AI**, **OpenAI**, **Anthropic Claude**, and **Groq**, with dynamic settings and quota/RPM controls stored in Supabase.
-- **Automated GitHub Actions Pipeline**: Autonomous scheduled workflows scrape postings, evaluate resume suitability scores (0–100), generate job-tailored PDF resumes, and expire old postings.
-- **Clean Fullstack Stack**: High-performance Next.js 16 (React 19, Tailwind CSS v4) fullstack web application, TypeScript automation workers, and a pure TypeScript scraping engine with native browser TLS impersonation.
+### 🔍 Multi-Source Pure TypeScript Scraper
+- **LinkedIn (Guest Endpoints + Smart Global Funnel)**: Uses `impit` browser TLS (`JA3/JA4`) impersonation, adaptive pagination, deterministic hard filters, and chunked Phase 1 LLM title triage before fetching full descriptions.
+- **Direct ATS Boards**: Scrapes **Greenhouse**, **Lever**, and **Ashby** public boards directly for your target companies.
+- **RemoteOK**: Smart concept and role-synonym matching across engineering feeds (`?tag=engineer`, `?tag=dev`).
+- **Singapore CareersFuture**: Typed REST API integration (automatically excluded when targeting non-Singapore locations).
+- **Universal Job Importer (`/api/jobs/import`)**: Paste any job URL — extracts via Ashby/Greenhouse/Lever APIs or Schema.org `JobPosting` JSON-LD even for JS-rendered SPAs.
+- **Safety First**: Enforces a hard `30 jobs/day` ceiling per platform (`SAFE_MAX_SCRAPE_PER_SOURCE = 30`) to prevent rate limits and IP blocks.
+
+### 🎯 Dual-Mode AI Evaluation
+- **Get Hired Fast** *(default)*: 100% ATS qualification fit (`resume_score`), optimized for low token usage and speed.
+- **Dream Hunter**: 50/50 composite (`resume_score` + grounded `dream_score`) across **Craft/Stack (35 pts)**, **Workplace Mode (25 pts)**, **Seniority (20 pts)**, and **Culture/Glassdoor (20 pts)** — featuring **Semantic Seniority Downgrade Protection** (caps junior/intern mismatches at `<= 40`) and **Salary Floor Gating**.
+
+### 📄 3-Stage Agentic Resume Tailoring & 1:1 ATS PDF Engine
+1. **The Strategist**: Extracts role pain points, curates 8–15 matching skills, selects 1–3 strongest projects, and enforces an anti-hallucination forbidden list.
+2. **The Copywriter**: Writes executive-grade ATS bullets using Google's XYZ formula in implied first-person resume voice without mentioning the hiring company name.
+3. **Deterministic Validator & Rescorer**: Verifies timeline integrity (companies, titles, dates), caps length at 2 pages, strips formatting artifacts, and rescores fit.
+4. **Tailored Resume Studio (`/jobs/[job_id]/resumes/[id]`)**: Edit tailored copy or per-application visual styling inline with live 1:1 PDF verification.
+
+### 🤝 On-Demand Career Copilots
+- **Cover Letter Studio (`/jobs/[job_id]/cover-letter`)**: Configurable tones (`Confident Professional`, `Executive`, `Technical`, `Short Note`) with live word count and ATS PDF export.
+- **Recruiter Outreach Copilot**: Generates a `<300`-char LinkedIn Connection Note, structured InMail/Cold Email, and Mutual Referral Request.
+- **AI Interview Prep Copilot**: Persisted 1:1 guides with a 30-second elevator pitch, technical questions + focus areas, tailored STAR behavioral answers, and smart reverse questions.
+
+### ⚡ Real-Time & Self-Maintaining
+- **Supabase Realtime Updates**: Live WebSocket banner alerts you the moment background scrapes or workflows finish.
+- **In-App Local Runner & Live Logs**: Trigger scrapes, scoring, tailoring, or cleanup directly from **Settings → Cloud Workflows** with streaming terminal telemetry.
+- **Self-Updating Code & Schema**: Launchers auto-sync from upstream, forks auto-sync daily, and versioned SQL migrations (`schema_migrations`) apply automatically on startup and before every workflow run.
 
 ---
 
@@ -39,295 +135,161 @@
 ```mermaid
 graph TD
     subgraph Scraper ["TypeScript Scraper Engine (web/src/lib/scraper/)"]
-        S[scrape-jobs.ts] -->|Local node-html-markdown| S_MD[Clean Markdown Job Postings]
-        S -->|Dynamic Settings| DB[(Supabase PostgreSQL)]
+        S[scrape-jobs.ts] -->|impit TLS + cheerio + node-html-markdown| S_MD[Markdown Job Postings]
+        S -->|Dynamic Settings| DB[(Supabase PostgreSQL + Realtime)]
     end
 
-    subgraph WebApp ["Fullstack Web Application (web/)"]
-        UI[Next.js 16 UI] -->|App Router| Pages["/setup, /settings, /resume-studio, /jobs"]
-        API[API Route Handlers] -->|/api/*| DB
-        LLM[Universal LLM Engine<br/>web/src/lib/llm.ts] -->|Gemini / Fireworks / OpenAI / Claude / Groq| AI_OPS[Scoring & Tailoring]
-        PDF[ATS Typesetting Engine<br/>web/src/lib/pdf.ts] -->|PDFKit 1:1 Engine| RES_PDF[ATS PDF Resumes]
+    subgraph WebApp ["Fullstack Next.js 16 App (web/)"]
+        UI[App Router UI] -->|Pages| Pages["/setup, /jobs/*, /resume-studio, /settings"]
+        API[REST Route Handlers] -->|/api/*| DB
+        LLM[Unified SDK LLM Gateway<br/>web/src/lib/llm/gateway.ts] -->|Gemini / OpenAI / Anthropic / Fireworks / Ollama| AI_OPS[Scoring, Intel, Tailoring & Copilots]
+        PDF[ATS Typesetting Engine<br/>web/src/lib/pdf.ts] -->|In-Memory PDFKit 25ms| RES_PDF[ATS PDFs]
     end
 
     subgraph Workers ["TypeScript Batch Workers (web/scripts/)"]
         W1[score-jobs.ts] -->|Evaluate Fit 0-100| DB
-        W2[customize-resumes.ts] -->|Tailor & Snapshot Theme| DB
-        W3[job-manager.ts] -->|Check Availability| DB
-        W4[parse-resume.ts] -->|Parse PDF to JSON| DB
+        W2[customize-resumes.ts] -->|3-Stage Tailor & Theme Snapshot| DB
+        W3[job-manager.ts] -->|Availability & Expiry| DB
+        W4[parse-resume.ts] -->|PDF to Master Vault JSON| DB
     end
 
-    subgraph Cloud ["Automation"]
-        GH[GitHub Actions CI/CD] -->|Cron Schedules| Workers
-        GH -->|Cron Schedule| S
+    subgraph Automation ["Cloud & Local Automation"]
+        GH[GitHub Actions Cron] -->|Auto-Migrate + Run| Workers
+        GH -->|Hourly Timezone Gatekeeper| S
     end
 ```
-
-### System Boundaries
-1. **Fullstack Web Application (`web/`)**:
-   - Contains all user interface pages, REST API Route Handlers (`web/src/app/api/`), universal AI integrations (`web/src/lib/llm.ts`), ATS PDF typesetting (`web/src/lib/pdf.ts`), and scheduled batch tasks (`web/scripts/`).
-   - All client-to-server operations run through Next.js route handlers.
-2. **TypeScript Scraping Engine (`web/src/lib/scraper/` & `web/scripts/scrape-jobs.ts`)**:
-   - Collects job postings from LinkedIn (via guest endpoints with `impit` browser TLS/JA4 impersonation) and CareersFuture (typed REST API).
-   - Converts HTML descriptions to Markdown locally using `node-html-markdown` without consuming LLM quotas.
-   - Dynamically loads search preferences directly from Supabase `app_settings`.
-   - Eliminates Python runtime requirements, virtual environments, and pip packages completely.
-3. **Single Source of Truth (`app_settings`)**:
-   - Search queries, target locations, workplace filters, scraping sources, AI model choices, and rate limits are stored in the Supabase `app_settings` table and configured via the web UI.
 
 ---
 
 ## 🚀 Quick Start
 
-Choose the easiest installation method for your setup:
-
-### Method 1: 1-Line Quick Install (Zero Git / Zero Cloning Required)
-
-Open your terminal and paste one command:
+### Option 1: 1-Line Local Install (No Git Required)
 
 - **Windows (PowerShell)**:
   ```powershell
   irm https://raw.githubusercontent.com/anandanair/job-scraper/main/install.ps1 | iex
   ```
-  *PowerShell checks Node.js, downloads JobTrack, installs dependencies, places a **JobTrack shortcut on your Desktop**, and opens `http://localhost:3000/setup`.*
-
 - **macOS / Linux (Terminal)**:
   ```bash
   curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
   ```
+*Checks Node.js, downloads JobTrack, installs dependencies, creates a Desktop shortcut (Windows), and opens `http://localhost:3000/setup`.*
 
----
+### Option 2: 1-Click ZIP Download
 
-### Method 2: 1-Click ZIP Download (No Git Needed)
+1. **[Download JobTrack (.zip)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)** and extract it.
+2. Run **[`install.bat`](install.bat)** (Windows) or **[`./install.sh`](install.sh)** (macOS/Linux).
 
-1. **[Download JobTrack (.zip)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)** and extract it to any folder.
-2. Double-click **[`install.bat`](install.bat)** (Windows) or execute **[`./install.sh`](install.sh)** (macOS/Linux).
-3. The installer configures dependencies, adds a **Desktop shortcut**, and automatically opens the browser setup wizard.
-
----
-
-### Method 3: 1-Click Cloud Deployment (Zero Local Installation)
-
-Don't want to install Node.js locally? Run the entire system serverless in the cloud for free:
+### Option 3: 1-Click Serverless Cloud Deploy (Free Tier Friendly)
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
-- **Next.js UI & REST APIs**: Hosted on Vercel.
-- **Database & Storage**: Hosted on Supabase (PostgreSQL + Buckets).
-- **Background Scrapers & AI Workers**: Autonomous cron execution via GitHub Actions.
+- **UI & APIs**: Vercel
+- **Database & Realtime**: Supabase (PostgreSQL — zero storage buckets needed)
+- **Scheduled Workers**: GitHub Actions (on your fork)
 
 ---
 
-## ☀️ Daily Usage (Day 2+)
+## ☀️ Daily Usage & Auto-Updates
 
-Once installed, you never need to re-run the installer or re-install dependencies:
-
-- **Windows**: Double-click the **JobTrack** icon on your Desktop, or double-click **[`start.bat`](start.bat)**.
-- **macOS / Linux**: Run **[`./start.sh`](start.sh)** from the project directory.
-
-The local web server starts instantly in a single window and opens **`http://localhost:3000`** in your browser.
+- **Launch locally**: Double-click the **JobTrack** Desktop shortcut / [`start.bat`](start.bat) (Windows) or run [`./start.sh`](start.sh) (macOS/Linux) to open `http://localhost:3000`.
+- **Automatic code updates**: Launchers fetch and fast-forward (`git merge --ff-only`) from `upstream` and push updates to your fork so cloud workflows stay in sync.
+- **Manual updater**: Run [`update.bat`](update.bat) or [`./update.sh`](update.sh) anytime.
+- **Automatic schema migrations**: Pending database migrations apply automatically on app launch, setup completion, and before every GitHub Actions run (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
 
 ---
 
-## 🔄 Updating JobTrack
+## 🛠 Manual Developer Setup
 
-JobTrack keeps both your **code** and your **database schema** up to date:
-
-- **Automatic on Startup**: Every time you launch via `start.bat` or `./start.sh`, JobTrack fetches the latest code from the primary repository (`upstream`), fast-forwards your local copy, and pushes the update to your GitHub fork so your cloud automation runs the same code. If you have uncommitted changes or a diverged branch, it warns you and starts anyway rather than breaking your install.
-- **Automatic Fork Sync**: Your GitHub fork is synced with the primary repository daily by the `Sync Fork with Upstream` workflow, so your cloud automation (scraping, scoring, resume tailoring) always runs the latest code.
-- **Automatic Database Updates**: Schema changes ship as versioned migrations and are applied automatically — both when you launch the app and before every cloud automation run. If your database predates the migration booster, a banner appears with a one-click SQL snippet to paste into your Supabase SQL Editor.
-- **Manual 1-Click Updater**: Double-click **[`update.bat`](update.bat)** (Windows) or run **[`./update.sh`](update.sh)** (macOS/Linux) anytime to force an update. Unlike the launcher, this reports errors instead of continuing.
-- *Note: User settings, AI configurations, and job data reside in your Supabase database and local `.env.local`, which are safely preserved across updates. Your data is never overwritten by an update.*
-
----
-
-## 🛠 Manual Installation & Local Development (Developers)
-
-If you prefer to configure the repository manually:
-
-### 1. Clone the Repository
 ```bash
+# 1. Clone and install dependencies
 git clone https://github.com/anandanair/job-scraper.git
 cd job-scraper
-```
-
-### 2. Install Dependencies
-```bash
-# Install application dependencies (Next.js, React, Tailwind, Scraper Engine, PDFKit)
 npm run install:web
 ```
 
-### 3. Setup Supabase Database
-1. Create a free project at [Supabase](https://supabase.com).
-2. Go to the **SQL Editor** (`>_` icon) in your Supabase dashboard.
-3. Open [`supabase_setup/init.sql`](supabase_setup/init.sql), paste its entire contents, and click **Run**.
-   - *This creates all tables (`jobs`, `base_resume`, `customized_resumes`, `resume_style_settings`, `app_settings`, `linkedin_geo_locations`), indexes, and triggers (PDFs are streamed dynamically on-the-fly via PDFKit, requiring 0 storage buckets).*
-
-### 4. Configure Environment Variables
-Create a `web/.env.local` file (only Supabase credentials required):
-```env
-NEXT_PUBLIC_SUPABASE_URL="https://<YOUR_PROJECT_ID>.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="sb_publishable_..."
-SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
-```
-*(Note: All AI provider settings, API keys, search queries, and rate limits are managed in the Supabase `app_settings` table and configured via the interactive Setup Wizard or Settings UI.)*
-
-Create an optional root `.env` file (if running workers from root outside web/):
-```env
-SUPABASE_URL="https://<YOUR_PROJECT_ID>.supabase.co"
-SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
-```
-
-### 5. Start the Web App
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) to view your dashboard or [http://localhost:3000/setup](http://localhost:3000/setup) to run the wizard.
+2. **Initialize Supabase**: Create a free project at [Supabase](https://supabase.com), open the **SQL Editor**, paste [`supabase_setup/init.sql`](supabase_setup/init.sql), and click **Run**.
+3. **Configure environment** in `web/.env.local` (all AI keys and preferences live in Supabase `app_settings`):
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL="https://<YOUR_PROJECT_ID>.supabase.co"
+   NEXT_PUBLIC_SUPABASE_ANON_KEY="sb_publishable_..."
+   SUPABASE_SERVICE_ROLE_KEY="sb_secret_..."
+   ```
+   *(Optional root `.env` with `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` if running worker CLIs from the repo root.)*
+4. **Start the app**:
+   ```bash
+   npm run dev
+   ```
+   Open [http://localhost:3000/setup](http://localhost:3000/setup).
 
 ---
 
-## 🧙‍♂️ Setup Wizard Flow (`/setup`)
+## 🧙‍♂️ 6-Step Setup Wizard (`/setup`)
 
-The web application includes an interactive 5-step onboarding wizard:
-
-1. **Step 1: Database Setup**
-   - Connect your Supabase Project URL and Service Role Key.
-   - Run or verify table schema and storage buckets directly from the browser.
-2. **Step 2: AI Engine Configuration**
-   - Select your provider: **Google Gemini**, **Fireworks AI**, **OpenAI**, **Anthropic Claude**, or **Groq**.
-   - Pick your desired model with intelligent auto-detection.
-   - Test your API key with real-time latency and connectivity checks.
-   - Interactive monthly budget calculator based on your expected scraping volume.
-3. **Step 3: Job Preferences**
-   - Search query tags (e.g., `Full Stack Engineer`, `AI Engineer`).
-   - Location selector with built-in LinkedIn GeoID resolution (e.g., Singapore `102454443`, United States `103644278`, London `102257491`).
-   - Job types (Full-time, Contract, Part-time, Internship) and workplace models (On-site, Hybrid, Remote).
-   - Platform toggles: LinkedIn and Singapore CareersFuture.
-4. **Step 4: Master Resume Studio**
-   - Upload your master PDF resume (`resume.pdf`).
-   - AI extracts text and parses it into structured JSON schema (contact info, summary, experience, skills, education, projects, certifications).
-   - Review, edit, and preview ATS styling presets in real time.
-5. **Step 5: GitHub Automation**
-   - Provide a GitHub Personal Access Token (`repo` scope).
-   - The wizard automatically encrypts secrets using **Tweetsodium** (libsodium) and uploads them directly to your GitHub repository secrets:
-     - `SUPABASE_URL`
-     - `SUPABASE_SERVICE_ROLE_KEY`
-   - Enables background GitHub Actions workflows with one click.
-
----
-
-## 🎨 Master Resume Studio (`/resume-studio`)
-
-The built-in Resume Studio offers an end-to-end ATS resume authoring and styling workflow:
-
-- **Dual-Mode Editor**:
-  - **Resume Content**: Edit career experiences, custom bullet points, skills chip tags, degrees, certifications, and portfolio links.
-  - **Design & Style**: Customize typography (Helvetica, Times-Roman, Courier), font scale (compact, normal, spacious), line height, page margins, header layouts, custom section order, section visibility, and accent colors.
-- **1:1 Typesetting Engine (`web/src/lib/pdf.ts`)**:
-  - Built with PDFKit for strict ATS-friendliness (machine-parseable text layers, standard system fonts, zero unreadable graphical artifacts).
-  - Orphan heading prevention (widow/orphan rules keep section headings paired with their content across page breaks).
-  - Sentence-level abbreviation preservation (`e.g.`, `i.e.`, `Ph.D.`, `U.S.`).
-- **Live PDF Preview**: Real-time rendering inside the browser using React-PDF.
+1. **Step 1 — Database Setup**: Connect Supabase credentials and verify/apply schema tables.
+2. **Step 2 — AI Engine**: Pick **Gemini**, **OpenAI**, **Anthropic**, **Fireworks AI**, or **OpenAI-Compatible** (`Ollama`, `OpenRouter`, etc.), test live latency, and estimate monthly token costs.
+3. **Step 3 — Job Preferences**: Configure prioritized search queries, global locations (with automatic LinkedIn `geoId` resolution), job types, and active sources (`LinkedIn`, `CareersFuture`, `Direct ATS`, `RemoteOK`).
+4. **Step 4 — Search Strategy**: Choose **Get Hired Fast** or **Dream Hunter** (with stack preferences, dealbreakers, salary floor, and one-click auto-populate from your resume).
+5. **Step 5 — Master Resume Studio**: Upload `resume.pdf` for AI structured extraction into your Career Data Vault and pick an ATS visual theme.
+6. **Step 6 — GitHub Automation**: Optionally encrypt (`Tweetsodium`) and push `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` to your fork's GitHub Secrets to activate autonomous workflows.
 
 ---
 
 ## 🤖 Automated GitHub Actions Workflows
 
-Automated background jobs run via GitHub Actions on pre-configured schedules:
-
-| Workflow File | Name | Schedule | Description |
+| Workflow | Name | Schedule (UTC) | Purpose |
 | :--- | :--- | :--- | :--- |
-| [`scrape_jobs.yml`](.github/workflows/scrape_jobs.yml) | **Daily Job Scraper** | Daily at 7:00 PM SGT (`0 11 * * *`) | Scrapes new postings from LinkedIn and CareersFuture. Matrix runner distributes search queries across parallel jobs. |
-| [`score_jobs.yml`](.github/workflows/score_jobs.yml) | **Job Scorer** | Every 4 hours (`0 */4 * * *`) | TypeScript worker evaluates unscored jobs against candidate resume (0–100 score). |
-| [`hourly_resume_customization.yml`](.github/workflows/hourly_resume_customization.yml) | **Resume Customization** | Every 4 hours (`30 */4 * * *`) | Generates job-specific tailored resumes for top-scoring jobs (`score >= 70`). |
-| [`job_manager.yml`](.github/workflows/job_manager.yml) | **Daily Job Manager** | Daily at 1:00 AM SGT (`0 17 * * *`) | Verifies posting availability on LinkedIn and marks listings older than 30 days as expired. |
-
-All workflows can also be manually dispatched at any time via the **Actions** tab in GitHub.
+| [`scrape_jobs.yml`](.github/workflows/scrape_jobs.yml) | **Daily Job Scraper** | `12 * * * *` (hourly gatekeeper) | Evaluates your configured local timezone + missed-window catch-up; scrapes LinkedIn, CareersFuture, RemoteOK, and Direct ATS. |
+| [`score_jobs.yml`](.github/workflows/score_jobs.yml) | **Job Scorer** | `17 */4 * * *` (every 4 hrs) | Scores newest unscored jobs against your master resume (and Company Intel in Dream Hunter mode). |
+| [`hourly_resume_customization.yml`](.github/workflows/hourly_resume_customization.yml) | **Resume Customization** | `47 */4 * * *` (every 4 hrs) | Runs the 3-stage tailoring pipeline for qualifying top matches (excluding `Not Interested` jobs). |
+| [`job_manager.yml`](.github/workflows/job_manager.yml) | **Daily Job Manager** | `25 17 * * *` (daily) | Verifies posting availability and expires listings older than 30 days. |
+| [`sync_upstream.yml`](.github/workflows/sync_upstream.yml) | **Sync Fork with Upstream** | `35 18 * * *` (daily) | Keeps forks synced with upstream using `gh repo sync`. |
 
 ---
 
 ## 💻 Commands & Scripts
 
-Run these commands from the repository root:
+Run all commands from the repository root:
 
 ```bash
-# --- Web Application & Development ---
-npm run dev              # Start Next.js development server (http://localhost:3000)
-npm run build            # Build Next.js application for production
-npm run start            # Run production Next.js server
-npm run install:web      # Install web application dependencies
+# Web Application
+npm run dev              # Start Next.js dev server (http://localhost:3000)
+npm run build            # Build production bundle
+npm run start            # Start production server
+npm run install:web      # Install web/ dependencies
 
-# --- Job Scraper ---
-npm run scrape           # Run TypeScript scraper using settings from Supabase (impit + cheerio)
-npm run test:scraper     # Run diagnostic & parity tests on scraping engine
-npm run scrape -- --source linkedin --query "Frontend Engineer" --limit 10
+# Job Scraper
+npm run scrape           # Scrape active sources from Supabase settings
+npm run scrape:force     # Bypass daily caps and calendar day limits
+npm run test:scraper     # Run scraper diagnostic & live parity tests
+npm run scrape -- --force --source linkedin --query "Frontend Engineer" --limit 10
 
-# --- TypeScript Automation Workers ---
-npm run score            # Score unscored jobs against base resume
-npm run customize        # Tailor custom resumes for top-matching jobs
-npm run manage           # Verify job availability and expire stale postings
+# Automation Workers & Migrations
+npm run score            # Score newest unscored jobs
+npm run score:force      # Evaluate larger batch (up to 50 unscored jobs)
+npm run customize        # Tailor resumes for qualifying top matches
+npm run manage           # Expire stale listings & verify availability
+npm run migrate          # Apply pending Supabase schema migrations
 npm run parse-resume     # Parse resume.pdf into base_resume table
 ```
 
 ---
 
-## 📁 Repository Structure
+## 🤝 Contributing
 
-```
-.
-├── .github/workflows/          # Automated GitHub Actions CI/CD workflows
-│   ├── scrape_jobs.yml         # Daily TypeScript job scraper
-│   ├── score_jobs.yml          # TypeScript AI job scorer
-│   ├── hourly_resume_customization.yml # TypeScript resume tailor
-│   └── job_manager.yml         # TypeScript job status manager
-├── memory/                     # Project Memory & Agent Knowledge Base
-│   ├── context.md              # Living technical architecture, schema & APIs
-│   ├── progress_latest.md      # Running monthly work log & progress tracker
-│   └── archive/                # Historical monthly progress logs
-├── supabase_setup/             # Database SQL Migrations
-│   ├── init.sql                # Complete initial schema, RPCs, and storage buckets
-│   ├── add_app_settings.sql    # App settings schema reference
-│   └── resume_style_settings.sql # Resume style schema reference
-├── web/                        # Next.js 16 Fullstack Application & TS Workers
-│   ├── scripts/                # TypeScript batch worker scripts (run via tsx)
-│   │   ├── customize-resumes.ts# Resume customization batch worker
-│   │   ├── job-manager.ts      # Job expiration & active status checker
-│   │   ├── parse-resume.ts     # Resume PDF parser
-│   │   └── score-jobs.ts       # Job scoring batch worker
-│   ├── src/
-│   │   ├── app/                # App Router (Pages & REST API route handlers)
-│   │   ├── components/         # React components (setup, jobs, resume-studio, etc.)
-│   │   ├── lib/                # Core logic (llm.ts, pdf.ts, resumeParser.ts, supabase/)
-│   │   ├── utils/supabase/     # Supabase server & client initializers
-│   │   └── types.ts            # Shared TypeScript interfaces & types
-│   ├── package.json            # Web dependencies & scripts
-│   └── tsconfig.json
-├── install.bat                 # 1-Click installer for Windows
-├── install.ps1                 # 1-Line PowerShell installer for Windows
-├── install.sh                  # 1-Click / 1-Line installer for macOS/Linux
-├── start.bat                   # Instant daily launcher with auto-update (Windows)
-├── start.sh                    # Instant daily launcher with auto-update (macOS/Linux)
-├── update.bat                  # Dedicated 1-click updater for Windows
-├── update.sh                   # Dedicated 1-click updater for macOS/Linux
-├── package.json                # Monorepo root npm scripts
-├── vercel.json                 # Vercel deployment configuration
-├── AGENTS.md                   # AI Agent & Pair Programming Protocol
-├── CLAUDE.md                   # Claude Code instructions
-├── README.md                   # Project documentation
-└── LICENSE                     # MIT License
-```
+Contributions are very welcome — especially new ATS/job board adapters, UI improvements, and bug fixes! See [`CONTRIBUTING.md`](CONTRIBUTING.md) for local setup, architecture boundaries, and pull request guidelines.
 
 ---
 
 ## 🤖 Instructions for AI Coding Agents
 
-If you are an AI coding assistant (Antigravity, Cursor, Claude Code, GitHub Copilot, Codex, etc.) working on this project:
-- Refer to [`AGENTS.md`](AGENTS.md) for the operational protocol and core guardrails.
-- Read [`memory/context.md`](memory/context.md) for the single source of truth on architecture, APIs, schema, and tech stack details.
+If you are an AI coding assistant (Antigravity, Claude Code, Cursor, Codex, Copilot) working in this repository:
+- Read [`AGENTS.md`](AGENTS.md) for the non-negotiable operational protocol and guardrails.
+- Read [`memory/context.md`](memory/context.md) for the complete technical architecture, database schema, and API reference.
 - Log completed work in [`memory/progress_latest.md`](memory/progress_latest.md).
 
 ---
 
 ## 📄 License
 
-This project is open-source and licensed under the [MIT License](LICENSE).
+Open-source under the [MIT License](LICENSE).

@@ -1,0 +1,24 @@
+name: Request a Job Board / ATS Source
+description: Suggest a new job board or ATS platform to support in the TypeScript scraper
+title: "[Job Source]: "
+labels: ["enhancement", "scraper"]
+body:
+  - type: input
+    id: source-name
+    attributes:
+      label: Job Board or ATS Name
+      placeholder: e.g., Workday, Wellfound, SmartRecruiters, Indeed
+    validations:
+      required: true
+  - type: input
+    id: source-url
+    attributes:
+      label: Example Public Job Listing URL
+      placeholder: https://...
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Why is this source valuable?
+      description: Mention region/industry coverage and whether it exposes a public JSON feed or Schema.org JSON-LD.

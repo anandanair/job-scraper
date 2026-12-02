@@ -1,0 +1,43 @@
+name: Bug Report
+description: Report a crash, scraper issue, UI bug, or migration problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for taking the time to report a bug! Please share enough detail so we can reproduce it.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Scraper (LinkedIn / CareersFuture / Direct ATS / RemoteOK)
+        - AI Scoring / Company Intel
+        - Resume Studio / Tailoring / PDF Export
+        - Setup Wizard / Migrations
+        - GitHub Actions / Auto-Sync
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How are you running JobTrack?
+      options:
+        - Local (Windows - install.ps1 / start.bat)
+        - Local (macOS / Linux - install.sh / start.sh)
+        - Vercel + Supabase + GitHub Actions
+        - Manual npm run dev
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Error Output
+      description: Paste any terminal output, Execution Logs snippet, or browser console errors (remove any API keys!).
+      render: shell

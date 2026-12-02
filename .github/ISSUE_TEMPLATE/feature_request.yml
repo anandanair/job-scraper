@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest an improvement to Resume Studio, AI Copilots, UI, or Automation
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Goal
+      description: What workflow or pain point would this improve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working in JobTrack.
+    validations:
+      required: true

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions & Setup Help (GitHub Discussions)
+    url: https://github.com/anandanair/job-scraper/discussions
+    about: Ask questions, share tips, or discuss workflows with the community.
