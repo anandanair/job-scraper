@@ -53,32 +53,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          npx --prefix web tsx -e "
-            import { createSupabaseStaticClient } from './web/src/utils/supabase/server';
-            import { loadScraperSettings } from './web/src/lib/scraper';
-            import fs from 'fs';
-            async function main() {
-              const supabase = createSupabaseStaticClient();
-              const settings = await loadScraperSettings(supabase);
-              const hasLinkedin = settings.scrapingSources.includes('linkedin') && settings.linkedinQueries.length > 0;
-              const hasCf = settings.scrapingSources.includes('careers_future') && (settings.careersFutureQueries.length > 0 || settings.linkedinQueries.length > 0);
-              const hasAts = settings.scrapingSources.includes('ats') && (settings.targetAtsCompanies || []).length > 0;
-              const hasRemoteOk = settings.scrapingSources.includes('remote_ok');
-              const out = [
-                'include_linkedin=' + String(hasLinkedin),
-                'include_careers_future=' + String(hasCf),
-                'include_ats=' + String(hasAts),
-                'include_remote_ok=' + String(hasRemoteOk)
-              ].join('\n');
-              if (process.env.GITHUB_OUTPUT) {
-                fs.appendFileSync(process.env.GITHUB_OUTPUT, out + '\n');
-              } else {
-                console.log(out);
-              }
-            }
-            main();
-          "
+        # Runs inside web/ (via npm --prefix) so tsx finds web/tsconfig.json and resolves the `@/*` alias.
+        run: npm run get-scrape-matrix
 
   scrape-linkedin:
     needs: prepare-matrix

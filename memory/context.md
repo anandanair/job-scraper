@@ -86,6 +86,7 @@ graph TD
 │   ├── scripts/                # TypeScript batch worker scripts (run via tsx)
 │   │   ├── check-schedule.ts   # Schedule gatekeeper for hourly local timezone workflow runs
 │   │   ├── customize-resumes.ts# Resume customization batch worker
+│   │   ├── get-scrape-matrix.ts# Resolves active scrape sources into include_* flags (GITHUB_OUTPUT) for scrape_jobs.yml matrix jobs
 │   │   ├── job-manager.ts      # Job expiration & active status checker
 │   │   ├── migrate.ts          # Automated database schema migration runner
 │   │   ├── parse-resume.ts     # Resume PDF parser
@@ -295,7 +296,7 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
 
 ## 9. Code Conventions & Rules for Changes
 
-1. **Path Aliases**: In `web/`, use `@/*` to map to `web/src/*`.
+1. **Path Aliases**: In `web/`, use `@/*` to map to `web/src/*`. `tsx` only reads `tsconfig.json` from the current working directory, so every worker/CI step must run with cwd = `web/` (i.e. `npm run <script>` from the root, which uses `npm --prefix web run`). Never run `npx tsx -e ...` or `tsx web/scripts/...` from the repo root: any runtime `@/…` import then fails with `Cannot find module '@/…'`. Put CI logic in `web/scripts/` (e.g. `get-scrape-matrix.ts`) instead of inline workflow scripts.
 2. **Components**:
    - Place components in `web/src/components/<feature>/`.
    - Client components must include `'use client';` at the top.

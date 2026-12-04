@@ -15,6 +15,7 @@
     "scrape": "tsx scripts/scrape-jobs.ts",
     "scrape:force": "tsx scripts/scrape-jobs.ts --force",
     "check-schedule": "tsx scripts/check-schedule.ts",
+    "get-scrape-matrix": "tsx scripts/get-scrape-matrix.ts",
     "migrate": "tsx scripts/migrate.ts",
     "test:scraper": "tsx scripts/test-scraper.ts"
   },
