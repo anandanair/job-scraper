@@ -2,29 +2,51 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.1.1] — 2026-12-06
+
+### Highlights
+
+- **In-App Updates & What's New Modal**: Added a non-blocking update banner and release notes modal with 1-click **Update Now & Restart** (supporting both Git clones and ZIP installs via `scripts/updater.mjs`).
+- **Local Background Scheduling (Default)**: Added a hidden hourly OS scheduled pipeline (`run-scheduled-pipeline.ts` + Windows Task Scheduler / macOS LaunchAgent / Linux cron) as the new Step 6 default—no GitHub account required—while keeping GitHub Actions optional with 1-click **Sync Fork**.
+- **Faster Local Startup & Cross-OS Shortcuts**: Launchers (`start.bat`, `start.sh`) now pre-build and run `next start`, reuse port `3000`, poll `/api/system/health` before opening the browser, and create Desktop/App shortcuts on macOS & Linux as well as Windows.
+- **Realtime Execution Logs & SSE Terminal**: Replaced log polling in `ExecutionLogsTab` and `ExecutionLogModal` with Supabase Realtime (`automation_runs`) + live SSE stdout streaming (`/api/system/trigger-workflow?stream=true`).
+
+### Fixed
+
+- Fixed ZIP installs skipping updates on launch and prevented GitHub Actions workflow edits from silently breaking fork sync diagnostics.
+
+### Database Migrations
+
+- `20261206_03_automation_mode_and_fork_metadata`: Added `automation_mode`, `github_repo_owner`, and `github_repo_name` to `app_settings`.
+- `20261206_04_realtime_automation_runs`: Added read-only RLS and `supabase_realtime` publication for `automation_runs`.
+
 ## [2.1.0] — 2026-12-06
 
 ### Highlights
-- **Dynamic Custom Resume Sections**: Create custom sections (`Structured Entries`, `Tag List`, or `Freeform Text`) from blank or 7 templates (*Publications*, *Awards & Honors*, *Volunteering & Leadership*, *Patents*, *Talks & Conferences*, *Open Source*, *Security Clearances & Licenses*), switch custom section layouts non-destructively, toggle **Always Include in Tailored Resumes**, rename sections inline, reorder body sections in Content (`Design & Style` stays purely visual), and remove/restore optional sections while Core sections stay locked.
-- **Customizable Online Profiles & Links**: Upgraded static links to an ordered customizable list with presets (*LinkedIn*, *GitHub*, *Portfolio*, *Google Scholar*, *Kaggle*, *Dribbble*, *Medium*, *X / Twitter*, *Hugging Face*, custom labels), reorder/delete controls, and clickable hyperlinks across all 3 ATS PDF header styles (`stacked_left`, `stacked_center`, `split_twocol`) and Cover Letters.
+
+- **Dynamic Custom Resume Sections**: Create custom sections (`Structured Entries`, `Tag List`, or `Freeform Text`) from blank or 7 templates (_Publications_, _Awards & Honors_, _Volunteering & Leadership_, _Patents_, _Talks & Conferences_, _Open Source_, _Security Clearances & Licenses_), switch custom section layouts non-destructively, toggle **Always Include in Tailored Resumes**, rename sections inline, reorder body sections in Content (`Design & Style` stays purely visual), and remove/restore optional sections while Core sections stay locked.
+- **Customizable Online Profiles & Links**: Upgraded static links to an ordered customizable list with presets (_LinkedIn_, _GitHub_, _Portfolio_, _Google Scholar_, _Kaggle_, _Dribbble_, _Medium_, _X / Twitter_, _Hugging Face_, custom labels), reorder/delete controls, and clickable hyperlinks across all 3 ATS PDF header styles (`stacked_left`, `stacked_center`, `split_twocol`) and Cover Letters.
 - **High-Precision AI Tailoring & Studio Freedom**:
   - Added **Default AI Tailoring Preferences** (`1-Page`, `2-Page`, `Auto`; tone presets; custom AI guidance) via a dedicated **`AI Defaults`** dialog in **Master Resume Studio** and per-job overrides via in-place **`Regenerate AI`**.
   - Added dynamic per-role bullet budgeting (`target_bullets`: 1–5) in 3-stage tailoring and a **`Job Fit & Master`** tab (with live-draft **Rescore Draft**, keyword coverage, Stage 1 curation rationale, **Pull from Master**, and **Reset to Master**).
-  - Added **Inline AI Micro-Rewrites** (`/api/jobs/[job_id]/tailor-assist`) with 1-click *Shorten*, *Quantify Impact*, *Align Keywords*, and *Custom* polish across Summary, Experience, Projects, and Custom Entries.
+  - Added **Inline AI Micro-Rewrites** (`/api/jobs/[job_id]/tailor-assist`) with 1-click _Shorten_, _Quantify Impact_, _Align Keywords_, and _Custom_ polish across Summary, Experience, Projects, and Custom Entries.
   - Added per-item **Pin** / **Hide** toggles, header customization (`Professional Title`, `Header Note`, `Hide Phone`, `Hide Location`), **`Auto-Fit 1 Page`**, and a prominent **`Edit Resume`** CTA in Tailored Resume Studio.
 - **Grounded Tailoring Guardrails & Parser Upgrades**: Enforced Truthful Bridge identity provenance and cross-domain anti-title-inflation/tenure-fusion guardrails (`test:tailor` suite + PDF smoke tests), plus custom section and dynamic link extraction in `parse-resume` and career copilots.
 
 ### Fixed
+
 - Fixed **Bullet Editor** bugs where clicking **Add Bullet** or typing `Space` inside an empty bullet was stripped by eager list normalization.
 - Fixed GitHub Actions `get-scrape-matrix` CI step failing on `@/` path alias resolution when invoked from repository root.
 
 ### Database Migrations
+
 - `20261206_01_custom_resume_sections`: Added `custom_sections`, `section_order`, `hidden_sections`, and `section_titles` (`jsonb`) to `customized_resumes`.
 - `20261206_02_tailoring_freedom_and_metadata`: Added `tailoring_preferences`, `professional_title`, `header_note`, `hide_phone`, and `hide_location`, plus `curation_plan` (`jsonb` / `text` / `boolean`) to `customized_resumes`.
 
 ## [2.0.0] — 2026-12-02
 
 ### Highlights
+
 - **100% Pure TypeScript Stack**: Retired legacy Python scraper/PDF backends in favor of `impit` (Rust Chrome TLS/JA3/JA4 impersonation), `cheerio`, `node-html-markdown`, `tsx` workers, and in-memory `PDFKit` streaming (zero Supabase Storage buckets required).
 - **Multi-Source Smart Global Funnel**: Added **Direct ATS boards** (Greenhouse, Lever, Ashby), **RemoteOK** concept/synonym matching, **Universal Job Importer** (Ashby/Greenhouse/Lever API + Schema.org JSON-LD), and chunked Phase 1 LLM title triage across LinkedIn & CareersFuture.
 - **Grounded Company Intelligence v2**: Two-stage intelligence combining Wikidata entity resolution, Glassdoor ratings & reviews, 30-day news & Hacker News pulse, 5-layer validated Reddit threads, GitHub org activity, ATS hiring snapshots, and synthesized AI dossiers.
