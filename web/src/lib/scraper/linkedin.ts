@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { Impit } from "impit";
+import { BrowserHttpClient, createBrowserHttpClient } from "../impit-client";
 import {
   ScrapedJob,
   CandidateJob,
@@ -15,14 +15,16 @@ import { triageLinkedInCandidates } from "./linkedin-triage";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, Resume } from "@/types";
 
-let linkedinSession: Impit | null = null;
+let linkedinSession: BrowserHttpClient | null = null;
 
-function getLinkedInClient(): Impit {
+function getLinkedInClient(): BrowserHttpClient {
   if (!linkedinSession) {
-    linkedinSession = new Impit({
-      browser: "chrome",
+    linkedinSession = createBrowserHttpClient({
+      label: "LinkedIn",
+      onImpitReady: () => {
+        console.log("[LinkedIn] Initialized persistent Impit Chrome session with native TLS/JA4 impersonation.");
+      },
     });
-    console.log("[LinkedIn] Initialized persistent Impit Chrome session with native TLS/JA4 impersonation.");
   }
   return linkedinSession;
 }

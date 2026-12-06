@@ -10,12 +10,12 @@ if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
-import { Impit } from "impit";
+import { BrowserHttpClient, createBrowserHttpClient } from "../src/lib/impit-client";
 
-let linkedinSession: Impit | null = null;
-function getLinkedInClient(): Impit {
+let linkedinSession: BrowserHttpClient | null = null;
+function getLinkedInClient(): BrowserHttpClient {
   if (!linkedinSession) {
-    linkedinSession = new Impit({ browser: "chrome" });
+    linkedinSession = createBrowserHttpClient({ label: "JobManager" });
   }
   return linkedinSession;
 }

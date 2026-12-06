@@ -62,7 +62,7 @@ if exist "%TARGET_DIR%\web\package.json" (
 
 if exist "web\package.json" if "%IS_DOWNLOADS%"=="1" (
     echo [*] Moving fresh install out of Downloads into %TARGET_DIR%...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Path '%TARGET_DIR%' -Force | Out-Null; Get-ChildItem -Path '%CD%' -Force | Where-Object { $_.Name -notin @('node_modules','.next') } | ForEach-Object { Copy-Item -Path $_.FullName -Destination '%TARGET_DIR%' -Recurse -Force }"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Path '%TARGET_DIR%' -Force | Out-Null; Get-ChildItem -Path '%CD%' -Force | Where-Object { $_.Name -notin @('node_modules','.next') } | ForEach-Object { Copy-Item -Path $_.FullName -Destination '%TARGET_DIR%' -Recurse -Force }; Get-ChildItem -Path '%TARGET_DIR%' -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue"
     cd /d "%TARGET_DIR%"
     goto :HAVE_FILES
 )
@@ -80,7 +80,7 @@ if %errorlevel% equ 0 (
     git clone https://github.com/anandanair/job-scraper.git "%TARGET_DIR%"
 ) else (
     echo [*] Git not found. Downloading repository archive via PowerShell...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip' -OutFile '%TEMP%\job-scraper.zip'; Expand-Archive -Path '%TEMP%\job-scraper.zip' -DestinationPath '%TEMP%\jt_extract' -Force; New-Item -ItemType Directory -Path (Split-Path '%TARGET_DIR%' -Parent) -Force | Out-Null; Move-Item -Path '%TEMP%\jt_extract\job-scraper-main' -Destination '%TARGET_DIR%' -Force; Remove-Item -Path '%TEMP%\job-scraper.zip', '%TEMP%\jt_extract' -Recurse -Force"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip' -OutFile '%TEMP%\job-scraper.zip'; Unblock-File -Path '%TEMP%\job-scraper.zip' -ErrorAction SilentlyContinue; Expand-Archive -Path '%TEMP%\job-scraper.zip' -DestinationPath '%TEMP%\jt_extract' -Force; New-Item -ItemType Directory -Path (Split-Path '%TARGET_DIR%' -Parent) -Force | Out-Null; Move-Item -Path '%TEMP%\jt_extract\job-scraper-main' -Destination '%TARGET_DIR%' -Force; Get-ChildItem -Path '%TARGET_DIR%' -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue; Remove-Item -Path '%TEMP%\job-scraper.zip', '%TEMP%\jt_extract' -Recurse -Force"
 )
 
 if not exist "%TARGET_DIR%\web\package.json" (
@@ -100,7 +100,13 @@ if exist "scripts\launch-helper.mjs" (
 ) else (
     call npm --prefix web install
     call npm --prefix web run build
-    if not exist "web\.next\BUILD_ID" set "RUN_SCRIPT=dev"
+)
+if /i not "%RUN_SCRIPT%"=="start" if /i not "%RUN_SCRIPT%"=="dev" (
+    if exist "web\.next\BUILD_ID" (
+        set "RUN_SCRIPT=start"
+    ) else (
+        set "RUN_SCRIPT=dev"
+    )
 )
 
 :: 4. Create Desktop Shortcut for daily usage

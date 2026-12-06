@@ -1,9 +1,9 @@
-import { Impit } from "impit";
+import { createBrowserHttpClient } from "@/lib/impit-client";
 import * as cheerio from "cheerio";
 import { CompanyCommunityItem } from "@/types";
 import { EntityContext, isValidCompanyIntelItem } from "../validators";
 
-const browserClient = new Impit({ browser: "chrome" });
+const browserClient = createBrowserHttpClient({ label: "CompanyIntel:Reddit" });
 const REDDIT_BASE = "https://www.reddit.com";
 
 interface RawRedditPost {

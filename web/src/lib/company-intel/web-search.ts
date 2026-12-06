@@ -1,7 +1,7 @@
-import { Impit } from "impit";
+import { createBrowserHttpClient } from "@/lib/impit-client";
 import * as cheerio from "cheerio";
 
-const browserClient = new Impit({ browser: "chrome" });
+const browserClient = createBrowserHttpClient({ label: "CompanyIntel:WebSearch" });
 
 export type SearchRung = "brave" | "ddg" | "startpage";
 export type RungState = "ok" | "empty" | "error" | "throttled" | "blocked";

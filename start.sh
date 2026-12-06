@@ -50,9 +50,16 @@ fi
 # 2. Ensure dependencies & production build are ready (auto-heals upgrades from older versions)
 RUN_SCRIPT="start"
 if [ -f "scripts/launch-helper.mjs" ]; then
-    RUN_SCRIPT=$(node scripts/launch-helper.mjs --ensure-build --repo-root "$REPO_ROOT")
+    RUN_SCRIPT=$(node scripts/launch-helper.mjs --ensure-build --repo-root "$REPO_ROOT" | tail -n 1 | tr -d '[:space:]')
 elif [ ! -f "web/.next/BUILD_ID" ]; then
     RUN_SCRIPT="dev"
+fi
+if [ "$RUN_SCRIPT" != "start" ] && [ "$RUN_SCRIPT" != "dev" ]; then
+    if [ -f "web/.next/BUILD_ID" ]; then
+        RUN_SCRIPT="start"
+    else
+        RUN_SCRIPT="dev"
+    fi
 fi
 
 echo ""

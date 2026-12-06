@@ -55,9 +55,12 @@ function readPackageVersion(repoRoot) {
 }
 
 function runNpm(args, cwd) {
+  // Route child stdout to stderr (fd 2) so --ensure-build's machine-readable
+  // stdout ("start" | "dev") is never polluted by npm install / next build logs,
+  // while still streaming live build output to the user's terminal.
   return spawnSync("npm", args, {
     cwd,
-    stdio: "inherit",
+    stdio: ["inherit", 2, 2],
     shell: process.platform === "win32",
   });
 }
@@ -80,6 +83,8 @@ function ensureBuild(repoRoot) {
     const installRes = runNpm(["install"], webDir);
     if (installRes.status === 0 && desiredHash) {
       fs.writeFileSync(hashFile, desiredHash, "utf-8");
+    } else if (installRes.status !== 0) {
+      console.error("[!] Dependency installation (npm install) encountered an error.");
     }
   }
 

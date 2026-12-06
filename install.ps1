@@ -62,6 +62,7 @@ if ((Test-Path "web\package.json") -and (-not $inDownloads)) {
         Get-ChildItem -Path $cwd -Force | Where-Object { $_.Name -notin @("node_modules", ".next") } | ForEach-Object {
             Copy-Item -Path $_.FullName -Destination $targetDir -Recurse -Force
         }
+        Get-ChildItem -Path $targetDir -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
     } else {
         $gitCmd = Get-Command git -ErrorAction SilentlyContinue
         if ($gitCmd) {
@@ -74,11 +75,13 @@ if ((Test-Path "web\package.json") -and (-not $inDownloads)) {
             Remove-Item -Path $zipPath, $tempExtract -Recurse -Force -ErrorAction SilentlyContinue
 
             Invoke-WebRequest -Uri "https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip" -OutFile $zipPath
+            Unblock-File -Path $zipPath -ErrorAction SilentlyContinue
             Expand-Archive -Path $zipPath -DestinationPath $tempExtract -Force
 
             if (Test-Path "$tempExtract\job-scraper-main") {
                 New-Item -ItemType Directory -Path (Split-Path $targetDir -Parent) -Force -ErrorAction SilentlyContinue | Out-Null
                 Move-Item -Path "$tempExtract\job-scraper-main" -Destination "$targetDir" -Force
+                Get-ChildItem -Path $targetDir -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue
             }
 
             Remove-Item -Path $zipPath, $tempExtract -Recurse -Force -ErrorAction SilentlyContinue
@@ -98,12 +101,21 @@ $webDir = Join-Path $targetDir "web"
 $runScript = "start"
 $helperPath = Join-Path $targetDir "scripts\launch-helper.mjs"
 if (Test-Path $helperPath) {
-    $runScript = (& node $helperPath --ensure-build --repo-root $targetDir).Trim()
-    if (-not $runScript) { $runScript = "start" }
+    $rawMode = (& node $helperPath --ensure-build --repo-root $targetDir) | Out-String
+    $lastToken = ($rawMode -split "\r?\n" | Where-Object { $_.Trim() -ne "" } | Select-Object -Last 1)
+    if ($lastToken) { $lastToken = $lastToken.Trim() }
+    if ($lastToken -in @("start", "dev")) {
+        $runScript = $lastToken
+    } elseif (Test-Path "$webDir\.next\BUILD_ID") {
+        $runScript = "start"
+    } else {
+        $runScript = "dev"
+    }
 } else {
     Push-Location $webDir
     try {
         cmd.exe /c "npm install && npm run build"
+        if (-not (Test-Path "$webDir\.next\BUILD_ID")) { $runScript = "dev" }
     } finally {
         Pop-Location
     }
@@ -142,7 +154,7 @@ Write-Host "------------------------------------------------------------" -Foreg
 Write-Host ""
 
 if (Test-Path $helperPath) {
-    Start-Process -FilePath "node" -ArgumentList @($helperPath, "--wait-open", "http://localhost:3000/setup", "--port", "3000") -WindowStyle Hidden
+    Start-Process -FilePath "node" -ArgumentList @("`"$helperPath`"", "--wait-open", "http://localhost:3000/setup", "--port", "3000") -WindowStyle Hidden
 } else {
     Start-Process "http://localhost:3000/setup"
 }
