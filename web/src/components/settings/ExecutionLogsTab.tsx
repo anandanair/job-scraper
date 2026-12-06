@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Terminal,
   RefreshCw,
@@ -18,8 +18,10 @@ import {
   ChevronDown,
   Check,
   Square,
+  Radio,
 } from "lucide-react";
 import { AutomationRun, AutomationWorkflowId } from "@/types";
+import { createClient } from "@/utils/supabase/client";
 import { ExecutionLogModal } from "./ExecutionLogModal";
 
 interface StatsData {
@@ -66,20 +68,16 @@ function formatDuration(seconds: number | null | undefined): string {
   return `${mins}m ${secs}s`;
 }
 
+type RealtimeConnectionStatus = "connecting" | "live" | "paused" | "offline";
+
 export function ExecutionLogsTab() {
-  const [runs, setRuns] = useState<AutomationRun[]>([]);
-  const [stats, setStats] = useState<StatsData>({
-    total: 0,
-    success: 0,
-    warning: 0,
-    failed: 0,
-    running: 0,
-  });
+  const [allRuns, setAllRuns] = useState<AutomationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedWorkflow, setSelectedWorkflow] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [selectedRun, setSelectedRun] = useState<AutomationRun | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(false);
+  const [realtimeEnabled, setRealtimeEnabled] = useState(true);
+  const [connectionStatus, setConnectionStatus] = useState<RealtimeConnectionStatus>("connecting");
 
   // Trigger dropdown states
   const [triggerDropdownOpen, setTriggerDropdownOpen] = useState(false);
@@ -92,41 +90,111 @@ export function ExecutionLogsTab() {
   } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const stats = useMemo<StatsData>(() => {
+    const computed: StatsData = {
+      total: allRuns.length,
+      success: 0,
+      warning: 0,
+      failed: 0,
+      stopped: 0,
+      running: 0,
+    };
+    for (const r of allRuns) {
+      if (r.status === "success") computed.success++;
+      else if (r.status === "warning") computed.warning++;
+      else if (r.status === "failed") computed.failed++;
+      else if (r.status === "stopped") computed.stopped = (computed.stopped || 0) + 1;
+      else if (r.status === "running") computed.running++;
+    }
+    return computed;
+  }, [allRuns]);
+
+  const runs = useMemo(() => {
+    return allRuns.filter((r) => {
+      if (selectedWorkflow !== "all" && r.workflow_id !== selectedWorkflow) return false;
+      if (selectedStatus !== "all" && r.status !== selectedStatus) return false;
+      return true;
+    });
+  }, [allRuns, selectedWorkflow, selectedStatus]);
+
   const fetchRuns = useCallback(async () => {
     try {
       setLoading(true);
-      const params = new URLSearchParams();
-      if (selectedWorkflow !== "all") params.set("workflow_id", selectedWorkflow);
-      if (selectedStatus !== "all") params.set("status", selectedStatus);
-      params.set("limit", "100");
-
-      const res = await fetch(`/api/system/automation-runs?${params.toString()}`);
+      const res = await fetch("/api/system/automation-runs?limit=100");
       if (!res.ok) throw new Error("Failed to load automation runs");
       const json = await res.json();
 
       if (json.success) {
-        setRuns(json.runs || []);
-        if (json.stats) setStats(json.stats);
+        setAllRuns(json.runs || []);
       }
     } catch (err) {
       console.error("Error loading execution logs:", err);
     } finally {
       setLoading(false);
     }
-  }, [selectedWorkflow, selectedStatus]);
+  }, []);
 
   useEffect(() => {
     fetchRuns();
   }, [fetchRuns]);
 
-  // Auto-refresh interval (every 10s if toggled)
+  // Supabase Realtime WebSocket subscription for automation_runs
   useEffect(() => {
-    if (!autoRefresh) return;
-    const interval = setInterval(() => {
-      fetchRuns();
-    }, 10000);
-    return () => clearInterval(interval);
-  }, [autoRefresh, fetchRuns]);
+    if (!realtimeEnabled) {
+      setConnectionStatus("paused");
+      return;
+    }
+
+    let supabase: ReturnType<typeof createClient>;
+    try {
+      supabase = createClient();
+    } catch (err) {
+      console.warn("[ExecutionLogsTab] Supabase client unavailable:", err);
+      setConnectionStatus("offline");
+      return;
+    }
+
+    setConnectionStatus("connecting");
+
+    const channel = supabase
+      .channel("jobtrack-realtime-automation-runs")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "automation_runs",
+        },
+        (payload) => {
+          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+            const incoming = payload.new as AutomationRun;
+            if (!incoming?.id) return;
+            setAllRuns((prev) => {
+              const without = prev.filter((item) => item.id !== incoming.id);
+              const next = [incoming, ...without];
+              next.sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
+              return next.slice(0, 100);
+            });
+          } else if (payload.eventType === "DELETE") {
+            const deletedId = (payload.old as { id?: string } | null)?.id;
+            if (!deletedId) return;
+            setAllRuns((prev) => prev.filter((item) => item.id !== deletedId));
+          }
+        }
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          setConnectionStatus("live");
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          setConnectionStatus("offline");
+        }
+      });
+
+    return () => {
+      channel.unsubscribe();
+      supabase.removeChannel(channel);
+    };
+  }, [realtimeEnabled]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -160,8 +228,10 @@ export function ExecutionLogsTab() {
           workflowId,
           workflowName: name,
         });
-        setAutoRefresh(true);
-        setTimeout(() => fetchRuns(), 1200);
+        setRealtimeEnabled(true);
+        if (connectionStatus !== "live") {
+          setTimeout(() => fetchRuns(), 1200);
+        }
       }
     } catch (e: any) {
       setTriggerFeedback({
@@ -258,17 +328,45 @@ export function ExecutionLogsTab() {
 
           <button
             type="button"
-            onClick={() => setAutoRefresh(!autoRefresh)}
+            onClick={() => setRealtimeEnabled((prev) => !prev)}
+            title={
+              realtimeEnabled
+                ? connectionStatus === "offline"
+                  ? "Realtime disconnected — click to pause or use Refresh"
+                  : "Subscribed to Supabase Realtime — click to pause live updates"
+                : "Realtime paused — click to resume live updates"
+            }
             className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
-              autoRefresh
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
-                : "bg-slate-800 text-slate-400 border-slate-700 hover:text-white"
+              !realtimeEnabled
+                ? "bg-slate-800 text-slate-400 border-slate-700 hover:text-white"
+                : connectionStatus === "live"
+                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/15"
+                : connectionStatus === "offline"
+                ? "bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/15"
+                : "bg-sky-500/10 text-sky-300 border-sky-500/30"
             }`}
           >
             <span
-              className={`w-2 h-2 rounded-full ${autoRefresh ? "bg-emerald-400 animate-pulse" : "bg-slate-500"}`}
+              className={`w-2 h-2 rounded-full ${
+                !realtimeEnabled
+                  ? "bg-slate-500"
+                  : connectionStatus === "live"
+                  ? "bg-emerald-400 animate-pulse"
+                  : connectionStatus === "offline"
+                  ? "bg-amber-400"
+                  : "bg-sky-400 animate-pulse"
+              }`}
             />
-            <span>Auto-Refresh {autoRefresh ? "ON" : "OFF"}</span>
+            <Radio className="w-3.5 h-3.5 opacity-80" />
+            <span>
+              {!realtimeEnabled
+                ? "Realtime Paused"
+                : connectionStatus === "live"
+                ? "Realtime Live"
+                : connectionStatus === "offline"
+                ? "Realtime Offline"
+                : "Connecting..."}
+            </span>
           </button>
 
           <button

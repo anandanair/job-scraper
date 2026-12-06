@@ -195,7 +195,7 @@ export async function withTelemetry<T>(
   process.once("SIGINT", onSigInt);
   process.once("SIGTERM", onSigTerm);
 
-  // Periodic in-progress telemetry flush (every 4s) so web UI can view live logs in real time
+  // Periodic in-progress telemetry flush (every 2s) so Realtime subscribers receive near-live updates
   let flushTimer: NodeJS.Timeout | null = null;
   let lastFlushedLines = 0;
 
@@ -218,7 +218,7 @@ export async function withTelemetry<T>(
           // non-fatal periodic sync
         }
       }
-    }, 4000);
+    }, 2000);
   }
 
   try {

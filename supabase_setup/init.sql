@@ -988,7 +988,8 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261202_01_llm_gateway_base_url'),
        ('20261206_01_custom_resume_sections'),
        ('20261206_02_tailoring_freedom_and_metadata'),
-       ('20261206_03_automation_mode_and_fork_metadata')
+       ('20261206_03_automation_mode_and_fork_metadata'),
+       ('20261206_04_realtime_automation_runs')
 ON CONFLICT ("version") DO NOTHING;
 
 -- Automation Runs Telemetry Table
@@ -1112,6 +1113,35 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE "public"."jobs" REPLICA IDENTITY FULL;
+
+-- Automation Runs RLS read policy and Realtime publication
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'automation_runs'
+          AND policyname = 'Allow public read access on automation_runs'
+    ) THEN
+        CREATE POLICY "Allow public read access on automation_runs"
+            ON "public"."automation_runs"
+            FOR SELECT
+            TO anon, authenticated
+            USING (true);
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = 'automation_runs'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE "public"."automation_runs";
+    END IF;
+END $$;
+
+ALTER TABLE "public"."automation_runs" REPLICA IDENTITY FULL;
 
 
 

@@ -598,6 +598,47 @@ ALTER TABLE "public"."app_settings"
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261206_03_automation_mode_and_fork_metadata') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261206_04_realtime_automation_runs",
+    title: "Supabase Realtime Publication for Automation Runs",
+    description:
+      "Adds read-only RLS policy, sets replica identity to full, and publishes automation_runs to supabase_realtime for live execution logs and terminal streaming.",
+    sql: `-- 1. Allow browser clients to subscribe to automation_runs updates (writes remain service_role only)
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public'
+          AND tablename = 'automation_runs'
+          AND policyname = 'Allow public read access on automation_runs'
+    ) THEN
+        CREATE POLICY "Allow public read access on automation_runs"
+            ON "public"."automation_runs"
+            FOR SELECT
+            TO anon, authenticated
+            USING (true);
+    END IF;
+END $$;
+
+-- 2. Add automation_runs table to supabase_realtime publication
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_publication_tables
+        WHERE pubname = 'supabase_realtime'
+          AND schemaname = 'public'
+          AND tablename = 'automation_runs'
+    ) THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE "public"."automation_runs";
+    END IF;
+END $$;
+
+-- 3. Set REPLICA IDENTITY FULL so updates/deletes broadcast old and new values
+ALTER TABLE "public"."automation_runs" REPLICA IDENTITY FULL;
+
+-- 4. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261206_04_realtime_automation_runs')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

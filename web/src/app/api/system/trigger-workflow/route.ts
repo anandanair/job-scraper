@@ -7,6 +7,21 @@ import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supaba
 
 export const dynamic = "force-dynamic";
 
+type WorkflowStreamEvent =
+  | {
+      type: "init";
+      isRunning: boolean;
+      pid?: number;
+      started_at?: string;
+      completed_at?: string;
+      exit_code?: number | null;
+      logs: string[];
+    }
+  | { type: "log"; line: string }
+  | { type: "exit"; exit_code: number | null };
+
+type WorkflowStreamListener = (event: WorkflowStreamEvent) => void;
+
 interface RunningWorkflowRecord {
   workflow_id: AutomationWorkflowId;
   pid: number;
@@ -20,6 +35,7 @@ interface RunningWorkflowRecord {
   };
   child?: any;
   logs: string[];
+  listeners?: Set<WorkflowStreamListener>;
 }
 
 interface CompletedWorkflowRecord {
@@ -95,6 +111,24 @@ async function syncTerminationToSupabase(
   }
 }
 
+function emitWorkflowEvent(record: RunningWorkflowRecord, event: WorkflowStreamEvent) {
+  if (!record.listeners || record.listeners.size === 0) return;
+  for (const listener of Array.from(record.listeners)) {
+    try {
+      listener(event);
+    } catch {
+      record.listeners.delete(listener);
+    }
+  }
+}
+
+function appendWorkflowLog(record: RunningWorkflowRecord, line: string) {
+  if (record.logs.length < 2500) {
+    record.logs.push(line);
+    emitWorkflowEvent(record, { type: "log", line });
+  }
+}
+
 function pruneDeadProcesses() {
   for (const [id, rec] of runningProcesses.entries()) {
     try {
@@ -105,6 +139,8 @@ function pruneDeadProcesses() {
       process.kill(rec.pid, 0);
     } catch {
       const exitCode = rec.child?.exitCode ?? null;
+      emitWorkflowEvent(rec, { type: "exit", exit_code: exitCode });
+      rec.listeners?.clear();
       recentCompleted.set(id, {
         workflow_id: id,
         pid: rec.pid,
@@ -144,6 +180,122 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const requestedWorkflowId = searchParams.get("workflow_id") as AutomationWorkflowId | null;
   const includeLogs = searchParams.get("logs") === "true";
+  const streamLogs = searchParams.get("stream") === "true";
+
+  if (requestedWorkflowId && streamLogs) {
+    const encoder = new TextEncoder();
+    let cleanup = () => {};
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let closed = false;
+        let heartbeat: NodeJS.Timeout | null = null;
+        let listener: WorkflowStreamListener | null = null;
+        let activeRecord: RunningWorkflowRecord | undefined;
+
+        const closeStream = () => {
+          if (closed) return;
+          closed = true;
+          cleanup();
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        };
+
+        const sendEvent = (evt: WorkflowStreamEvent) => {
+          if (closed) return;
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(evt)}\n\n`));
+          } catch {
+            closeStream();
+          }
+        };
+
+        cleanup = () => {
+          if (heartbeat) {
+            clearInterval(heartbeat);
+            heartbeat = null;
+          }
+          if (activeRecord && listener) {
+            activeRecord.listeners?.delete(listener);
+            listener = null;
+          }
+          request.signal.removeEventListener("abort", closeStream);
+        };
+
+        request.signal.addEventListener("abort", closeStream);
+
+        const running = runningProcesses.get(requestedWorkflowId);
+        if (running) {
+          activeRecord = running;
+          if (!running.listeners) {
+            running.listeners = new Set<WorkflowStreamListener>();
+          }
+
+          sendEvent({
+            type: "init",
+            isRunning: true,
+            pid: running.pid,
+            started_at: running.started_at,
+            logs: [...running.logs],
+          });
+
+          listener = (evt) => {
+            sendEvent(evt);
+            if (evt.type === "exit") {
+              closeStream();
+            }
+          };
+          running.listeners.add(listener);
+
+          heartbeat = setInterval(() => {
+            if (closed) return;
+            try {
+              controller.enqueue(encoder.encode(": ping\n\n"));
+            } catch {
+              closeStream();
+            }
+          }, 20000);
+          return;
+        }
+
+        const completed = recentCompleted.get(requestedWorkflowId);
+        if (completed) {
+          sendEvent({
+            type: "init",
+            isRunning: false,
+            pid: completed.pid,
+            started_at: completed.started_at,
+            completed_at: completed.completed_at,
+            exit_code: completed.exit_code,
+            logs: [...completed.logs],
+          });
+          closeStream();
+          return;
+        }
+
+        sendEvent({
+          type: "init",
+          isRunning: false,
+          logs: [],
+        });
+        closeStream();
+      },
+      cancel() {
+        cleanup();
+      },
+    });
+
+    return new NextResponse(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      },
+    });
+  }
 
   if (requestedWorkflowId && includeLogs) {
     const running = runningProcesses.get(requestedWorkflowId);
@@ -310,19 +462,18 @@ export async function POST(request: NextRequest) {
       logs: [
         `[${new Date().toLocaleTimeString()}] [INFO] Starting local worker process for ${workflowId} (PID: ${pid})...`,
       ],
+      listeners: new Set<WorkflowStreamListener>(),
     };
 
     runningProcesses.set(workflowId, record);
 
-    // Stream logs to console and buffer for live website viewing
+    // Stream logs to console and buffer/SSE listeners for live website viewing
     child.stdout?.on("data", (chunk) => {
       const text = chunk.toString();
       process.stdout.write(`[Worker:${workflowId}] ${text}`);
       const lines = text.split(/\r?\n/).filter((l: string) => l.trim().length > 0);
       for (const line of lines) {
-        if (record.logs.length < 2500) {
-          record.logs.push(line);
-        }
+        appendWorkflowLog(record, line);
       }
     });
 
@@ -331,15 +482,16 @@ export async function POST(request: NextRequest) {
       process.stderr.write(`[Worker:${workflowId}:ERR] ${text}`);
       const lines = text.split(/\r?\n/).filter((l: string) => l.trim().length > 0);
       for (const line of lines) {
-        if (record.logs.length < 2500) {
-          record.logs.push(`[stderr] ${line}`);
-        }
+        appendWorkflowLog(record, `[stderr] ${line}`);
       }
     });
 
     child.on("exit", async (code, signal) => {
       console.log(`[TriggerWorkflow] Process ${pid} for ${workflowId} exited with code ${code}, signal ${signal}`);
-      record.logs.push(`[${new Date().toLocaleTimeString()}] [INFO] Process ${pid} completed with exit code ${code ?? 0}.`);
+      const exitLine = `[${new Date().toLocaleTimeString()}] [INFO] Process ${pid} completed with exit code ${code ?? 0}.`;
+      appendWorkflowLog(record, exitLine);
+      emitWorkflowEvent(record, { type: "exit", exit_code: code });
+      record.listeners?.clear();
       recentCompleted.set(workflowId, {
         workflow_id: workflowId,
         pid,
@@ -363,7 +515,10 @@ export async function POST(request: NextRequest) {
 
     child.on("error", async (err) => {
       console.error(`[TriggerWorkflow] Process ${pid} for ${workflowId} failed:`, err);
-      record.logs.push(`[${new Date().toLocaleTimeString()}] [ERROR] Process failed to spawn or crashed: ${err.message}`);
+      const errLine = `[${new Date().toLocaleTimeString()}] [ERROR] Process failed to spawn or crashed: ${err.message}`;
+      appendWorkflowLog(record, errLine);
+      emitWorkflowEvent(record, { type: "exit", exit_code: 1 });
+      record.listeners?.clear();
       recentCompleted.set(workflowId, {
         workflow_id: workflowId,
         pid,
@@ -438,7 +593,10 @@ export async function DELETE(request: NextRequest) {
       record.child?.kill("SIGTERM");
     }
 
-    record.logs.push(`[${new Date().toLocaleTimeString()}] [WARN] Process manually terminated by user.`);
+    const stopLine = `[${new Date().toLocaleTimeString()}] [WARN] Process manually terminated by user.`;
+    appendWorkflowLog(record, stopLine);
+    emitWorkflowEvent(record, { type: "exit", exit_code: 130 });
+    record.listeners?.clear();
     recentCompleted.set(workflowId, {
       workflow_id: workflowId,
       pid,

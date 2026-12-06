@@ -165,9 +165,10 @@ graph TD
    - `status_history` (jsonb, default `[]`): append-only array of `{from, to, at, note}` transitions, auto-appended by the `PATCH /api/jobs/[job_id]` route (transient `note` body field) and rendered as a timeline.
    - Applied-page statuses are `applied`, `interviewing`, `offer`, `rejected` (the RPC `get_applied_jobs_sorted` includes `rejected` in its default set and supports `p_sort_by = 'follow_up_at'`).
 
-8. **`automation_runs`** (migration `20261103_01_automation_runs_telemetry`):
-   - Telemetry execution records for GitHub Action workflows (`scrape_jobs`, `score_jobs`, `customize_resumes`, `job_manager`).
+8. **`automation_runs`** (migrations `20261103_01_automation_runs_telemetry`, `20261206_04_realtime_automation_runs`):
+   - Telemetry execution records for GitHub Action and local workflows (`scrape_jobs`, `score_jobs`, `customize_resumes`, `job_manager`).
    - Retention: Auto-prunes to latest 100 actual worker runs. Skipped hourly schedule checks are excluded from logging to preserve telemetry capacity.
+   - Published to `supabase_realtime` with `REPLICA IDENTITY FULL` and read-only (`FOR SELECT TO anon, authenticated USING (true)`) RLS policy; `withTelemetry` flushes every `2s` during runs.
 
 9. **`cover_letters`** (migration `20261103_02_cover_letters`):
    - On-demand custom tailored cover letters. Links 1:1 to `jobs.job_id` with cascade delete.
@@ -181,9 +182,10 @@ graph TD
    - Two-stage public company intelligence cache: Stage 1 (30d Glassdoor/firmographics + 7d 30-day news & HN pulse) and Stage 2 (7d deep dossier: validated Reddit threads, HN comments, GitHub org activity, ATS hiring snapshot, and synthesized AI dossier).
    - Fields: `company_name` (text PK, normalized lowercase), `domain` (text), `ticker` (text), `industry` (text), `size_band` (text), `headquarters` (text), `glassdoor_rating` (numeric 3,1), `glassdoor_reviews_count` (int), `culture_summary` (text), `source_snippets` (JSONB array of `{title, snippet, link}`), `pulse_data` (JSONB), `hiring_snapshot` (JSONB), `dossier` (JSONB), `pulse_updated_at` (timestamptz), `deep_updated_at` (timestamptz), `created_at`, `updated_at`.
 
-12. **Supabase Realtime Publication** (migration `20261110_04_realtime_jobs_publication`):
+12. **Supabase Realtime Publication** (migrations `20261110_04_realtime_jobs_publication`, `20261206_04_realtime_automation_runs`):
    - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and public RLS select policy.
    - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateBanner`) across all pages for background scrapes, cloud workflows, and local CLI runs. Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
+   - `automation_runs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and read-only (`SELECT`) RLS policy, powering live zero-polling updates in `ExecutionLogsTab` (with Live/Paused status pill) and `ExecutionLogModal` (combined with `/api/system/trigger-workflow?stream=true` SSE for instant local stdout streaming).
 
 ### Storage Architecture (On-Demand Streaming)
 - **Supabase Storage Buckets (`resumes`, `personalized_resumes`)**: Fully deprecated.
@@ -294,7 +296,7 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
 
 # --- On-Demand Local Automation Runner (Web UI) ---
 # Accessible directly in Settings -> Cloud Workflows & Execution Logs tabs.
-# Spawns isolated worker processes via POST /api/system/trigger-workflow with live telemetry streaming.
+# Spawns isolated worker processes via POST /api/system/trigger-workflow with SSE stdout streaming (?stream=true) and Supabase Realtime telemetry.
 ```
 
 ---

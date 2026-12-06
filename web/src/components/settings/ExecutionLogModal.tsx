@@ -19,6 +19,7 @@ import {
   Square,
 } from "lucide-react";
 import { AutomationRun } from "@/types";
+import { createClient } from "@/utils/supabase/client";
 
 interface ExecutionLogModalProps {
   run: AutomationRun;
@@ -44,11 +45,17 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
   const [durationSeconds, setDurationSeconds] = useState<number | null>(run.duration_seconds ?? null);
 
   const terminalEndRef = useRef<HTMLDivElement>(null);
+  const sseActiveRef = useRef<boolean>(false);
+  const resolvedRunIdRef = useRef<string | null>(run.id.startsWith("live-") ? null : run.id);
+  const liveStatusRef = useRef<string>(liveStatus);
+  liveStatusRef.current = liveStatus;
 
   // Sync state whenever run prop changes
   useEffect(() => {
     if (run.log_output && run.log_output.trim().length > 0) {
       setLiveLogs(run.log_output.split("\n"));
+    } else {
+      setLiveLogs([]);
     }
     const live = run.status === "running" || run.id.startsWith("live-");
     setIsLive(live);
@@ -56,13 +63,15 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     setLiveSummary(run.summary || undefined);
     setLiveMetrics(run.metrics || {});
     setDurationSeconds(run.duration_seconds ?? null);
+    sseActiveRef.current = false;
+    resolvedRunIdRef.current = run.id.startsWith("live-") ? null : run.id;
   }, [run]);
 
   // Initial fetch for logs if empty (supports recently completed local runs)
   useEffect(() => {
     let isMounted = true;
-    if (liveLogs.length === 0) {
-      fetch(`/api/system/trigger-workflow?workflow_id=${run.workflow_id}&logs=true`)
+    if (!isLive && liveLogs.length === 0) {
+      fetch(`/api/system/trigger-workflow?workflow_id=${encodeURIComponent(run.workflow_id)}&logs=true`)
         .then((res) => res.json())
         .then((data) => {
           if (isMounted && data.success && Array.isArray(data.logs) && data.logs.length > 0) {
@@ -78,76 +87,154 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     return () => {
       isMounted = false;
     };
-  }, [run.workflow_id, liveLogs.length, run.status]);
+  }, [isLive, run.workflow_id, liveLogs.length, run.status]);
 
-  // Poll live logs while running
+  // Stream live local stdout via SSE + sync DB telemetry via Supabase Realtime (zero polling)
   useEffect(() => {
     if (!isLive) return;
 
     let isMounted = true;
+    const runStartMs = new Date(run.started_at).getTime();
 
-    const pollLiveLogs = async () => {
-      try {
-        let localIsRunning = true;
+    const matchesTargetRun = (candidate: AutomationRun): boolean => {
+      if (resolvedRunIdRef.current) {
+        return candidate.id === resolvedRunIdRef.current;
+      }
+      const candidateStartMs = new Date(candidate.started_at).getTime();
+      const isMatch = isNaN(candidateStartMs) || isNaN(runStartMs) || candidateStartMs >= runStartMs - 10000;
+      if (isMatch && candidate.id) {
+        resolvedRunIdRef.current = candidate.id;
+      }
+      return isMatch;
+    };
 
-        // 1. Fetch live in-memory lines from local API runner (authoritative source for active process)
-        const res = await fetch(`/api/system/trigger-workflow?workflow_id=${run.workflow_id}&logs=true`);
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data.success) {
-            if (Array.isArray(data.logs) && data.logs.length > 0) {
-              setLiveLogs(data.logs);
-            }
-            localIsRunning = Boolean(data.isRunning);
-            if (!localIsRunning) {
-              setIsLive(false);
-              setLiveStatus(data.exit_code === 0 ? "success" : data.exit_code === null ? "stopped" : "failed");
-            }
-          }
-        }
+    const applyTelemetryRow = (row: AutomationRun) => {
+      if (!isMounted || !matchesTargetRun(row)) return;
+      if (row.status) setLiveStatus(row.status);
+      if (row.summary) setLiveSummary(row.summary);
+      if (row.metrics) setLiveMetrics(row.metrics);
+      if (typeof row.duration_seconds === "number") setDurationSeconds(row.duration_seconds);
 
-        // 2. Poll Supabase telemetry record for metrics & summary updates
-        const runRes = await fetch(`/api/system/automation-runs?workflow_id=${run.workflow_id}&limit=1`);
-        if (runRes.ok) {
-          const runData = await runRes.json();
-          if (isMounted && runData.success && Array.isArray(runData.runs) && runData.runs.length > 0) {
-            const latest = runData.runs[0];
-            const runStartTime = new Date(run.started_at).getTime();
-            const latestStartTime = new Date(latest.started_at).getTime();
+      // Only adopt DB log_output when local SSE isn't actively streaming fresher line-by-line stdout
+      if (!sseActiveRef.current && row.log_output && row.log_output.trim().length > 0) {
+        setLiveLogs(row.log_output.split("\n"));
+      }
 
-            // Only adopt Supabase telemetry if the record was started around or after this run trigger
-            // (10s tolerance for clock skew)
-            const isMatchingRun = isNaN(latestStartTime) || latestStartTime >= runStartTime - 10000;
-
-            if (isMatchingRun) {
-              if (latest.status) setLiveStatus(latest.status);
-              if (latest.summary) setLiveSummary(latest.summary);
-              if (latest.metrics) setLiveMetrics(latest.metrics);
-              if (typeof latest.duration_seconds === "number") setDurationSeconds(latest.duration_seconds);
-
-              // Only stop isLive via Supabase if the local runner also confirmed the process is no longer active
-              if (!localIsRunning && latest.status !== "running") {
-                setIsLive(false);
-                if (latest.log_output && latest.log_output.length > 0) {
-                  setLiveLogs(latest.log_output.split("\n"));
-                }
-              }
-            }
-          }
-        }
-      } catch (err) {
-        // Non-fatal polling error
+      if (row.status && row.status !== "running" && !sseActiveRef.current) {
+        setIsLive(false);
       }
     };
 
-    pollLiveLogs();
-    const interval = setInterval(pollLiveLogs, 1200);
+    // 1. One-time catch-up fetch in case DB state already changed before subscription mounted
+    const fetchLatestOnce = async () => {
+      try {
+        const res = await fetch(
+          `/api/system/automation-runs?workflow_id=${encodeURIComponent(run.workflow_id)}&limit=1`
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        if (isMounted && json.success && Array.isArray(json.runs) && json.runs.length > 0) {
+          applyTelemetryRow(json.runs[0] as AutomationRun);
+        }
+      } catch {
+        // Non-fatal catch-up failure
+      }
+    };
+    fetchLatestOnce();
+
+    // 2. Local stdout SSE stream (for web-triggered local runs)
+    let eventSource: EventSource | null = null;
+    const shouldTryLocalSse = run.id.startsWith("live-") || run.trigger_type === "local_web";
+
+    if (shouldTryLocalSse && typeof EventSource !== "undefined") {
+      eventSource = new EventSource(
+        `/api/system/trigger-workflow?workflow_id=${encodeURIComponent(run.workflow_id)}&stream=true`
+      );
+
+      eventSource.onmessage = (event) => {
+        if (!isMounted) return;
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === "init") {
+            if (data.isRunning) {
+              sseActiveRef.current = true;
+              if (Array.isArray(data.logs) && data.logs.length > 0) {
+                setLiveLogs(data.logs);
+              }
+            } else {
+              sseActiveRef.current = false;
+              if (Array.isArray(data.logs) && data.logs.length > 0) {
+                setLiveLogs((prev) => (prev.length === 0 ? data.logs : prev));
+              }
+              eventSource?.close();
+            }
+          } else if (data.type === "log" && typeof data.line === "string") {
+            sseActiveRef.current = true;
+            setLiveLogs((prev) => (prev.length < 2500 ? [...prev, data.line] : prev));
+          } else if (data.type === "exit") {
+            sseActiveRef.current = false;
+            eventSource?.close();
+            if (liveStatusRef.current === "running") {
+              setLiveStatus(
+                data.exit_code === 0
+                  ? "success"
+                  : data.exit_code === null || data.exit_code === 130
+                  ? "stopped"
+                  : "failed"
+              );
+            }
+            // Final one-shot sync to pick up exact warning status, summary & metrics
+            fetchLatestOnce().finally(() => {
+              if (isMounted) setIsLive(false);
+            });
+          }
+        } catch {
+          // Ignore malformed SSE frame
+        }
+      };
+
+      eventSource.onerror = () => {
+        sseActiveRef.current = false;
+        eventSource?.close();
+      };
+    }
+
+    // 3. Supabase Realtime subscription on automation_runs for metrics, summary, status & cloud/CLI logs
+    let supabase: ReturnType<typeof createClient> | null = null;
+    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
+    try {
+      supabase = createClient();
+      channel = supabase
+        .channel(`jobtrack-realtime-run-${run.workflow_id}-${Date.now()}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "automation_runs",
+            filter: `workflow_id=eq.${run.workflow_id}`,
+          },
+          (payload) => {
+            if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+              applyTelemetryRow(payload.new as AutomationRun);
+            }
+          }
+        )
+        .subscribe();
+    } catch {
+      // Fail soft if browser Supabase client is unavailable
+    }
 
     return () => {
       isMounted = false;
-      clearInterval(interval);
+      sseActiveRef.current = false;
+      eventSource?.close();
+      if (channel && supabase) {
+        channel.unsubscribe();
+        supabase.removeChannel(channel);
+      }
     };
-  }, [isLive, run.workflow_id, run.started_at]);
+  }, [isLive, run.id, run.workflow_id, run.started_at, run.trigger_type]);
 
   // Auto-scroll to bottom as new log lines stream in
   useEffect(() => {
