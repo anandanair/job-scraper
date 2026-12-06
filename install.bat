@@ -3,11 +3,10 @@ setlocal enabledelayedexpansion
 
 title JobTrack Installer
 
-:: Ensure we are running in the directory containing this script
 cd /d "%~dp0"
 
 echo ============================================================
-echo     JobTrack: Autonomous Job Scraper ^& AI Resume Studio
+echo     JobTrack: Autonomous Job Scraper ^& AI Studio
 echo                   One-Click Local Installer
 echo ============================================================
 echo.
@@ -42,35 +41,66 @@ for /f "tokens=*" %%v in ('node -v') do set NODE_VERSION=%%v
 echo     Found Node.js %NODE_VERSION%
 echo.
 
-:: 2. Determine project directory (clone/download if running standalone)
-if not exist "web\package.json" (
-    if exist "job-scraper\web\package.json" (
-        cd /d "%~dp0job-scraper"
-    ) else (
-        echo [*] Project files not found locally. Fetching repository...
-        where git >nul 2>&1
-        if %errorlevel% equ 0 (
-            echo [*] Cloning via Git...
-            git clone https://github.com/anandanair/job-scraper.git
-        ) else (
-            echo [*] Git not found. Downloading repository archive via PowerShell...
-            powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip' -OutFile 'job-scraper.zip'; Expand-Archive -Path 'job-scraper.zip' -DestinationPath 'temp_extract' -Force; Move-Item -Path 'temp_extract\job-scraper-main' -Destination 'job-scraper'; Remove-Item -Path 'job-scraper.zip', 'temp_extract' -Recurse -Force"
-        )
-        if not exist "job-scraper\web\package.json" (
-            echo [ERROR] Failed to obtain project files. Ensure an internet connection is available.
-            pause
-            exit /b 1
-        )
-        cd /d "%~dp0job-scraper"
-    )
+:: 2. Determine standardized installation directory (%USERPROFILE%\JobTrack)
+set "TARGET_DIR=%USERPROFILE%\JobTrack"
+set "IS_DOWNLOADS=0"
+echo "%CD%" | findstr /i "\\Downloads\\" >nul && set "IS_DOWNLOADS=1"
+echo "%CD%" | findstr /i "\\Downloads" >nul && (
+    if /i "%CD%"=="%USERPROFILE%\Downloads" set "IS_DOWNLOADS=1"
 )
 
-:: 3. Install dependencies
+if exist "web\package.json" if "%IS_DOWNLOADS%"=="0" (
+    set "TARGET_DIR=%CD%"
+    goto :HAVE_FILES
+)
+
+if exist "%TARGET_DIR%\web\package.json" (
+    echo [*] Using standardized JobTrack directory: %TARGET_DIR%
+    cd /d "%TARGET_DIR%"
+    goto :HAVE_FILES
+)
+
+if exist "web\package.json" if "%IS_DOWNLOADS%"=="1" (
+    echo [*] Moving fresh install out of Downloads into %TARGET_DIR%...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "New-Item -ItemType Directory -Path '%TARGET_DIR%' -Force | Out-Null; Get-ChildItem -Path '%CD%' -Force | Where-Object { $_.Name -notin @('node_modules','.next') } | ForEach-Object { Copy-Item -Path $_.FullName -Destination '%TARGET_DIR%' -Recurse -Force }"
+    cd /d "%TARGET_DIR%"
+    goto :HAVE_FILES
+)
+
+if exist "job-scraper\web\package.json" if "%IS_DOWNLOADS%"=="0" (
+    cd /d "%~dp0job-scraper"
+    set "TARGET_DIR=%CD%"
+    goto :HAVE_FILES
+)
+
+echo [*] Installing JobTrack into %TARGET_DIR%...
+where git >nul 2>&1
+if %errorlevel% equ 0 (
+    echo [*] Cloning via Git...
+    git clone https://github.com/anandanair/job-scraper.git "%TARGET_DIR%"
+) else (
+    echo [*] Git not found. Downloading repository archive via PowerShell...
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip' -OutFile '%TEMP%\job-scraper.zip'; Expand-Archive -Path '%TEMP%\job-scraper.zip' -DestinationPath '%TEMP%\jt_extract' -Force; New-Item -ItemType Directory -Path (Split-Path '%TARGET_DIR%' -Parent) -Force | Out-Null; Move-Item -Path '%TEMP%\jt_extract\job-scraper-main' -Destination '%TARGET_DIR%' -Force; Remove-Item -Path '%TEMP%\job-scraper.zip', '%TEMP%\jt_extract' -Recurse -Force"
+)
+
+if not exist "%TARGET_DIR%\web\package.json" (
+    echo [ERROR] Failed to obtain project files. Ensure an internet connection is available.
+    pause
+    exit /b 1
+)
+cd /d "%TARGET_DIR%"
+
+:HAVE_FILES
+:: 3. Install dependencies & build production bundle
 echo.
-echo [*] Step 1/3: Installing project dependencies (Next.js, TypeScript Scraper, PDFKit)...
-call npm --prefix web install
-if %errorlevel% neq 0 (
-    echo [WARNING] npm install reported warnings or errors. Continuing...
+echo [*] Step 1/3: Installing dependencies ^& building production app...
+set "RUN_SCRIPT=start"
+if exist "scripts\launch-helper.mjs" (
+    for /f "usebackq delims=" %%m in (`node "scripts\launch-helper.mjs" --ensure-build --repo-root "%TARGET_DIR%"`) do set "RUN_SCRIPT=%%m"
+) else (
+    call npm --prefix web install
+    call npm --prefix web run build
+    if not exist "web\.next\BUILD_ID" set "RUN_SCRIPT=dev"
 )
 
 :: 4. Create Desktop Shortcut for daily usage
@@ -78,7 +108,7 @@ echo.
 echo [*] Step 2/3: Creating Desktop Shortcut...
 set "DESKTOP_DIR=%USERPROFILE%\Desktop"
 if exist "%DESKTOP_DIR%" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\JobTrack.lnk'); $s.TargetPath = '%CD%\start.bat'; $s.WorkingDirectory = '%CD%'; $s.Description = 'Launch JobTrack Dashboard'; $s.Save()" >nul 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\JobTrack.lnk'); $s.TargetPath = '%TARGET_DIR%\start.bat'; $s.WorkingDirectory = '%TARGET_DIR%'; $s.Description = 'Launch JobTrack Dashboard'; $s.Save()" >nul 2>&1
     if exist "%DESKTOP_DIR%\JobTrack.lnk" (
         echo     Created 'JobTrack' shortcut on your Desktop!
     )
@@ -88,19 +118,22 @@ if exist "%DESKTOP_DIR%" (
 echo.
 echo ============================================================
 echo  [SUCCESS] JobTrack installation is complete!
+echo  Installed to: %TARGET_DIR%
 echo  Desktop shortcut created: JobTrack
 echo ============================================================
 echo.
-echo [*] Starting JobTrack on http://localhost:3000...
-echo [*] Opening http://localhost:3000/setup in your browser...
-echo [*] Dev server is running in this window (Press Ctrl+C to stop).
+echo [*] Starting JobTrack (%RUN_SCRIPT%) on http://localhost:3000...
+echo [*] Waiting for server readiness before opening http://localhost:3000/setup...
+echo [*] Keep this window open while using JobTrack (Press Ctrl+C to stop).
 echo.
 
 title JobTrack Server (Press Ctrl+C to stop)
 
-:: Open browser asynchronously without opening a second console window
-start /b cmd /c "ping -n 4 127.0.0.1 >nul && start http://localhost:3000/setup"
+if exist "scripts\launch-helper.mjs" (
+    start /b "" node "scripts\launch-helper.mjs" --wait-open "http://localhost:3000/setup" --port 3000
+) else (
+    start /b cmd /c "ping -n 5 127.0.0.1 >nul && start http://localhost:3000/setup"
+)
 
-:: Run dev server directly in THIS window
-cd /d "%CD%\web"
-call npm run dev
+cd /d "%TARGET_DIR%\web"
+call npm run %RUN_SCRIPT%

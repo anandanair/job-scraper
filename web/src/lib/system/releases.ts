@@ -1,0 +1,420 @@
+import fs from "fs";
+import path from "path";
+import { execSync } from "child_process";
+
+export const UPSTREAM_OWNER = "anandanair";
+export const UPSTREAM_REPO = "job-scraper";
+
+export interface ParsedReleaseNotes {
+  highlights: string[];
+  fixes: string[];
+  migrations: string[];
+  other: string[];
+}
+
+export interface ReleaseInfo {
+  version: string;
+  tag: string;
+  name: string;
+  publishedAt: string | null;
+  url: string;
+  body: string;
+  parsed: ParsedReleaseNotes;
+  zipballUrl?: string | null;
+  tarballUrl?: string | null;
+}
+
+export interface InstallEnvironment {
+  repoRoot: string;
+  installMode: "vercel" | "git" | "archive";
+  hasGit: boolean;
+  gitDirty: boolean;
+  originOwner: string | null;
+  originRepo: string | null;
+  isFork: boolean;
+}
+
+export interface ForkSyncStatus {
+  owner: string;
+  repo: string;
+  defaultBranch: string;
+  isBehind: boolean;
+  behindBy: number;
+  status: "up_to_date" | "behind" | "diverged" | "unknown";
+  compareUrl: string;
+  forkUrl: string;
+}
+
+interface CachedRelease {
+  fetchedAt: number;
+  release: ReleaseInfo | null;
+  error?: string;
+}
+
+const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
+let releaseCache: CachedRelease | null = null;
+
+/**
+ * Resolves the monorepo root directory regardless of whether process.cwd()
+ * is the repository root or `web/`.
+ */
+export function resolveRepoRoot(): string {
+  const cwd = process.cwd();
+  const candidates = [cwd, path.resolve(cwd, "..")];
+  for (const dir of candidates) {
+    if (
+      fs.existsSync(path.join(dir, "web", "package.json")) &&
+      (fs.existsSync(path.join(dir, "package.json")) ||
+        fs.existsSync(path.join(dir, "start.bat")) ||
+        fs.existsSync(path.join(dir, "start.sh")))
+    ) {
+      return dir;
+    }
+  }
+  return cwd;
+}
+
+/**
+ * Reads the installed application version and optional production build marker.
+ */
+export function getLocalAppVersion(): {
+  version: string;
+  buildVersion: string | null;
+} {
+  const root = resolveRepoRoot();
+  const packagePaths = [
+    path.join(root, "package.json"),
+    path.join(root, "web", "package.json"),
+  ];
+
+  let version = "0.0.0";
+  for (const pkgPath of packagePaths) {
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+        if (typeof parsed.version === "string" && parsed.version.trim()) {
+          version = parsed.version.trim().replace(/^v/i, "");
+          break;
+        }
+      } catch {
+        // ignore malformed package.json
+      }
+    }
+  }
+
+  let buildVersion: string | null = null;
+  const markerPath = path.join(root, "web", ".next", ".jobtrack-build-version");
+  if (fs.existsSync(markerPath)) {
+    try {
+      buildVersion = fs.readFileSync(markerPath, "utf-8").trim() || null;
+    } catch {
+      buildVersion = null;
+    }
+  }
+
+  return { version, buildVersion };
+}
+
+/**
+ * Compares two semantic version strings (ignoring leading `v` and prerelease metadata for major.minor.patch).
+ * Returns 1 if a > b, -1 if a < b, 0 if equal.
+ */
+export function compareSemver(a: string, b: string): -1 | 0 | 1 {
+  const parse = (raw: string) => {
+    const clean = raw.trim().replace(/^v/i, "").split("-")[0];
+    const parts = clean.split(".").map((n) => parseInt(n, 10) || 0);
+    return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+  };
+
+  const [aMaj, aMin, aPat] = parse(a);
+  const [bMaj, bMin, bPat] = parse(b);
+
+  if (aMaj !== bMaj) return aMaj > bMaj ? 1 : -1;
+  if (aMin !== bMin) return aMin > bMin ? 1 : -1;
+  if (aPat !== bPat) return aPat > bPat ? 1 : -1;
+  return 0;
+}
+
+/**
+ * Parses Markdown release notes (matching CHANGELOG.md / GitHub Release style)
+ * into structured Highlights, Fixes, Migrations, and Other bullets.
+ */
+export function parseReleaseMarkdown(body: string): ParsedReleaseNotes {
+  const result: ParsedReleaseNotes = {
+    highlights: [],
+    fixes: [],
+    migrations: [],
+    other: [],
+  };
+
+  if (!body || typeof body !== "string") {
+    return result;
+  }
+
+  let currentBucket: keyof ParsedReleaseNotes = "other";
+
+  for (const rawLine of body.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^#{1,4}\s+/i.test(line)) {
+      const heading = line.replace(/^#{1,4}\s+/, "").toLowerCase();
+      if (heading.includes("highlight") || heading.includes("new") || heading.includes("feature")) {
+        currentBucket = "highlights";
+      } else if (heading.includes("fix") || heading.includes("bug")) {
+        currentBucket = "fixes";
+      } else if (heading.includes("migration") || heading.includes("database")) {
+        currentBucket = "migrations";
+      } else {
+        currentBucket = "other";
+      }
+      continue;
+    }
+
+    const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch && bulletMatch[1].trim()) {
+      result[currentBucket].push(bulletMatch[1].trim());
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Detects whether the app is running on Vercel, a local Git clone, or a local ZIP/archive install.
+ */
+export function detectInstallEnvironment(
+  savedOwner?: string | null,
+  savedRepo?: string | null
+): InstallEnvironment {
+  const repoRoot = resolveRepoRoot();
+  const isVercel = process.env.VERCEL === "1";
+  const hasGit = !isVercel && fs.existsSync(path.join(repoRoot, ".git"));
+  const installMode: InstallEnvironment["installMode"] = isVercel
+    ? "vercel"
+    : hasGit
+    ? "git"
+    : "archive";
+
+  let gitDirty = false;
+  let originOwner = savedOwner?.trim() || null;
+  let originRepo = savedRepo?.trim() || null;
+
+  if (hasGit) {
+    try {
+      const statusOut = execSync("git status --porcelain", {
+        cwd: repoRoot,
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 3000,
+      })
+        .toString("utf-8")
+        .trim();
+      gitDirty = statusOut.length > 0;
+    } catch {
+      gitDirty = false;
+    }
+
+    if (!originOwner) {
+      try {
+        const remoteUrl = execSync("git remote get-url origin", {
+          cwd: repoRoot,
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 3000,
+        })
+          .toString("utf-8")
+          .trim();
+        const match = remoteUrl.match(/github\.com[:/]([^/]+)\/([^/.]+)(\.git)?/i);
+        if (match) {
+          originOwner = match[1];
+          originRepo = originRepo || match[2];
+        }
+      } catch {
+        // ignore missing origin
+      }
+    }
+  }
+
+  if (originOwner && !originRepo) {
+    originRepo = UPSTREAM_REPO;
+  }
+
+  const isFork = Boolean(
+    originOwner && originOwner.toLowerCase() !== UPSTREAM_OWNER.toLowerCase()
+  );
+
+  return {
+    repoRoot,
+    installMode,
+    hasGit,
+    gitDirty,
+    originOwner,
+    originRepo,
+    isFork,
+  };
+}
+
+/**
+ * Fetches the latest GitHub Release from upstream with a short in-memory cache.
+ */
+export async function fetchLatestRelease(forceRefresh = false): Promise<{
+  release: ReleaseInfo | null;
+  error?: string;
+}> {
+  if (
+    !forceRefresh &&
+    releaseCache &&
+    Date.now() - releaseCache.fetchedAt < RELEASE_CACHE_TTL_MS
+  ) {
+    return { release: releaseCache.release, error: releaseCache.error };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+
+    const res = await fetch(
+      `https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases/latest`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "JobTrack-UpdateChecker",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+
+    clearTimeout(timer);
+
+    if (res.status === 404) {
+      releaseCache = { fetchedAt: Date.now(), release: null };
+      return { release: null };
+    }
+
+    if (!res.ok) {
+      const errText = `GitHub API returned HTTP ${res.status}`;
+      releaseCache = { fetchedAt: Date.now(), release: null, error: errText };
+      return { release: null, error: errText };
+    }
+
+    const data = await res.json();
+    const tag = String(data.tag_name || "").trim();
+    const version = tag.replace(/^v/i, "");
+    const body = String(data.body || "");
+
+    const release: ReleaseInfo = {
+      version,
+      tag,
+      name: String(data.name || tag || `v${version}`),
+      publishedAt: data.published_at || null,
+      url: String(
+        data.html_url ||
+          `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases/tag/${tag}`
+      ),
+      body,
+      parsed: parseReleaseMarkdown(body),
+      zipballUrl: data.zipball_url || null,
+      tarballUrl: data.tarball_url || null,
+    };
+
+    releaseCache = { fetchedAt: Date.now(), release };
+    return { release };
+  } catch (err: any) {
+    const error =
+      err?.name === "AbortError"
+        ? "Timed out checking GitHub for updates."
+        : err?.message || "Could not reach GitHub.";
+    return { release: releaseCache?.release ?? null, error };
+  }
+}
+
+/**
+ * Checks whether a user's public GitHub fork is behind upstream/main.
+ */
+export async function checkForkSyncStatus(
+  owner: string,
+  repo: string
+): Promise<ForkSyncStatus | null> {
+  if (!owner || owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase()) {
+    return null;
+  }
+
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "JobTrack-ForkChecker",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+
+    const repoRes = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
+      headers,
+      signal: controller.signal,
+      cache: "no-store",
+    });
+
+    if (!repoRes.ok) {
+      clearTimeout(timer);
+      return null;
+    }
+
+    const repoMeta = await repoRes.json();
+    const defaultBranch = String(repoMeta.default_branch || "main");
+
+    const compareRes = await fetch(
+      `https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/compare/${encodeURIComponent(
+        `${owner}:${defaultBranch}`
+      )}...main`,
+      {
+        headers,
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+
+    clearTimeout(timer);
+
+    if (!compareRes.ok) {
+      return {
+        owner,
+        repo,
+        defaultBranch,
+        isBehind: false,
+        behindBy: 0,
+        status: "unknown",
+        compareUrl: `https://github.com/${owner}/${repo}`,
+        forkUrl: `https://github.com/${owner}/${repo}`,
+      };
+    }
+
+    const compare = await compareRes.json();
+    const aheadBy = Number(compare.ahead_by || 0);
+    const forkAheadBy = Number(compare.behind_by || 0);
+
+    let status: ForkSyncStatus["status"] = "up_to_date";
+    if (aheadBy > 0 && forkAheadBy > 0) {
+      status = "diverged";
+    } else if (aheadBy > 0) {
+      status = "behind";
+    }
+
+    return {
+      owner,
+      repo,
+      defaultBranch,
+      isBehind: aheadBy > 0,
+      behindBy: aheadBy,
+      status,
+      compareUrl: String(
+        compare.html_url ||
+          `https://github.com/${owner}/${repo}/compare/${defaultBranch}...${UPSTREAM_OWNER}:main`
+      ),
+      forkUrl: `https://github.com/${owner}/${repo}`,
+    };
+  } catch {
+    return null;
+  }
+}

@@ -1,0 +1,179 @@
+import fs from "fs";
+import path from "path";
+import dotenv from "dotenv";
+import { spawnSync } from "child_process";
+
+const webDir = process.cwd();
+const repoRoot = fs.existsSync(path.resolve(webDir, "..", "package.json"))
+  ? path.resolve(webDir, "..")
+  : webDir;
+
+// Load environment variables before importing Supabase clients
+const webEnv = path.resolve(webDir, ".env.local");
+const rootEnv = path.resolve(repoRoot, ".env");
+if (fs.existsSync(webEnv)) dotenv.config({ path: webEnv });
+if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
+
+import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
+import { evaluateSchedule } from "../src/lib/schedule-utils";
+import { AppSettings } from "../src/types";
+
+interface LockPayload {
+  pid: number;
+  startedAt: string;
+}
+
+function isPidAlive(pid: number): boolean {
+  if (!pid || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function acquireLock(lockPath: string): boolean {
+  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
+  if (fs.existsSync(lockPath)) {
+    try {
+      const existing = JSON.parse(fs.readFileSync(lockPath, "utf-8")) as LockPayload;
+      const ageMs = Date.now() - new Date(existing.startedAt).getTime();
+      if (isPidAlive(existing.pid) && ageMs < 2 * 60 * 60 * 1000) {
+        return false;
+      }
+    } catch {
+      // Stale/corrupted lock -> overwrite
+    }
+  }
+
+  fs.writeFileSync(
+    lockPath,
+    JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
+    "utf-8"
+  );
+  return true;
+}
+
+function releaseLock(lockPath: string) {
+  try {
+    if (fs.existsSync(lockPath)) {
+      const data = JSON.parse(fs.readFileSync(lockPath, "utf-8")) as LockPayload;
+      if (data.pid === process.pid) {
+        fs.unlinkSync(lockPath);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function runWorkerScript(scriptRelPath: string, args: string[], triggerType: string): number {
+  const tsxCli = path.join(webDir, "node_modules", "tsx", "dist", "cli.mjs");
+  const cmd = fs.existsSync(tsxCli) ? process.execPath : "npx";
+  const cmdArgs = fs.existsSync(tsxCli)
+    ? [tsxCli, scriptRelPath, ...args]
+    : ["tsx", scriptRelPath, ...args];
+
+  console.log(`\n[Pipeline] Running ${scriptRelPath} ${args.join(" ")}...`);
+  const res = spawnSync(cmd, cmdArgs, {
+    cwd: webDir,
+    env: {
+      ...process.env,
+      TRIGGER_TYPE: triggerType,
+    },
+    stdio: "inherit",
+    shell: process.platform === "win32" && cmd === "npx",
+  });
+
+  if (res.status !== 0) {
+    console.warn(`[Pipeline] Step ${scriptRelPath} exited with status ${res.status}`);
+  }
+  return res.status ?? 1;
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const isForced = args.includes("--force") || args.includes("-f");
+  const forceScrape = args.includes("--force-scrape");
+  const triggerType = isForced ? "local_web" : "schedule";
+
+  console.log("============================================================");
+  console.log(`  JobTrack Local Scheduled Pipeline (${new Date().toISOString()})`);
+  console.log("============================================================");
+
+  if (!isSupabaseConfigured()) {
+    console.log("[Pipeline] Supabase is not configured yet. Skipping scheduled run.");
+    return;
+  }
+
+  const lockPath = path.join(repoRoot, ".jobtrack", "pipeline.lock");
+  if (!acquireLock(lockPath)) {
+    console.log("[Pipeline] Another pipeline instance is already running. Exiting.");
+    return;
+  }
+
+  try {
+    const supabase = createSupabaseStaticClient();
+    const { data: settingsData, error } = await supabase
+      .from("app_settings")
+      .select(
+        "automation_mode, github_repo_owner, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at, setup_completed"
+      )
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.warn("[Pipeline] Could not load app_settings:", error.message);
+      return;
+    }
+
+    const settings = (settingsData || {}) as Partial<AppSettings>;
+
+    if (!isForced) {
+      if (settings.setup_completed === false) {
+        console.log("[Pipeline] Setup wizard is not yet completed. Skipping.");
+        return;
+      }
+
+      if (settings.automation_mode === "github" || settings.automation_mode === "manual") {
+        console.log(
+          `[Pipeline] automation_mode is '${settings.automation_mode}'. Skipping local scheduled run.`
+        );
+        return;
+      }
+    }
+
+    // 1. Apply any pending DB migrations before touching tables
+    runWorkerScript("scripts/migrate.ts", [], triggerType);
+
+    // 2. Evaluate schedule window (supports missed-window catch-up)
+    const evaluation = evaluateSchedule(
+      settings,
+      isForced ? "workflow_dispatch" : "schedule"
+    );
+    console.log(`[Pipeline] Schedule evaluation: ${evaluation.reason}`);
+
+    if (!evaluation.shouldRun && !isForced) {
+      console.log("[Pipeline] Not within scheduled scrape window yet. Exiting cleanly.");
+      return;
+    }
+
+    // 3. Scrape -> Score -> Customize -> Manage
+    const scrapeArgs = forceScrape ? ["--force"] : [];
+    runWorkerScript("scripts/scrape-jobs.ts", scrapeArgs, triggerType);
+    runWorkerScript("scripts/score-jobs.ts", [], triggerType);
+    runWorkerScript("scripts/customize-resumes.ts", [], triggerType);
+    runWorkerScript("scripts/job-manager.ts", [], triggerType);
+
+    console.log("\n[Pipeline] Local automated pipeline finished.");
+  } finally {
+    releaseLock(lockPath);
+  }
+}
+
+main().catch((err) => {
+  console.error("[Pipeline] Fatal error:", err);
+  process.exit(1);
+});

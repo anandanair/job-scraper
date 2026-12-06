@@ -71,6 +71,19 @@ export function SettingsHeader({ settings }: SettingsHeaderProps) {
             {dailyJobs} jobs / {dailyResumes} resumes daily ({settings.jobs_to_score_per_run} score / {settings.jobs_to_customize_per_run} tailor / run)
           </span>
         </div>
+
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+          <span className="font-semibold">Schedule:</span>
+          <span className="text-slate-600">
+            {settings.automation_mode === "local"
+              ? "Local Background Task"
+              : settings.automation_mode === "github"
+              ? "GitHub Actions (Cloud)"
+              : settings.automation_mode === "manual"
+              ? "Manual Only"
+              : "Default"}
+          </span>
+        </div>
       </div>
     </div>
   );

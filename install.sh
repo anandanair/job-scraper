@@ -8,7 +8,7 @@ GREEN='\033[0;32m'
 BLUE='\033[0;34m'
 RED='\033[0;31m'
 YELLOW='\033[1;33m'
-NC='\033[0m' # No Color
+NC='\033[0m'
 
 echo -e "${BLUE}============================================================${NC}"
 echo -e "${BLUE}    JobTrack: Autonomous Job Scraper & AI Resume Studio    ${NC}"
@@ -16,68 +16,134 @@ echo -e "${BLUE}                  One-Click Installer                       ${NC
 echo -e "${BLUE}============================================================${NC}"
 echo ""
 
-# 1. Check Node.js
+# 1. Check Node.js with friendly install guidance
 echo -e "${BLUE}[*] Checking Node.js prerequisite...${NC}"
 if ! command -v node &> /dev/null; then
-    echo -e "${RED}[ERROR] Node.js is not installed or not in PATH!${NC}"
-    echo "Please install Node.js 20+ (LTS) from: https://nodejs.org"
+    echo -e "${YELLOW}[!] Node.js (20+ LTS) is not installed or not in PATH.${NC}"
+    if [[ "$OSTYPE" == "darwin"* ]] && command -v brew &> /dev/null; then
+        read -r -p "Install Node.js LTS automatically via Homebrew? (Y/n): " INSTALL_NODE || true
+        if [[ -z "$INSTALL_NODE" || "$INSTALL_NODE" =~ ^[Yy] ]]; then
+            brew install node
+        fi
+    fi
+fi
+
+if ! command -v node &> /dev/null; then
+    echo -e "${RED}[ERROR] Node.js is required to run JobTrack.${NC}"
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        echo "  macOS quick install: brew install node   (or download from https://nodejs.org)"
+    else
+        echo "  Linux quick install: https://nodejs.org/en/download  (or use nvm / apt / dnf)"
+    fi
     exit 1
 fi
 echo -e "    Found Node.js $(node -v)"
 echo ""
 
-# 2. Check directory
-TARGET_DIR="."
-if [ ! -f "web/package.json" ]; then
-    if [ -f "job-scraper/web/package.json" ]; then
-        cd job-scraper
-        TARGET_DIR="."
-    elif [ -d "$HOME/JobTrack/web" ]; then
-        cd "$HOME/JobTrack"
-        TARGET_DIR="$HOME/JobTrack"
+# 2. Standardize fresh install directory to $HOME/JobTrack (keep existing non-Downloads installs in-place)
+CWD="$(pwd)"
+IN_DOWNLOADS=0
+if [[ "$CWD" == *"/Downloads"* ]]; then
+    IN_DOWNLOADS=1
+fi
+
+DEFAULT_DIR="$HOME/JobTrack"
+TARGET_DIR=""
+
+if [ -f "web/package.json" ] && [ "$IN_DOWNLOADS" -eq 0 ]; then
+    TARGET_DIR="$CWD"
+elif [ -d "$DEFAULT_DIR/web" ] && [ -f "$DEFAULT_DIR/web/package.json" ]; then
+    TARGET_DIR="$DEFAULT_DIR"
+    cd "$TARGET_DIR"
+    echo -e "${BLUE}[*] Existing JobTrack installation detected at $TARGET_DIR${NC}"
+elif [ -f "web/package.json" ] && [ "$IN_DOWNLOADS" -eq 1 ]; then
+    TARGET_DIR="$DEFAULT_DIR"
+    echo -e "${BLUE}[*] Moving fresh install out of Downloads into $TARGET_DIR...${NC}"
+    mkdir -p "$TARGET_DIR"
+    tar --exclude='node_modules' --exclude='.next' -cf - . | tar -xf - -C "$TARGET_DIR"
+    cd "$TARGET_DIR"
+elif [ -f "job-scraper/web/package.json" ] && [ "$IN_DOWNLOADS" -eq 0 ]; then
+    cd job-scraper
+    TARGET_DIR="$(pwd)"
+else
+    TARGET_DIR="$DEFAULT_DIR"
+    echo -e "${BLUE}[*] Setting up JobTrack in $TARGET_DIR...${NC}"
+    if command -v git &> /dev/null; then
+        git clone https://github.com/anandanair/job-scraper.git "$TARGET_DIR"
+        cd "$TARGET_DIR"
     else
-        TARGET_DIR="$HOME/JobTrack"
-        echo -e "${BLUE}[*] Setting up JobTrack in $TARGET_DIR...${NC}"
-        if command -v git &> /dev/null; then
-            git clone https://github.com/anandanair/job-scraper.git "$TARGET_DIR"
-            cd "$TARGET_DIR"
-        else
-            echo -e "${BLUE}[*] Git not found. Downloading repository archive...${NC}"
-            mkdir -p "$TARGET_DIR"
-            curl -fsSL https://github.com/anandanair/job-scraper/archive/refs/heads/main.tar.gz | tar -xz -C "$TARGET_DIR" --strip-components 1
-            cd "$TARGET_DIR"
-        fi
+        echo -e "${BLUE}[*] Git not found. Downloading repository archive...${NC}"
+        mkdir -p "$TARGET_DIR"
+        curl -fsSL https://github.com/anandanair/job-scraper/archive/refs/heads/main.tar.gz | tar -xz -C "$TARGET_DIR" --strip-components 1
+        cd "$TARGET_DIR"
     fi
 fi
 
-# Ensure launchers are executable
-chmod +x start.sh install.sh 2>/dev/null || true
+chmod +x start.sh install.sh update.sh 2>/dev/null || true
 
-# 3. Install web & scraper dependencies
-echo -e "${BLUE}[*] Step 1/2: Installing dependencies (Next.js, TypeScript Scraper, PDFKit)...${NC}"
-npm --prefix web install
-
-# 4. Launch dev server and open browser
-echo -e "${BLUE}[*] Step 2/2: Starting JobTrack web server on http://localhost:3000...${NC}"
-npm --prefix web run dev &
-SERVER_PID=$!
-
-echo ""
-echo -e "${GREEN}============================================================${NC}"
-echo -e "${GREEN}  [SUCCESS] JobTrack is running! (PID: $SERVER_PID)${NC}"
-echo -e "${GREEN}  Opening http://localhost:3000/setup in your browser...${NC}"
-echo ""
-echo -e "${NC}  Tip: For daily use in the future, run:${NC}"
-echo -e "${YELLOW}       ./start.sh${NC}"
-echo -e "${GREEN}============================================================${NC}"
-echo ""
-
-sleep 3
-
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    open "http://localhost:3000/setup" || true
-elif command -v xdg-open &> /dev/null; then
-    xdg-open "http://localhost:3000/setup" || true
+# 3. Install dependencies & build production bundle
+echo -e "${BLUE}[*] Step 1/3: Installing dependencies & preparing production bundle...${NC}"
+RUN_SCRIPT="start"
+if [ -f "scripts/launch-helper.mjs" ]; then
+    RUN_SCRIPT=$(node scripts/launch-helper.mjs --ensure-build --repo-root "$TARGET_DIR")
+else
+    npm --prefix web install
+    npm --prefix web run build || RUN_SCRIPT="dev"
 fi
 
-wait $SERVER_PID
+# 4. Create Desktop / App Shortcut on macOS & Linux
+echo -e "${BLUE}[*] Step 2/3: Creating Desktop / App shortcut...${NC}"
+if [[ "$OSTYPE" == "darwin"* ]] && [ -d "$HOME/Desktop" ]; then
+    SHORTCUT="$HOME/Desktop/JobTrack.command"
+    cat > "$SHORTCUT" <<EOF
+#!/usr/bin/env bash
+cd "$TARGET_DIR" && exec ./start.sh
+EOF
+    chmod +x "$SHORTCUT"
+    echo -e "${GREEN}    Created '$SHORTCUT' on your Desktop!${NC}"
+elif [[ "$OSTYPE" == "linux"* ]]; then
+    APP_DIR="$HOME/.local/share/applications"
+    mkdir -p "$APP_DIR"
+    DESKTOP_ENTRY="$APP_DIR/jobtrack.desktop"
+    cat > "$DESKTOP_ENTRY" <<EOF
+[Desktop Entry]
+Type=Application
+Name=JobTrack
+Comment=Launch JobTrack Job Scraper & AI Studio
+Exec=bash -lc 'cd "$TARGET_DIR" && ./start.sh'
+Terminal=true
+Categories=Office;Utility;
+EOF
+    chmod +x "$DESKTOP_ENTRY"
+    if [ -d "$HOME/Desktop" ]; then
+        cp "$DESKTOP_ENTRY" "$HOME/Desktop/JobTrack.desktop"
+        chmod +x "$HOME/Desktop/JobTrack.desktop"
+    fi
+    echo -e "${GREEN}    Created JobTrack launcher shortcut!${NC}"
+fi
+
+# 5. Launch server and poll readiness before opening /setup
+echo ""
+echo -e "${GREEN}============================================================${NC}"
+echo -e "${GREEN}  [SUCCESS] JobTrack installation is complete!${NC}"
+echo -e "${GREEN}  Installed to: $TARGET_DIR${NC}"
+echo -e "${GREEN}  Tip: Double-click the JobTrack Desktop shortcut or run ./start.sh${NC}"
+echo -e "${GREEN}============================================================${NC}"
+echo ""
+echo -e "${BLUE}[*] Step 3/3: Starting JobTrack ($RUN_SCRIPT) on http://localhost:3000...${NC}"
+
+if [ -f "scripts/launch-helper.mjs" ]; then
+    node scripts/launch-helper.mjs --wait-open "http://localhost:3000/setup" --port 3000 &
+else
+    (
+        sleep 3
+        if [[ "$OSTYPE" == "darwin"* ]]; then
+            open "http://localhost:3000/setup" || true
+        elif command -v xdg-open &> /dev/null; then
+            xdg-open "http://localhost:3000/setup" || true
+        fi
+    ) &
+fi
+
+cd "$TARGET_DIR/web"
+npm run "$RUN_SCRIPT"

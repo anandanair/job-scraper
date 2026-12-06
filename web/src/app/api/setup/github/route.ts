@@ -3,6 +3,9 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { seal } from "tweetsodium";
+import { updateAppSettings } from "@/lib/supabase/queries";
+import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
+import { isSupabaseConfigured, createSupabaseStaticClient } from "@/utils/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -112,11 +115,34 @@ export async function GET() {
     const gitInfo = detectGitRemote();
     const { url, serviceKey } = getEnvCredentials();
 
+    let savedOwner: string | null = null;
+    let savedRepo: string | null = null;
+    if (isSupabaseConfigured()) {
+      try {
+        const supabase = createSupabaseStaticClient();
+        const { data } = await supabase
+          .from("app_settings")
+          .select("github_repo_owner, github_repo_name")
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        savedOwner = data?.github_repo_owner || null;
+        savedRepo = data?.github_repo_name || null;
+      } catch {
+        // non-fatal
+      }
+    }
+
+    const owner = savedOwner || gitInfo.owner || null;
+    const repo = savedRepo || gitInfo.repo || "job-scraper";
+    const isUpstream =
+      !owner || owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase();
+
     return NextResponse.json({
-      detected: Boolean(gitInfo.owner && gitInfo.repo),
-      owner: gitInfo.owner || null,
-      repo: gitInfo.repo || "job-scraper",
-      isUpstream: gitInfo.isUpstream,
+      detected: Boolean(owner && repo),
+      owner,
+      repo,
+      isUpstream,
       upstreamOwner: UPSTREAM_OWNER,
       upstreamRepo: UPSTREAM_REPO,
       hasSupabaseUrl: Boolean(url),
@@ -172,7 +198,7 @@ export async function POST(req: Request) {
     if (!userRes.ok) {
       const errData = await userRes.json().catch(() => ({}));
       return NextResponse.json(
-        { error: `GitHub Authentication Failed: ${errData.message || userRes.statusText}. Please verify token has 'repo' scope.` },
+        { error: `GitHub Authentication Failed: ${errData.message || userRes.statusText}. Please verify token has 'repo' and 'workflow' scopes.` },
         { status: 401 }
       );
     }
@@ -245,7 +271,7 @@ export async function POST(req: Request) {
     if (!pubKeyRes.ok) {
       const keyErr = await pubKeyRes.json().catch(() => ({}));
       return NextResponse.json(
-        { error: `Could not access GitHub Actions Secrets on ${targetOwner}/${targetRepo}: ${keyErr.message || pubKeyRes.statusText}. Ensure token has 'repo' scope.` },
+        { error: `Could not access GitHub Actions Secrets on ${targetOwner}/${targetRepo}: ${keyErr.message || pubKeyRes.statusText}. Ensure token has 'repo' and 'workflow' scopes.` },
         { status: 403 }
       );
     }
@@ -358,12 +384,20 @@ export async function POST(req: Request) {
       console.warn("Notice dispatching initial scraper run:", e);
     }
 
-    // 8. Persist target owner to memory so the dashboard links to the forked repository
+    // 8. Persist target owner/repo and switch automation_mode to 'github' in Supabase + disable local OS task
     try {
       process.env.GITHUB_REPO_OWNER = targetOwner;
       process.env.GITHUB_REPO_NAME = targetRepo;
+      if (isSupabaseConfigured()) {
+        await updateAppSettings({
+          github_repo_owner: targetOwner,
+          github_repo_name: targetRepo,
+          automation_mode: "github",
+        });
+      }
+      unregisterLocalSchedule();
     } catch (e) {
-      console.warn("Notice persisting GITHUB_REPO_OWNER:", e);
+      console.warn("Notice persisting GitHub fork metadata:", e);
     }
 
     // 9. Update local git remote origin to the user's personal fork

@@ -850,6 +850,9 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "job_search_mode" t
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_relevance_strictness" text NOT NULL DEFAULT 'balanced';
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "linkedin_sort_by" text NOT NULL DEFAULT 'relevance';
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "llm_base_url" "text";
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "automation_mode" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_owner" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_name" text DEFAULT NULL;
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)
@@ -982,7 +985,10 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261114_01_heal_tailored_jobs_status'),
        ('20261127_01_company_intel_v2_pulse_and_dossier'),
        ('20261130_01_linkedin_smart_funnel_settings'),
-       ('20261202_01_llm_gateway_base_url')
+       ('20261202_01_llm_gateway_base_url'),
+       ('20261206_01_custom_resume_sections'),
+       ('20261206_02_tailoring_freedom_and_metadata'),
+       ('20261206_03_automation_mode_and_fork_metadata')
 ON CONFLICT ("version") DO NOTHING;
 
 -- Automation Runs Telemetry Table

@@ -584,6 +584,20 @@ ALTER TABLE "public"."customized_resumes"
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261206_02_tailoring_freedom_and_metadata') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261206_03_automation_mode_and_fork_metadata",
+    title: "Local Scheduling Mode & GitHub Fork Metadata",
+    description:
+      "Adds automation_mode, github_repo_owner, and github_repo_name to app_settings so local OS scheduling and GitHub fork sync status persist reliably.",
+    sql: `-- 1. Add automation_mode and fork metadata columns to app_settings
+ALTER TABLE "public"."app_settings"
+    ADD COLUMN IF NOT EXISTS "automation_mode" text DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "github_repo_owner" text DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS "github_repo_name" text DEFAULT NULL;
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261206_03_automation_mode_and_fork_metadata') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

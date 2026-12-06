@@ -49,11 +49,17 @@ jobs:
           BRANCH=$(gh repo view "$REPO" --json defaultBranchRef --jq '.defaultBranchRef.name')
           echo "Syncing $REPO ($BRANCH) with $UPSTREAM..."
 
-          # gh repo sync fails hard when the fork has diverged (local commits on
-          # the default branch). Detect that first and report it clearly instead
-          # of failing the workflow with an opaque error every single day.
-          if ! gh repo sync "$REPO" --source "$UPSTREAM" --branch "$BRANCH"; then
-            echo "::warning title=Fork has diverged::Could not fast-forward $REPO/$BRANCH from $UPSTREAM. The fork has local commits on its default branch. Delete or reset the branch in your fork to resume automatic syncing."
+          # gh repo sync fails when the fork has diverged OR when upstream modified
+          # .github/workflows/* (GitHub forbids GITHUB_TOKEN from writing workflows).
+          # Capture stderr so we give the user an accurate diagnostic instead of
+          # failing every day.
+          SYNC_ERR=""
+          if ! SYNC_ERR=$(gh repo sync "$REPO" --source "$UPSTREAM" --branch "$BRANCH" 2>&1); then
+            if echo "$SYNC_ERR" | grep -qi "workflow"; then
+              echo "::warning title=Workflow Permission Required::Upstream updated .github/workflows/*, which GITHUB_TOKEN cannot modify automatically. Open your fork on GitHub and click 'Sync fork' -> 'Update branch' (or use Sync Fork inside JobTrack Settings with a PAT that has repo + workflow scopes)."
+            else
+              echo "::warning title=Fork Sync Skipped::Could not fast-forward $REPO/$BRANCH from $UPSTREAM ($SYNC_ERR). Open your fork on GitHub and click 'Sync fork' to resolve."
+            fi
             exit 0
           fi
 

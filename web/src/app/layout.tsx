@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
 import Footer from "@/components/Footer";
+import AppUpdateBanner from "@/components/AppUpdateBanner";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateBanner from "@/components/realtime/RealtimeUpdateBanner";
@@ -33,6 +34,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-gray-50 overflow-hidden`} // Added h-screen and overflow-hidden
       >
         <Navbar /> {/* Fixed at top */}
+        <AppUpdateBanner />
         <SchemaUpdateBanner />
         <RealtimeJobsProvider>
           <RealtimeUpdateBanner />

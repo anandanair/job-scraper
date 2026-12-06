@@ -73,7 +73,11 @@ graph TD
 │   ├── score_jobs.yml          # TypeScript AI job scorer (every 4 hrs)
 │   ├── hourly_resume_customization.yml # TypeScript resume tailor (every 4 hrs)
 │   ├── job_manager.yml         # TypeScript job status manager (daily)
+│   ├── release.yml             # Auto-publishes GitHub Releases from CHANGELOG.md on v* tag pushes
 │   └── sync_upstream.yml       # Daily automatic fork sync from upstream repository
+├── scripts/                    # Zero-dependency cross-platform launcher & self-updater helpers
+│   ├── launch-helper.mjs       # Port 3000 reuse, lock-hash / production build guard, and /api/system/health browser opener
+│   └── updater.mjs             # Detached self-updater (Git + ZIP archive parity, npm lock-hash, next build, server restart)
 ├── memory/                     # AI & Engineering Knowledge Base
 │   ├── context.md              # Living technical architecture and conventions (this file)
 │   ├── progress_latest.md      # Active monthly changelog and task tracker
@@ -90,6 +94,7 @@ graph TD
 │   │   ├── job-manager.ts      # Job expiration & active status checker
 │   │   ├── migrate.ts          # Automated database schema migration runner
 │   │   ├── parse-resume.ts     # Resume PDF parser
+│   │   ├── run-scheduled-pipeline.ts # Unified local OS scheduled pipeline (migrate -> schedule check -> scrape -> score -> tailor -> manage)
 │   │   ├── score-jobs.ts       # Job scoring batch worker
 │   │   └── scrape-jobs.ts      # TypeScript scraping engine worker
 │   ├── src/
@@ -102,12 +107,12 @@ graph TD
 │   │   │   │   ├── resume-style/      # ATS style configuration
 │   │   │   │   ├── settings/          # App settings & LLM test
 │   │   │   │   ├── setup/             # Setup wizard endpoints
-│   │   │   │   └── system/            # Schema status, Automation runs telemetry & local workflow triggers
+│   │   │   │   └── system/            # Health, app-update, fork-sync, local-schedule, schema-status, automation-runs & local workflow triggers
 │   │   │   ├── jobs/           # Job dashboard views (new, top-matches, tailored, applied, [id], [id]/cover-letter)
 │   │   │   ├── resume-studio/  # Master Dual-Mode Resume Studio
 │   │   │   ├── resume-style/   # ATS visual theme designer
-│   │   │   ├── settings/       # AI provider & job preferences configuration
-│   │   │   └── setup/          # 5-Step interactive onboarding wizard
+│   │   │   ├── settings/       # AI provider, job preferences, schedule & automation configuration
+│   │   │   └── setup/          # 6-Step interactive onboarding wizard (Local OS Schedule default + optional GitHub Actions)
 │   │   ├── components/         # React components organized by feature
 │   │   │   ├── dashboard/      # Home page dashboard (Hero, KpiCards, PipelineFunnel, TopMatchesPreview, ActivityChart)
 │   │   ├── lib/                # Core business logic (llm.ts, pdf.ts, resumeParser.ts, etc.)
@@ -115,13 +120,13 @@ graph TD
 │   │   └── types.ts            # Shared TypeScript interfaces & types
 │   ├── package.json            # Web application dependencies & worker scripts
 │   └── tsconfig.json
-├── install.bat                 # 1-Click installer for Windows
+├── install.bat                 # 1-Click installer for Windows (normalizes fresh installs to %USERPROFILE%\JobTrack)
 ├── install.ps1                 # 1-Line PowerShell installer for Windows
-├── install.sh                  # 1-Click / 1-Line installer for macOS/Linux
-├── start.bat                   # Instant daily launcher with auto-update (Windows)
-├── start.sh                    # Instant daily launcher with auto-update (macOS/Linux)
-├── update.bat                  # Dedicated 1-click updater for Windows
-├── update.sh                   # Dedicated 1-click updater for macOS/Linux
+├── install.sh                  # 1-Click / 1-Line installer for macOS/Linux (creates Desktop/App shortcuts)
+├── start.bat                   # Fast production launcher with port-3000 reuse & health polling (Windows)
+├── start.sh                    # Fast production launcher with port-3000 reuse & health polling (macOS/Linux)
+├── update.bat                  # CLI wrapper for unified self-updater (Windows)
+├── update.sh                   # CLI wrapper for unified self-updater (macOS/Linux)
 ├── package.json                # Root monorepo scripts
 ├── vercel.json                 # Vercel deployment configuration
 ├── AGENTS.md                   # AI Agent operational protocol
@@ -149,7 +154,7 @@ graph TD
       - Search strategy mode (migration `20261110_02_job_search_mode_and_strategy`): `job_search_mode` (text, default 'get_hired_fast'). Supports 'get_hired_fast' (pure ATS qualification, dream checklist dormant, zero gating penalty) and 'dream_hunter' (dual ATS + dream checklist evaluation, strict gating).
      - Multi-country preferences (migration `20261109_01_dream_job_enhancements`): `search_locations` (JSONB array of `{label, country, query, active}`).
      - Dream Job Checklist (migration `20261109_01_dream_job_enhancements`): `dream_job_profile` (JSONB: min salary, preferred work modes, must-have skills, dealbreakers, culture priorities; desired titles removed in favor of stack/seniority; target_ats_companies decoupled from scoring and managed under Job Search Settings).
-     - Scheduling (migration `20261102_01_schedule_timezone_and_timing`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
+     - Scheduling & Automation (migrations `20261102_01_schedule_timezone_and_timing`, `20261206_03_automation_mode_and_fork_metadata`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz), `automation_mode` (`'local'` | `'github'` | `'manual'`, nullable for legacy installs), `github_repo_owner` (text), `github_repo_name` (text). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
      - Onboarding status: `setup_step`, `setup_completed`.
 6. **`linkedin_geo_locations`**:
    - Pre-populated mapping of global locations to LinkedIn `geoId`s (e.g., Singapore `102454443`, United States `103644278`, Dubai / United Arab Emirates `100205264`).
@@ -328,19 +333,17 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
 
 ## 10. Synchronization & Migration Architecture
 
-1. **GitHub Fork Autopilot Sync (`.github/workflows/sync_upstream.yml`)**:
-   - Runs daily using native GitHub CLI `gh repo sync` with `GITHUB_TOKEN`.
-   - Resolves the fork's default branch dynamically (does not assume `main`).
-   - Uses a `concurrency` group so two syncs never race.
-   - If a fork has diverged (local commits on its default branch), the workflow emits a warning and exits successfully instead of failing every day.
-   - *Note: GitHub disables scheduled workflows after 60 days of repository inactivity. Re-enable from the Actions tab if upstream goes quiet.*
-2. **Local Repository Sync (`start.bat` / `update.bat` / `start.sh` / `update.sh`)**:
-   - Configures an `upstream` remote pointing directly to `https://github.com/anandanair/job-scraper.git`.
-   - On launcher startup, fetches and fast-forwards `upstream main` so local clones always run the latest primary code regardless of fork settings.
-   - **Launchers are best-effort**: a failed fetch, dirty working tree, or diverged branch prints a warning and the app still starts. Only `update.*` treats these as hard errors.
-   - Updates use `git merge --ff-only` (never `git pull`), so local commits are never silently merged or clobbered.
-   - `GIT_TERMINAL_PROMPT=0` prevents a credential prompt from hanging the launcher window.
-   - After a successful fast-forward, the launcher runs `git push origin HEAD:main` to propagate the new commits to the user's **fork**, so cloud automation runs the same code as the local clone. This is skipped when `origin` is the upstream repo itself, and failure is non-fatal (the user is told to use GitHub's "Sync fork" button).
+1. **GitHub Fork Sync (`.github/workflows/sync_upstream.yml` & `/api/system/fork-sync`)**:
+   - Daily `sync_upstream.yml` runs `gh repo sync` with `GITHUB_TOKEN`, resolves the fork's default branch dynamically, uses a `concurrency` group, and emits an accurate diagnostic when `.github/workflows/*` changes require `workflow` scope or manual "Sync fork".
+   - Users opting into GitHub Actions (Step 6 or Settings) persist `github_repo_owner` / `github_repo_name` / `automation_mode = 'github'` in `app_settings` (with `repo` + `workflow` PAT scopes) and can 1-click sync their fork via GitHub's `merge-upstream` API (`POST /api/system/fork-sync`).
+2. **Release-Driven In-App Self-Updater & Production Launchers (`scripts/updater.mjs`, `scripts/launch-helper.mjs`, `AppUpdateBanner.tsx`)**:
+   - Launchers (`start.bat`, `start.sh`) no longer pull silently on startup. They reuse an already-running server on port `3000`, ensure dependencies (`web/.installed-lock-hash`) and `next build` (`web/.next/.jobtrack-build-version`) are ready, start `next start` (falling back to `next dev`), and poll `/api/system/health` before opening the browser.
+   - `AppUpdateBanner.tsx` checks `GET /api/system/app-update` against GitHub Releases (`anandanair/job-scraper/releases/latest`), presents a **"What's New & Update"** modal (with **Update Now & Restart**, **Remind Me Tomorrow**, **Skip Version**), and triggers a detached copy of `scripts/updater.mjs` in `os.tmpdir()` (`POST /api/system/app-update`) before exiting the server cleanly to release Windows file locks.
+   - Supports **both** Git clones (`git merge --ff-only` with optional `--stash`) and ZIP/archive installs (downloading the GitHub Release archive and overlaying files while preserving `web/.env.local`, `.env`, `resume.pdf`, `web/node_modules`, `web/.next`, and `.jobtrack/`).
+3. **Local OS Background Scheduler (`web/src/lib/system/local-scheduler.ts`, `web/scripts/run-scheduled-pipeline.ts`)**:
+   - Default automation mode in Onboarding Step 6 (`Step6Automation.tsx`) — zero GitHub account required.
+   - Registers a hidden hourly OS task (`schtasks` + VBScript hidden runner on Windows, `launchd` `LaunchAgents` plist on macOS, `crontab` entry on Linux) executing `npm run pipeline` (`migrate -> evaluateSchedule -> scrape -> score -> customize -> manage`) protected by `.jobtrack/pipeline.lock` and logged to `automation_runs`.
+   - Switching to `github` automatically unregisters the local OS task to prevent double runs; `instrumentation.ts` performs non-blocking missed-schedule catch-up on local startup when `automation_mode === 'local'`.
 3. **Database Schema Doctor & Auto-Migrations (`web/src/lib/setup/migrations.ts`)**:
    - Tracks versioned migrations in Supabase `schema_migrations`.
    - `exec_migration(p_version, sql_query)` applies one migration atomically: it takes a `pg_advisory_xact_lock`, skips already-recorded versions, runs the DDL, then records the version itself. A migration can never be applied without being recorded.

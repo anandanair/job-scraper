@@ -8,7 +8,7 @@ import { Step2AiEngine } from "./Step2AiEngine";
 import { Step3Preferences } from "./Step3Preferences";
 import { Step4SearchStrategy } from "./Step4SearchStrategy";
 import { Step4ResumeStudio } from "./Step4ResumeStudio";
-import { Step5GitHub } from "./Step5GitHub";
+import { Step6Automation } from "./Step6Automation";
 import { AppSettings } from "@/types";
 import { getDefaultScheduleTime } from "@/lib/schedule-utils";
 
@@ -312,7 +312,7 @@ export default function SetupWizard({
           )}
 
           {currentStep === 6 && (
-            <Step5GitHub
+            <Step6Automation
               onBack={() => setCurrentStep(5)}
               onFinish={handleLaunchDashboard}
               supabaseUrl={connectedSupabaseUrl}
@@ -323,6 +323,9 @@ export default function SetupWizard({
               llmProvider={aiConfig.provider}
               initialJobsPerDay={aiConfig.jobsPerDay}
               initialResumesPerDay={aiConfig.resumesPerDay}
+              initialTimezone={savedSettings?.schedule_timezone}
+              initialScheduleHour={savedSettings?.schedule_hour}
+              initialScheduleMinute={savedSettings?.schedule_minute}
             />
           )}
         </div>

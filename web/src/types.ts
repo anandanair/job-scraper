@@ -440,6 +440,7 @@ export type LLMTier = "free" | "paid";
 export type JobSearchMode = "get_hired_fast" | "dream_hunter";
 export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
 export type LinkedInSortBy = "relevance" | "recent";
+export type AutomationMode = "local" | "github" | "manual";
 
 export interface AppSettings {
   id?: string;
@@ -473,6 +474,9 @@ export interface AppSettings {
   last_scraped_at?: string | null;
   dream_job_profile?: DreamJobProfile | null;
   search_locations?: SearchLocation[] | null;
+  automation_mode?: AutomationMode | null;
+  github_repo_owner?: string | null;
+  github_repo_name?: string | null;
   setup_step?: number;
   setup_completed?: boolean;
   created_at?: string;

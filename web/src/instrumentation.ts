@@ -2,12 +2,12 @@
  * Next.js instrumentation hook - runs once per server process, before the app
  * starts serving requests.
  *
- * Applies any pending database migrations so a user who updates the code and
- * launches the app gets the matching schema without clicking anything.
+ * 1. Applies any pending database migrations so a user who updates the code and
+ *    launches the app gets the matching schema without clicking anything.
+ * 2. When running locally with `automation_mode === "local"`, triggers a background
+ *    catch-up pipeline if a scheduled scrape window was missed while the computer was off.
  */
 export async function register() {
-  // Only run in the Node.js runtime; the edge runtime has no filesystem access
-  // and cannot read .env.local.
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
   try {
@@ -16,7 +16,6 @@ export async function register() {
     );
 
     if (!isSupabaseConfigured()) {
-      // Setup wizard has not run yet - nothing to migrate.
       return;
     }
 
@@ -35,9 +34,42 @@ export async function register() {
         `[JobTrack] ${result.remaining} database migration(s) still pending. ${result.reason || ""}`.trim()
       );
     }
+
+    // Missed-schedule catch-up for local OS scheduling users (non-blocking)
+    if (process.env.VERCEL !== "1" && process.env.NODE_ENV !== "test") {
+      try {
+        const { data: settings } = await supabase
+          .from("app_settings")
+          .select(
+            "automation_mode, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at, setup_completed"
+          )
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (settings?.setup_completed && settings.automation_mode === "local") {
+          const { evaluateSchedule } = await import("@/lib/schedule-utils");
+          const evaluation = evaluateSchedule(settings, "schedule");
+          if (evaluation.shouldRun) {
+            const { triggerPipelineBackground } = await import(
+              "@/lib/system/local-scheduler"
+            );
+            const triggered = triggerPipelineBackground(false);
+            if (triggered.started) {
+              console.log(
+                `[JobTrack] Started missed-schedule catch-up pipeline (PID ${triggered.pid}).`
+              );
+            }
+          }
+        }
+      } catch (schedErr: any) {
+        console.warn(
+          "[JobTrack] Startup schedule catch-up skipped:",
+          schedErr?.message || schedErr
+        );
+      }
+    }
   } catch (error: any) {
-    // Never block startup on a migration failure - the dashboard banner will
-    // surface the problem and offer the manual SQL path.
     console.warn("[JobTrack] Startup migration check skipped:", error?.message || error);
   }
 }

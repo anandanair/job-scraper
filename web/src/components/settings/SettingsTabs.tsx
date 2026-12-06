@@ -15,7 +15,7 @@ const TABS: { id: SettingsTabId; label: string; icon: React.ComponentType<{ clas
   { id: "search", label: "Job Search Preferences", icon: Briefcase },
   { id: "dream", label: "Strategy & Dream Checklist", icon: Flame },
   { id: "automation", label: "Automation & Budget", icon: Zap },
-  { id: "cloud", label: "Cloud Workflows", icon: GitFork },
+  { id: "cloud", label: "Schedule & Automation", icon: GitFork },
   { id: "logs", label: "Execution Logs", icon: Terminal },
 ];
 

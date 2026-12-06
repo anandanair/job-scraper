@@ -123,10 +123,11 @@ Switch seamlessly between Gemini, OpenAI, Anthropic, Fireworks AI, or any OpenAI
 - **Recruiter Outreach Copilot**: Generates a `<300`-char LinkedIn Connection Note, structured InMail/Cold Email, and Mutual Referral Request.
 - **AI Interview Prep Copilot**: Persisted 1:1 guides with a 30-second elevator pitch, technical questions + focus areas, tailored STAR behavioral answers, and smart reverse questions.
 
-### ⚡ Real-Time & Self-Maintaining
-- **Supabase Realtime Updates**: Live WebSocket banner alerts you the moment background scrapes or workflows finish.
-- **In-App Local Runner & Live Logs**: Trigger scrapes, scoring, tailoring, or cleanup directly from **Settings → Cloud Workflows** with streaming terminal telemetry.
-- **Self-Updating Code & Schema**: Launchers auto-sync from upstream, forks auto-sync daily, and versioned SQL migrations (`schema_migrations`) apply automatically on startup and before every workflow run.
+- **Real-Time & Self-Maintaining**:
+  - **Supabase Realtime Updates**: Live WebSocket banner alerts you the moment background scrapes or workflows finish.
+  - **In-App Release Updates**: Non-blocking **What's New & Update** banner checks GitHub Releases and performs safe 1-click local updates & restarts for both Git and ZIP installs.
+  - **Hidden Local Background Scheduler**: Runs daily scraping, scoring, and tailoring silently via Windows Task Scheduler / macOS LaunchAgent / Linux cron by default—zero GitHub account required (with optional 24/7 GitHub Actions cloud mode).
+  - **Automatic Schema Migrations**: Versioned SQL migrations (`schema_migrations`) apply automatically on startup and before scheduled runs.
 
 ---
 
@@ -173,7 +174,7 @@ graph TD
   ```bash
   curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
   ```
-*Checks Node.js, downloads JobTrack, installs dependencies, creates a Desktop shortcut (Windows), and opens `http://localhost:3000/setup`.*
+*Checks Node.js, installs JobTrack into `~/JobTrack`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
 
 ### Option 2: 1-Click ZIP Download
 
@@ -190,12 +191,12 @@ graph TD
 
 ---
 
-## ☀️ Daily Usage & Auto-Updates
+## ☀️ Daily Usage & Updates
 
-- **Launch locally**: Double-click the **JobTrack** Desktop shortcut / [`start.bat`](start.bat) (Windows) or run [`./start.sh`](start.sh) (macOS/Linux) to open `http://localhost:3000`.
-- **Automatic code updates**: Launchers fetch and fast-forward (`git merge --ff-only`) from `upstream` and push updates to your fork so cloud workflows stay in sync.
-- **Manual updater**: Run [`update.bat`](update.bat) or [`./update.sh`](update.sh) anytime.
-- **Automatic schema migrations**: Pending database migrations apply automatically on app launch, setup completion, and before every GitHub Actions run (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
+- **Launch locally**: Double-click the **JobTrack** Desktop shortcut / [`start.bat`](start.bat) (Windows) or [`start.sh`](start.sh) / `JobTrack.command` (macOS/Linux). Launchers reuse an already-running server on port `3000`, run a fast production build (`next start`), and open `http://localhost:3000` once healthy.
+- **In-App Updates ("What's New & Update")**: When a new GitHub Release is published, JobTrack displays a banner with curated release notes and a 1-click **Update Now & Restart** button that works for both **Git clones** and **ZIP archive installs** (preserving `.env.local`, resumes, and user data).
+- **Manual CLI updater**: Run [`update.bat`](update.bat) or [`./update.sh`](update.sh) anytime.
+- **Automatic schema migrations**: Pending database migrations apply automatically on app launch, setup completion, and before scheduled runs (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
 
 ---
 
@@ -231,7 +232,7 @@ npm run install:web
 3. **Step 3 — Job Preferences**: Configure prioritized search queries, global locations (with automatic LinkedIn `geoId` resolution), job types, and active sources (`LinkedIn`, `CareersFuture`, `Direct ATS`, `RemoteOK`).
 4. **Step 4 — Search Strategy**: Choose **Get Hired Fast** or **Dream Hunter** (with stack preferences, dealbreakers, salary floor, and one-click auto-populate from your resume).
 5. **Step 5 — Master Resume Studio**: Upload `resume.pdf` for AI structured extraction into your Career Data Vault and pick an ATS visual theme.
-6. **Step 6 — GitHub Automation**: Optionally encrypt (`Tweetsodium`) and push `SUPABASE_URL` & `SUPABASE_SERVICE_ROLE_KEY` to your fork's GitHub Secrets to activate autonomous workflows.
+6. **Step 6 — Automation & Schedule**: Choose **Local Background Schedule** (1-click default via Windows Task Scheduler / macOS LaunchAgent / Linux cron — zero GitHub account needed) or optionally connect **GitHub Actions** (`repo` + `workflow` scopes) for 24/7 cloud execution.
 
 ---
 
@@ -269,6 +270,7 @@ npm run score            # Score newest unscored jobs
 npm run score:force      # Evaluate larger batch (up to 50 unscored jobs)
 npm run customize        # Tailor resumes for qualifying top matches
 npm run manage           # Expire stale listings & verify availability
+npm run pipeline         # Run local scheduled pipeline (migrate -> check-schedule -> scrape -> score -> tailor -> manage)
 npm run migrate          # Apply pending Supabase schema migrations
 npm run parse-resume     # Parse resume.pdf into base_resume table
 ```

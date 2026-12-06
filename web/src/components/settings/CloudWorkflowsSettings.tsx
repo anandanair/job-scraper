@@ -16,8 +16,14 @@ import {
   Terminal,
   AlertCircle,
   Zap,
+  Laptop,
+  Download,
+  Loader2,
+  PauseCircle,
+  Wrench,
 } from "lucide-react";
-import { AppSettings, AutomationWorkflowId, AutomationRun } from "@/types";
+import { AppSettings, AutomationMode, AutomationWorkflowId, AutomationRun } from "@/types";
+import type { AppUpdateStatusResponse } from "@/components/AppUpdateBanner";
 import {
   getAllowedExecutionTimes,
   getDefaultScheduleTime,
@@ -133,6 +139,29 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   } | null>(null);
   const [activeModalRun, setActiveModalRun] = useState<AutomationRun | null>(null);
 
+  // App Version, Update & Fork Sync States
+  const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateStatusResponse | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateCheckMsg, setUpdateCheckMsg] = useState<string | null>(null);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
+  const [forkToken, setForkToken] = useState("");
+  const [syncingFork, setSyncingFork] = useState(false);
+  const [forkFeedback, setForkFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Local OS Background Scheduler States
+  const [localSched, setLocalSched] = useState<{
+    supported: boolean;
+    unsupportedReason?: string;
+    installed: boolean;
+    enabled: boolean;
+    taskLabel: string;
+    scheduleDescription?: string;
+    automationMode?: string | null;
+  } | null>(null);
+  const [schedLoading, setSchedLoading] = useState(false);
+  const [schedFeedback, setSchedFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
   const currentTz = settings.schedule_timezone || "Asia/Singapore";
   const currentHour = typeof settings.schedule_hour === "number" ? settings.schedule_hour : 19;
   const currentMinute = typeof settings.schedule_minute === "number" ? settings.schedule_minute : 0;
@@ -208,6 +237,178 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       isMounted = false;
     };
   }, []);
+
+  const loadAppUpdateInfo = useCallback(async (refresh = false) => {
+    setCheckingUpdates(true);
+    if (refresh) setUpdateCheckMsg(null);
+    try {
+      const res = await fetch(`/api/system/app-update${refresh ? "?refresh=1" : ""}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json: AppUpdateStatusResponse = await res.json();
+        setAppUpdateInfo(json);
+        if (refresh) {
+          setUpdateCheckMsg(
+            json.updateAvailable && json.latestRelease
+              ? `Update available: v${json.latestRelease.version}`
+              : json.releaseError
+              ? json.releaseError
+              : `You are running the latest version (v${json.currentVersion}).`
+          );
+        }
+      }
+    } catch {
+      if (refresh) setUpdateCheckMsg("Could not reach GitHub to check for updates.");
+    } finally {
+      setCheckingUpdates(false);
+    }
+  }, []);
+
+  const loadLocalScheduleStatus = useCallback(async () => {
+    try {
+      const res = await fetch("/api/system/local-schedule", { cache: "no-store" });
+      if (res.ok) {
+        const json = await res.json();
+        setLocalSched(json);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAppUpdateInfo(false);
+    loadLocalScheduleStatus();
+  }, [loadAppUpdateInfo, loadLocalScheduleStatus]);
+
+  const handleSwitchAutomationMode = async (nextMode: AutomationMode) => {
+    setSchedLoading(true);
+    setSchedFeedback(null);
+    try {
+      const res = await fetch("/api/system/local-schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-mode", mode: nextMode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to update automation mode.");
+      }
+      if (onChange) onChange("automation_mode", nextMode);
+      await loadLocalScheduleStatus();
+      setSchedFeedback({
+        type: "success",
+        text:
+          nextMode === "local"
+            ? "Local Background Schedule enabled! Runs silently on your schedule."
+            : nextMode === "github"
+            ? "Switched to GitHub Actions (24/7 Cloud). Local background task disabled."
+            : "Automated background schedule paused (Manual runs only).",
+      });
+    } catch (err: any) {
+      setSchedFeedback({
+        type: "error",
+        text: err?.message || "Failed to switch automation mode.",
+      });
+    } finally {
+      setSchedLoading(false);
+    }
+  };
+
+  const handleRunFullPipelineNow = async () => {
+    setSchedLoading(true);
+    setSchedFeedback(null);
+    try {
+      const res = await fetch("/api/system/local-schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "run-now" }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to start local pipeline.");
+      }
+      setSchedFeedback({
+        type: "success",
+        text: data.message || "Started full local pipeline in background.",
+      });
+    } catch (err: any) {
+      setSchedFeedback({
+        type: "error",
+        text: err?.message || "Could not start local pipeline.",
+      });
+    } finally {
+      setSchedLoading(false);
+    }
+  };
+
+  const handleApplyAppUpdate = async () => {
+    if (!appUpdateInfo?.latestRelease) return;
+    setIsApplyingUpdate(true);
+    setUpdateCheckMsg("Starting update & restarting JobTrack...");
+    try {
+      const res = await fetch("/api/system/app-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          targetTag: appUpdateInfo.latestRelease.tag,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.started) {
+        setIsApplyingUpdate(false);
+        setUpdateCheckMsg(data.error || "Failed to launch updater.");
+        return;
+      }
+      const start = Date.now();
+      await new Promise((r) => setTimeout(r, 2500));
+      while (Date.now() - start < 180000) {
+        try {
+          const h = await fetch("/api/system/health", { cache: "no-store" });
+          if (h.ok) {
+            window.location.reload();
+            return;
+          }
+        } catch {}
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      setIsApplyingUpdate(false);
+      setUpdateCheckMsg("Restart timed out. Reopen JobTrack from your Desktop shortcut.");
+    } catch (err: any) {
+      setIsApplyingUpdate(false);
+      setUpdateCheckMsg(err?.message || "Update failed to start.");
+    }
+  };
+
+  const handleSyncFork = async () => {
+    if (!forkToken.trim()) return;
+    setSyncingFork(true);
+    setForkFeedback(null);
+    try {
+      const res = await fetch("/api/system/fork-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: forkToken.trim(),
+          owner: appUpdateInfo?.forkStatus?.owner || repoInfo.owner,
+          repo: appUpdateInfo?.forkStatus?.repo || repoInfo.repo,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setForkFeedback({ type: "error", text: json.error || "Failed to sync fork." });
+      } else {
+        setForkFeedback({ type: "success", text: json.message || "Fork synced!" });
+        setForkToken("");
+        await loadAppUpdateInfo(true);
+      }
+    } catch (err: any) {
+      setForkFeedback({ type: "error", text: err?.message || "Network error syncing fork." });
+    } finally {
+      setSyncingFork(false);
+    }
+  };
 
   const handleTimezoneChange = (newTz: string) => {
     if (!onChange) return;
@@ -354,23 +555,260 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   const sampleSlotMinute = allowedTimes[0]?.minute ?? 0;
   const minutePatternStr = sampleSlotMinute === 0 ? "top of the hour (:00)" : `half-hour (:${sampleSlotMinute.toString().padStart(2, "0")})`;
 
+  const activeAutomationMode: AutomationMode =
+    settings.automation_mode ||
+    (localSched?.enabled ? "local" : !repoInfo.isUpstream ? "github" : "manual");
+
   return (
     <div className="space-y-6">
-      {/* 1. Repository Status Banner */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xs">
+      {/* 0. App Version & Updates Card */}
+      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                JobTrack Version &amp; Updates
+              </h3>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                v{appUpdateInfo?.currentVersion || "2.1.0"}
+              </span>
+              {appUpdateInfo && (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                  {appUpdateInfo.installMode === "git"
+                    ? "Local (Git)"
+                    : appUpdateInfo.installMode === "archive"
+                    ? "Local (Archive)"
+                    : "Vercel Cloud"}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              Check for new releases, inspect What&apos;s New &amp; Fixed notes, and apply 1-click updates safely.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => loadAppUpdateInfo(true)}
+              disabled={checkingUpdates || isApplyingUpdate}
+              className="px-3.5 py-2 text-xs font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-xl inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
+              <span>{checkingUpdates ? "Checking..." : "Check for Updates"}</span>
+            </button>
+
+            {appUpdateInfo?.updateAvailable && appUpdateInfo.latestRelease && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowReleaseNotes((v) => !v)}
+                  className="px-3.5 py-2 text-xs font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl cursor-pointer"
+                >
+                  {showReleaseNotes ? "Hide Notes" : `What's New in v${appUpdateInfo.latestRelease.version}`}
+                </button>
+                {appUpdateInfo.installMode !== "vercel" && (
+                  <button
+                    type="button"
+                    onClick={handleApplyAppUpdate}
+                    disabled={isApplyingUpdate}
+                    className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {isApplyingUpdate ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isApplyingUpdate ? "Updating..." : "Update & Restart"}</span>
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        {updateCheckMsg && (
+          <div className="text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium">
+            {updateCheckMsg}
+          </div>
+        )}
+
+        {showReleaseNotes && appUpdateInfo?.latestRelease && (
+          <div className="p-4 rounded-xl bg-indigo-50/40 border border-indigo-100 space-y-3 text-xs text-slate-700">
+            {appUpdateInfo.latestRelease.parsed.highlights.length > 0 && (
+              <div>
+                <p className="font-bold text-indigo-800 mb-1">What&apos;s New</p>
+                <ul className="space-y-1 list-disc pl-4">
+                  {appUpdateInfo.latestRelease.parsed.highlights.map((h, i) => (
+                    <li key={i}>{h.replace(/\*\*/g, "")}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {appUpdateInfo.latestRelease.parsed.fixes.length > 0 && (
+              <div>
+                <p className="font-bold text-emerald-800 mb-1 flex items-center gap-1">
+                  <Wrench className="w-3 h-3" />
+                  <span>Fixes</span>
+                </p>
+                <ul className="space-y-1 list-disc pl-4">
+                  {appUpdateInfo.latestRelease.parsed.fixes.map((f, i) => (
+                    <li key={i}>{f.replace(/\*\*/g, "")}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 1. Automation Mode & Local OS Scheduler */}
+      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div className="flex items-center gap-2">
+              <Laptop className="w-4 h-4 text-indigo-600" />
+              <label className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                Automation Mode (Local vs Cloud)
+              </label>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Choose whether daily scraping, scoring, and tailoring runs automatically on your computer or via GitHub Actions.
+            </p>
+          </div>
+
+          {localSched?.supported && (
+            <button
+              type="button"
+              onClick={handleRunFullPipelineNow}
+              disabled={schedLoading}
+              className="px-3.5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Run Full Pipeline Now</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <button
+            type="button"
+            disabled={schedLoading || (localSched !== null && !localSched.supported)}
+            onClick={() => handleSwitchAutomationMode("local")}
+            className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+              activeAutomationMode === "local"
+                ? "border-indigo-600 bg-indigo-50/40"
+                : "border-slate-200 hover:border-slate-300"
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <Laptop className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Local Background Task</span>
+              </span>
+              {activeAutomationMode === "local" && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Active
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Hidden OS task ({localSched?.taskLabel || "Task Scheduler / Cron"}). Zero GitHub account needed.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={schedLoading}
+            onClick={() => handleSwitchAutomationMode("github")}
+            className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 ${
+              activeAutomationMode === "github"
+                ? "border-indigo-600 bg-indigo-50/40"
+                : "border-slate-200 hover:border-slate-300"
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <GitFork className="w-3.5 h-3.5 text-slate-700" />
+                <span>GitHub Actions (Cloud)</span>
+              </span>
+              {activeAutomationMode === "github" && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  Active
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              24/7 cloud runs on your GitHub fork. Automatically disables local OS task to avoid double runs.
+            </p>
+          </button>
+
+          <button
+            type="button"
+            disabled={schedLoading}
+            onClick={() => handleSwitchAutomationMode("manual")}
+            className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 ${
+              activeAutomationMode === "manual"
+                ? "border-indigo-600 bg-indigo-50/40"
+                : "border-slate-200 hover:border-slate-300"
+            }`}
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <PauseCircle className="w-3.5 h-3.5 text-slate-500" />
+                <span>Manual Only</span>
+              </span>
+              {activeAutomationMode === "manual" && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
+                  Paused
+                </span>
+              )}
+            </div>
+            <p className="text-[11px] text-slate-600 leading-relaxed">
+              Pauses scheduled background automation. Trigger scrapes/scoring anytime from the buttons below.
+            </p>
+          </button>
+        </div>
+
+        {schedFeedback && (
+          <div
+            className={`p-3 rounded-xl text-xs font-medium border ${
+              schedFeedback.type === "success"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-800"
+            }`}
+          >
+            {schedFeedback.text}
+          </div>
+        )}
+      </div>
+
+      {/* 2. GitHub Fork & Sync Status Banner */}
+      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-white/10 text-white backdrop-blur-xs border border-white/10 shadow-xs">
               <GitFork className="w-5 h-5 text-indigo-300" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
                   Cloud GitHub Automation
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Active Fork
-                </span>
+                {repoInfo.isUpstream ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">
+                    No Personal Fork Configured
+                  </span>
+                ) : appUpdateInfo?.forkStatus?.isBehind ? (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                    Behind by {appUpdateInfo.forkStatus.behindBy} commit(s)
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Active Fork • In Sync
+                  </span>
+                )}
               </div>
               <p className="text-sm sm:text-base font-extrabold mt-0.5">
                 {repoOwner}/{repoName}
@@ -378,7 +816,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             </div>
           </div>
 
-          <div>
+          <div className="flex items-center gap-2">
             <a
               href={actionsUrl}
               target="_blank"
@@ -390,6 +828,39 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             </a>
           </div>
         </div>
+
+        {!repoInfo.isUpstream && appUpdateInfo?.forkStatus?.isBehind && (
+          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
+            <span className="text-indigo-200 shrink-0">
+              Sync your fork so cloud workflows match upstream:
+            </span>
+            <input
+              type="password"
+              value={forkToken}
+              onChange={(e) => setForkToken(e.target.value)}
+              placeholder="Paste GitHub PAT (repo + workflow)"
+              className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-1.5 text-white placeholder:text-slate-400 text-xs"
+            />
+            <button
+              type="button"
+              onClick={handleSyncFork}
+              disabled={syncingFork || !forkToken.trim()}
+              className="px-3.5 py-1.5 bg-white text-slate-900 hover:bg-indigo-50 font-bold rounded-lg disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              {syncingFork ? "Syncing..." : "Sync Fork Now"}
+            </button>
+          </div>
+        )}
+
+        {forkFeedback && (
+          <p
+            className={`text-xs font-semibold ${
+              forkFeedback.type === "success" ? "text-emerald-300" : "text-rose-300"
+            }`}
+          >
+            {forkFeedback.text}
+          </p>
+        )}
       </div>
 
       {/* 2. Interactive Daily Job Scraper Scheduling Card */}

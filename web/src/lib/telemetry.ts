@@ -36,6 +36,8 @@ export async function withTelemetry<T>(
   let triggerType: "schedule" | "workflow_dispatch" | "local_cli" | "local_web" = options.triggerType || "local_cli";
   if (process.env.TRIGGER_TYPE === "local_web") {
     triggerType = "local_web";
+  } else if (process.env.TRIGGER_TYPE === "schedule") {
+    triggerType = "schedule";
   } else if (process.env.GITHUB_EVENT_NAME === "workflow_dispatch") {
     triggerType = "workflow_dispatch";
   } else if (process.env.GITHUB_EVENT_NAME === "schedule" || process.env.GITHUB_ACTIONS === "true") {

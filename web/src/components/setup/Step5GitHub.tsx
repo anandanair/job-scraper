@@ -548,28 +548,7 @@ export function Step5GitHub({
         </div>
       </div>
 
-      {/* 4. Execution Mode Selector Preview (Local Runner Coming Soon) */}
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <Layers className="w-4 h-4 text-indigo-600 shrink-0" />
-          <div>
-            <p className="text-xs font-bold text-slate-800">Execution Architecture</p>
-            <p className="text-[11px] text-slate-500">
-              Cloud Actions run 24/7 on GitHub for free. Local Background Daemon is planned for future TypeScript scraper release.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0 text-xs font-semibold">
-          <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white shadow-xs">
-            Cloud Actions (24/7 Free)
-          </span>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-400 cursor-not-allowed" title="Coming soon with full TypeScript scraper">
-            Local Runner (Coming Soon)
-          </span>
-        </div>
-      </div>
-
-      {/* 5. GitHub Setup Tabs (1-Click Auto vs Manual) */}
+      {/* 4. GitHub Setup Tabs (1-Click Auto vs Manual) */}
       <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
         {/* Tab switch header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
@@ -688,7 +667,7 @@ export function Step5GitHub({
                 </button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Only needs the standard <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">repo</code> scope to create your fork and store secrets. Token is never stored on disk.
+                Requires both <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">repo</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">workflow</code> scopes (pre-selected in the link above) so fork syncs can also update GitHub Actions workflows. Token is never stored on disk.
               </p>
             </div>
 
