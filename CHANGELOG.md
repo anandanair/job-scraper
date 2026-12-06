@@ -2,6 +2,14 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.1.2] — 2026-12-07
+
+### Fixed
+
+- **Windows Installer Launch Failure (`Missing script: "added"`)**: Fixed `scripts/launch-helper.mjs` inheriting `npm` stdout during `--ensure-build`, which polluted the captured run mode (`start` / `dev`) in `install.ps1`, `install.sh`, `start.sh`, and `install.bat`. Child `npm` output now streams to `stderr`, and all launchers validate the resolved script before starting Next.js.
+- **Native `impit` Binding Build & Runtime Resilience**: Replaced eager top-level `impit` imports and instantiations with a lazy loader (`web/src/lib/impit-client.ts`) that falls back cleanly to standard Node `fetch()` if native `.node` bindings cannot load (e.g., blocked by Windows Security or missing Visual C++ Redistributable), preventing `next build` crashes on `/api/companies/[company]/intel` and keeping all API routes and workers operational.
+- **Git-less & Downloads Install Hardening**: Added best-effort `Unblock-File` for ZIP/Downloads installs on Windows (`install.ps1`, `install.bat`) and safe path quoting in `install.ps1`'s browser opener.
+
 ## [2.1.1] — 2026-12-06
 
 ### Highlights
