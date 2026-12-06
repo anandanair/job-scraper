@@ -21,30 +21,30 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          VERSION="${TAG_NAME#v}"
-          NOTES_FILE="/tmp/release-notes.md"
+          export VERSION="${TAG_NAME#v}"
+          export NOTES_FILE="/tmp/release-notes.md"
 
-          node -e '
-            const fs = require("fs");
-            const ver = process.env.VERSION;
-            const changelog = fs.existsSync("CHANGELOG.md") ? fs.readFileSync("CHANGELOG.md", "utf-8") : "";
-            const lines = changelog.split(/\r?\n/);
-            let capturing = false;
-            const out = [];
-            for (const line of lines) {
-              if (/^##\s+\[/.test(line)) {
-                if (capturing) break;
-                if (line.includes("[" + ver + "]")) {
-                  capturing = true;
-                  continue;
-                }
-              } else if (capturing) {
-                out.push(line);
+          node << 'EOF'
+          const fs = require("fs");
+          const ver = process.env.VERSION;
+          const changelog = fs.existsSync("CHANGELOG.md") ? fs.readFileSync("CHANGELOG.md", "utf-8") : "";
+          const lines = changelog.split(/\r?\n/);
+          let capturing = false;
+          const out = [];
+          for (const line of lines) {
+            if (/^##\s+\[/.test(line)) {
+              if (capturing) break;
+              if (line.includes("[" + ver + "]")) {
+                capturing = true;
+                continue;
               }
+            } else if (capturing) {
+              out.push(line);
             }
-            const body = out.join("\n").trim() || `Release ${process.env.TAG_NAME}`;
-            fs.writeFileSync(process.env.NOTES_FILE, body + "\n");
-          ' NOTES_FILE="$NOTES_FILE"
+          }
+          const body = out.join("\n").trim() || `Release ${process.env.TAG_NAME}`;
+          fs.writeFileSync(process.env.NOTES_FILE, body + "\n");
+          EOF
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release edit "$TAG_NAME" --notes-file "$NOTES_FILE" --title "JobTrack $TAG_NAME"
