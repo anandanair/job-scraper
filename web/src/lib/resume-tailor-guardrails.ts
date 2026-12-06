@@ -1,10 +1,13 @@
 import type {
   CurationPlan,
+  CustomSection,
+  CustomSectionEntry,
   Experience,
   Resume,
   TailoringAuditResult,
   TailoringViolation,
 } from "@/types";
+import { resolveResumeSectionConfig } from "@/lib/resume-sections";
 
 export type TailoredResumePayload = Omit<
   Resume,
@@ -159,6 +162,25 @@ export function serializeBaseResumeText(baseResume: Resume): string {
   for (const cert of baseResume.certifications || []) {
     parts.push(cert.name || "");
     if (cert.issuer) parts.push(cert.issuer);
+  }
+
+  const { hiddenSections } = resolveResumeSectionConfig(baseResume);
+  for (const cs of baseResume.custom_sections || []) {
+    if (!cs || hiddenSections.has(cs.id)) continue;
+    parts.push(cs.title || "");
+    if (cs.layout === "tags" && cs.items?.length) {
+      parts.push(cs.items.join(" | "));
+    } else if (cs.layout === "text" && cs.content) {
+      parts.push(cs.content);
+    } else if (cs.layout === "entries" && cs.entries?.length) {
+      for (const entry of cs.entries) {
+        parts.push(entry.title || "");
+        if (entry.subtitle) parts.push(entry.subtitle);
+        if (entry.bullets?.length) parts.push(entry.bullets.join("\n"));
+        if (entry.description) parts.push(entry.description);
+        if (entry.context_notes) parts.push(entry.context_notes);
+      }
+    }
   }
 
   return parts.filter(Boolean).join("\n");
@@ -473,8 +495,8 @@ export function validateAndHealResume(
     }
   }
 
-  // 3. Experience healing (Strictly preserve timeline, employers, titles, dates)
-  const baseExp = baseResume.experience || [];
+  // 3. Experience healing (Skip hidden Master items; strictly preserve timeline, employers, titles, dates)
+  const baseExp = (baseResume.experience || []).filter((e) => !e?.hidden);
   const rawExp = Array.isArray(tailoredRaw?.experience)
     ? tailoredRaw.experience
     : [];
@@ -521,11 +543,12 @@ export function validateAndHealResume(
       technologies: origExp.technologies || [],
       bullets,
       description: bullets.length > 0 ? bullets.join("\n") : description.trim(),
+      ...(origExp.pinned ? { pinned: true } : {}),
     };
   });
 
-  // 4. Projects healing (Ensure only valid base projects, max 3)
-  const baseProjects = baseResume.projects || [];
+  // 4. Projects healing (Skip hidden Master projects, preserve pinned projects, max 3 unless more pinned)
+  const baseProjects = (baseResume.projects || []).filter((p) => !p?.hidden);
   const rawProjects = Array.isArray(tailoredRaw?.projects)
     ? tailoredRaw.projects
     : [];
@@ -555,6 +578,29 @@ export function validateAndHealResume(
         technologies: origProj.technologies || p.technologies || [],
         bullets,
         description: bullets.length > 0 ? bullets.join("\n") : projDesc,
+        ...(origProj.pinned ? { pinned: true } : {}),
+      });
+    }
+  }
+
+  // Ensure pinned Master projects are always included
+  for (const bp of baseProjects) {
+    if (!bp.pinned) continue;
+    const alreadyPresent = healedProjects.some(
+      (hp) => hp.name.toLowerCase().trim() === bp.name.toLowerCase().trim(),
+    );
+    if (!alreadyPresent) {
+      const bullets = cleanBulletList(bp.bullets, bp.description);
+      healedProjects.push({
+        name: bp.name,
+        role: bp.role || null,
+        url: bp.url || null,
+        date: bp.date || null,
+        technologies: bp.technologies || [],
+        bullets,
+        description:
+          bp.description || (bullets.length > 0 ? bullets.join("\n") : ""),
+        pinned: true,
       });
     }
   }
@@ -582,29 +628,187 @@ export function validateAndHealResume(
         bullets,
         description:
           bp.description || (bullets.length > 0 ? bullets.join("\n") : ""),
+        ...(bp.pinned ? { pinned: true } : {}),
       };
     });
   }
 
-  healedProjects = healedProjects.slice(0, 3);
+  const pinnedProjectCount = baseProjects.filter((bp) => bp.pinned).length;
+  healedProjects = healedProjects.slice(0, Math.max(3, pinnedProjectCount));
+
+  // 5. Custom sections healing (enforce always_include, anchor metadata to baseResume, block invented entries/tags)
+  const resolvedSections = resolveResumeSectionConfig(baseResume);
+  const activeBaseCustomSections = (baseResume.custom_sections || []).filter(
+    (cs) => cs && !resolvedSections.hiddenSections.has(cs.id),
+  );
+  const rawCustomSections: any[] = Array.isArray(tailoredRaw?.custom_sections)
+    ? tailoredRaw.custom_sections
+    : [];
+  const hasExplicitSelection = Array.isArray(
+    curationPlan.selected_custom_section_ids,
+  );
+  const selectedCustomIds = new Set(
+    (curationPlan.selected_custom_section_ids || []).map((id) =>
+      String(id).trim().toLowerCase(),
+    ),
+  );
+
+  const healedCustomSections: CustomSection[] = [];
+  const includedCustomIds = new Set<string>();
+
+  for (const baseSec of activeBaseCustomSections) {
+    const isAlwaysInclude = baseSec.always_include !== false;
+    const isSelected =
+      !hasExplicitSelection ||
+      selectedCustomIds.has(baseSec.id.toLowerCase()) ||
+      selectedCustomIds.has(baseSec.title.toLowerCase());
+
+    if (!isAlwaysInclude && !isSelected) {
+      continue;
+    }
+
+    includedCustomIds.add(baseSec.id);
+
+    const matchingRaw = rawCustomSections.find(
+      (rc) =>
+        rc &&
+        ((typeof rc.id === "string" &&
+          rc.id.trim().toLowerCase() === baseSec.id.toLowerCase()) ||
+          (typeof rc.title === "string" &&
+            rc.title.trim().toLowerCase() === baseSec.title.toLowerCase())),
+    );
+
+    if (baseSec.layout === "tags") {
+      const baseItems = (baseSec.items || []).filter(Boolean);
+      const baseItemsByLower = new Map(
+        baseItems.map((item) => [item.trim().toLowerCase(), item.trim()]),
+      );
+      const rawItems = Array.isArray(matchingRaw?.items)
+        ? matchingRaw.items
+        : [];
+      let healedItems: string[] = rawItems
+        .filter((i: unknown): i is string => typeof i === "string" && Boolean(i.trim()))
+        .map((i: string) => baseItemsByLower.get(i.trim().toLowerCase()))
+        .filter((i: string | undefined): i is string => Boolean(i));
+
+      if (healedItems.length === 0) {
+        healedItems = [...baseItems];
+      }
+      if (verifiedMissing.length > 0) {
+        healedItems = healedItems.filter(
+          (item: string) =>
+            !verifiedMissing.some((m) => containsTermWithBoundary(item, m)),
+        );
+      }
+
+      healedCustomSections.push({
+        id: baseSec.id,
+        title: baseSec.title,
+        layout: "tags",
+        always_include: isAlwaysInclude,
+        items: healedItems,
+      });
+    } else if (baseSec.layout === "text") {
+      const rawContent =
+        typeof matchingRaw?.content === "string" ? matchingRaw.content.trim() : "";
+      const healedContent =
+        rawContent.length >= 15 ? rawContent : (baseSec.content || "").trim();
+
+      healedCustomSections.push({
+        id: baseSec.id,
+        title: baseSec.title,
+        layout: "text",
+        always_include: isAlwaysInclude,
+        content: healedContent,
+      });
+    } else {
+      const baseEntries = (baseSec.entries || []).filter((e) => !e?.hidden);
+      const rawEntries = Array.isArray(matchingRaw?.entries)
+        ? matchingRaw.entries
+        : [];
+
+      let healedEntries: CustomSectionEntry[] = [];
+      for (const re of rawEntries) {
+        if (!re || typeof re.title !== "string" || !re.title.trim()) continue;
+        const origEntry = baseEntries.find(
+          (be) =>
+            be.title &&
+            be.title.trim().toLowerCase() === re.title.trim().toLowerCase(),
+        );
+        if (!origEntry) continue;
+
+        const rawDesc =
+          typeof re.description === "string" && re.description.trim().length > 10
+            ? re.description.trim()
+            : origEntry.description || "";
+        const bullets = cleanBulletList(re.bullets, rawDesc, origEntry.bullets);
+
+        healedEntries.push({
+          title: origEntry.title,
+          subtitle: origEntry.subtitle || null,
+          location: origEntry.location || null,
+          date: origEntry.date || null,
+          url: origEntry.url || null,
+          bullets,
+          description:
+            bullets.length > 0 ? bullets.join("\n") : rawDesc || null,
+        });
+      }
+
+      if (healedEntries.length === 0 && baseEntries.length > 0) {
+        healedEntries = baseEntries.map((be) => {
+          const bullets = cleanBulletList(be.bullets, be.description);
+          return {
+            title: be.title,
+            subtitle: be.subtitle || null,
+            location: be.location || null,
+            date: be.date || null,
+            url: be.url || null,
+            bullets,
+            description:
+              bullets.length > 0
+                ? bullets.join("\n")
+                : (be.description || "").trim() || null,
+          };
+        });
+      }
+
+      healedCustomSections.push({
+        id: baseSec.id,
+        title: baseSec.title,
+        layout: "entries",
+        always_include: isAlwaysInclude,
+        entries: healedEntries,
+      });
+    }
+  }
+
+  const healedSectionOrder = resolvedSections.sectionOrder.filter(
+    (key) =>
+      !resolvedSections.customSectionMap.has(key) || includedCustomIds.has(key),
+  );
 
   return {
     name: baseResume.name || "",
     email: baseResume.email || "",
     phone: baseResume.phone || "",
     location: baseResume.location || "",
+    professional_title: baseResume.professional_title || null,
+    header_note: baseResume.header_note || null,
+    hide_phone: Boolean(baseResume.hide_phone),
+    hide_location: Boolean(baseResume.hide_location),
     summary: summary.trim(),
     skills,
-    education: baseResume.education || [],
+    education: (baseResume.education || []).filter((e) => !e?.hidden),
     experience: healedExperience,
     projects: healedProjects,
-    certifications: baseResume.certifications || [],
+    certifications: (baseResume.certifications || []).filter((c) => !c?.hidden),
     languages: baseResume.languages || [],
-    links: baseResume.links || {
-      linkedin: null,
-      github: null,
-      portfolio: null,
-    },
+    links: baseResume.links || [],
+    custom_sections: healedCustomSections,
+    section_order: healedSectionOrder,
+    hidden_sections: Array.from(resolvedSections.hiddenSections),
+    section_titles: baseResume.section_titles ? { ...baseResume.section_titles } : {},
   };
 }
 
@@ -675,6 +879,69 @@ export function auditTailoredResumeGrounding(
           field: "projects",
           matched_term: missingTerm,
           detail: `Project "${proj.name}" mentions missing skill "${missingTerm}".`,
+        });
+      }
+    }
+    for (const cs of tailoredResume.custom_sections || []) {
+      if (cs.layout === "tags") {
+        if (
+          (cs.items || []).some((item) =>
+            containsTermWithBoundary(item, missingTerm),
+          )
+        ) {
+          violations.push({
+            code: "missing_skill_leak",
+            field: "custom_sections",
+            matched_term: missingTerm,
+            detail: `Custom section "${cs.title}" includes missing skill "${missingTerm}".`,
+          });
+        }
+      } else if (cs.layout === "text") {
+        if (containsTermWithBoundary(cs.content || "", missingTerm)) {
+          violations.push({
+            code: "missing_skill_leak",
+            field: "custom_sections",
+            matched_term: missingTerm,
+            detail: `Custom section "${cs.title}" mentions missing skill "${missingTerm}".`,
+          });
+        }
+      } else {
+        for (const entry of cs.entries || []) {
+          const entryText =
+            (entry.bullets || []).join("\n") || entry.description || "";
+          if (containsTermWithBoundary(entryText, missingTerm)) {
+            violations.push({
+              code: "missing_skill_leak",
+              field: "custom_sections",
+              matched_term: missingTerm,
+              detail: `Custom section "${cs.title}" entry "${entry.title}" mentions missing skill "${missingTerm}".`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  for (const cs of tailoredResume.custom_sections || []) {
+    if (cs.layout === "text" && cs.content) {
+      const csTitleViolation = detectUnheldTargetTitleClaim(
+        baseResume,
+        cs.content,
+        jobDetails.job_title,
+      );
+      if (csTitleViolation) {
+        violations.push({
+          ...csTitleViolation,
+          field: "custom_sections",
+          detail: `Custom section "${cs.title}": ${csTitleViolation.detail}`,
+        });
+      }
+      const csTenureViolation = detectTenureStackFusion(baseResume, cs.content);
+      if (csTenureViolation) {
+        violations.push({
+          ...csTenureViolation,
+          field: "custom_sections",
+          detail: `Custom section "${cs.title}": ${csTenureViolation.detail}`,
         });
       }
     }
@@ -791,6 +1058,76 @@ export function applyDeterministicSafeFallback(
     };
   });
 
+  const baseCustomSections = baseResume.custom_sections || [];
+  const customViolation = audit.violations.some(
+    (v) => v.field === "custom_sections",
+  );
+  const nextCustomSections = (tailoredResume.custom_sections || []).map((cs) => {
+    const origSec = baseCustomSections.find((b) => b.id === cs.id);
+    if (cs.layout === "tags") {
+      if (verifiedMissing.length === 0) return cs;
+      const filteredItems = (cs.items || []).filter(
+        (item) => !verifiedMissing.some((m) => containsTermWithBoundary(item, m)),
+      );
+      return {
+        ...cs,
+        items:
+          filteredItems.length > 0
+            ? filteredItems
+            : (origSec?.items || []).filter(
+                (item) =>
+                  !verifiedMissing.some((m) => containsTermWithBoundary(item, m)),
+              ),
+      };
+    }
+
+    if (cs.layout === "text") {
+      const hasLeak =
+        verifiedMissing.length > 0 &&
+        verifiedMissing.some((m) =>
+          containsTermWithBoundary(cs.content || "", m),
+        );
+      if (!hasLeak && !customViolation) return cs;
+      return {
+        ...cs,
+        content: (origSec?.content || "").trim() || cs.content || "",
+      };
+    }
+
+    // entries layout
+    const nextEntries = (cs.entries || []).map((entry) => {
+      if (verifiedMissing.length === 0) return entry;
+      const entryText =
+        (entry.bullets || []).join("\n") || entry.description || "";
+      const hasLeak = verifiedMissing.some((m) =>
+        containsTermWithBoundary(entryText, m),
+      );
+      if (!hasLeak) return entry;
+      const origEntry = (origSec?.entries || []).find(
+        (be) =>
+          be.title?.toLowerCase().trim() === entry.title?.toLowerCase().trim(),
+      );
+      if (!origEntry) return entry;
+      const restoredBullets = cleanBulletList(
+        origEntry.bullets,
+        origEntry.description,
+      );
+      return {
+        ...entry,
+        bullets: restoredBullets,
+        description:
+          restoredBullets.length > 0
+            ? restoredBullets.join("\n")
+            : (origEntry.description || "").trim() || null,
+      };
+    });
+
+    return {
+      ...cs,
+      entries: nextEntries,
+    };
+  });
+
   return {
     ...tailoredResume,
     summary: nextSummary,
@@ -800,5 +1137,6 @@ export function applyDeterministicSafeFallback(
         : (baseResume.skills || []).slice(0, 15),
     experience: nextExperience,
     projects: nextProjects,
+    custom_sections: nextCustomSections,
   };
 }

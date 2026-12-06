@@ -178,6 +178,7 @@ export interface Education {
   institution: string;
   start_year: string | null;
   end_year: string | null;
+  hidden?: boolean;
 }
 
 export interface Experience {
@@ -190,6 +191,8 @@ export interface Experience {
   bullets?: string[];                 // Array of distinct achievement bullets
   description: string | null;        // Maintained for backward compatibility
   context_notes?: string | null;      // Internal AI-only notes (omitted from PDF)
+  hidden?: boolean;                   // Omit from rendered PDF & AI text without deleting
+  pinned?: boolean;                   // Priority item on Master Resume guaranteed in tailored variants
 }
 
 export interface Project {
@@ -201,18 +204,69 @@ export interface Project {
   bullets?: string[];                 // Array of distinct achievement bullets
   description: string | null;        // Maintained for backward compatibility
   context_notes?: string | null;      // Internal AI-only notes (omitted from PDF)
+  hidden?: boolean;                   // Omit from rendered PDF & AI text without deleting
+  pinned?: boolean;                   // Priority item on Master Resume guaranteed in tailored variants
 }
 
 export interface Certification {
   name: string;
   issuer: string | null;
   year: string | null;
+  hidden?: boolean;
+  pinned?: boolean;
 }
 
-export interface Links {
-  linkedin: string | null;
-  github: string | null;
-  portfolio: string | null;
+export interface ResumeLinkItem {
+  id?: string;
+  label: string;
+  url: string;
+}
+
+export interface LegacyLinks {
+  linkedin?: string | null;
+  github?: string | null;
+  portfolio?: string | null;
+  [key: string]: string | null | undefined;
+}
+
+export type Links = ResumeLinkItem[] | LegacyLinks;
+
+export type CustomSectionLayout = "entries" | "tags" | "text";
+
+export interface CustomSectionEntry {
+  title: string;
+  subtitle?: string | null;       // Organization, journal, event, issuer
+  location?: string | null;
+  date?: string | null;
+  url?: string | null;            // Clickable link in PDF
+  bullets?: string[];
+  description?: string | null;
+  context_notes?: string | null;  // Internal AI-only notes (omitted from PDF)
+  hidden?: boolean;
+}
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  layout: CustomSectionLayout;
+  always_include: boolean;        // Default: true; false = include in tailored resumes only if relevant
+  entries?: CustomSectionEntry[];
+  items?: string[];
+  content?: string;
+}
+
+export type TailoringTargetLength = "1_page" | "2_page" | "auto";
+export type TailoringFocusTone =
+  | "balanced"
+  | "impact_metrics"
+  | "technical_deep_dive"
+  | "leadership_strategy"
+  | "concise_executive";
+
+export interface TailoringPreferences {
+  target_length: TailoringTargetLength;
+  focus_tone: TailoringFocusTone;
+  custom_guidance?: string;
 }
 
 // Updated Resume Interface
@@ -223,6 +277,10 @@ export interface Resume {
   created_at: string; // Keep this if it's the resume creation timestamp
   phone: string;
   location: string;
+  professional_title?: string | null;
+  header_note?: string | null;
+  hide_phone?: boolean;
+  hide_location?: boolean;
   summary: string;
   skills: string[];
   education: Education[];
@@ -231,6 +289,12 @@ export interface Resume {
   certifications: Certification[];
   languages: string[];
   links: Links; // Changed to single object based on Python model
+  custom_sections?: CustomSection[];
+  section_order?: string[];
+  hidden_sections?: string[];
+  section_titles?: Record<string, string>;
+  tailoring_preferences?: TailoringPreferences | null;
+  curation_plan?: CurationPlan | null;
   parsed_at: string;
   last_updated?: string; // Optional field for last update timestamp
   resume_link?: string; // Optional field for resume link ur
@@ -243,6 +307,7 @@ export type RoleFitType = "direct_match" | "adjacent_pivot";
 export interface RoleGuidance {
   company: string;
   job_title: string;
+  target_bullets?: number;
   key_achievements_to_highlight: string[];
   points_to_condense_or_omit: string[];
 }
@@ -255,6 +320,8 @@ export interface CurationPlan {
   verified_bridge_keywords: string[];
   target_role_pain_points: string[];
   selected_project_names: string[];
+  selected_custom_section_ids?: string[];
+  pinned_items_respected?: string[];
   selected_skills: string[];
   missing_skills_acknowledged: string[];
   experience_guidance: RoleGuidance[];
@@ -267,7 +334,7 @@ export type TailoringViolationCode =
 
 export interface TailoringViolation {
   code: TailoringViolationCode;
-  field: "summary" | "skills" | "experience" | "projects";
+  field: "summary" | "skills" | "experience" | "projects" | "custom_sections";
   detail: string;
   matched_term?: string;
 }

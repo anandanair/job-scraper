@@ -28,8 +28,21 @@ export async function POST(
     let resumeData: any = null;
     let stage: "custom" | "initial" = "initial";
 
+    try {
+      const text = await request.text();
+      if (text && text.trim()) {
+        const parsedBody = JSON.parse(text);
+        if (parsedBody?.resumeData && typeof parsedBody.resumeData === "object") {
+          resumeData = parsedBody.resumeData;
+          stage = job.customized_resume_id ? "custom" : "initial";
+        }
+      }
+    } catch {
+      // Empty body falls back to stored resume lookup
+    }
+
     // 1. Try to get customized resume if available
-    if (job.customized_resume_id) {
+    if (!resumeData && job.customized_resume_id) {
       resumeData = await getCustomizedResumeById(job.customized_resume_id);
       if (resumeData) {
         stage = "custom";

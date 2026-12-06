@@ -13,7 +13,16 @@ import {
   auditTailoredResumeGrounding,
   applyDeterministicSafeFallback,
   customizeResumeWithLLM,
+  formatResumeToText,
 } from "../src/lib/llm";
+import {
+  computeAutoFitThemeForOnePage,
+  convertCustomSectionLayout,
+  normalizeLinksList,
+  resolveResumeSectionConfig,
+} from "../src/lib/resume-sections";
+import { buildPdfBufferWithMeta } from "../src/lib/pdf";
+import { DEFAULT_THEME_CONFIG } from "../src/lib/resume-presets";
 import type { CurationPlan, Resume } from "../src/types";
 
 function buildITSupportFixture(): Resume {
@@ -421,7 +430,387 @@ function runDeterministicUnitTests() {
   );
   assert.equal(directBankerAudit.passed, true, `Direct Banker match failed: ${JSON.stringify(directBankerAudit.violations)}`);
   console.log("  ✓ Test 4 passed: Structural qualifier matching works across Healthcare & Banking without hardcoding.");
+
+  // --- Test 5: Dynamic Custom Sections, Core Lock, Guardrails & PDF Compilation ---
+  const customBase: Resume = {
+    ...itResume,
+    links: {
+      linkedin: "linkedin.com/in/jordanlee",
+      github: "github.com/jordanlee",
+      portfolio: null,
+    },
+    custom_sections: [
+      {
+        id: "custom_pubs_01",
+        title: "Publications",
+        layout: "entries",
+        always_include: true,
+        entries: [
+          {
+            title: "Resilient Tier-3 Triage Automation",
+            subtitle: "Journal of Systems Ops",
+            location: "Singapore",
+            date: "2025",
+            url: "https://example.com/paper",
+            bullets: ["Reduced escalated incident latency using SQL diagnostics."],
+            description: "Reduced escalated incident latency using SQL diagnostics.",
+          },
+        ],
+      },
+      {
+        id: "custom_clearances_02",
+        title: "Domain Focus",
+        layout: "tags",
+        always_include: true,
+        items: ["Healthcare IT", "SQL Diagnostics"],
+      },
+      {
+        id: "custom_volunteer_03",
+        title: "Volunteering",
+        layout: "text",
+        always_include: false,
+        content: "Mentored polytechnic students in web fundamentals and career readiness.",
+      },
+    ],
+    section_order: [
+      "summary",
+      "custom_pubs_01",
+      "experience",
+      "skills",
+      "education",
+      "custom_clearances_02",
+      "custom_volunteer_03",
+      "projects",
+      "certifications",
+      "languages",
+    ],
+    hidden_sections: ["links", "languages", "experience", "skills", "education"],
+    section_titles: {
+      skills: "Core Technical Stack",
+    },
+  };
+
+  // Core sections ("experience", "skills", "education") cannot be hidden even if present in raw input
+  const resolved = resolveResumeSectionConfig(customBase, DEFAULT_THEME_CONFIG);
+  assert.equal(resolved.hiddenSections.has("links"), true);
+  assert.equal(resolved.hiddenSections.has("languages"), true);
+  assert.equal(resolved.hiddenSections.has("experience"), false, "Core section experience must never be hidden");
+  assert.equal(resolved.hiddenSections.has("skills"), false, "Core section skills must never be hidden");
+  assert.equal(resolved.hiddenSections.has("education"), false, "Core section education must never be hidden");
+  assert.equal(resolved.sectionTitles.skills, "Core Technical Stack");
+
+  // formatResumeToText omits hidden sections (links, languages) and includes active custom sections
+  const formattedText = formatResumeToText(customBase);
+  assert.equal(formattedText.includes("Links:"), false, "Hidden links must be omitted from formatted resume text");
+  assert.equal(formattedText.includes("Languages:"), false, "Hidden languages must be omitted from formatted resume text");
+  assert.equal(formattedText.includes("Publications:"), true, "Custom entries section must appear in formatted text");
+  assert.equal(formattedText.includes("Core Technical Stack:"), true, "Renamed section title must appear in formatted text");
+
+  // Guardrails: always_include=true survives omission; always_include=false is excluded when unselected; invented entries blocked; missing skill leak caught & healed
+  const customPlan: CurationPlan = {
+    ...itPlan,
+    selected_custom_section_ids: ["custom_pubs_01"], // omits custom_volunteer_03 (always_include: false) and omits custom_clearances_02 (always_include: true)
+    missing_skills_acknowledged: ["Kubernetes", "Terraform"],
+  };
+
+  const healedCustom = validateAndHealResume(
+    customBase,
+    {
+      summary:
+        "Systems Analyst and Product Support specialist with 5+ years of experience supporting complex healthcare web applications.",
+      skills: ["SQL", "TypeScript", "React", "Next.js"],
+      experience: itResume.experience,
+      projects: itResume.projects,
+      custom_sections: [
+        {
+          id: "custom_pubs_01",
+          title: "Hijacked Title",
+          layout: "entries",
+          entries: [
+            {
+              title: "Resilient Tier-3 Triage Automation",
+              date: "1999", // tampered date should be reverted to 2025
+              bullets: ["Reduced escalated incident latency using SQL and Kubernetes."], // leaked Kubernetes
+            },
+            {
+              title: "Hallucinated Paper", // invented entry should be dropped
+              bullets: ["Fake achievement."],
+            },
+          ],
+        },
+      ],
+    },
+    customPlan,
+  );
+
+  assert.equal(
+    healedCustom.custom_sections?.some((cs) => cs.id === "custom_pubs_01"),
+    true,
+  );
+  assert.equal(
+    healedCustom.custom_sections?.some((cs) => cs.id === "custom_clearances_02"),
+    true,
+    "always_include=true custom section must be preserved even if omitted by LLM",
+  );
+  assert.equal(
+    healedCustom.custom_sections?.some((cs) => cs.id === "custom_volunteer_03"),
+    false,
+    "always_include=false custom section must be excluded when unselected by Stage 1",
+  );
+  const healedPubs = healedCustom.custom_sections?.find((cs) => cs.id === "custom_pubs_01");
+  assert.equal(healedPubs?.title, "Publications", "Custom section title must stay anchored to baseResume");
+  assert.equal(healedPubs?.entries?.length, 1, "Invented custom entry must be dropped");
+  assert.equal(healedPubs?.entries?.[0]?.date, "2025", "Tampered entry date must be anchored to baseResume");
+
+  const customAudit = auditTailoredResumeGrounding(
+    customBase,
+    healedCustom,
+    customPlan,
+    { job_title: "Full Stack Developer" },
+  );
+  assert.equal(
+    customAudit.violations.some((v) => v.field === "custom_sections" && v.code === "missing_skill_leak"),
+    true,
+    "Audit must detect missing skill leak inside custom_sections",
+  );
+
+  const safeCustom = applyDeterministicSafeFallback(
+    customBase,
+    healedCustom,
+    customPlan,
+    customAudit,
+    { job_title: "Full Stack Developer" },
+  );
+  const safeCustomAudit = auditTailoredResumeGrounding(
+    customBase,
+    safeCustom,
+    customPlan,
+    { job_title: "Full Stack Developer" },
+  );
+  assert.equal(
+    safeCustomAudit.passed,
+    true,
+    `Safe fallback must resolve custom_sections violations, got: ${JSON.stringify(safeCustomAudit.violations)}`,
+  );
+
+  console.log("  ✓ Test 5 passed: Custom sections, core lock, always_include, metadata anchoring & guardrails.");
+
+  // --- Test 6: Dynamic Links & Non-Destructive Custom Section Layout Conversion ---
+  const legacyLinks = normalizeLinksList({
+    linkedin: "linkedin.com/in/jordanlee",
+    github: null,
+    portfolio: "jordan.dev",
+  });
+  assert.equal(legacyLinks.length, 2);
+  assert.equal(legacyLinks[0].label, "LinkedIn");
+  assert.equal(legacyLinks[1].label, "Portfolio");
+
+  const dynamicLinks = normalizeLinksList([
+    { label: "Google Scholar", url: "scholar.google.com/citations?user=abc" },
+    { label: "Kaggle", url: "kaggle.com/jordanlee" },
+  ]);
+  assert.equal(dynamicLinks.length, 2);
+  assert.equal(dynamicLinks[0].label, "Google Scholar");
+  const textWithDynamicLinks = formatResumeToText({
+    ...itResume,
+    links: dynamicLinks,
+  });
+  assert.equal(
+    textWithDynamicLinks.includes("Google Scholar: scholar.google.com/citations?user=abc"),
+    true,
+    "Dynamic links must appear in formatted resume text",
+  );
+
+  const switchedToTags = convertCustomSectionLayout(
+    {
+      id: "custom_notes",
+      title: "Focus Areas",
+      layout: "text",
+      always_include: true,
+      content: "Distributed Systems\nIncident Command\nAPI Reliability",
+    },
+    "tags",
+  );
+  assert.equal(switchedToTags.layout, "tags");
+  assert.deepEqual(switchedToTags.items, [
+    "Distributed Systems",
+    "Incident Command",
+    "API Reliability",
+  ]);
+  assert.equal(
+    Boolean(switchedToTags.content),
+    true,
+    "Original text content must stay preserved in memory on layout switch",
+  );
+
+  const switchedToEntries = convertCustomSectionLayout(switchedToTags, "entries");
+  assert.equal(switchedToEntries.layout, "entries");
+  assert.equal(switchedToEntries.entries?.length, 1);
+  assert.deepEqual(switchedToEntries.entries?.[0]?.bullets, [
+    "Distributed Systems",
+    "Incident Command",
+    "API Reliability",
+  ]);
+
+  console.log("  ✓ Test 6 passed: Dynamic links normalization & non-destructive custom section layout switching.");
+
+  // --- Test 7: Per-Item Hidden/Pinned Controls, Header Freedom & 1-Page Auto-Fit ---
+  const pinnedAndHiddenBase: Resume = {
+    ...itResume,
+    phone: "+65 9999 0000",
+    location: "Singapore",
+    professional_title: "Systems & Full-Stack Engineer",
+    header_note: "Singapore Citizen",
+    hide_phone: true,
+    hide_location: true,
+    experience: [
+      { ...itResume.experience[0], pinned: true },
+      { ...itResume.experience[1], hidden: true },
+    ],
+    projects: [
+      { ...itResume.projects[0], pinned: true },
+      {
+        name: "Hidden Side Experiment",
+        technologies: ["Rust"],
+        bullets: ["Built an internal prototype."],
+        description: null,
+        hidden: true,
+      },
+    ],
+  };
+
+  const formattedHidden = formatResumeToText(pinnedAndHiddenBase);
+  const headerBlock = formattedHidden.split("\n---\n")[0] || "";
+  assert.equal(headerBlock.includes("+65 9999 0000"), false, "hide_phone must omit phone from AI text header");
+  assert.equal(headerBlock.includes("Location: Singapore"), false, "hide_location must omit location from AI text header");
+  assert.equal(formattedHidden.includes("Headline: Systems & Full-Stack Engineer"), true);
+  assert.equal(formattedHidden.includes("Note: Singapore Citizen"), true);
+  assert.equal(formattedHidden.includes("HealthTech Solutions"), false, "hidden experience must be omitted from AI text");
+  assert.equal(formattedHidden.includes("Hidden Side Experiment"), false, "hidden project must be omitted from AI text");
+
+  const healedPinned = validateAndHealResume(
+    pinnedAndHiddenBase,
+    {
+      summary:
+        "Systems Analyst with 5+ years of experience supporting complex healthcare web applications.",
+      skills: ["SQL", "TypeScript", "React", "Next.js"],
+      experience: [itResume.experience[0]],
+      projects: [], // LLM omitted projects — pinned project must still be included!
+    },
+    { ...itPlan, selected_project_names: [] },
+  );
+  assert.equal(healedPinned.experience.length, 1, "Hidden Master experience must not be emitted into tailored experience");
+  assert.equal(
+    healedPinned.projects.some((p) => p.name === "Workflow Automation Suite"),
+    true,
+    "Pinned Master project must survive even if LLM omits it",
+  );
+  assert.equal(
+    healedPinned.projects.some((p) => p.name === "Hidden Side Experiment"),
+    false,
+    "Hidden Master project must never be included",
+  );
+
+  const autoFit = computeAutoFitThemeForOnePage({
+    ...DEFAULT_THEME_CONFIG,
+    typography: { ...DEFAULT_THEME_CONFIG.typography, lineSpacing: "relaxed", fontSizeScale: "spacious" },
+    layout: { ...DEFAULT_THEME_CONFIG.layout, margins: "wide" },
+  });
+  assert.equal(autoFit.changed, true);
+  assert.equal(autoFit.nextTheme.typography.lineSpacing, "normal");
+  assert.equal(autoFit.nextTheme.layout.margins, "normal");
+  assert.equal(autoFit.nextTheme.typography.fontSizeScale, "normal");
+
+  console.log("  ✓ Test 7 passed: Per-item hidden/pinned guardrails, header freedom & 1-page Auto-Fit.");
   console.log("✓ All Cross-Domain Resume Tailor unit tests passed!");
+}
+
+async function runPdfSmokeTest() {
+  const itResume = buildITSupportFixture();
+  const sampleWithCustom: Resume = {
+    ...itResume,
+    links: {
+      linkedin: "linkedin.com/in/jordanlee",
+      github: null,
+      portfolio: null,
+    },
+    custom_sections: [
+      {
+        id: "custom_awards_01",
+        title: "Awards & Honors",
+        layout: "entries",
+        always_include: true,
+        entries: [
+          {
+            title: "Engineering Excellence Award",
+            subtitle: "MedOps Systems",
+            date: "2025",
+            url: "https://example.com/award",
+            bullets: ["Awarded top 1% incident resolution reliability."],
+          },
+        ],
+      },
+      {
+        id: "custom_domains_02",
+        title: "Domain Expertise",
+        layout: "tags",
+        always_include: true,
+        items: ["Healthcare Ops", "Incident Management", "API Triage"],
+      },
+      {
+        id: "custom_statement_03",
+        title: "Leadership Philosophy",
+        layout: "text",
+        always_include: true,
+        content: "Focused on calm incident command, blameless postmortems, and durable tooling.",
+      },
+    ],
+    section_order: [
+      "summary",
+      "custom_awards_01",
+      "experience",
+      "skills",
+      "custom_domains_02",
+      "custom_statement_03",
+      "education",
+      "projects",
+      "certifications",
+      "languages",
+    ],
+    hidden_sections: ["links", "languages"],
+    section_titles: {
+      skills: "Technical Toolkit",
+    },
+  };
+
+  const { id, created_at, parsed_at, last_updated, resume_link, theme_config, ...clean } = sampleWithCustom;
+  for (const headerStyle of ["stacked_left", "stacked_center", "split_twocol"] as const) {
+    const themed = {
+      ...DEFAULT_THEME_CONFIG,
+      layout: {
+        ...DEFAULT_THEME_CONFIG.layout,
+        headerStyle,
+      },
+    };
+    const { buffer, pageCount } = await buildPdfBufferWithMeta(
+      {
+        ...clean,
+        professional_title: "Systems & Full-Stack Engineer",
+        header_note: "Singapore Citizen",
+        hide_phone: true,
+        hide_location: true,
+        hidden_sections: ["languages"],
+        links: [
+          { label: "LinkedIn", url: "linkedin.com/in/jordanlee" },
+          { label: "Google Scholar", url: "scholar.google.com/citations?user=abc" },
+        ],
+      },
+      themed,
+    );
+    assert.equal(buffer.subarray(0, 5).toString("ascii"), "%PDF-", `Compiled ${headerStyle} output must be a valid PDF`);
+    assert.equal(pageCount >= 1, true, `Compiled ${headerStyle} PDF must have at least 1 page`);
+  }
+  console.log("  ✓ PDF smoke test passed across all 3 header styles (stacked_left, stacked_center, split_twocol).");
 }
 
 async function runLiveTest() {
@@ -441,6 +830,7 @@ async function runLiveTest() {
 
 async function main() {
   runDeterministicUnitTests();
+  await runPdfSmokeTest();
   if (process.argv.includes("--live")) {
     await runLiveTest();
   }

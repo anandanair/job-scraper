@@ -5,8 +5,15 @@ import {
   Resume,
   ResumeThemeConfig,
   ResumeStyleSetting,
+  TailoringPreferences,
 } from "@/types";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
+import {
+  DEFAULT_TAILORING_PREFERENCES,
+  TAILORING_TONE_OPTIONS,
+  computeAutoFitThemeForOnePage,
+  hydrateResumeSectionFields,
+} from "@/lib/resume-sections";
 import {
   ONE_PAGE_TOLERANCE_PX,
 } from "@/lib/resume-preview";
@@ -26,6 +33,10 @@ import {
   Eye,
   ZoomIn,
   ZoomOut,
+  Minimize2,
+  SlidersHorizontal,
+  Sparkles,
+  X,
 } from "lucide-react";
 
 interface ResumeStudioClientProps {
@@ -122,9 +133,11 @@ export default function ResumeStudioClient({
   const [activeTab, setActiveTab] = useState<"content" | "style">(defaultTab);
 
   // Content state (Base Resume)
-  const [formData, setFormData] = useState<Resume>(
-    initialBaseResume?.name ? initialBaseResume : SAMPLE_RESUME_DATA
+  const initialHydratedResume = hydrateResumeSectionFields(
+    initialBaseResume?.name ? initialBaseResume : SAMPLE_RESUME_DATA,
+    initialThemeConfig
   );
+  const [formData, setFormData] = useState<Resume>(initialHydratedResume);
 
   // Style state
   const [theme, setTheme] = useState<ResumeThemeConfig>(initialThemeConfig);
@@ -143,11 +156,7 @@ export default function ResumeStudioClient({
     JSON.parse(JSON.stringify(initialActive?.theme_config || initialThemeConfig))
   );
   const baselineFormDataRef = useRef<Resume>(
-    JSON.parse(
-      JSON.stringify(
-        initialBaseResume?.name ? initialBaseResume : SAMPLE_RESUME_DATA
-      )
-    )
+    JSON.parse(JSON.stringify(initialHydratedResume))
   );
 
   const [isSavingPreset, setIsSavingPreset] = useState(false);
@@ -156,6 +165,11 @@ export default function ResumeStudioClient({
 
   // UI status
   const [viewMode, setViewMode] = useState<"split" | "editor" | "preview">("split");
+  const [showAiDefaultsModal, setShowAiDefaultsModal] = useState(false);
+  const [draftAiPrefs, setDraftAiPrefs] = useState<TailoringPreferences>(
+    DEFAULT_TAILORING_PREFERENCES
+  );
+  const [isSavingAiDefaults, setIsSavingAiDefaults] = useState(false);
   const [isSavingAll, setIsSavingAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [pageCount, setPageCount] = useState<number>(1);
@@ -229,7 +243,9 @@ export default function ResumeStudioClient({
   const updateLinkField = (field: keyof Resume["links"], value: string) => {
     setFormData((prev) => ({
       ...prev,
-      links: { ...prev.links, [field]: value },
+      links: Array.isArray(prev.links)
+        ? prev.links
+        : { ...(prev.links || {}), [field]: value },
     }));
   };
 
@@ -552,6 +568,83 @@ export default function ResumeStudioClient({
     }
   };
 
+  const openAiDefaultsModal = () => {
+    setDraftAiPrefs({
+      ...DEFAULT_TAILORING_PREFERENCES,
+      ...(formData.tailoring_preferences || {}),
+    });
+    setShowAiDefaultsModal(true);
+  };
+
+  const handleSaveAiDefaults = async () => {
+    setIsSavingAiDefaults(true);
+    setToast(null);
+    try {
+      // Persist against the saved baseline record so half-finished form edits aren't silently committed
+      const sourceRecord =
+        baselineFormDataRef.current?.id && baselineFormDataRef.current.id !== "sample"
+          ? baselineFormDataRef.current
+          : formData;
+      const {
+        id: _id,
+        created_at: _createdAt,
+        parsed_at: _parsedAt,
+        last_updated: _lastUpdated,
+        resume_link: _resumeLink,
+        ...cleanBaseline
+      } = sourceRecord;
+
+      const nextPayload = {
+        ...cleanBaseline,
+        tailoring_preferences: draftAiPrefs,
+      };
+
+      const res = await fetch("/api/base-resume", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextPayload),
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        throw new Error(err?.error || "Failed to save AI tailoring defaults");
+      }
+
+      setFormData((prev) => ({ ...prev, tailoring_preferences: draftAiPrefs }));
+      baselineFormDataRef.current = {
+        ...baselineFormDataRef.current,
+        tailoring_preferences: draftAiPrefs,
+      };
+      setShowAiDefaultsModal(false);
+      setToast({
+        message: "Saved Default AI Tailoring Preferences for future tailored resumes.",
+        type: "success",
+      });
+    } catch (err: any) {
+      setToast({
+        message: err?.message || "Failed to save AI tailoring defaults",
+        type: "error",
+      });
+    } finally {
+      setIsSavingAiDefaults(false);
+    }
+  };
+
+  const activeAiPrefs: TailoringPreferences = {
+    ...DEFAULT_TAILORING_PREFERENCES,
+    ...(formData.tailoring_preferences || {}),
+  };
+  const aiPrefsBadge = `${
+    activeAiPrefs.target_length === "1_page"
+      ? "1-Page"
+      : activeAiPrefs.target_length === "auto"
+        ? "Auto"
+        : "2-Page"
+  } • ${
+    TAILORING_TONE_OPTIONS.find((t) => t.id === activeAiPrefs.focus_tone)?.label ||
+    "Balanced"
+  }`;
+
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Toast Alert */}
@@ -652,8 +745,21 @@ export default function ResumeStudioClient({
           </button>
         </div>
 
-        {/* Right: Primary Action Button */}
+        {/* Right: AI Tailoring Defaults & Download PDF */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openAiDefaultsModal}
+            className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-xs transition-all cursor-pointer"
+            title="Configure Default AI Tailoring Preferences (Target Length, Tone & Guidance)"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>AI Defaults</span>
+            <span className="hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-medium text-purple-600 border border-purple-200/70">
+              {aiPrefsBadge}
+            </span>
+          </button>
+
           <button
             type="button"
             disabled={isDownloading}
@@ -695,6 +801,7 @@ export default function ResumeStudioClient({
                 addArrayItem={addArrayItem}
                 removeArrayItem={removeArrayItem}
                 moveArrayItem={moveArrayItem}
+                editorMode="master"
               />
             )}
 
@@ -774,6 +881,32 @@ export default function ResumeStudioClient({
                 Master Vault &bull; {pageCount} {pageCount === 1 ? "Page" : "Pages"}
               </div>
 
+              {pageCount > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = computeAutoFitThemeForOnePage(theme);
+                    if (res.changed) {
+                      setTheme(res.nextTheme);
+                      setToast({
+                        message: `Auto-Fit applied: ${res.summary}`,
+                        type: "success",
+                      });
+                    } else {
+                      setToast({
+                        message: res.summary,
+                        type: "error",
+                      });
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+                  title="Tighten margins, line spacing, or font scale to help fit on 1 page"
+                >
+                  <Minimize2 className="w-3 h-3" />
+                  <span>Auto-Fit 1 Page</span>
+                </button>
+              )}
+
               {isSyncingPreview && (
                 <div className="flex items-center gap-1 text-[10px] text-gray-400 font-medium animate-pulse">
                   <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
@@ -849,6 +982,137 @@ export default function ResumeStudioClient({
           </div>
         </div>
       </div>
+
+      {/* Default AI Tailoring Preferences Modal */}
+      {showAiDefaultsModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-defaults-modal-title"
+        >
+          <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-purple-50/80 to-indigo-50/50">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3
+                    id="ai-defaults-modal-title"
+                    className="text-sm font-bold text-gray-900"
+                  >
+                    Default AI Tailoring Preferences
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Guides automated &amp; 1-click resume generation from your Master Resume
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAiDefaultsModal(false)}
+                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                aria-label="Close AI tailoring defaults dialog"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1.5">
+                    Target Page Length
+                  </label>
+                  <select
+                    value={draftAiPrefs.target_length}
+                    onChange={(e) =>
+                      setDraftAiPrefs((prev) => ({
+                        ...prev,
+                        target_length: e.target
+                          .value as TailoringPreferences["target_length"],
+                      }))
+                    }
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
+                  >
+                    <option value="1_page">Strict 1-Page (High Impact)</option>
+                    <option value="2_page">Balanced 2-Page (Default)</option>
+                    <option value="auto">Auto (1–2 Pages)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1.5">
+                    Emphasis &amp; Tone
+                  </label>
+                  <select
+                    value={draftAiPrefs.focus_tone}
+                    onChange={(e) =>
+                      setDraftAiPrefs((prev) => ({
+                        ...prev,
+                        focus_tone: e.target
+                          .value as TailoringPreferences["focus_tone"],
+                      }))
+                    }
+                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
+                  >
+                    {TAILORING_TONE_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-gray-700 mb-1.5">
+                  Default Custom AI Guidance (optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={draftAiPrefs.custom_guidance || ""}
+                  onChange={(e) =>
+                    setDraftAiPrefs((prev) => ({
+                      ...prev,
+                      custom_guidance: e.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
+                />
+                <p className="mt-1.5 text-[11px] text-gray-500">
+                  You can always override length, tone, and instructions per job in any Tailored Resume.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAiDefaultsModal(false)}
+                className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200/70 rounded-xl transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAiDefaults}
+                disabled={isSavingAiDefaults}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60 rounded-xl shadow-xs transition-all cursor-pointer"
+              >
+                {isSavingAiDefaults ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>Save Defaults</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

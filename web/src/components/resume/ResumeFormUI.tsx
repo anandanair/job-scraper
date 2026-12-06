@@ -92,7 +92,9 @@ const THEME_STYLES: Record<
 export function SectionCard({
   icon,
   title,
+  titleNode,
   action,
+  headerControls,
   children,
   className = "",
   accentColor = "slate",
@@ -104,7 +106,9 @@ export function SectionCard({
 }: {
   icon: React.ReactNode;
   title: string;
+  titleNode?: React.ReactNode;
   action?: React.ReactNode;
+  headerControls?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   accentColor?: SectionColorTheme;
@@ -160,22 +164,32 @@ export function SectionCard({
           >
             {icon}
           </span>
-          <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-            {title}
-          </h2>
+          {titleNode ? (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="min-w-0 flex-1 max-w-xs"
+            >
+              {titleNode}
+            </div>
+          ) : (
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+              {title}
+            </h2>
+          )}
           {badge && (
-            <span className="hidden sm:inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shadow-2xs">
+            <span className="hidden sm:inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shadow-2xs shrink-0">
               {badge}
             </span>
           )}
         </div>
 
-        {action && (
+        {(action || headerControls) && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="shrink-0 flex items-center gap-2"
+            className="shrink-0 flex items-center gap-1.5 sm:gap-2"
           >
             {action}
+            {headerControls}
           </div>
         )}
       </div>

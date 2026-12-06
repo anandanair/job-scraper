@@ -2,6 +2,26 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.1.0] — 2026-12-06
+
+### Highlights
+- **Dynamic Custom Resume Sections**: Create custom sections (`Structured Entries`, `Tag List`, or `Freeform Text`) from blank or 7 templates (*Publications*, *Awards & Honors*, *Volunteering & Leadership*, *Patents*, *Talks & Conferences*, *Open Source*, *Security Clearances & Licenses*), switch custom section layouts non-destructively, toggle **Always Include in Tailored Resumes**, rename sections inline, reorder body sections in Content (`Design & Style` stays purely visual), and remove/restore optional sections while Core sections stay locked.
+- **Customizable Online Profiles & Links**: Upgraded static links to an ordered customizable list with presets (*LinkedIn*, *GitHub*, *Portfolio*, *Google Scholar*, *Kaggle*, *Dribbble*, *Medium*, *X / Twitter*, *Hugging Face*, custom labels), reorder/delete controls, and clickable hyperlinks across all 3 ATS PDF header styles (`stacked_left`, `stacked_center`, `split_twocol`) and Cover Letters.
+- **High-Precision AI Tailoring & Studio Freedom**:
+  - Added **Default AI Tailoring Preferences** (`1-Page`, `2-Page`, `Auto`; tone presets; custom AI guidance) via a dedicated **`AI Defaults`** dialog in **Master Resume Studio** and per-job overrides via in-place **`Regenerate AI`**.
+  - Added dynamic per-role bullet budgeting (`target_bullets`: 1–5) in 3-stage tailoring and a **`Job Fit & Master`** tab (with live-draft **Rescore Draft**, keyword coverage, Stage 1 curation rationale, **Pull from Master**, and **Reset to Master**).
+  - Added **Inline AI Micro-Rewrites** (`/api/jobs/[job_id]/tailor-assist`) with 1-click *Shorten*, *Quantify Impact*, *Align Keywords*, and *Custom* polish across Summary, Experience, Projects, and Custom Entries.
+  - Added per-item **Pin** / **Hide** toggles, header customization (`Professional Title`, `Header Note`, `Hide Phone`, `Hide Location`), **`Auto-Fit 1 Page`**, and a prominent **`Edit Resume`** CTA in Tailored Resume Studio.
+- **Grounded Tailoring Guardrails & Parser Upgrades**: Enforced Truthful Bridge identity provenance and cross-domain anti-title-inflation/tenure-fusion guardrails (`test:tailor` suite + PDF smoke tests), plus custom section and dynamic link extraction in `parse-resume` and career copilots.
+
+### Fixed
+- Fixed **Bullet Editor** bugs where clicking **Add Bullet** or typing `Space` inside an empty bullet was stripped by eager list normalization.
+- Fixed GitHub Actions `get-scrape-matrix` CI step failing on `@/` path alias resolution when invoked from repository root.
+
+### Database Migrations
+- `20261206_01_custom_resume_sections`: Added `custom_sections`, `section_order`, `hidden_sections`, and `section_titles` (`jsonb`) to `customized_resumes`.
+- `20261206_02_tailoring_freedom_and_metadata`: Added `tailoring_preferences`, `professional_title`, `header_note`, `hide_phone`, and `hide_location`, plus `curation_plan` (`jsonb` / `text` / `boolean`) to `customized_resumes`.
+
 ## [2.0.0] — 2026-12-02
 
 ### Highlights

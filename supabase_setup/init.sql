@@ -516,6 +516,16 @@ ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "created_at" 
 ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "last_updated" timestamp with time zone DEFAULT "now"();
 ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "resume_link" "text";
 ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "theme_config" "jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "custom_sections" "jsonb" DEFAULT '[]'::"jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "section_order" "jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "hidden_sections" "jsonb" DEFAULT '[]'::"jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "section_titles" "jsonb" DEFAULT '{}'::"jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "professional_title" "text";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "header_note" "text";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "hide_phone" boolean DEFAULT false;
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "hide_location" boolean DEFAULT false;
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "curation_plan" "jsonb";
+ALTER TABLE "public"."customized_resumes" ADD COLUMN IF NOT EXISTS "tailoring_preferences" "jsonb";
 
 
 

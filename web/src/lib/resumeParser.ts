@@ -1,5 +1,11 @@
-import { Resume } from "@/types";
+import { CustomSection, CustomSectionLayout, Resume } from "@/types";
 import { callLLM } from "./llm";
+import {
+  createCustomSectionId,
+  DEFAULT_BODY_SECTION_ORDER,
+  PREDEFINED_SECTION_LABELS,
+  normalizeLinksList,
+} from "./resume-sections";
 
 /**
  * Extracts visible text and embedded hyperlinks from a PDF buffer using pdfjs-dist.
@@ -73,11 +79,7 @@ function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
     summary: cleanStr(raw.summary),
     skills: cleanArr(raw.skills),
     languages: cleanArr(raw.languages),
-    links: {
-      linkedin: cleanStr(raw.links?.linkedin),
-      github: cleanStr(raw.links?.github),
-      portfolio: cleanStr(raw.links?.portfolio),
-    },
+    links: normalizeLinksList(raw.links),
     education: Array.isArray(raw.education)
       ? raw.education
           .map((edu: any) => ({
@@ -153,6 +155,146 @@ function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
           }))
           .filter((cert: any) => cert.name || cert.issuer)
       : [],
+    ...(() => {
+      const customSections: CustomSection[] = [];
+      const rawCustom = Array.isArray(raw.custom_sections) ? raw.custom_sections : [];
+      const usedIds = new Set<string>();
+
+      for (const cs of rawCustom) {
+        const title = cleanStr(cs?.title);
+        if (!title) continue;
+        const rawLayout = cleanStr(cs?.layout).toLowerCase();
+        const layout: CustomSectionLayout =
+          rawLayout === "tags" || rawLayout === "text" || rawLayout === "entries"
+            ? (rawLayout as CustomSectionLayout)
+            : Array.isArray(cs?.items) && cs.items.length > 0
+            ? "tags"
+            : cleanStr(cs?.content)
+            ? "text"
+            : "entries";
+
+        let id = cleanStr(cs?.id);
+        if (!id || usedIds.has(id)) {
+          id = createCustomSectionId(title);
+        }
+        usedIds.add(id);
+
+        if (layout === "tags") {
+          const items = cleanArr(cs?.items);
+          if (items.length === 0) continue;
+          customSections.push({
+            id,
+            title,
+            layout: "tags",
+            always_include: cs?.always_include !== false,
+            items,
+          });
+        } else if (layout === "text") {
+          const content = cleanStr(cs?.content);
+          if (!content) continue;
+          customSections.push({
+            id,
+            title,
+            layout: "text",
+            always_include: cs?.always_include !== false,
+            content,
+          });
+        } else {
+          const entries = Array.isArray(cs?.entries)
+            ? cs.entries
+                .map((entry: any) => {
+                  const rawBullets = cleanArr(entry?.bullets);
+                  const desc = cleanStr(entry?.description);
+                  const bullets =
+                    rawBullets.length > 0
+                      ? rawBullets
+                      : desc
+                      ? desc
+                          .split("\n")
+                          .map((b: string) => b.trim().replace(/^[•\-*]\s*/, ""))
+                          .filter(Boolean)
+                      : [];
+                  return {
+                    title: cleanStr(entry?.title),
+                    subtitle: cleanStr(entry?.subtitle) || null,
+                    location: cleanStr(entry?.location) || null,
+                    date: cleanStr(entry?.date) || null,
+                    url: cleanStr(entry?.url) || null,
+                    bullets,
+                    description: bullets.length > 0 ? bullets.join("\n") : desc || null,
+                  };
+                })
+                .filter(
+                  (e: any) =>
+                    e.title || e.subtitle || (e.bullets && e.bullets.length > 0) || e.description
+                )
+            : [];
+          if (entries.length === 0) continue;
+          customSections.push({
+            id,
+            title,
+            layout: "entries",
+            always_include: cs?.always_include !== false,
+            entries,
+          });
+        }
+      }
+
+      const predefinedSet = new Set<string>(DEFAULT_BODY_SECTION_ORDER);
+      const customTitleToId = new Map<string, string>(
+        customSections.map((cs) => [cs.title.toLowerCase(), cs.id])
+      );
+      const rawOrder = Array.isArray(raw.section_order) ? raw.section_order : [];
+      const sectionOrder: string[] = [];
+      const seenOrder = new Set<string>();
+
+      for (const item of rawOrder) {
+        if (typeof item !== "string") continue;
+        const trimmed = item.trim();
+        if (!trimmed) continue;
+        const resolvedKey = predefinedSet.has(trimmed.toLowerCase())
+          ? trimmed.toLowerCase()
+          : customTitleToId.get(trimmed.toLowerCase()) ||
+            (usedIds.has(trimmed) ? trimmed : "");
+        if (resolvedKey && !seenOrder.has(resolvedKey)) {
+          seenOrder.add(resolvedKey);
+          sectionOrder.push(resolvedKey);
+        }
+      }
+      for (const defKey of DEFAULT_BODY_SECTION_ORDER) {
+        if (!seenOrder.has(defKey)) {
+          seenOrder.add(defKey);
+          sectionOrder.push(defKey);
+        }
+      }
+      for (const cs of customSections) {
+        if (!seenOrder.has(cs.id)) {
+          seenOrder.add(cs.id);
+          sectionOrder.push(cs.id);
+        }
+      }
+
+      const sectionTitles: Record<string, string> = {};
+      if (raw.section_titles && typeof raw.section_titles === "object") {
+        for (const [k, v] of Object.entries(raw.section_titles)) {
+          if (
+            predefinedSet.has(k) &&
+            typeof v === "string" &&
+            v.trim() &&
+            v.trim().toLowerCase() !== (PREDEFINED_SECTION_LABELS[k] || "").toLowerCase()
+          ) {
+            sectionTitles[k] = v.trim();
+          }
+        }
+      }
+
+      return {
+        custom_sections: customSections,
+        section_order: sectionOrder,
+        hidden_sections: [] as string[],
+        section_titles: sectionTitles,
+      };
+    })(),
     parsed_at: new Date().toISOString(),
     last_updated: new Date().toISOString(),
   };
@@ -176,6 +318,11 @@ Only use what is explicitly stated in the text and do not infer or invent any de
 
 If a section or list has no items mentioned in the text (such as languages, certifications, or projects), return an empty array [].
 If any scalar field is missing or not available in the text, use an empty string "".
+If the resume contains additional sections that do NOT fit the standard fields (e.g. Publications, Awards & Honors, Volunteering, Patents, Talks & Conferences, Open Source, Research, Military Service, Interests), extract them into "custom_sections" choosing the best layout:
+- "entries": structured items with title, subtitle/organization, location, date, url, bullets/description
+- "tags": simple comma/bullet list of short labels in "items"
+- "text": narrative paragraph in "content"
+Also preserve the exact order of body sections as they appear in the resume in "section_order" (using standard keys "summary", "skills", "experience", "education", "projects", "certifications", "languages" and the exact "title" string for any custom section), and record any non-standard heading used for a predefined section in "section_titles" (e.g. {"skills": "Technical Expertise"}).
 
 Return JSON adhering strictly to this structure:
 {
@@ -215,7 +362,22 @@ Return JSON adhering strictly to this structure:
     { "name": string, "issuer": string, "year": string }
   ],
   "languages": string[],
-  "links": { "linkedin": string, "github": string, "portfolio": string }
+  "links": [
+    { "label": string, "url": string }
+  ],
+  "custom_sections": [
+    {
+      "title": string,
+      "layout": "entries" | "tags" | "text",
+      "entries": [
+        { "title": string, "subtitle": string, "location": string, "date": string, "url": string, "bullets": string[], "description": string }
+      ],
+      "items": string[],
+      "content": string
+    }
+  ],
+  "section_order": string[],
+  "section_titles": Record<string, string>
 }
 
 Resume text:

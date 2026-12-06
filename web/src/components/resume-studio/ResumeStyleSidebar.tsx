@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   ResumeThemeConfig,
   ResumeStyleSetting,
@@ -11,24 +10,15 @@ import {
   SkillsLayoutOption,
   MarginsOption,
   HeadingStyleOption,
-  ResumeSectionKey,
 } from "@/types";
 import { RESUME_PRESETS } from "@/lib/resume-presets";
-import { SECTION_LABELS } from "@/lib/resume-preview";
 import {
   Check,
-  MoveUp,
-  MoveDown,
   Palette,
   Type,
   Layout,
-  ListOrdered,
   Loader2,
   Sparkles,
-  Eye,
-  EyeOff,
-  Pencil,
-  X,
   Trash2,
   Plus,
   Bookmark,
@@ -101,43 +91,6 @@ export default function ResumeStyleSidebar({
       preset: "custom",
       colors: { ...prev.colors, [key]: value },
     }));
-  };
-
-  const toggleSectionVisibility = (sectionKey: ResumeSectionKey) => {
-    onThemeChange((prev) => {
-      const hidden = new Set(prev.layout.hiddenSections || []);
-      if (hidden.has(sectionKey)) {
-        hidden.delete(sectionKey);
-      } else {
-        hidden.add(sectionKey);
-      }
-      return {
-        ...prev,
-        preset: "custom",
-        layout: {
-          ...prev.layout,
-          hiddenSections: Array.from(hidden),
-        },
-      };
-    });
-  };
-
-  const moveSection = (index: number, direction: "up" | "down") => {
-    onThemeChange((prev) => {
-      const currentOrder = [...prev.layout.sectionOrder];
-      const targetIndex = direction === "up" ? index - 1 : index + 1;
-      if (targetIndex < 0 || targetIndex >= currentOrder.length) return prev;
-
-      const temp = currentOrder[index];
-      currentOrder[index] = currentOrder[targetIndex];
-      currentOrder[targetIndex] = temp;
-
-      return {
-        ...prev,
-        preset: "custom",
-        layout: { ...prev.layout, sectionOrder: currentOrder },
-      };
-    });
   };
 
   return (
@@ -635,26 +588,6 @@ export default function ResumeStyleSidebar({
           </div>
         </div>
       </div>
-
-      {/* Section Order & Visibility */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-gray-900 font-semibold">
-            <ListOrdered className="w-4 h-4 text-orange-600" />
-            <span>Section Order &amp; Visibility</span>
-          </div>
-          <span className="text-[11px] text-gray-400">
-            Rename, hide, or reorder
-          </span>
-        </div>
-
-        <SectionOrderEditor
-          theme={theme}
-          onThemeChange={onThemeChange}
-          onToggleVisibility={toggleSectionVisibility}
-          onMoveSection={moveSection}
-        />
-      </div>
     </div>
   );
 }
@@ -731,170 +664,6 @@ function SavePersonaInput({
         )}
         <span>Save New</span>
       </button>
-    </div>
-  );
-}
-
-/**
- * Section order list with inline rename, hide/show and reordering.
- * Kept as its own component so the rename editing state stays local.
- */
-function SectionOrderEditor({
-  theme,
-  onThemeChange,
-  onToggleVisibility,
-  onMoveSection,
-}: {
-  theme: ResumeThemeConfig;
-  onThemeChange: ResumeStyleSidebarProps["onThemeChange"];
-  onToggleVisibility: (sectionKey: ResumeSectionKey) => void;
-  onMoveSection: (index: number, direction: "up" | "down") => void;
-}) {
-  const [editingTitleKey, setEditingTitleKey] =
-    useState<ResumeSectionKey | null>(null);
-  const [tempTitleText, setTempTitleText] = useState<string>("");
-
-  const handleStartEditTitle = (sectionKey: ResumeSectionKey) => {
-    setEditingTitleKey(sectionKey);
-    setTempTitleText(
-      theme.layout.customSectionTitles?.[sectionKey] ||
-        SECTION_LABELS[sectionKey] ||
-        ""
-    );
-  };
-
-  const handleSaveCustomTitle = (sectionKey: ResumeSectionKey) => {
-    onThemeChange((prev) => {
-      const updatedTitles = { ...(prev.layout.customSectionTitles || {}) };
-      if (tempTitleText.trim()) {
-        updatedTitles[sectionKey] = tempTitleText.trim();
-      } else {
-        delete updatedTitles[sectionKey];
-      }
-      return {
-        ...prev,
-        preset: "custom",
-        layout: {
-          ...prev.layout,
-          customSectionTitles: updatedTitles,
-        },
-      };
-    });
-    setEditingTitleKey(null);
-  };
-
-  return (
-    <div className="space-y-2 pt-1 text-xs">
-      {theme.layout.sectionOrder.map((sectionKey, index) => {
-        const isHidden = theme.layout.hiddenSections?.includes(sectionKey);
-        const customTitle = theme.layout.customSectionTitles?.[sectionKey];
-        const displayLabel =
-          customTitle || SECTION_LABELS[sectionKey] || sectionKey;
-        const isEditing = editingTitleKey === sectionKey;
-
-        return (
-          <div
-            key={sectionKey}
-            className={`flex items-center justify-between p-2.5 rounded-xl border transition-all ${
-              isHidden
-                ? "bg-gray-100/70 border-gray-200 text-gray-400"
-                : "bg-gray-50 border-gray-200 text-gray-800"
-            }`}
-          >
-            <div className="flex items-center gap-2 flex-1 min-w-0 mr-2">
-              <button
-                type="button"
-                onClick={() => onToggleVisibility(sectionKey)}
-                className={`p-1 rounded-md transition-colors ${
-                  isHidden
-                    ? "text-gray-400 hover:text-gray-600 hover:bg-gray-200"
-                    : "text-blue-600 hover:bg-blue-100"
-                }`}
-                title={isHidden ? "Click to Show Section" : "Click to Hide Section"}
-              >
-                {isHidden ? (
-                  <EyeOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              {isEditing ? (
-                <div className="flex items-center gap-1.5 flex-1">
-                  <input
-                    type="text"
-                    value={tempTitleText}
-                    onChange={(e) => setTempTitleText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleSaveCustomTitle(sectionKey);
-                      if (e.key === "Escape") setEditingTitleKey(null);
-                    }}
-                    className="px-2 py-0.5 border border-blue-400 rounded bg-white text-xs w-full focus:outline-none focus:ring-1 focus:ring-blue-500 text-gray-900"
-                    placeholder={SECTION_LABELS[sectionKey]}
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSaveCustomTitle(sectionKey)}
-                    className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
-                    title="Save Title"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setEditingTitleKey(null)}
-                    className="p-1 text-gray-400 hover:bg-gray-200 rounded"
-                    title="Cancel"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center gap-1.5 truncate">
-                  <span className={`${isHidden ? "line-through opacity-70" : ""}`}>
-                    {index + 1}. {displayLabel}
-                  </span>
-                  {isHidden && (
-                    <span className="text-[10px] bg-gray-200 text-gray-500 px-1.5 py-0.2 rounded font-normal">
-                      Hidden
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handleStartEditTitle(sectionKey)}
-                    className="p-1 text-gray-400 hover:text-gray-600 rounded opacity-60 hover:opacity-100"
-                    title="Rename Section Heading"
-                  >
-                    <Pencil className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                disabled={index === 0}
-                onClick={() => onMoveSection(index, "up")}
-                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-30 disabled:hover:bg-transparent"
-                title="Move section up"
-              >
-                <MoveUp className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={index === theme.layout.sectionOrder.length - 1}
-                onClick={() => onMoveSection(index, "down")}
-                className="p-1 rounded-md text-gray-500 hover:bg-gray-200 disabled:opacity-30 disabled:hover:bg-transparent"
-                title="Move section down"
-              >
-                <MoveDown className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

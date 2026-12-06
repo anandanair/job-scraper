@@ -552,6 +552,38 @@ COMMENT ON COLUMN "public"."app_settings"."llm_base_url" IS 'Optional custom bas
 -- 2. Record migration
 INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261202_01_llm_gateway_base_url') ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261206_01_custom_resume_sections",
+    title: "Custom, Renamable, Reorderable & Removable Resume Sections",
+    description:
+      "Adds custom_sections, section_order, hidden_sections, and section_titles JSONB columns to customized_resumes so tailored resumes snapshot full section structure.",
+    sql: `-- 1. Add dynamic section structure columns to customized_resumes
+ALTER TABLE "public"."customized_resumes"
+    ADD COLUMN IF NOT EXISTS "custom_sections" jsonb DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS "section_order" jsonb,
+    ADD COLUMN IF NOT EXISTS "hidden_sections" jsonb DEFAULT '[]'::jsonb,
+    ADD COLUMN IF NOT EXISTS "section_titles" jsonb DEFAULT '{}'::jsonb;
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261206_01_custom_resume_sections') ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261206_02_tailoring_freedom_and_metadata",
+    title: "Tailoring Preferences, Rationale Snapshot & Header Customization",
+    description:
+      "Adds professional_title, header_note, hide_phone, hide_location, curation_plan, and tailoring_preferences columns to customized_resumes.",
+    sql: `-- 1. Add header customization & tailoring metadata columns to customized_resumes
+ALTER TABLE "public"."customized_resumes"
+    ADD COLUMN IF NOT EXISTS "professional_title" text,
+    ADD COLUMN IF NOT EXISTS "header_note" text,
+    ADD COLUMN IF NOT EXISTS "hide_phone" boolean DEFAULT false,
+    ADD COLUMN IF NOT EXISTS "hide_location" boolean DEFAULT false,
+    ADD COLUMN IF NOT EXISTS "curation_plan" jsonb,
+    ADD COLUMN IF NOT EXISTS "tailoring_preferences" jsonb;
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version") VALUES ('20261206_02_tailoring_freedom_and_metadata') ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

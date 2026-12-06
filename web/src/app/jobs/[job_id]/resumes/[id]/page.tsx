@@ -4,6 +4,8 @@ import {
   getCustomizedResumeById,
   getActiveResumeStyle,
   getAllResumeStyles,
+  getJobById,
+  getUserProfileByEmail,
 } from "@/lib/supabase/queries";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { notFound } from "next/navigation";
@@ -18,15 +20,17 @@ export default async function ResumeView({ params }: Params) {
   const { job_id, id } = await params;
 
   try {
-    const resume_data = await getCustomizedResumeById(id);
+    const [resume_data, activeStyle, allPresets, job, baseResume] =
+      await Promise.all([
+        getCustomizedResumeById(id),
+        getActiveResumeStyle(),
+        getAllResumeStyles(),
+        getJobById(job_id),
+        getUserProfileByEmail(),
+      ]);
 
     if (!resume_data) return notFound();
 
-    // Theme priority: this resume's own snapshot -> active global style -> default
-    const [activeStyle, allPresets] = await Promise.all([
-      getActiveResumeStyle(),
-      getAllResumeStyles(),
-    ]);
     const themeConfig =
       resume_data.theme_config || activeStyle || DEFAULT_THEME_CONFIG;
 
@@ -42,6 +46,8 @@ export default async function ResumeView({ params }: Params) {
           initialThemeConfig={themeConfig}
           savedPresets={allPresets}
           fileName={downloadFileName}
+          initialJob={job}
+          masterResume={baseResume}
         />
       </Suspense>
     );

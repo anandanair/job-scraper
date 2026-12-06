@@ -12,6 +12,7 @@ import {
   formatResumeToText,
   scoreJobWithResume,
 } from "@/lib/llm";
+import type { TailoringPreferences } from "@/types";
 
 export async function POST(
   request: Request,
@@ -25,6 +26,32 @@ export async function POST(
         { status: 400 },
       );
     }
+
+    let body: {
+      target_length?: TailoringPreferences["target_length"];
+      focus_tone?: TailoringPreferences["focus_tone"];
+      custom_guidance?: string;
+      regenerate?: boolean;
+    } = {};
+    try {
+      const text = await request.text();
+      if (text && text.trim()) {
+        body = JSON.parse(text);
+      }
+    } catch {
+      // Empty or non-JSON body falls back to defaults
+    }
+
+    const prefsOverride: Partial<TailoringPreferences> | undefined =
+      body.target_length || body.focus_tone || typeof body.custom_guidance === "string"
+        ? {
+            ...(body.target_length ? { target_length: body.target_length } : {}),
+            ...(body.focus_tone ? { focus_tone: body.focus_tone } : {}),
+            ...(typeof body.custom_guidance === "string"
+              ? { custom_guidance: body.custom_guidance }
+              : {}),
+          }
+        : undefined;
 
     // 1. Fetch job
     const job = await getJobById(job_id);
@@ -57,43 +84,87 @@ export async function POST(
 
     // 3. Tailor resume content using Multi-Stage Agentic Pipeline (Strategist + Copywriter + Healer)
     console.log(
-      `[API /customize-resume] Tailoring resume for job ${job_id} ("${job.job_title}")...`,
+      `[API /customize-resume] ${body.regenerate ? "Regenerating" : "Tailoring"} resume for job ${job_id} ("${job.job_title}")...`,
     );
-    const customizedData = await customizeResumeWithLLM(baseResume, {
-      job_title: job.job_title,
-      company: job.company,
-      level: job.level,
-      description: job.description,
-    });
+    const customizedData = await customizeResumeWithLLM(
+      baseResume,
+      {
+        job_title: job.job_title,
+        company: job.company,
+        level: job.level,
+        description: job.description,
+      },
+      prefsOverride,
+    );
 
     // 4. Fetch active saved resume style for theme snapshotting
     const activeStyle = await getActiveResumeStyle();
     const supabase = createSupabaseStaticClient();
 
-    // 5. Save Customized Resume into Supabase table (Single Source of Truth, no storage bucket required)
-    const customizedResumeId = crypto.randomUUID();
-    const resumeStreamingUrl = `/api/customized_resumes/${customizedResumeId}/pdf`;
+    // 5. Save Customized Resume into Supabase table (update in-place on regenerate if existing)
+    let customizedResumeId =
+      body.regenerate && job.customized_resume_id
+        ? job.customized_resume_id
+        : crypto.randomUUID();
+    let resumeStreamingUrl = `/api/customized_resumes/${customizedResumeId}/pdf`;
+    let savedRecord: any = null;
 
-    const dataToInsert = {
-      id: customizedResumeId,
-      ...customizedData,
-      resume_link: resumeStreamingUrl,
-      theme_config: activeStyle,
-    };
+    if (body.regenerate && job.customized_resume_id) {
+      const { data: updatedRow, error: updateError } = await supabase
+        .from("customized_resumes")
+        .update({
+          ...customizedData,
+          resume_link: resumeStreamingUrl,
+        })
+        .eq("id", customizedResumeId)
+        .select("*")
+        .maybeSingle();
 
-    const { error: insertError } = await supabase
-      .from("customized_resumes")
-      .insert(dataToInsert);
+      if (updateError) {
+        console.error("Customized resume update error:", updateError);
+        return NextResponse.json(
+          {
+            error: "Failed to regenerate customized resume",
+            details: updateError.message,
+          },
+          { status: 500 },
+        );
+      }
 
-    if (insertError) {
-      console.error("Customized resume insert error:", insertError);
-      return NextResponse.json(
-        {
-          error: "Failed to save customized resume to database",
-          details: insertError?.message,
-        },
-        { status: 500 },
-      );
+      if (updatedRow) {
+        savedRecord = updatedRow;
+      } else {
+        // Fallback if linked row was deleted
+        customizedResumeId = crypto.randomUUID();
+        resumeStreamingUrl = `/api/customized_resumes/${customizedResumeId}/pdf`;
+      }
+    }
+
+    if (!savedRecord) {
+      const dataToInsert = {
+        id: customizedResumeId,
+        ...customizedData,
+        resume_link: resumeStreamingUrl,
+        theme_config: activeStyle,
+      };
+
+      const { data: insertedRow, error: insertError } = await supabase
+        .from("customized_resumes")
+        .insert(dataToInsert)
+        .select("*")
+        .single();
+
+      if (insertError) {
+        console.error("Customized resume insert error:", insertError);
+        return NextResponse.json(
+          {
+            error: "Failed to save customized resume to database",
+            details: insertError?.message,
+          },
+          { status: 500 },
+        );
+      }
+      savedRecord = insertedRow;
     }
 
     // 6. Stage 3: Re-score the job with the newly customized resume immediately (The Evaluator)
@@ -149,6 +220,7 @@ export async function POST(
         resume_score: newScore,
         resume_score_stage:
           newScore !== null ? "custom" : job.resume_score_stage,
+        customized_resume: savedRecord,
       },
       { status: 200 },
     );

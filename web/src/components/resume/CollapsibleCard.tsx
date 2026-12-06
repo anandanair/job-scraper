@@ -1,7 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, ChevronRight, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
+  Eye,
+  EyeOff,
+  Pin,
+  RotateCcw,
+} from "lucide-react";
 
 export type CardThemeColor =
   | "indigo"
@@ -27,6 +37,11 @@ export interface CollapsibleCardProps {
   isExpanded?: boolean;
   onToggle?: () => void;
   themeColor?: CardThemeColor;
+  isHidden?: boolean;
+  onToggleHidden?: () => void;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+  onResetToMaster?: () => void;
 }
 
 const THEME_ACCENTS: Record<
@@ -106,6 +121,11 @@ export function CollapsibleCard({
   isExpanded: controlledExpanded,
   onToggle: controlledToggle,
   themeColor = "indigo",
+  isHidden = false,
+  onToggleHidden,
+  isPinned = false,
+  onTogglePin,
+  onResetToMaster,
 }: CollapsibleCardProps) {
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
 
@@ -128,9 +148,11 @@ export function CollapsibleCard({
   return (
     <div
       className={`rounded-2xl transition-all overflow-hidden border ${accents.leftBorder} ${
-        isExpanded
-          ? `${accents.expandedBorder} ${accents.expandedRing} bg-white shadow-md`
-          : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
+        isHidden
+          ? "border-dashed border-slate-300 bg-slate-50/70 opacity-70"
+          : isExpanded
+            ? `${accents.expandedBorder} ${accents.expandedRing} bg-white shadow-md`
+            : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
       }`}
     >
       {/* Header Bar */}
@@ -159,11 +181,25 @@ export function CollapsibleCard({
           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span
               className={`text-sm sm:text-base font-bold truncate ${
-                isExpanded ? "text-slate-900" : "text-slate-800"
+                isHidden
+                  ? "line-through text-slate-500"
+                  : isExpanded
+                    ? "text-slate-900"
+                    : "text-slate-800"
               }`}
             >
               {displayTitle}
             </span>
+            {isPinned && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+                <Pin size={10} /> Pinned
+              </span>
+            )}
+            {isHidden && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+                Hidden from PDF
+              </span>
+            )}
             {subtitle && (
               <span className="text-xs sm:text-sm text-slate-500 font-medium truncate">
                 &bull; {subtitle}
@@ -192,6 +228,52 @@ export function CollapsibleCard({
 
         {/* Action Controls */}
         <div className="flex items-center gap-1 shrink-0">
+          {onTogglePin && (
+            <button
+              type="button"
+              onClick={onTogglePin}
+              title={
+                isPinned
+                  ? "Unpin from AI tailoring"
+                  : "Pin item (guarantee inclusion in tailored resumes)"
+              }
+              className={`p-1.5 transition-colors rounded-lg cursor-pointer ${
+                isPinned
+                  ? "text-amber-600 bg-amber-50 hover:bg-amber-100"
+                  : "text-slate-400 hover:text-amber-600 hover:bg-amber-50/70"
+              }`}
+            >
+              <Pin size={14} />
+            </button>
+          )}
+          {onToggleHidden && (
+            <button
+              type="button"
+              onClick={onToggleHidden}
+              title={
+                isHidden
+                  ? "Include item in PDF & AI"
+                  : "Hide item from PDF & AI without deleting"
+              }
+              className={`p-1.5 transition-colors rounded-lg cursor-pointer ${
+                isHidden
+                  ? "text-slate-500 bg-slate-200/70 hover:bg-slate-200"
+                  : "text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+              }`}
+            >
+              {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          )}
+          {onResetToMaster && (
+            <button
+              type="button"
+              onClick={onResetToMaster}
+              title="Reset this item back to Master Resume"
+              className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors rounded-lg cursor-pointer"
+            >
+              <RotateCcw size={14} />
+            </button>
+          )}
           {onMoveUp && (
             <button
               type="button"

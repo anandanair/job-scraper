@@ -45,6 +45,7 @@ import {
   Toast,
 } from "../resume/ResumeFormUI";
 import { ResumeFormFields } from "../resume/ResumeFormFields";
+import { normalizeLinkHref, normalizeLinksList } from "@/lib/resume-sections";
 
 // --- Main Component ---
 
@@ -100,7 +101,9 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   const updateLinkField = (field: keyof Links, value: string) => {
     setFormData((prev) => ({
       ...prev,
-      links: { ...prev.links, [field]: value },
+      links: Array.isArray(prev.links)
+        ? prev.links
+        : { ...(prev.links || {}), [field]: value },
     }));
   };
 
@@ -274,52 +277,35 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
             </div>
 
             {/* Social Links */}
-            {formData.links && (
-              <div className="flex items-center gap-2 mt-4">
-                {formData.links.linkedin && (
-                  <a
-                    href={
-                      formData.links.linkedin.startsWith("http")
-                        ? formData.links.linkedin
-                        : `https://${formData.links.linkedin}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 border border-slate-200 transition-all"
-                  >
-                    <Linkedin size={13} /> LinkedIn
-                  </a>
-                )}
-                {formData.links.github && (
-                  <a
-                    href={
-                      formData.links.github.startsWith("http")
-                        ? formData.links.github
-                        : `https://${formData.links.github}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 border border-slate-200 transition-all"
-                  >
-                    <Github size={13} /> GitHub
-                  </a>
-                )}
-                {formData.links.portfolio && (
-                  <a
-                    href={
-                      formData.links.portfolio.startsWith("http")
-                        ? formData.links.portfolio
-                        : `https://${formData.links.portfolio}`
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 border border-slate-200 transition-all"
-                  >
-                    <Globe size={13} /> Portfolio
-                  </a>
-                )}
-              </div>
-            )}
+            {(() => {
+              const profileLinks = normalizeLinksList(formData.links);
+              if (profileLinks.length === 0) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-2 mt-4">
+                  {profileLinks.map((item, idx) => {
+                    const lower = item.label.toLowerCase();
+                    return (
+                      <a
+                        key={item.id || idx}
+                        href={normalizeLinkHref(item.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 border border-slate-200 transition-all"
+                      >
+                        {lower.includes("linkedin") ? (
+                          <Linkedin size={13} />
+                        ) : lower.includes("github") ? (
+                          <Github size={13} />
+                        ) : (
+                          <Globe size={13} />
+                        )}{" "}
+                        {item.label || item.url}
+                      </a>
+                    );
+                  })}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
