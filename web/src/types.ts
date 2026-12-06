@@ -238,6 +238,8 @@ export interface Resume {
 }
 
 // --- Multi-Stage Resume Tailoring Types ---
+export type RoleFitType = "direct_match" | "adjacent_pivot";
+
 export interface RoleGuidance {
   company: string;
   job_title: string;
@@ -247,11 +249,32 @@ export interface RoleGuidance {
 
 export interface CurationPlan {
   strategy_summary: string;
+  verified_primary_identity: string;
+  role_fit_type: RoleFitType;
+  tenure_vs_stack_boundary: string[];
+  verified_bridge_keywords: string[];
   target_role_pain_points: string[];
   selected_project_names: string[];
   selected_skills: string[];
   missing_skills_acknowledged: string[];
   experience_guidance: RoleGuidance[];
+}
+
+export type TailoringViolationCode =
+  | "unheld_target_title_claim"
+  | "missing_skill_leak"
+  | "tenure_stack_fusion";
+
+export interface TailoringViolation {
+  code: TailoringViolationCode;
+  field: "summary" | "skills" | "experience" | "projects";
+  detail: string;
+  matched_term?: string;
+}
+
+export interface TailoringAuditResult {
+  passed: boolean;
+  violations: TailoringViolation[];
 }
 
 export interface DashboardStats {

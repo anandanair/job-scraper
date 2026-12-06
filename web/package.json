@@ -17,7 +17,8 @@
     "check-schedule": "tsx scripts/check-schedule.ts",
     "get-scrape-matrix": "tsx scripts/get-scrape-matrix.ts",
     "migrate": "tsx scripts/migrate.ts",
-    "test:scraper": "tsx scripts/test-scraper.ts"
+    "test:scraper": "tsx scripts/test-scraper.ts",
+    "test:tailor": "tsx scripts/test-resume-tailor.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
