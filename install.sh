@@ -85,10 +85,17 @@ chmod +x start.sh install.sh update.sh 2>/dev/null || true
 echo -e "${BLUE}[*] Step 1/3: Installing dependencies & preparing production bundle...${NC}"
 RUN_SCRIPT="start"
 if [ -f "scripts/launch-helper.mjs" ]; then
-    RUN_SCRIPT=$(node scripts/launch-helper.mjs --ensure-build --repo-root "$TARGET_DIR")
+    RUN_SCRIPT=$(node scripts/launch-helper.mjs --ensure-build --repo-root "$TARGET_DIR" | tail -n 1 | tr -d '[:space:]')
 else
     npm --prefix web install
     npm --prefix web run build || RUN_SCRIPT="dev"
+fi
+if [ "$RUN_SCRIPT" != "start" ] && [ "$RUN_SCRIPT" != "dev" ]; then
+    if [ -f "web/.next/BUILD_ID" ]; then
+        RUN_SCRIPT="start"
+    else
+        RUN_SCRIPT="dev"
+    fi
 fi
 
 # 4. Create Desktop / App Shortcut on macOS & Linux
