@@ -15,6 +15,10 @@ import { Resume } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 
 const BATCH_LIMIT = 10;
+/** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
+const MAX_SCORE_ATTEMPTS = 5;
+/** Consecutive failures that abort a run (provider outage / bad key), so attempts are not burned queue-wide. */
+const MAX_CONSECUTIVE_FAILURES = 3;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -125,29 +129,54 @@ async function runJobScorer(ctx?: TelemetryContext) {
   const baseResumeText = formatResumeToText(baseResume);
 
   // 3. Fetch jobs to score
-  let query = supabase
-    .from("jobs")
-    .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period, is_interested")
-    .eq("is_active", true);
+  const buildQuery = (withAttemptTracking: boolean) => {
+    let query = supabase
+      .from("jobs")
+      .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period, is_interested")
+      .eq("is_active", true);
 
-  if (cli.jobId) {
-    query = query.eq("job_id", cli.jobId);
-  } else {
-    // Exclude jobs marked as Not Interested (is_interested = false) from batch scoring
-    query = query.or("is_interested.is.null,is_interested.eq.true");
+    if (cli.jobId) {
+      query = query.eq("job_id", cli.jobId);
+    } else {
+      // Exclude jobs marked as Not Interested (is_interested = false) from batch scoring
+      query = query.or("is_interested.is.null,is_interested.eq.true");
 
-    if (!cli.rescore) {
-      // ALWAYS score only pending unscored jobs unless explicit --rescore flag is passed
-      query = query.is("resume_score", null);
+      if (!cli.rescore) {
+        // ALWAYS score only pending unscored jobs unless explicit --rescore flag is passed
+        query = query.is("resume_score", null);
+        // Jobs that keep failing (bad JSON, oversized JD, 400s) are retired after MAX_SCORE_ATTEMPTS
+        if (withAttemptTracking) query = query.lt("score_attempts", MAX_SCORE_ATTEMPTS);
+      }
+
+      // Prioritize explicitly Interested jobs, then jobs with fewer failed attempts (so failing
+      // jobs sink below fresh ones instead of being retried first forever), then newest first
+      query = query.order("is_interested", { ascending: false, nullsFirst: false });
+      if (withAttemptTracking) query = query.order("score_attempts", { ascending: true });
     }
 
-    // Prioritize explicitly Interested jobs before unreviewed jobs, then newest scraped first
-    query = query.order("is_interested", { ascending: false, nullsFirst: false });
+    return query.order("scraped_at", { ascending: false }).limit(batchLimit);
+  };
+
+  let attemptTracking = true;
+  let { data: jobsToScore, error: fetchError } = await buildQuery(true);
+  if (fetchError && /score_attempts/i.test(fetchError.message || "")) {
+    // Database not migrated yet (20261212_02_job_score_attempts): fall back to the legacy queue.
+    console.warn("  ⚠ jobs.score_attempts column missing; run `npm run migrate`. Using legacy scoring queue.");
+    attemptTracking = false;
+    ({ data: jobsToScore, error: fetchError } = await buildQuery(false));
   }
 
-  query = query.order("scraped_at", { ascending: false }).limit(batchLimit);
-
-  const { data: jobsToScore, error: fetchError } = await query;
+  const recordScoreFailure = async (jobId: string, message: string) => {
+    if (cli.dryRun || !attemptTracking) return;
+    const { data: row } = await supabase.from("jobs").select("score_attempts").eq("job_id", jobId).maybeSingle();
+    await supabase
+      .from("jobs")
+      .update({
+        score_attempts: (Number(row?.score_attempts) || 0) + 1,
+        last_score_error: message.slice(0, 500),
+      })
+      .eq("job_id", jobId);
+  };
 
   if (fetchError) {
     console.error("Error fetching jobs to score:", fetchError);
@@ -164,6 +193,8 @@ async function runJobScorer(ctx?: TelemetryContext) {
   console.log(`Found ${jobsToScore.length} job(s) to process.`);
   let successfulScores = 0;
   let failedScores = 0;
+  let consecutiveFailures = 0;
+  let abortedEarly = false;
   const companyIntelMemo = new Map<string, any>();
 
   for (let i = 0; i < jobsToScore.length; i++) {
@@ -223,13 +254,16 @@ async function runJobScorer(ctx?: TelemetryContext) {
               total_score: evalResult.total_score,
               score_breakdown: evalResult.score_breakdown,
               resume_score_stage: "initial",
+              ...(attemptTracking ? { score_attempts: 0, last_score_error: null } : {}),
             })
             .eq("job_id", job.job_id);
 
           if (updateError) {
             console.error(`Failed to update score in Supabase for ${job.job_id}:`, updateError.message);
             failedScores++;
+            consecutiveFailures++;
           } else {
+            consecutiveFailures = 0;
             const scoreLabel = evalResult.dream_score !== null
               ? `ATS: ${evalResult.resume_score} | Dream: ${evalResult.dream_score}`
               : `ATS: ${evalResult.resume_score} | Fast Hire`;
@@ -246,10 +280,24 @@ async function runJobScorer(ctx?: TelemetryContext) {
       } else {
         console.warn(`  ⚠ Could not determine score for job ${job.job_id}`);
         failedScores++;
+        consecutiveFailures++;
+        await recordScoreFailure(job.job_id, "AI evaluation returned no usable result");
       }
     } catch (err: any) {
       console.error(`  ✗ Error scoring job ${job.job_id}:`, err.message);
       failedScores++;
+      consecutiveFailures++;
+      await recordScoreFailure(job.job_id, err?.message || String(err));
+    }
+
+    // Circuit breaker: several failures in a row usually means a provider outage or bad
+    // credentials, not bad jobs. Stop instead of burning attempts across the whole queue.
+    if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      console.error(
+        `  ✗ ${consecutiveFailures} consecutive scoring failures; stopping this run. Check AI provider status / API key.`
+      );
+      abortedEarly = true;
+      break;
     }
 
     if (i < jobsToScore.length - 1) {
@@ -272,7 +320,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
     ctx.setSummary(
       cli.dryRun
         ? `[Dry-Run] Evaluated ${jobsToScore.length} jobs with ${activeModel}.`
-        : `Evaluated ${jobsToScore.length} jobs with ${activeModel}: ${successfulScores} scored successfully, ${failedScores} failed/skipped.`
+        : `Evaluated ${jobsToScore.length} jobs with ${activeModel}: ${successfulScores} scored successfully, ${failedScores} failed/skipped.${abortedEarly ? " Stopped early after repeated failures." : ""}`
     );
   }
 }

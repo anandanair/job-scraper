@@ -57,6 +57,7 @@ graph TD
 3. **TypeScript for Application Logic & Batch Workers**:
    - Job scoring, resume customization, PDF generation, job expiration, and resume parsing are written in TypeScript under [`web/scripts/`](web/scripts/) and [`web/src/lib/`](web/src/lib/).
    - `score-jobs.ts` prioritizes newest scraped listings first (`order("scraped_at", { ascending: false })`) to eliminate queue starvation and ensure fresh postings are evaluated immediately.
+   - Failed scoring attempts are tracked in `jobs.score_attempts` / `jobs.last_score_error` (migration `20261212_02_job_score_attempts`): the queue orders by `is_interested`, then `score_attempts` ascending, then newest; jobs with >= 5 failures leave the automatic queue (manual rescore still works), and a run stops after 3 consecutive failures (provider outage / bad key).
 4. **Single Source of Truth for Configuration (`app_settings`)**:
    - All user preferences (search queries, locations, LinkedIn filters, scraping sources) and AI settings (provider, model, API keys, RPM limits, budget) are stored in the Supabase **`app_settings`** table.
    - The TypeScript scraper dynamically fetches these settings at startup via `loadScraperSettings(supabase)`.
@@ -77,7 +78,7 @@ graph TD
 │   └── sync_upstream.yml       # Daily automatic fork sync from upstream repository
 ├── scripts/                    # Zero-dependency cross-platform launcher & self-updater helpers
 │   ├── launch-helper.mjs       # Port 3000 reuse, lock-hash / production build guard (npm stdout routed to stderr), and /api/system/health browser opener
-│   └── updater.mjs             # Detached self-updater (Git + ZIP archive parity, npm lock-hash, next build, server restart)
+│   └── updater.mjs             # Detached self-updater (Git + ZIP archive parity, npm lock-hash, next build, server restart). npm runs with `cwd: web/` (never `--prefix <path>`: Windows shell splits paths with spaces) and `npm install --include=dev` without inherited NODE_ENV=production
 ├── memory/                     # AI & Engineering Knowledge Base
 │   ├── context.md              # Living technical architecture and conventions (this file)
 │   ├── progress_latest.md      # Active monthly changelog and task tracker
@@ -154,7 +155,7 @@ graph TD
       - Search strategy mode (migration `20261110_02_job_search_mode_and_strategy`): `job_search_mode` (text, default 'get_hired_fast'). Supports 'get_hired_fast' (pure ATS qualification, dream checklist dormant, zero gating penalty) and 'dream_hunter' (dual ATS + dream checklist evaluation, strict gating).
      - Multi-country preferences (migration `20261109_01_dream_job_enhancements`): `search_locations` (JSONB array of `{label, country, query, active}`).
      - Dream Job Checklist (migration `20261109_01_dream_job_enhancements`): `dream_job_profile` (JSONB: min salary, preferred work modes, must-have skills, dealbreakers, culture priorities; desired titles removed in favor of stack/seniority; target_ats_companies decoupled from scoring and managed under Job Search Settings).
-     - Scheduling & Automation (migrations `20261102_01_schedule_timezone_and_timing`, `20261206_03_automation_mode_and_fork_metadata`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz), `automation_mode` (`'local'` | `'github'` | `'manual'`, nullable for legacy installs), `github_repo_owner` (text), `github_repo_name` (text). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
+     - Scheduling & Automation (migrations `20261102_01_schedule_timezone_and_timing`, `20261206_03_automation_mode_and_fork_metadata`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz), `automation_mode` (`'local'` | `'github'` | `'manual'`, nullable for legacy installs), `github_repo_owner` (text), `github_repo_name` (text). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. A window counts as done only when `last_scraped_at >= most recent target` (no calendar-day rule, which used to drift the schedule to just after midnight after a manual run); "yesterday" uses calendar arithmetic for DST safety. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
      - Onboarding status: `setup_step`, `setup_completed`.
 6. **`linkedin_geo_locations`**:
    - Pre-populated mapping of global locations to LinkedIn `geoId`s (e.g., Singapore `102454443`, United States `103644278`, Dubai / United Arab Emirates `100205264`).
@@ -183,7 +184,8 @@ graph TD
    - Fields: `company_name` (text PK, normalized lowercase), `domain` (text), `ticker` (text), `industry` (text), `size_band` (text), `headquarters` (text), `glassdoor_rating` (numeric 3,1), `glassdoor_reviews_count` (int), `culture_summary` (text), `source_snippets` (JSONB array of `{title, snippet, link}`), `pulse_data` (JSONB), `hiring_snapshot` (JSONB), `dossier` (JSONB), `pulse_updated_at` (timestamptz), `deep_updated_at` (timestamptz), `created_at`, `updated_at`.
 
 12. **Supabase Realtime Publication** (migrations `20261110_04_realtime_jobs_publication`, `20261206_04_realtime_automation_runs`):
-   - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and public RLS select policy.
+   - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and a read-only `"Allow public read access on jobs"` RLS policy (`FOR SELECT TO anon, authenticated`).
+   - **Browser (anon) access lockdown** (migration `20261212_01_lockdown_anon_access`, mirrored at the end of `init.sql`): anon/authenticated have no write privileges on any table and may only `SELECT` `jobs` and `automation_runs` (Realtime). Every other table is server-only (service role). Default privileges no longer grant future tables/functions to anon/authenticated. New tables must not add anon policies unless the browser genuinely needs Realtime on them.
    - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateBanner`) across all pages for background scrapes, cloud workflows, and local CLI runs. Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
    - `automation_runs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and read-only (`SELECT`) RLS policy, powering live zero-polling updates in `ExecutionLogsTab` (with Live/Paused status pill) and `ExecutionLogModal` (combined with `/api/system/trigger-workflow?stream=true` SSE for instant local stdout streaming).
 
@@ -230,6 +232,7 @@ graph TD
   - Generated exclusively on-demand (never during batch runs) using base resume and job description.
   - Features anti-hallucination enforcement, anti-cliché bans, user-chosen tones (`confident_professional`, `executive`, `technical`, `short_note`), and optional custom guidance context.
 - **Dual-Mode AI Job Evaluation (`evaluateJobFit`)**:
+  - **Deterministic score finalisation (`web/src/lib/scoring.ts` `finalizeJobScores`)**: the LLM's sub-scores are clamped to their rubric ranges, top-level `resume_score`/`dream_score` can never exceed their sub-score sums, and the downgrade (<=40), salary-floor (<=40, computed in code when currencies match) and low-rating (<3.0 -> <=50) caps are enforced in code, adding the matching red flag when the model omitted it. A real dream score of 0 stays 0. The JD is fenced as untrusted data in the prompt. `computeTotalScore` keeps `total_score` in sync whenever `resume_score` changes (both tailoring paths).
   - Respects user's active `app_settings.job_search_mode`:
     - **Get Hired Fast** (default): Focuses 100% on qualification and ATS fit (`resume_score`), completely omitting dream checklist from prompt to reduce token consumption and latency. `dream_score` is stored as `null`, and `total_score = resume_score`. Automated tailoring requires only `resume_score >= 60`.
     - **Dream Hunter**: Computes both `resume_score` (0-100 ATS fit) and `dream_score` (0-100 grounded alignment). `total_score = round(resume_score*0.5 + dream_score*0.5)`, Top Matches and automated tailoring strictly gate on `dream_score >= 60`.
@@ -285,6 +288,9 @@ npm run install:web      # Install web dependencies (npm --prefix web install)
 npm run scrape           # Run TypeScript scraper using settings from Supabase (impit + cheerio)
 npm run scrape:force     # Run scraper bypassing daily scraped caps and calendar day limits
 npm run test:scraper     # Run diagnostic and live parity tests on scraping engine
+npm run typecheck        # tsc --noEmit
+npm run lint             # ESLint CLI (web/eslint.config.mjs); pre-existing rule backlog is warn-level, new errors fail CI
+npm test                 # Vitest unit tests (web/src/**/*.test.ts, config web/vitest.config.mts)
 npm run scrape -- --force --source linkedin --query "Frontend Engineer" --limit 10
 
 # --- TypeScript Automation Workers ---
@@ -309,10 +315,15 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
    - Client components must include `'use client';` at the top.
 3. **Route Handlers**:
    - Endpoints belong in `web/src/app/api/<route>/route.ts`.
+   - **Request guard (`web/src/proxy.ts` + `web/src/lib/security/request-guard.ts`)**: the API has no user auth and runs with the service-role key, so the server binds to `127.0.0.1` (`next start/dev -H 127.0.0.1`), every route rejects non-loopback `Host` headers (DNS-rebinding defence; extra hosts via `JOBTRACK_ALLOWED_HOSTS`, skipped on Vercel), and `/api/*` rejects `Sec-Fetch-Site: cross-site` and mismatched `Origin` (CSRF defence). Scripts/curl without Origin are allowed.
+   - **Secrets never reach the browser**: responses and client props pass settings through `redactAppSettings()` (`web/src/lib/security/settings-secrets.ts`), which blanks `llm_api_key` and adds `llm_api_key_set` / `llm_api_key_hint`. A blank submitted key keeps the saved key only for the same provider (and base URL for `openai_compatible`) via `resolveStoredApiKey` / `isSameLLMTarget`; changing provider/endpoint without a new key clears it. `/api/setup/status` returns the service-role key only while setup is incomplete.
+   - **Outbound fetches of user/scraped URLs** must use `safeFetch` + `readTextCapped` (`web/src/lib/net/safe-fetch.ts`): http(s) only, private/loopback/link-local addresses blocked on every redirect hop, body size capped.
    - Return standard `NextResponse.json(...)`.
    - Use `createSupabaseServerClient()` or `createSupabaseStaticClient()` from `@/utils/supabase/server`.
 4. **Environment Variables**:
    - `web/.env.local` (or root `.env`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+   - Read env files only through `web/src/lib/env.ts` (`parseEnv`, `readEnvFiles`, `readEnvKeyFromDisk`, `getSupabaseEnvCredentials`); write them only through `writeEnvFiles` (`web/src/lib/setup/envWriter.ts`), which validates values, merges with existing files (user variables kept) and writes atomically.
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` must be the anon/publishable key, never the service-role key (it is inlined into the browser bundle). Without it, browser Realtime is disabled (`utils/supabase/client.ts` throws; callers degrade). `NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` is not supported. `instrumentation.ts` logs a security error if anon == service key.
 5. **Dashboard Home Page (`web/src/app/page.tsx`)**:
    - Composed of server components in `web/src/components/dashboard/`: `DashboardHero` (personalized greeting + quick actions + last-scrape timestamp), `KpiCards` (New/Top Matches/Tailored/Applied — numbers sourced from `getJobsTabCounts()` to mirror the jobs page tab pills), `PipelineFunnel` (proportional stage bars with conversion %; pending/expired/provider stats for LinkedIn, CareersFuture, RemoteOK, and Direct ATS as footer chips via `remoteOkJobsCount` and `atsJobsCount`), `TopMatchesPreview` (top 5 overall composite fit via `getTopScoredJobs(1, 5)` displaying `total_score ?? resume_score` and dream score badge), and `ActivityChart` (pure-CSS 14-day applications bar chart).
    - Supporting queries in `web/src/lib/supabase/queries.ts`: `getAppliedJobsCountsLastNDays(days)` and `getLastScrapedAt()`.
@@ -332,6 +343,8 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
    - Both the master-detail split pane (`TopMatchesList.tsx`) and the standalone page (`JobDetailsClient.tsx`) maintain 100% feature parity: AI Match Analysis (core skills, skill gaps, red flags, advice), Recruiter Outreach Note Copilot, and AI Interview Prep Copilot.
 
 ---
+
+10. **Testing & CI**: `.github/workflows/ci.yml` runs typecheck, lint, Vitest and `next build` on every PR and push to `main`. Add a `*.test.ts` next to any pure logic you change (schedule, scoring, geo resolution, title relevance, guards). Location aliases of 3 chars or fewer match only exactly, and title/query matching is whole-word (`hasWordBoundaryMatch` in `title-relevance.ts`, shared by ATS and RemoteOK filters).
 
 ## 10. Synchronization & Migration Architecture
 

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { validateLLMSettings } from "@/lib/llm/gateway";
+import { resolveStoredApiKey } from "@/lib/security/settings-secrets";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +27,15 @@ export async function POST(req: Request) {
       // ignore
     }
 
-    const candidateApiKey =
-      typeof apiKey === "string" && apiKey.trim()
-        ? apiKey.trim()
-        : existingSettings?.llm_api_key || "";
+    // A blank key re-uses the saved key only for the same provider/endpoint it was saved for,
+    // so a request can never redirect the stored key to a different endpoint.
+    const targetBaseUrl = typeof baseUrl === "string" ? baseUrl : existingSettings?.llm_base_url;
+    const candidateApiKey = resolveStoredApiKey({
+      submittedKey: apiKey,
+      stored: existingSettings,
+      provider,
+      baseUrl: targetBaseUrl,
+    });
 
     let validated;
     try {
@@ -37,7 +43,7 @@ export async function POST(req: Request) {
         provider,
         model,
         apiKey: candidateApiKey,
-        baseUrl: typeof baseUrl === "string" ? baseUrl : existingSettings?.llm_base_url,
+        baseUrl: targetBaseUrl,
       });
     } catch (validationErr: any) {
       return NextResponse.json(

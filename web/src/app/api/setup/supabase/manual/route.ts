@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { writeEnvFiles } from "@/lib/setup/envWriter";
+import { validateEnvVariables, writeEnvFiles } from "@/lib/setup/envWriter";
 import { createClient } from "@supabase/supabase-js";
 import { saveSetupStep } from "@/lib/setup/setupState";
 
@@ -17,6 +17,12 @@ export async function POST(req: Request) {
         { error: "Supabase Project URL and Service Role Key are required." },
         { status: 400 }
       );
+    }
+
+    try {
+      validateEnvVariables({ supabaseUrl, anonKey, serviceRoleKey });
+    } catch (validationErr: any) {
+      return NextResponse.json({ error: validationErr.message }, { status: 400 });
     }
 
     // 1. Verify connection with Supabase client

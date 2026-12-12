@@ -1,3 +1,4 @@
+import { isSameLLMTarget } from "@/lib/security/settings-secrets";
 import type { LLMProvider } from "@/types";
 import {
   resolveModelCatalogEntry,
@@ -254,7 +255,16 @@ async function executeGatewayCall({
     try {
       const { getAppSettings } = await import("@/lib/supabase/queries");
       const dbSettings = await getAppSettings();
-      if (!apiKey && dbSettings?.llm_api_key) {
+      // When the caller targets an explicit provider/endpoint (e.g. "Test connection"), only
+      // fall back to the stored key if it belongs to that same provider/endpoint.
+      const explicitTarget = providerOverride !== undefined || baseUrlOverride !== undefined;
+      const storedKeyMatchesTarget =
+        !explicitTarget ||
+        isSameLLMTarget(dbSettings, {
+          provider: rawProvider ?? dbSettings?.llm_provider,
+          baseUrl: baseUrl ?? dbSettings?.llm_base_url,
+        });
+      if (!apiKey && dbSettings?.llm_api_key && storedKeyMatchesTarget) {
         apiKey = dbSettings.llm_api_key;
       }
       if (!model && dbSettings?.llm_model) {

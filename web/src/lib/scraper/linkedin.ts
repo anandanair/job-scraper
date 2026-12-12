@@ -350,7 +350,7 @@ export async function fetchLinkedInJobDetails(
 
     // Extract Description
     const descDiv = $("div.show-more-less-html__markup");
-    let descriptionHtml = descDiv.length > 0 ? descDiv.html() || "" : "";
+    const descriptionHtml = descDiv.length > 0 ? descDiv.html() || "" : "";
     const markdown = convertHtmlToMarkdown(descriptionHtml);
 
     if (!markdown || !markdown.trim()) {

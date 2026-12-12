@@ -149,6 +149,22 @@ export const PRESET_GEO_LOCATIONS: GeoLocationItem[] = [
   },
 ];
 
+const SINGAPORE_GEO_ID = "102454443";
+
+/** Lowercases, turns separators ("/", ",", "-", ".") into spaces and collapses whitespace. */
+function normalizeLocationText(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/** True when `phrase` occurs in `text` as whole words (both already normalized). */
+function containsWholePhrase(text: string, phrase: string): boolean {
+  return ` ${text} `.includes(` ${phrase} `);
+}
+
 /**
  * Resolves a given location string and optional existing Geo ID against known presets and aliases.
  *
@@ -168,42 +184,48 @@ export function resolveGeoLocation(
 
   const trimmed = locationName.trim();
   const lower = trimmed.toLowerCase();
+  const normalized = normalizeLocationText(trimmed);
+  const strExistingGeoId =
+    existingGeoId !== undefined && existingGeoId !== null ? String(existingGeoId).trim() : "";
+  // A location-specific Geo ID the user already picked (e.g. from the LinkedIn geo lookup).
+  // Preset Geo IDs do not count: they belong to whatever preset was selected before.
+  const hasTrustedExistingGeoId =
+    Boolean(strExistingGeoId) && !PRESET_GEO_LOCATIONS.some((p) => p.geo_id === strExistingGeoId);
 
-  // 1. Exact match on preset name or country
-  const directMatch = PRESET_GEO_LOCATIONS.find(
-    (p) => p.name.toLowerCase() === lower || p.country.toLowerCase() === lower
-  );
-  if (directMatch) {
-    return { name: directMatch.name, geoId: directMatch.geo_id, isPreset: true };
-  }
-
-  // 2. Alias match (e.g. "Dubai / UAE", "UAE", "Dubai", "UK", "US")
-  const aliasMatch = PRESET_GEO_LOCATIONS.find(
+  // 1. Exact match on preset name, country, or alias (any length, e.g. "US", "UK", "Dubai / UAE")
+  const exactMatch = PRESET_GEO_LOCATIONS.find(
     (p) =>
-      p.aliases &&
-      p.aliases.some((a) => {
-        const aLow = a.toLowerCase();
-        return aLow === lower || lower === aLow.replace(/\s*\/\s*/g, " ") || lower.includes(aLow) || aLow.includes(lower);
-      })
+      normalizeLocationText(p.name) === normalized ||
+      normalizeLocationText(p.country) === normalized ||
+      (p.aliases || []).some((a) => normalizeLocationText(a) === normalized)
   );
-  if (aliasMatch) {
-    return { name: aliasMatch.name, geoId: aliasMatch.geo_id, isPreset: true };
+  if (exactMatch) {
+    return { name: exactMatch.name, geoId: exactMatch.geo_id, isPreset: true };
   }
 
-  // 3. Substring match against preset name or country
-  const subMatch = PRESET_GEO_LOCATIONS.find(
-    (p) => lower.includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(lower)
-  );
-  if (subMatch) {
-    return { name: subMatch.name, geoId: subMatch.geo_id, isPreset: true };
+  // 2. Whole-word phrase match for longer aliases / preset names (e.g. "London, UK" -> UK,
+  //    "Bangalore, India" -> Bengaluru). Short aliases (<= 3 chars: "in", "ca", "us", "my")
+  //    only ever match exactly: as substrings they turned "Austin" or "Berlin" into India and
+  //    "San Francisco, CA" into Canada. A fuzzy match never overrides a Geo ID the user
+  //    already chose (e.g. "London, Ontario" with its own Geo ID).
+  if (!hasTrustedExistingGeoId) {
+    const phraseMatch = PRESET_GEO_LOCATIONS.find((p) =>
+      [p.name, p.country, ...(p.aliases || [])].some((candidate) => {
+        const phrase = normalizeLocationText(candidate);
+        return phrase.length >= 4 && containsWholePhrase(normalized, phrase);
+      })
+    );
+    if (phraseMatch) {
+      return { name: phraseMatch.name, geoId: phraseMatch.geo_id, isPreset: true };
+    }
   }
 
   // 4. Custom Location Handling
   const isSingapore = lower.includes("singapore") || lower === "sg";
-  const strGeoId = existingGeoId !== undefined && existingGeoId !== null ? String(existingGeoId).trim() : "";
+  const strGeoId = strExistingGeoId;
 
   // Guard against stale Singapore Geo ID when location is non-Singapore
-  if (!isSingapore && strGeoId === "102454443") {
+  if (!isSingapore && strGeoId === SINGAPORE_GEO_ID) {
     return { name: trimmed, geoId: "", isPreset: false };
   }
 

@@ -1,6 +1,7 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
 import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
+import { hasWordBoundaryMatch } from "./title-relevance";
 
 interface RemoteOkItem {
   id?: string | number;
@@ -179,15 +180,16 @@ export async function fetchRemoteOkJobs(
           const normQ = normalizeTitle(q);
 
           // 1. Exact or normalized phrase match in title
-          if (title.toLowerCase().includes(q)) {
+          // Whole-word matching only (substrings let "ai" match "maintenance").
+          if (hasWordBoundaryMatch(title, q)) {
             score = Math.max(score, 70);
-          } else if (normTitle.includes(normQ)) {
+          } else if (hasWordBoundaryMatch(normTitle, normQ)) {
             score = Math.max(score, 60);
           }
 
           // 2. All words of query appear in title
           const words = q.split(/\s+/).filter((w) => !STOP_WORDS.has(w));
-          const wordsInTitle = words.filter((w) => normTitle.includes(normalizeTitle(w)));
+          const wordsInTitle = words.filter((w) => hasWordBoundaryMatch(normTitle, normalizeTitle(w)));
           if (wordsInTitle.length === words.length && words.length > 0) {
             score = Math.max(score, 50);
           }
@@ -195,7 +197,7 @@ export async function fetchRemoteOkJobs(
 
         // 3. Concept matching in title and tags
         for (const concept of activeConcepts) {
-          const inTitle = concept.keywords.some((k) => normTitle.includes(k));
+          const inTitle = concept.keywords.some((k) => hasWordBoundaryMatch(normTitle, k));
           if (inTitle) {
             score = Math.max(score, score + 40);
           }
