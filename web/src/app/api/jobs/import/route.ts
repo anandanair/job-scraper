@@ -12,6 +12,7 @@ import { evaluateJobFit, formatResumeToText } from "@/lib/llm";
 import { getCompanyIntelligence } from "@/lib/company-intel";
 import { Resume } from "@/types";
 import * as cheerio from "cheerio";
+import { readTextCapped, safeFetch, UnsafeUrlError } from "@/lib/net/safe-fetch";
 import crypto from "crypto";
 
 export async function POST(request: Request) {
@@ -127,16 +128,19 @@ export async function POST(request: Request) {
       // Case F: General URL fallback if description is still empty
       if (!finalDescription) {
         try {
-          const pageRes = await fetch(cleanUrl, {
+          // SSRF guard: only public http(s) hosts, every redirect re-checked, body capped.
+          const pageRes = await safeFetch(cleanUrl, {
             headers: {
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
               Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             },
-            signal: AbortSignal.timeout(15000),
+            timeoutMs: 15000,
           });
+          const contentType = pageRes.headers.get("content-type") || "";
+          const isHtml = !contentType || /text\/html|application\/xhtml\+xml/i.test(contentType);
 
-          if (pageRes.ok) {
-            const html = await pageRes.text();
+          if (pageRes.ok && isHtml) {
+            const html = await readTextCapped(pageRes, 5 * 1024 * 1024);
             const $ = cheerio.load(html);
 
             // Attempt to extract Schema.org JobPosting JSON-LD before removing script tags
@@ -212,6 +216,9 @@ export async function POST(request: Request) {
             }
           }
         } catch (fetchErr: any) {
+          if (fetchErr instanceof UnsafeUrlError) {
+            return NextResponse.json({ error: `URL not allowed: ${fetchErr.message}` }, { status: 400 });
+          }
           console.warn("[ImportJob] Could not auto-fetch URL:", fetchErr.message);
         }
       }

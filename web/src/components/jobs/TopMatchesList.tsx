@@ -43,6 +43,14 @@ interface TopMatchesListProps {
   emptyMessage?: string;
 }
 
+/**
+ * Drops keys whose value is `undefined`, so a partial API response merged into a job override
+ * can never erase stored values (null is kept: it is an explicit "no value").
+ */
+function omitUndefined<T extends object>(obj: T): T {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)) as T;
+}
+
 export default function TopMatchesList({
   jobs,
   currentPage,
@@ -164,7 +172,9 @@ export default function TopMatchesList({
         throw new Error(data.error || data.details || "Failed to customize resume");
       }
 
-      const patch: Partial<Job> = {
+      // Only fields the server actually returned: an `undefined` here would be spread over the
+      // job by mergedJob() and blank out the stored dream score / company intel.
+      const patch = omitUndefined<Partial<Job>>({
         customized_resume_id: data.customized_resume_id,
         resume_link: data.resume_link,
         customized_resumes: {
@@ -176,7 +186,7 @@ export default function TopMatchesList({
         dream_score: data.dream_score,
         total_score: data.total_score,
         score_breakdown: data.score_breakdown,
-      };
+      });
 
       setJobOverrides((prev) => ({
         ...prev,
@@ -230,13 +240,13 @@ export default function TopMatchesList({
         throw new Error(data.error || data.details || "Failed to rescore job");
       }
 
-      const patch: Partial<Job> = {
+      const patch = omitUndefined<Partial<Job>>({
         resume_score: data.resume_score,
         dream_score: data.dream_score,
         total_score: data.total_score,
         score_breakdown: data.score_breakdown,
         resume_score_stage: data.resume_score_stage,
-      };
+      });
 
       setJobOverrides((prev) => ({
         ...prev,

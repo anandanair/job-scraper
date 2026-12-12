@@ -5,7 +5,9 @@ import {
   updateJobById,
   getUserProfileByEmail,
   getActiveResumeStyle,
+  getAppSettings,
 } from "@/lib/supabase/queries";
+import { computeTotalScore } from "@/lib/scoring";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import {
   customizeResumeWithLLM,
@@ -198,6 +200,10 @@ export async function POST(
     if (newScore !== null) {
       jobUpdates.resume_score = newScore;
       jobUpdates.resume_score_stage = "custom";
+      // Keep the composite in sync so Top Matches ordering reflects the new ATS score.
+      const settingsForScore = await getAppSettings().catch(() => null);
+      const isDreamMode = settingsForScore?.job_search_mode === "dream_hunter";
+      jobUpdates.total_score = computeTotalScore(newScore, isDreamMode ? job.dream_score : null);
     }
 
     await updateJobById(job_id, jobUpdates);
@@ -217,9 +223,14 @@ export async function POST(
         job_id,
         customized_resume_id: customizedResumeId,
         resume_link: resumeStreamingUrl,
-        resume_score: newScore,
+        resume_score: newScore ?? job.resume_score,
         resume_score_stage:
           newScore !== null ? "custom" : job.resume_score_stage,
+        // Return the full scoring state so clients never overwrite fields they did not get.
+        // Tailoring re-scores ATS fit only: the dream score and company intel are unchanged.
+        dream_score: job.dream_score ?? null,
+        total_score: jobUpdates.total_score ?? job.total_score ?? null,
+        score_breakdown: job.score_breakdown ?? null,
         customized_resume: savedRecord,
       },
       { status: 200 },

@@ -1,38 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
-import fs from "fs";
-import path from "path";
+import { readEnvKeyFromDisk } from "@/lib/env";
 
-function readEnvKeyFromDisk(key: string): string {
-  try {
-    const isWebCwd =
-      fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) ||
-      fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
-
-    const candidatePaths = [
-      isWebCwd ? path.resolve(process.cwd(), ".env.local") : path.resolve(process.cwd(), "web", ".env.local"),
-
-      isWebCwd ? path.resolve(process.cwd(), "..", ".env") : path.resolve(process.cwd(), ".env"),
-    ];
-
-    for (const p of candidatePaths) {
-      if (fs.existsSync(p)) {
-        const content = fs.readFileSync(p, "utf-8");
-        for (const line of content.split("\n")) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith(`${key}=`)) {
-            const val = trimmed.split("=")[1].replace(/["']/g, "").trim();
-            if (val) return val;
-          }
-        }
-      }
-    }
-  } catch {
-    // Non-fatal
-  }
-  return "";
-}
 
 function getCredentials() {
   const url =
@@ -41,16 +11,15 @@ function getCredentials() {
     readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_URL") ||
     readEnvKeyFromDisk("SUPABASE_URL");
 
+  // Server-only key. A NEXT_PUBLIC_ alias is deliberately NOT supported: NEXT_PUBLIC_ values are
+  // inlined into the browser bundle.
   const serviceKey =
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY ||
-    readEnvKeyFromDisk("SUPABASE_SERVICE_ROLE_KEY") ||
-    readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY");
+    readEnvKeyFromDisk("SUPABASE_SERVICE_ROLE_KEY");
 
   const anonKey =
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_ANON_KEY") ||
-    serviceKey;
+    readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_ANON_KEY");
 
   const effectiveKey = serviceKey || anonKey;
 

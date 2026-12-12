@@ -1,17 +1,28 @@
 import { NextResponse } from "next/server";
 import { callLLM } from "@/lib/llm";
 import { validateLLMSettings } from "@/lib/llm/gateway";
+import { getAppSettings } from "@/lib/supabase/queries";
+import { resolveStoredApiKey } from "@/lib/security/settings-secrets";
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { provider, model, apiKey, baseUrl } = body || {};
 
+    const targetBaseUrl = typeof baseUrl === "string" ? baseUrl : undefined;
+    // A blank key re-uses the saved key only for the same provider/endpoint it was saved for.
+    const effectiveKey = resolveStoredApiKey({
+      submittedKey: apiKey,
+      stored: await getAppSettings(),
+      provider,
+      baseUrl: targetBaseUrl,
+    });
+
     const validated = validateLLMSettings({
       provider,
       model,
-      apiKey: typeof apiKey === "string" ? apiKey : "",
-      baseUrl: typeof baseUrl === "string" ? baseUrl : undefined,
+      apiKey: effectiveKey,
+      baseUrl: targetBaseUrl,
     });
 
     const startTime = Date.now();

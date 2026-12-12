@@ -1,38 +1,15 @@
 import fs from "fs";
 import path from "path";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
+import { readEnvKeyFromDisk } from "@/lib/env";
 
 export interface SetupState {
   step: 1 | 2 | 3 | 4 | 5 | 6;
   isCompleted: boolean;
 }
 
-function getWebEnvPath(): string {
-  const isWebCwd =
-    fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) ||
-    fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
-
-  return isWebCwd
-    ? path.resolve(process.cwd(), ".env.local")
-    : path.resolve(process.cwd(), "web", ".env.local");
-}
-
 function readEnvKeyValue(key: string): string | null {
-  const envPath = getWebEnvPath();
-  if (!fs.existsSync(envPath)) return null;
-
-  try {
-    const content = fs.readFileSync(envPath, "utf-8");
-    for (const line of content.split("\n")) {
-      const trimmed = line.trim();
-      if (trimmed.startsWith(`${key}=`)) {
-        return trimmed.split("=")[1].replace(/["']/g, "").trim();
-      }
-    }
-  } catch (err) {
-    console.warn(`Error reading ${key} from env:`, err);
-  }
-  return null;
+  return readEnvKeyFromDisk(key) || null;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { readTextCapped, safeFetch } from "@/lib/net/safe-fetch";
 import { HiringSnapshot } from "@/types";
 import { EntityContext, extractDomainHost } from "../validators";
 
@@ -57,9 +58,10 @@ async function discoverBoardFromDomain(domain: string): Promise<DetectedBoard | 
   const candidates = [`https://${domain}/careers`, `https://${domain}/jobs`, `https://${domain}`];
   for (const url of candidates) {
     try {
-      const res = await fetch(url, {
+      // Domain may come from a scraped application URL: guard against SSRF.
+      const res = await safeFetch(url, {
         headers: { "User-Agent": "Mozilla/5.0 (compatible; JobTrack/2.0)" },
-        signal: AbortSignal.timeout(4000),
+        timeoutMs: 4000,
       });
       if (!res.ok) continue;
       // Check final redirected URL first
@@ -67,7 +69,7 @@ async function discoverBoardFromDomain(domain: string): Promise<DetectedBoard | 
       const fromUrl = detectBoardFromHtml(finalUrl);
       if (fromUrl) return fromUrl;
 
-      const html = await res.text();
+      const html = await readTextCapped(res, 2 * 1024 * 1024);
       const fromHtml = detectBoardFromHtml(html);
       if (fromHtml) return fromHtml;
     } catch {

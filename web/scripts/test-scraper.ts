@@ -455,4 +455,8 @@ async function runDiagnostics() {
   console.log("================================================================\n");
 }
 
-runDiagnostics().catch(console.error);
+runDiagnostics().catch((err) => {
+  console.error(err);
+  // Non-zero exit so CI and scripts notice failed diagnostics (previously always exited 0).
+  process.exit(1);
+});

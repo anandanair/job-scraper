@@ -639,6 +639,74 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261206_04_realtime_automation_runs')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261212_01_lockdown_anon_access",
+    title: "Lock Down Browser (anon) Database Access",
+    description:
+      "Replaces the permissive public read/write policies on jobs and company_profiles with a read-only jobs policy, revokes all write privileges and non-Realtime reads from anon/authenticated, and stops granting future tables/functions to browser roles.",
+    sql: `-- 1. Replace the permissive "public all access" policies. The browser (anon key) only needs
+--    SELECT on jobs and automation_runs for Realtime; all writes go through the server.
+DROP POLICY IF EXISTS "Allow public all access on jobs" ON "public"."jobs";
+DROP POLICY IF EXISTS "Allow public all access on company_profiles" ON "public"."company_profiles";
+
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'jobs' AND policyname = 'Allow public read access on jobs'
+    ) THEN
+        CREATE POLICY "Allow public read access on jobs"
+            ON "public"."jobs"
+            FOR SELECT
+            TO anon, authenticated
+            USING (true);
+    END IF;
+END $$;
+
+-- 2. Browser roles may not write to any app table.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA "public" FROM anon, authenticated;
+
+-- 3. Browser roles may only read the two Realtime tables.
+DO $$
+DECLARE
+    t record;
+BEGIN
+    FOR t IN
+        SELECT tablename FROM pg_tables
+        WHERE schemaname = 'public' AND tablename NOT IN ('jobs', 'automation_runs')
+    LOOP
+        EXECUTE format('REVOKE SELECT ON "public".%I FROM anon, authenticated', t.tablename);
+    END LOOP;
+END $$;
+
+-- 4. Future tables and functions are not granted to browser roles by default.
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON SEQUENCES FROM anon, authenticated;
+
+-- 5. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261212_01_lockdown_anon_access')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261212_02_job_score_attempts",
+    title: "Job Scoring Attempt Tracking",
+    description:
+      "Adds jobs.score_attempts and jobs.last_score_error so jobs that repeatedly fail AI scoring sink below fresh jobs and stop being retried forever.",
+    sql: `-- 1. Track failed scoring attempts so unscoreable jobs stop starving the scoring queue
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "score_attempts" integer DEFAULT 0 NOT NULL;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_score_error" text;
+
+-- 2. Index for the scorer's pending-queue lookup
+CREATE INDEX IF NOT EXISTS "idx_jobs_unscored_queue"
+    ON "public"."jobs" ("score_attempts", "scraped_at" DESC)
+    WHERE "resume_score" IS NULL AND "is_active" = true;
+
+-- 3. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261212_02_job_score_attempts')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

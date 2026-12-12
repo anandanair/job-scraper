@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { getAppSettings } from "@/lib/supabase/queries";
 import SettingsClient from "@/components/settings/SettingsClient";
+import { redactAppSettings } from "@/lib/security/settings-secrets";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function SettingsPage({
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <Suspense fallback={null}>
         <SettingsClient
-          initialSettings={initialSettings}
+          initialSettings={redactAppSettings(initialSettings)}
           initialTab={initialTab}
         />
       </Suspense>

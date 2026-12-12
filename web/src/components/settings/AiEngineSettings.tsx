@@ -127,7 +127,7 @@ export function AiEngineSettings({
     knownProvider &&
     Boolean(settings.llm_model?.trim()) &&
     (settings.llm_provider !== "openai_compatible" || Boolean(settings.llm_base_url?.trim())) &&
-    (Boolean(settings.llm_api_key?.trim()) || isLocalhostOpenAICompatible);
+    (Boolean(settings.llm_api_key?.trim()) || Boolean(settings.llm_api_key_set) || isLocalhostOpenAICompatible);
 
   return (
     <div className="space-y-6">
@@ -235,7 +235,9 @@ export function AiEngineSettings({
               value={settings.llm_api_key || ""}
               onChange={(e) => onChange("llm_api_key", e.target.value)}
               placeholder={
-                isLocalhostOpenAICompatible
+                settings.llm_api_key_set
+                  ? `Saved key ${settings.llm_api_key_hint || ""} (leave blank to keep it)`.replace("  ", " ")
+                  : isLocalhostOpenAICompatible
                   ? "Optional for localhost servers (e.g. Ollama)"
                   : activeProviderMeta.keyPlaceholder
               }

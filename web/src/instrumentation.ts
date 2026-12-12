@@ -19,6 +19,16 @@ export async function register() {
       return;
     }
 
+    // Older setup versions copied the service-role key into NEXT_PUBLIC_SUPABASE_ANON_KEY, which
+    // inlines it into the browser bundle. Warn loudly so the user can rotate it.
+    const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (publicKey && publicKey === process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      console.error(
+        "[JobTrack] SECURITY: NEXT_PUBLIC_SUPABASE_ANON_KEY equals the service-role key, so it is exposed to the browser. " +
+          "Replace it with your project's anon/publishable key in web/.env.local, rotate the service-role key in Supabase, and rebuild."
+      );
+    }
+
     const { runPendingMigrations } = await import("@/lib/setup/runMigrations");
     const supabase = createSupabaseStaticClient();
     const result = await runPendingMigrations(supabase, true);

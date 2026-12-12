@@ -73,6 +73,9 @@ Always run commands from the project root:
 | `npm run manage` | Checks job availability & expires inactive jobs | `npm --prefix web run manage` |
 | `npm run migrate` | Applies pending database schema migrations | `npm --prefix web run migrate` |
 | `npm run parse-resume` | Parses `resume.pdf` into structured JSON | `npm --prefix web run parse-resume` |
+| `npm run typecheck` | TypeScript check (`tsc --noEmit`) | `npm --prefix web run typecheck` |
+| `npm run lint` | ESLint flat config (`web/eslint.config.mjs`; `next lint` was removed in Next 16) | `npm --prefix web run lint` |
+| `npm test` | Vitest unit tests (`web/src/**/*.test.ts`) | `npm --prefix web run test` |
 
 ---
 

@@ -179,7 +179,7 @@ export function extractTitleSeniority(title: string): SeniorityTier {
   return "unspecified";
 }
 
-function hasWordBoundaryMatch(haystack: string, needle: string): boolean {
+export function hasWordBoundaryMatch(haystack: string, needle: string): boolean {
   const trimmed = needle.trim().toLowerCase();
   if (!trimmed) return false;
   const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -308,7 +308,12 @@ function computeQueryTitleAlignment(
     let queryScore = 0;
 
     // 1. Direct normalized phrase containment
-    if (normTitle.includes(cleanQuery) || (normTitle.length >= 6 && cleanQuery.includes(normTitle))) {
+    // All matching below is whole-word: substring checks let "ai" match "maintenance" / "retail",
+    // "go" match "google" and "bi" match "mobile", so unrelated titles passed the quality floor.
+    if (
+      hasWordBoundaryMatch(normTitle, cleanQuery) ||
+      (normTitle.length >= 6 && hasWordBoundaryMatch(cleanQuery, normTitle))
+    ) {
       queryScore = 55;
     } else {
       const qTokens = tokenizeNormalized(cleanQuery);
@@ -316,15 +321,15 @@ function computeQueryTitleAlignment(
       const roleTokens = qTokens.filter((t) => ROLE_WORDS.has(t));
 
       // 2. All non-role domain tokens appear in the job title
-      if (domainTokens.length > 0 && domainTokens.every((t) => titleTokens.has(t) || normTitle.includes(t))) {
+      if (domainTokens.length > 0 && domainTokens.every((t) => titleTokens.has(t) || hasWordBoundaryMatch(normTitle, t))) {
         queryScore = roleTokens.length === 0 || roleTokens.some((r) => titleTokens.has(r)) ? 48 : 42;
       } else {
         // 3. Concept / role-family synonym match
         let conceptHit = false;
         for (const concept of KNOWN_CONCEPTS) {
           if (
-            concept.keywords.some((k) => cleanQuery.includes(k)) &&
-            concept.keywords.some((k) => normTitle.includes(k) || rawTitle.toLowerCase().includes(k))
+            concept.keywords.some((k) => hasWordBoundaryMatch(cleanQuery, k)) &&
+            concept.keywords.some((k) => hasWordBoundaryMatch(normTitle, k) || hasWordBoundaryMatch(rawTitle, k))
           ) {
             conceptHit = true;
             break;
@@ -334,7 +339,7 @@ function computeQueryTitleAlignment(
           queryScore = roleTokens.some((r) => titleTokens.has(r)) ? 44 : 40;
         } else {
           // 4. Partial domain token overlap (require at least one domain token + role compatibility)
-          const domainHits = domainTokens.filter((t) => titleTokens.has(t) || normTitle.includes(t));
+          const domainHits = domainTokens.filter((t) => titleTokens.has(t) || hasWordBoundaryMatch(normTitle, t));
           if (domainHits.length > 0 && (roleTokens.length === 0 || roleTokens.some((r) => titleTokens.has(r)))) {
             queryScore = 30;
           } else if (roleTokens.some((r) => titleTokens.has(r))) {

@@ -1164,15 +1164,19 @@ export function Step1Database({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Supabase Anon / Publishable Key (Optional)
+                  Supabase Anon / Publishable Key (Recommended)
                 </label>
                 <input
                   type="password"
                   value={manualAnonKey}
                   onChange={(e) => setManualAnonKey(e.target.value)}
-                  placeholder="sb_publishable_... (Optional)"
+                  placeholder="sb_publishable_... or eyJhbGciOi... (anon)"
                   className="block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:ring-indigo-500 focus:border-indigo-500"
                 />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Enables live in-app updates. Never paste the Secret / Service Role key here: this key is
+                  embedded in the browser.
+                </p>
               </div>
 
               {step1Error && (

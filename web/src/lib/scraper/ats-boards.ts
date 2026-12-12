@@ -1,6 +1,7 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
 import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
+import { hasWordBoundaryMatch } from "./title-relevance";
 
 interface GreenhouseJobItem {
   id: number | string;
@@ -83,21 +84,27 @@ function matchesKeywords(title: string, keywords: string[], department?: string)
     const normQ = normalizeTitle(rawQ);
 
     // 1. Direct or normalized substring either way
-    if (rawTitle.includes(rawQ) || normTitle.includes(normQ) || combined.includes(normQ)) return true;
-    if (normQ.includes(normTitle)) return true;
+    // Whole-word matching only: substrings let "ai" match "maintenance", "go" match "google".
+    if (
+      hasWordBoundaryMatch(rawTitle, rawQ) ||
+      hasWordBoundaryMatch(normTitle, normQ) ||
+      hasWordBoundaryMatch(combined, normQ)
+    )
+      return true;
+    if (normTitle && hasWordBoundaryMatch(normQ, normTitle)) return true;
 
     // 2. Token overlap: all non-stop, non-role domain tokens in query exist in title/department
     const queryTokens = rawQ.split(/\s+/).filter((w) => !STOP_WORDS.has(w));
     const domainTokens = queryTokens.filter((w) => !ROLE_WORDS.has(w));
-    if (domainTokens.length > 0 && domainTokens.every((t) => combined.includes(t))) {
+    if (domainTokens.length > 0 && domainTokens.every((t) => hasWordBoundaryMatch(combined, t))) {
       return true;
     }
 
     // 3. Concept matching
     for (const concept of KNOWN_CONCEPTS) {
-      const queryMatchesConcept = concept.keywords.some((k) => rawQ.includes(k));
+      const queryMatchesConcept = concept.keywords.some((k) => hasWordBoundaryMatch(rawQ, k));
       if (queryMatchesConcept) {
-        if (concept.keywords.some((k) => combined.includes(k))) return true;
+        if (concept.keywords.some((k) => hasWordBoundaryMatch(combined, k))) return true;
       }
     }
   }
