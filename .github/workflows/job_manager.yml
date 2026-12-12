@@ -5,36 +5,36 @@ on:
   schedule:
     # Runs daily at 17:25 UTC (off-peak to prevent runner delays; 1:25 AM SGT next day)
     - cron: "25 17 * * *"
-  workflow_dispatch: # Allows manual triggering from the Actions tab
-
-jobs:
-  manage:
-    runs-on: ubuntu-latest
+    - cron: "15 18 * * *"
+ 
+  workflow_dispatch: # Allows manual triggering from the Actions talinuxnage:
+    
+    runs-on: linux-xarm90
 
     steps:
       - name: Checkout repository code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Set up Node.js (Active LTS)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: "24"
+          node-version: "25"
           cache: "npm"
           cache-dependency-path: "web/package-lock.json"
 
       - name: Install dependencies
-        run: npm --prefix web ci
+        run: npm --prefix web ci.ss
 
       - name: Apply pending database migrations
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npm run migrate
+        run: npm run migrate to linux-xarm90
 
       - name: Run job manager script
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npm run manage
+        run: npm run manage to linux-xarm90
