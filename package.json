@@ -19,6 +19,9 @@
     "score": "npm --prefix web run score --",
     "customize": "npm --prefix web run customize --",
     "manage": "npm --prefix web run manage --",
-    "parse-resume": "npm --prefix web run parse-resume --"
+    "parse-resume": "npm --prefix web run parse-resume --",
+    "lint": "npm --prefix web run lint",
+    "typecheck": "npm --prefix web run typecheck",
+    "test": "npm --prefix web run test"
   }
 }

@@ -6,7 +6,7 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start -H 127.0.0.1",
-    "lint": "next lint",
+    "lint": "eslint .",
     "parse-resume": "tsx scripts/parse-resume.ts",
     "score": "tsx scripts/score-jobs.ts",
     "score:force": "tsx scripts/score-jobs.ts --force",
@@ -19,7 +19,10 @@
     "migrate": "tsx scripts/migrate.ts",
     "pipeline": "tsx scripts/run-scheduled-pipeline.ts",
     "test:scraper": "tsx scripts/test-scraper.ts",
-    "test:tailor": "tsx scripts/test-resume-tailor.ts"
+    "test:tailor": "tsx scripts/test-resume-tailor.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -49,9 +52,12 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "dotenv": "^18.0.9",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
     "tailwindcss": "^4.1.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "baseline-browser-mapping": "^2.11.0",

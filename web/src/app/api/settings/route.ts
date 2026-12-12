@@ -6,6 +6,10 @@ import { isSameLLMTarget, redactAppSettings } from "@/lib/security/settings-secr
 import { isValidTimezone } from "@/lib/schedule-utils";
 import { AppSettings } from "@/types";
 
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 // Columns the settings form may never write directly (system-managed or response-only).
 const PROTECTED_KEYS = [
   "id",
@@ -22,10 +26,10 @@ export async function GET() {
   try {
     const settings = await getAppSettings();
     return NextResponse.json({ settings: redactAppSettings(settings) });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("GET /api/settings error:", err);
     return NextResponse.json(
-      { error: "Failed to retrieve app settings", details: err.message },
+      { error: "Failed to retrieve app settings", details: errorMessage(err) },
       { status: 500 }
     );
   }
@@ -71,9 +75,9 @@ export async function POST(request: Request) {
           apiKey: submittedKey || (sameTarget ? current?.llm_api_key : "") || "validation-placeholder",
           baseUrl,
         });
-      } catch (validationErr: any) {
+      } catch (validationErr: unknown) {
         return NextResponse.json(
-          { error: validationErr.message || "Invalid AI configuration." },
+          { error: errorMessage(validationErr) || "Invalid AI configuration." },
           { status: 400 }
         );
       }
@@ -107,10 +111,10 @@ export async function POST(request: Request) {
 
     const updated = await updateAppSettings(body);
     return NextResponse.json({ success: true, settings: redactAppSettings(updated) });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("POST /api/settings error:", err);
     return NextResponse.json(
-      { error: "Failed to update app settings", details: err.message },
+      { error: "Failed to update app settings", details: errorMessage(err) },
       { status: 500 }
     );
   }

@@ -288,6 +288,9 @@ npm run install:web      # Install web dependencies (npm --prefix web install)
 npm run scrape           # Run TypeScript scraper using settings from Supabase (impit + cheerio)
 npm run scrape:force     # Run scraper bypassing daily scraped caps and calendar day limits
 npm run test:scraper     # Run diagnostic and live parity tests on scraping engine
+npm run typecheck        # tsc --noEmit
+npm run lint             # ESLint CLI (web/eslint.config.mjs); pre-existing rule backlog is warn-level, new errors fail CI
+npm test                 # Vitest unit tests (web/src/**/*.test.ts, config web/vitest.config.mts)
 npm run scrape -- --force --source linkedin --query "Frontend Engineer" --limit 10
 
 # --- TypeScript Automation Workers ---
@@ -340,6 +343,8 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
    - Both the master-detail split pane (`TopMatchesList.tsx`) and the standalone page (`JobDetailsClient.tsx`) maintain 100% feature parity: AI Match Analysis (core skills, skill gaps, red flags, advice), Recruiter Outreach Note Copilot, and AI Interview Prep Copilot.
 
 ---
+
+10. **Testing & CI**: `.github/workflows/ci.yml` runs typecheck, lint, Vitest and `next build` on every PR and push to `main`. Add a `*.test.ts` next to any pure logic you change (schedule, scoring, geo resolution, title relevance, guards). Location aliases of 3 chars or fewer match only exactly, and title/query matching is whole-word (`hasWordBoundaryMatch` in `title-relevance.ts`, shared by ATS and RemoteOK filters).
 
 ## 10. Synchronization & Migration Architecture
 

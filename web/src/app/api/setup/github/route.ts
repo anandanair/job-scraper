@@ -165,7 +165,7 @@ export async function POST(req: Request) {
     const userData = await userRes.json();
     const username = userData.login;
     let targetOwner = body.targetOwner || username;
-    let targetRepo = body.targetRepo || "job-scraper";
+    const targetRepo = body.targetRepo || "job-scraper";
     if (!GITHUB_NAME_RE.test(String(targetOwner)) || !GITHUB_NAME_RE.test(String(targetRepo))) {
       return NextResponse.json(
         { error: "Invalid GitHub owner or repository name." },
