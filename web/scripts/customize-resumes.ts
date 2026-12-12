@@ -14,6 +14,21 @@ import { customizeResumeWithLLM, formatResumeToText, scoreJobWithResume } from "
 import { getActiveResumeStyle } from "../src/lib/supabase/queries";
 import { Resume } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
+import { computeTotalScore } from "../src/lib/scoring";
+
+/** Columns selected for tailoring candidates (keep in sync with the .select() below). */
+interface TailorCandidateJob {
+  job_id: string;
+  job_title: string;
+  company: string;
+  description: string | null;
+  level: string | null;
+  resume_score: number | null;
+  dream_score: number | null;
+  total_score: number | null;
+  status: string | null;
+  is_interested: boolean | null;
+}
 
 const MIN_SCORE_THRESHOLD = 60;
 const MIN_DREAM_THRESHOLD = 60;
@@ -171,7 +186,9 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
   let failedCount = 0;
 
   for (let i = 0; i < candidateJobs.length; i++) {
-    const job = candidateJobs[i];
+    // Typed row: the Supabase client is untyped, so without this every field is `any`
+    // and wrong-shape calls (e.g. passing a string where a job object is expected) compile.
+    const job = candidateJobs[i] as TailorCandidateJob;
 
     if (!cli.force) {
       // Explicit guard: Completely exclude any job marked as Not Interested
@@ -196,8 +213,8 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
       const customizedData = await customizeResumeWithLLM(baseResume, {
         job_title: job.job_title,
         company: job.company,
-        level: job.level,
-        description: job.description,
+        level: job.level ?? undefined,
+        description: job.description || "",
       });
 
       if (!cli.dryRun) {
@@ -244,7 +261,13 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
             ...customizedData,
           };
           const tailoredText = formatResumeToText(tailoredResumeObj);
-          const newScore = await scoreJobWithResume(tailoredText, job.description || "");
+          const newScore = await scoreJobWithResume(tailoredText, {
+            job_id: job.job_id,
+            job_title: job.job_title,
+            company: job.company,
+            level: job.level ?? undefined,
+            description: job.description || "",
+          });
 
           if (newScore !== null) {
             const { error: scoreUpdateError } = await supabase
@@ -252,6 +275,8 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
               .update({
                 resume_score: newScore,
                 resume_score_stage: "custom",
+                // Keep the composite in sync so Top Matches ordering reflects the new ATS score.
+                total_score: computeTotalScore(newScore, isDreamMode ? job.dream_score : null),
               })
               .eq("job_id", job.job_id);
 

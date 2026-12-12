@@ -5,7 +5,9 @@ import {
   updateJobById,
   getUserProfileByEmail,
   getActiveResumeStyle,
+  getAppSettings,
 } from "@/lib/supabase/queries";
+import { computeTotalScore } from "@/lib/scoring";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import {
   customizeResumeWithLLM,
@@ -198,6 +200,10 @@ export async function POST(
     if (newScore !== null) {
       jobUpdates.resume_score = newScore;
       jobUpdates.resume_score_stage = "custom";
+      // Keep the composite in sync so Top Matches ordering reflects the new ATS score.
+      const settingsForScore = await getAppSettings().catch(() => null);
+      const isDreamMode = settingsForScore?.job_search_mode === "dream_hunter";
+      jobUpdates.total_score = computeTotalScore(newScore, isDreamMode ? job.dream_score : null);
     }
 
     await updateJobById(job_id, jobUpdates);
