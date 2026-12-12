@@ -223,9 +223,14 @@ export async function POST(
         job_id,
         customized_resume_id: customizedResumeId,
         resume_link: resumeStreamingUrl,
-        resume_score: newScore,
+        resume_score: newScore ?? job.resume_score,
         resume_score_stage:
           newScore !== null ? "custom" : job.resume_score_stage,
+        // Return the full scoring state so clients never overwrite fields they did not get.
+        // Tailoring re-scores ATS fit only: the dream score and company intel are unchanged.
+        dream_score: job.dream_score ?? null,
+        total_score: jobUpdates.total_score ?? job.total_score ?? null,
+        score_breakdown: job.score_breakdown ?? null,
         customized_resume: savedRecord,
       },
       { status: 200 },
