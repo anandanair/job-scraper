@@ -1,39 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import fs from "fs";
-import path from "path";
+import { readEnvKeyFromDisk } from "@/lib/env";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 
 function isSupabaseConfigured(): boolean {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) {
     return true;
   }
-  try {
-    const isWebCwd =
-      fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) ||
-      fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
-
-    const webEnvPath = isWebCwd
-      ? path.resolve(process.cwd(), ".env.local")
-      : path.resolve(process.cwd(), "web", ".env.local");
-
-    if (fs.existsSync(webEnvPath)) {
-      const content = fs.readFileSync(webEnvPath, "utf-8");
-      return (
-        content.includes("NEXT_PUBLIC_SUPABASE_URL=") &&
-        content.split("\n").some((l) => {
-          const t = l.trim();
-          return (
-            (t.startsWith("NEXT_PUBLIC_SUPABASE_URL=") || t.startsWith("SUPABASE_URL=")) &&
-            (t.split("=")[1]?.replace(/["']/g, "").trim().length ?? 0) > 0
-          );
-        })
-      );
-    }
-  } catch {
-    // Non-fatal fallback
-  }
-  return false;
+  return Boolean(readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_URL") || readEnvKeyFromDisk("SUPABASE_URL"));
 }
 
 const ALLOWED_HOSTS = parseAllowedHosts(process.env.JOBTRACK_ALLOWED_HOSTS);

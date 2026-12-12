@@ -1,5 +1,6 @@
 import SetupWizard from "@/components/setup/SetupWizard";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
+import { getSupabaseEnvCredentials } from "@/lib/env";
 import fs from "fs";
 import path from "path";
 import { redirect } from "next/navigation";
@@ -37,28 +38,7 @@ async function getInitialSetupStatus(): Promise<{
     };
   }
 
-  let url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
-  let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-
-  if (!url || !serviceKey) {
-    const isWebCwd = fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) || 
-                     fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
-    const webEnvPath = isWebCwd 
-      ? path.resolve(process.cwd(), ".env.local")
-      : path.resolve(process.cwd(), "web", ".env.local");
-
-    if (fs.existsSync(webEnvPath)) {
-      const content = fs.readFileSync(webEnvPath, "utf-8");
-      for (const line of content.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith("NEXT_PUBLIC_SUPABASE_URL=")) {
-          url = trimmed.split("=")[1].replace(/["']/g, "").trim();
-        } else if (trimmed.startsWith("SUPABASE_SERVICE_ROLE_KEY=")) {
-          serviceKey = trimmed.split("=")[1].replace(/["']/g, "").trim();
-        }
-      }
-    }
-  }
+  const { url, serviceKey } = getSupabaseEnvCredentials();
 
   if (!url || !serviceKey) {
     return {

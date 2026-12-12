@@ -3,36 +3,13 @@ import { redactAppSettings } from "@/lib/security/settings-secrets";
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
+import { getSupabaseEnvCredentials } from "@/lib/env";
 import { getSetupState } from "@/lib/setup/setupState";
 
 export const dynamic = "force-dynamic";
 
 function getEnvCredentials() {
-  let url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
-  let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-
-  // If not in process.env, attempt reading directly from .env.local
-  if (!url || !serviceKey) {
-    const isWebCwd = fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) || 
-                     fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
-    const webEnvPath = isWebCwd 
-      ? path.resolve(process.cwd(), ".env.local")
-      : path.resolve(process.cwd(), "web", ".env.local");
-
-    if (fs.existsSync(webEnvPath)) {
-      const content = fs.readFileSync(webEnvPath, "utf-8");
-      for (const line of content.split("\n")) {
-        const trimmed = line.trim();
-        if (trimmed.startsWith("NEXT_PUBLIC_SUPABASE_URL=")) {
-          url = trimmed.split("=")[1].replace(/["']/g, "").trim();
-        } else if (trimmed.startsWith("SUPABASE_SERVICE_ROLE_KEY=")) {
-          serviceKey = trimmed.split("=")[1].replace(/["']/g, "").trim();
-        }
-      }
-    }
-  }
-
-  return { url, serviceKey };
+  return getSupabaseEnvCredentials();
 }
 
 export async function GET() {

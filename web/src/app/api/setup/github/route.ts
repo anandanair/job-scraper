@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import { execFileSync } from "child_process";
 import { seal } from "tweetsodium";
+import { getSupabaseEnvCredentials, readEnvFiles } from "@/lib/env";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
 import { isSupabaseConfigured, createSupabaseStaticClient } from "@/utils/supabase/server";
@@ -15,59 +16,15 @@ const UPSTREAM_REPO = "job-scraper";
 const GITHUB_NAME_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
 function getEnvCredentials() {
-  let url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
-  let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
-
-  if (!url || !serviceKey) {
-    const candidatePaths = [
-      path.resolve(process.cwd(), ".env.local"),
-      path.resolve(process.cwd(), "..", ".env.local"),
-      path.resolve(process.cwd(), "..", ".env"),
-    ];
-
-    for (const envPath of candidatePaths) {
-      if (fs.existsSync(envPath)) {
-        const content = fs.readFileSync(envPath, "utf-8");
-        for (const line of content.split("\n")) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("NEXT_PUBLIC_SUPABASE_URL=")) {
-            url = trimmed.split("=")[1].replace(/["']/g, "").trim();
-          } else if (trimmed.startsWith("SUPABASE_SERVICE_ROLE_KEY=")) {
-            serviceKey = trimmed.split("=")[1].replace(/["']/g, "").trim();
-          }
-        }
-      }
-    }
-  }
-
-  return { url, serviceKey };
+  return getSupabaseEnvCredentials();
 }
 
 function detectGitRemote(): { owner?: string; repo?: string; isUpstream: boolean } {
   try {
     // 1. Check if configured in environment first (e.g. from Step 5 fork)
-    let envOwner = process.env.GITHUB_REPO_OWNER;
-    let envRepo = process.env.GITHUB_REPO_NAME;
-
-    const candidateEnvPaths = [
-      path.resolve(process.cwd(), ".env.local"),
-      path.resolve(process.cwd(), "..", ".env.local"),
-      path.resolve(process.cwd(), "..", ".env"),
-    ];
-
-    for (const envPath of candidateEnvPaths) {
-      if (fs.existsSync(envPath)) {
-        const content = fs.readFileSync(envPath, "utf-8");
-        for (const line of content.split("\n")) {
-          const trimmed = line.trim();
-          if (trimmed.startsWith("GITHUB_REPO_OWNER=")) {
-            envOwner = trimmed.split("=")[1].replace(/["']/g, "").trim();
-          } else if (trimmed.startsWith("GITHUB_REPO_NAME=")) {
-            envRepo = trimmed.split("=")[1].replace(/["']/g, "").trim();
-          }
-        }
-      }
-    }
+    const diskEnv = readEnvFiles();
+    const envOwner = diskEnv.GITHUB_REPO_OWNER || process.env.GITHUB_REPO_OWNER;
+    const envRepo = diskEnv.GITHUB_REPO_NAME || process.env.GITHUB_REPO_NAME;
 
     if (envOwner) {
       const isUpstream = envOwner.toLowerCase() === UPSTREAM_OWNER.toLowerCase();

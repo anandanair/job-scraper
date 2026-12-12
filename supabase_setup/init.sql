@@ -967,30 +967,7 @@ ALTER FUNCTION "public"."has_migration_booster"() OWNER TO "postgres";
 REVOKE ALL ON FUNCTION "public"."has_migration_booster"() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION "public"."has_migration_booster"() TO service_role;
 
--- This script already contains the cumulative DDL for all migrations up to this release,
--- so record them as applied. Without this seed, fresh installs would immediately report
--- pending migrations and show a false-positive "Database Update Available" banner.
-INSERT INTO "public"."schema_migrations" ("version")
-VALUES ('20261029_01_migration_booster_and_interest_filter'),
-       ('20261101_01_applied_jobs_tracking'),
-       ('20261102_01_schedule_timezone_and_timing'),
-       ('20261103_01_automation_runs_telemetry'),
-       ('20261103_02_cover_letters'),
-       ('20261109_01_dream_job_enhancements'),
-       ('20261110_01_composite_score_and_dream_gating'),
-       ('20261110_02_job_search_mode_and_strategy'),
-       ('20261110_03_company_profiles_and_grounded_scoring'),
-       ('20261110_04_realtime_jobs_publication'),
-       ('20261110_05_dashboard_stats_ats_remoteok'),
-       ('20261114_01_heal_tailored_jobs_status'),
-       ('20261127_01_company_intel_v2_pulse_and_dossier'),
-       ('20261130_01_linkedin_smart_funnel_settings'),
-       ('20261202_01_llm_gateway_base_url'),
-       ('20261206_01_custom_resume_sections'),
-       ('20261206_02_tailoring_freedom_and_metadata'),
-       ('20261206_03_automation_mode_and_fork_metadata'),
-       ('20261206_04_realtime_automation_runs')
-ON CONFLICT ("version") DO NOTHING;
+
 
 -- Automation Runs Telemetry Table
 CREATE TABLE IF NOT EXISTS "public"."automation_runs" (
@@ -1091,7 +1068,7 @@ DO $$ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM pg_policies WHERE tablename = 'company_profiles' AND policyname = 'Allow public all access on company_profiles'
     ) THEN
-        CREATE POLICY "Allow public all access on company_profiles" ON "public"."company_profiles" FOR ALL USING (true);
+        NULL; -- company_profiles is server-only (see browser access lockdown at end of file)
     END IF;
 END $$;
 
@@ -1143,8 +1120,73 @@ END $$;
 
 ALTER TABLE "public"."automation_runs" REPLICA IDENTITY FULL;
 
+-- ============================================================================
+-- Browser (anon) access lockdown (mirrors migration 20261212_01_lockdown_anon_access)
+-- ============================================================================
+-- 1. Replace the permissive "public all access" policies. The browser (anon key) only needs
+--    SELECT on jobs and automation_runs for Realtime; all writes go through the server.
+DROP POLICY IF EXISTS "Allow public all access on jobs" ON "public"."jobs";
+DROP POLICY IF EXISTS "Allow public all access on company_profiles" ON "public"."company_profiles";
 
+DO $$ BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_policies
+        WHERE schemaname = 'public' AND tablename = 'jobs' AND policyname = 'Allow public read access on jobs'
+    ) THEN
+        CREATE POLICY "Allow public read access on jobs"
+            ON "public"."jobs"
+            FOR SELECT
+            TO anon, authenticated
+            USING (true);
+    END IF;
+END $$;
 
+-- 2. Browser roles may not write to any app table.
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA "public" FROM anon, authenticated;
 
+-- 3. Browser roles may only read the two Realtime tables.
+DO $$
+DECLARE
+    t record;
+BEGIN
+    FOR t IN
+        SELECT tablename FROM pg_tables
+        WHERE schemaname = 'public' AND tablename NOT IN ('jobs', 'automation_runs')
+    LOOP
+        EXECUTE format('REVOKE SELECT ON "public".%I FROM anon, authenticated', t.tablename);
+    END LOOP;
+END $$;
 
+-- 4. Future tables and functions are not granted to browser roles by default.
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON TABLES FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON FUNCTIONS FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON SEQUENCES FROM anon, authenticated;
 
+-- ============================================================================
+-- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
+-- ============================================================================
+-- This script already contains the cumulative DDL for all migrations up to this release,
+-- so record them as applied. Without this seed, fresh installs would immediately report
+-- pending migrations and show a false-positive "Database Update Available" banner.
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261029_01_migration_booster_and_interest_filter'),
+       ('20261101_01_applied_jobs_tracking'),
+       ('20261102_01_schedule_timezone_and_timing'),
+       ('20261103_01_automation_runs_telemetry'),
+       ('20261103_02_cover_letters'),
+       ('20261109_01_dream_job_enhancements'),
+       ('20261110_01_composite_score_and_dream_gating'),
+       ('20261110_02_job_search_mode_and_strategy'),
+       ('20261110_03_company_profiles_and_grounded_scoring'),
+       ('20261110_04_realtime_jobs_publication'),
+       ('20261110_05_dashboard_stats_ats_remoteok'),
+       ('20261114_01_heal_tailored_jobs_status'),
+       ('20261127_01_company_intel_v2_pulse_and_dossier'),
+       ('20261130_01_linkedin_smart_funnel_settings'),
+       ('20261202_01_llm_gateway_base_url'),
+       ('20261206_01_custom_resume_sections'),
+       ('20261206_02_tailoring_freedom_and_metadata'),
+       ('20261206_03_automation_mode_and_fork_metadata'),
+       ('20261206_04_realtime_automation_runs'),
+       ('20261212_01_lockdown_anon_access')
+ON CONFLICT ("version") DO NOTHING;
