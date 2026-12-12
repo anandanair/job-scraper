@@ -20,7 +20,7 @@
     "pipeline": "tsx scripts/run-scheduled-pipeline.ts",
     "test:scraper": "tsx scripts/test-scraper.ts",
     "test:tailor": "tsx scripts/test-resume-tailor.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -29,8 +29,15 @@
     "@google/genai": "^3.6.1",
     "@supabase/ssr": "^0.9.0",
     "@supabase/supabase-js": "^2.99.0",
+    "@tailwindcss/forms": "^0.5.11",
+    "@tailwindcss/postcss": "^4.2.1",
+    "@tailwindcss/typography": "^0.5.19",
+    "@types/node": "^25.4.0",
     "@types/pdfkit": "^0.17.5",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
     "cheerio": "^1.2.0",
+    "dotenv": "^18.0.9",
     "impit": "^0.14.7",
     "lucide-react": "^0.577.0",
     "next": "^16.4.6",
@@ -42,21 +49,14 @@
     "react-markdown": "^10.1.0",
     "react-pdf": "^10.4.1",
     "remark-gfm": "^4.0.1",
-    "tweetsodium": "^0.0.4"
-  },
-  "devDependencies": {
-    "@tailwindcss/forms": "^0.5.11",
-    "@tailwindcss/postcss": "^4.2.1",
-    "@tailwindcss/typography": "^0.5.19",
-    "@types/node": "^25.4.0",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "^19.2.3",
-    "dotenv": "^18.0.9",
-    "eslint": "^9.39.5",
-    "eslint-config-next": "^16.5.1",
     "tailwindcss": "^4.1.5",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
+    "tweetsodium": "^0.0.4",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
     "vitest": "^5.1.2"
   },
   "overrides": {

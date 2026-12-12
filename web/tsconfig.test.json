@@ -1,0 +1,8 @@
+{
+  // Type-checks unit tests, which import dev-only packages (vitest). They are excluded from
+  // tsconfig.json so `next build` still type-checks when devDependencies are not installed
+  // (npm omits them whenever NODE_ENV=production, e.g. during in-app updates).
+  "extends": "./tsconfig.json",
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", ".next"]
+}

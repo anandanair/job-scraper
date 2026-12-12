@@ -2,6 +2,34 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.2.0] — 2026-12-12
+
+### Security
+
+- **Local-only by default**: JobTrack now listens on `127.0.0.1` only and rejects requests from other websites (CSRF) and unknown hostnames (DNS rebinding). To reach it from another device, start it with `-H 0.0.0.0` and set `JOBTRACK_ALLOWED_HOSTS=<hostname>`.
+- **Secrets stay on the server**: your AI API key and Supabase service-role key are no longer sent to the browser. Settings shows a masked hint (`••••abcd`); leave the field blank to keep the saved key. Changing the AI provider or endpoint without entering a new key now clears the saved key.
+- **Database access locked down**: the browser key can now only read `jobs` and `automation_runs` (for live updates); all writes go through the server.
+- **Safer job import**: imported URLs can no longer reach private or internal network addresses.
+
+### Fixed
+
+- **Tailored resume scores**: automated tailoring re-scored resumes against a blank job description. Scores are now computed against the real job, follow the scoring rubric in code, and a genuine Dream score of 0 is kept.
+- **Top Matches**: the Dream score and company intel no longer disappear after generating a tailored resume.
+- **Schedule drift**: a manual scrape no longer pushes the daily scheduled run to just after midnight.
+- **Location matching**: places such as "Austin", "Berlin" or "San Francisco, CA" are no longer mapped to India or Canada.
+- **Title relevance**: searches like "AI Engineer" no longer approve unrelated titles such as "Maintenance Engineer".
+- **Scoring queue**: jobs that repeatedly fail AI scoring no longer block newer jobs.
+- **Updater**: in-app updates now work from install folders containing spaces (Windows) and no longer remove packages needed to rebuild.
+
+### Upgrade notes
+
+- If the server log shows `[JobTrack] SECURITY: NEXT_PUBLIC_SUPABASE_ANON_KEY equals the service-role key`, replace it with your project's anon/publishable key in `web/.env.local`, rotate the service-role key in Supabase, and restart.
+
+### Database Migrations
+
+- `20261212_01_lockdown_anon_access`: read-only browser access to `jobs` / `automation_runs`; no browser writes.
+- `20261212_02_job_score_attempts`: adds `jobs.score_attempts` and `jobs.last_score_error`.
+
 ## [2.1.2] — 2026-12-07
 
 ### Fixed
