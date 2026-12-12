@@ -217,7 +217,6 @@ export function evaluateSchedule(
     month: "2-digit",
     day: "2-digit",
   });
-  const todayStr = dateFmt.format(now);
   const nowParts = getZonedParts(now, tz);
   const currentLocalHour = nowParts.hour;
   const currentLocalMinute = nowParts.minute;
@@ -267,21 +266,7 @@ export function evaluateSchedule(
   const lastDateStr = dateFmt.format(lastDate);
   const hoursSince = (now.getTime() - lastDate.getTime()) / (1000 * 60 * 60);
 
-  // 2. Already completed on the same local calendar day in the user's timezone
-  if (lastDateStr === todayStr) {
-    return {
-      shouldRun: false,
-      reason: `Already completed today (${todayStr}) in timezone ${tz}`,
-      localTimeStr,
-      currentLocalHour,
-      currentLocalMinute,
-      targetHour,
-      targetMinute,
-      timezone: tz,
-    };
-  }
-
-  // 3. Minimum spacing safeguard (at least 4 hours between any executions)
+  // 2. Minimum spacing safeguard (at least 4 hours between any executions)
   if (hoursSince < 4) {
     return {
       shouldRun: false,
@@ -295,46 +280,47 @@ export function evaluateSchedule(
     };
   }
 
-  // 4. Determine the most recent scheduled target window
+  // 3. Determine the most recent scheduled target window. "Yesterday" is computed with
+  //    calendar arithmetic (not now - 24h) so 23h/25h DST days resolve to the right date.
   const todayTarget = zonedDateToUtc(nowParts.year, nowParts.month, nowParts.day, targetHour, targetMinute, tz);
-  const yesterdayDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  const yParts = getZonedParts(yesterdayDate, tz);
-  const yesterdayTarget = zonedDateToUtc(yParts.year, yParts.month, yParts.day, targetHour, targetMinute, tz);
+  const yesterdayCal = new Date(Date.UTC(nowParts.year, nowParts.month - 1, nowParts.day - 1));
+  const yesterdayTarget = zonedDateToUtc(
+    yesterdayCal.getUTCFullYear(),
+    yesterdayCal.getUTCMonth() + 1,
+    yesterdayCal.getUTCDate(),
+    targetHour,
+    targetMinute,
+    tz
+  );
 
   const mostRecentTarget = now.getTime() >= todayTarget.getTime() ? todayTarget : yesterdayTarget;
 
-  // 5. Check if the most recent target window was missed
-  if (lastDate.getTime() < mostRecentTarget.getTime()) {
-    const isTodayWindow = mostRecentTarget.getTime() === todayTarget.getTime();
-    if (isTodayWindow) {
-      return {
-        shouldRun: true,
-        reason: `Local time matches target window (${targetHour}:${targetMinute.toString().padStart(2, "0")}) and has not run today`,
-        localTimeStr,
-        currentLocalHour,
-        currentLocalMinute,
-        targetHour,
-        targetMinute,
-        timezone: tz,
-      };
-    } else {
-      return {
-        shouldRun: true,
-        reason: `Catch-up run: missed previous scheduled window (last scrape was ${hoursSince.toFixed(1)}h ago on ${lastDateStr})`,
-        localTimeStr,
-        currentLocalHour,
-        currentLocalMinute,
-        targetHour,
-        targetMinute,
-        timezone: tz,
-      };
-    }
+  // 4. The latest window is satisfied by any run at or after it. (A run earlier the same
+  //    calendar day, e.g. a manual morning scrape, does NOT satisfy the evening window;
+  //    the old same-day rule made the schedule drift permanently to just after midnight.)
+  if (lastDate.getTime() >= mostRecentTarget.getTime()) {
+    return {
+      shouldRun: false,
+      reason:
+        mostRecentTarget.getTime() === todayTarget.getTime()
+          ? `Already completed today's ${targetHour}:${targetMinute.toString().padStart(2, "0")} window (last run ${hoursSince.toFixed(1)}h ago) in timezone ${tz}`
+          : `Current local time (${currentLocalHour}:${currentLocalMinute.toString().padStart(2, "0")}) is before today's target (${targetHour}:${targetMinute.toString().padStart(2, "0")}); previous window already completed`,
+      localTimeStr,
+      currentLocalHour,
+      currentLocalMinute,
+      targetHour,
+      targetMinute,
+      timezone: tz,
+    };
   }
 
-  // 6. Yesterday's window was satisfied and today's target window hasn't arrived yet
+  // 5. The most recent target window was missed: run now.
+  const isTodayWindow = mostRecentTarget.getTime() === todayTarget.getTime();
   return {
-    shouldRun: false,
-    reason: `Current local hour (${currentLocalHour}:00) is before target hour (${targetHour}:00)`,
+    shouldRun: true,
+    reason: isTodayWindow
+      ? `Local time matches target window (${targetHour}:${targetMinute.toString().padStart(2, "0")}) and it has not run since`
+      : `Catch-up run: missed previous scheduled window (last scrape was ${hoursSince.toFixed(1)}h ago on ${lastDateStr})`,
     localTimeStr,
     currentLocalHour,
     currentLocalMinute,

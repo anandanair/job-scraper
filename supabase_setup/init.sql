@@ -1121,6 +1121,18 @@ END $$;
 ALTER TABLE "public"."automation_runs" REPLICA IDENTITY FULL;
 
 -- ============================================================================
+-- Job scoring attempt tracking (mirrors migration 20261212_02_job_score_attempts)
+-- ============================================================================
+-- 1. Track failed scoring attempts so unscoreable jobs stop starving the scoring queue
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "score_attempts" integer DEFAULT 0 NOT NULL;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_score_error" text;
+
+-- 2. Index for the scorer's pending-queue lookup
+CREATE INDEX IF NOT EXISTS "idx_jobs_unscored_queue"
+    ON "public"."jobs" ("score_attempts", "scraped_at" DESC)
+    WHERE "resume_score" IS NULL AND "is_active" = true;
+
+-- ============================================================================
 -- Browser (anon) access lockdown (mirrors migration 20261212_01_lockdown_anon_access)
 -- ============================================================================
 -- 1. Replace the permissive "public all access" policies. The browser (anon key) only needs
@@ -1188,5 +1200,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261206_02_tailoring_freedom_and_metadata'),
        ('20261206_03_automation_mode_and_fork_metadata'),
        ('20261206_04_realtime_automation_runs'),
-       ('20261212_01_lockdown_anon_access')
+       ('20261212_01_lockdown_anon_access'),
+       ('20261212_02_job_score_attempts')
 ON CONFLICT ("version") DO NOTHING;

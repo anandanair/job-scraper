@@ -688,6 +688,25 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261212_01_lockdown_anon_access')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261212_02_job_score_attempts",
+    title: "Job Scoring Attempt Tracking",
+    description:
+      "Adds jobs.score_attempts and jobs.last_score_error so jobs that repeatedly fail AI scoring sink below fresh jobs and stop being retried forever.",
+    sql: `-- 1. Track failed scoring attempts so unscoreable jobs stop starving the scoring queue
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "score_attempts" integer DEFAULT 0 NOT NULL;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_score_error" text;
+
+-- 2. Index for the scorer's pending-queue lookup
+CREATE INDEX IF NOT EXISTS "idx_jobs_unscored_queue"
+    ON "public"."jobs" ("score_attempts", "scraped_at" DESC)
+    WHERE "resume_score" IS NULL AND "is_active" = true;
+
+-- 3. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261212_02_job_score_attempts')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

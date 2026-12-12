@@ -35,6 +35,8 @@ export interface Job {
   score_breakdown?: ScoreBreakdown | null;
   application_url?: string | null;
   job_interview_prep?: JobInterviewPrep | null;
+  score_attempts?: number;
+  last_score_error?: string | null;
 }
 
 export interface ScoreBreakdown {

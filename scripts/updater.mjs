@@ -94,10 +94,22 @@ function createLogger(repoRoot, writeLogFile) {
   };
 }
 
+/**
+ * Runs a command synchronously. `extraEnv` values of `undefined` remove that variable.
+ *
+ * On Windows npm/npx need `shell: true`, and Node then joins arguments WITHOUT quoting them,
+ * so never pass paths as npm arguments (use `cwd` instead): a path with a space such as
+ * "C:\Users\John Smith\JobTrack\web" would be split into two arguments.
+ */
 function runCommand(cmd, args, cwd, extraEnv = {}) {
+  const env = { ...process.env };
+  for (const [key, value] of Object.entries(extraEnv)) {
+    if (value === undefined) delete env[key];
+    else env[key] = value;
+  }
   return spawnSync(cmd, args, {
     cwd,
-    env: { ...process.env, ...extraEnv },
+    env,
     stdio: "inherit",
     shell: process.platform === "win32" && (cmd === "npm" || cmd === "npx"),
   });
@@ -426,7 +438,9 @@ function ensureDependenciesAndBuild(repoRoot, forceBuild, log) {
 
   if (!hasNodeModules || !currentLockHash || currentLockHash !== recordedLockHash) {
     log.info("Installing/updating dependencies (npm install)...");
-    const installRes = runCommand("npm", ["--prefix", webDir, "install"], repoRoot);
+    // The updater inherits NODE_ENV=production from `next start`; npm would then skip and prune
+    // devDependencies (tailwind, typescript, tsx), breaking the build and every worker script.
+    const installRes = runCommand("npm", ["install", "--include=dev"], webDir, { NODE_ENV: undefined });
     if (installRes.status !== 0) {
       throw new Error("Dependency installation (npm install) failed.");
     }
@@ -450,7 +464,7 @@ function ensureDependenciesAndBuild(repoRoot, forceBuild, log) {
 
   if (needsBuild) {
     log.info(`Building JobTrack v${currentVersion} for fast local startup...`);
-    const buildRes = runCommand("npm", ["--prefix", webDir, "run", "build"], repoRoot);
+    const buildRes = runCommand("npm", ["run", "build"], webDir);
     if (buildRes.status !== 0) {
       throw new Error("Production build (npm run build) failed.");
     }

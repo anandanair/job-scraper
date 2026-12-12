@@ -57,6 +57,7 @@ graph TD
 3. **TypeScript for Application Logic & Batch Workers**:
    - Job scoring, resume customization, PDF generation, job expiration, and resume parsing are written in TypeScript under [`web/scripts/`](web/scripts/) and [`web/src/lib/`](web/src/lib/).
    - `score-jobs.ts` prioritizes newest scraped listings first (`order("scraped_at", { ascending: false })`) to eliminate queue starvation and ensure fresh postings are evaluated immediately.
+   - Failed scoring attempts are tracked in `jobs.score_attempts` / `jobs.last_score_error` (migration `20261212_02_job_score_attempts`): the queue orders by `is_interested`, then `score_attempts` ascending, then newest; jobs with >= 5 failures leave the automatic queue (manual rescore still works), and a run stops after 3 consecutive failures (provider outage / bad key).
 4. **Single Source of Truth for Configuration (`app_settings`)**:
    - All user preferences (search queries, locations, LinkedIn filters, scraping sources) and AI settings (provider, model, API keys, RPM limits, budget) are stored in the Supabase **`app_settings`** table.
    - The TypeScript scraper dynamically fetches these settings at startup via `loadScraperSettings(supabase)`.
@@ -77,7 +78,7 @@ graph TD
 │   └── sync_upstream.yml       # Daily automatic fork sync from upstream repository
 ├── scripts/                    # Zero-dependency cross-platform launcher & self-updater helpers
 │   ├── launch-helper.mjs       # Port 3000 reuse, lock-hash / production build guard (npm stdout routed to stderr), and /api/system/health browser opener
-│   └── updater.mjs             # Detached self-updater (Git + ZIP archive parity, npm lock-hash, next build, server restart)
+│   └── updater.mjs             # Detached self-updater (Git + ZIP archive parity, npm lock-hash, next build, server restart). npm runs with `cwd: web/` (never `--prefix <path>`: Windows shell splits paths with spaces) and `npm install --include=dev` without inherited NODE_ENV=production
 ├── memory/                     # AI & Engineering Knowledge Base
 │   ├── context.md              # Living technical architecture and conventions (this file)
 │   ├── progress_latest.md      # Active monthly changelog and task tracker
@@ -154,7 +155,7 @@ graph TD
       - Search strategy mode (migration `20261110_02_job_search_mode_and_strategy`): `job_search_mode` (text, default 'get_hired_fast'). Supports 'get_hired_fast' (pure ATS qualification, dream checklist dormant, zero gating penalty) and 'dream_hunter' (dual ATS + dream checklist evaluation, strict gating).
      - Multi-country preferences (migration `20261109_01_dream_job_enhancements`): `search_locations` (JSONB array of `{label, country, query, active}`).
      - Dream Job Checklist (migration `20261109_01_dream_job_enhancements`): `dream_job_profile` (JSONB: min salary, preferred work modes, must-have skills, dealbreakers, culture priorities; desired titles removed in favor of stack/seniority; target_ats_companies decoupled from scoring and managed under Job Search Settings).
-     - Scheduling & Automation (migrations `20261102_01_schedule_timezone_and_timing`, `20261206_03_automation_mode_and_fork_metadata`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz), `automation_mode` (`'local'` | `'github'` | `'manual'`, nullable for legacy installs), `github_repo_owner` (text), `github_repo_name` (text). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
+     - Scheduling & Automation (migrations `20261102_01_schedule_timezone_and_timing`, `20261206_03_automation_mode_and_fork_metadata`): `schedule_timezone` (text, default `'Asia/Singapore'`), `schedule_hour` (int, default `19`), `schedule_minute` (int, default `0`), `last_scraped_at` (timestamptz), `automation_mode` (`'local'` | `'github'` | `'manual'`, nullable for legacy installs), `github_repo_owner` (text), `github_repo_name` (text). Gatekeeper (`web/src/lib/schedule-utils.ts`) features automatic catch-up execution if scheduled runners are delayed or dropped past the target window, initial run immediate dispatch, and 4-hour spacing safeguards. A window counts as done only when `last_scraped_at >= most recent target` (no calendar-day rule, which used to drift the schedule to just after midnight after a manual run); "yesterday" uses calendar arithmetic for DST safety. Dashboard Hero surfaces an amber stale scrape banner with 1-click execution when last scrape is >= 24h old.
      - Onboarding status: `setup_step`, `setup_completed`.
 6. **`linkedin_geo_locations`**:
    - Pre-populated mapping of global locations to LinkedIn `geoId`s (e.g., Singapore `102454443`, United States `103644278`, Dubai / United Arab Emirates `100205264`).
