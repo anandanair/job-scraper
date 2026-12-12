@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { updateAppSettings } from "@/lib/supabase/queries";
+import { getAppSettings, updateAppSettings } from "@/lib/supabase/queries";
+import { validateLLMSettings } from "@/lib/llm/gateway";
+import { isSameLLMTarget } from "@/lib/security/settings-secrets";
 import { markSetupComplete } from "@/lib/setup/setupState";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 
@@ -34,9 +36,44 @@ export async function POST(req: Request) {
         setup_step: 5,
       };
 
-      if (llmProvider && typeof llmProvider === "string") updatePayload.llm_provider = llmProvider;
-      if (llmModel && typeof llmModel === "string") updatePayload.llm_model = llmModel;
-      if (typeof llmBaseUrl === "string") updatePayload.llm_base_url = llmBaseUrl.trim() || null;
+      const newKey = typeof llmApiKey === "string" ? llmApiKey.trim() : "";
+      const touchesLLMTarget =
+        (llmProvider && typeof llmProvider === "string") ||
+        (llmModel && typeof llmModel === "string") ||
+        typeof llmBaseUrl === "string";
+
+      if (touchesLLMTarget) {
+        const current = await getAppSettings();
+        const provider = typeof llmProvider === "string" && llmProvider ? llmProvider : current?.llm_provider;
+        const model = typeof llmModel === "string" && llmModel ? llmModel : current?.llm_model;
+        const baseUrl = typeof llmBaseUrl === "string" ? llmBaseUrl.trim() || null : current?.llm_base_url;
+        const sameTarget = isSameLLMTarget(current, { provider, baseUrl });
+
+        let validated;
+        try {
+          validated = validateLLMSettings({
+            provider,
+            model,
+            // Placeholder only lets provider/model/base URL be validated when no key exists yet; never stored.
+            apiKey: newKey || (sameTarget ? current?.llm_api_key : "") || "validation-placeholder",
+            baseUrl,
+          });
+        } catch (validationErr: any) {
+          return NextResponse.json(
+            { error: validationErr.message || "Invalid AI configuration." },
+            { status: 400 }
+          );
+        }
+
+        updatePayload.llm_provider = validated.provider;
+        updatePayload.llm_model = validated.model;
+        updatePayload.llm_base_url =
+          validated.provider === "openai_compatible" ? validated.baseUrl || null : null;
+        if (!newKey && !sameTarget) {
+          // Provider or endpoint changed without a new key: never carry the old key to a new target.
+          updatePayload.llm_api_key = null;
+        }
+      }
       if (llmTier && typeof llmTier === "string") updatePayload.llm_tier = llmTier;
       if (llmMaxRpm !== undefined && llmMaxRpm !== null) updatePayload.llm_max_rpm = Number(llmMaxRpm);
       if (llmRequestDelaySeconds !== undefined && llmRequestDelaySeconds !== null) {

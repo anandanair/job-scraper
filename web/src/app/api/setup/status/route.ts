@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { redactAppSettings } from "@/lib/security/settings-secrets";
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
@@ -160,12 +161,13 @@ export async function GET() {
       supabaseConnected,
       missingTables,
       supabaseUrl: url,
-      supabaseServiceRoleKey: serviceKey,
+      // The service-role key is only needed by the wizard while setup is in progress.
+      supabaseServiceRoleKey: isComplete ? "" : serviceKey,
       hasAiKey,
       hasResume,
       hasPreferences,
       isComplete,
-      savedSettings,
+      savedSettings: redactAppSettings(savedSettings),
       llmModel: savedSettings?.llm_model || "gemini-3.8-flash",
     });
   } catch (err: any) {

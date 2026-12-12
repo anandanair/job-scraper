@@ -309,6 +309,9 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
    - Client components must include `'use client';` at the top.
 3. **Route Handlers**:
    - Endpoints belong in `web/src/app/api/<route>/route.ts`.
+   - **Request guard (`web/src/proxy.ts` + `web/src/lib/security/request-guard.ts`)**: the API has no user auth and runs with the service-role key, so the server binds to `127.0.0.1` (`next start/dev -H 127.0.0.1`), every route rejects non-loopback `Host` headers (DNS-rebinding defence; extra hosts via `JOBTRACK_ALLOWED_HOSTS`, skipped on Vercel), and `/api/*` rejects `Sec-Fetch-Site: cross-site` and mismatched `Origin` (CSRF defence). Scripts/curl without Origin are allowed.
+   - **Secrets never reach the browser**: responses and client props pass settings through `redactAppSettings()` (`web/src/lib/security/settings-secrets.ts`), which blanks `llm_api_key` and adds `llm_api_key_set` / `llm_api_key_hint`. A blank submitted key keeps the saved key only for the same provider (and base URL for `openai_compatible`) via `resolveStoredApiKey` / `isSameLLMTarget`; changing provider/endpoint without a new key clears it. `/api/setup/status` returns the service-role key only while setup is incomplete.
+   - **Outbound fetches of user/scraped URLs** must use `safeFetch` + `readTextCapped` (`web/src/lib/net/safe-fetch.ts`): http(s) only, private/loopback/link-local addresses blocked on every redirect hop, body size capped.
    - Return standard `NextResponse.json(...)`.
    - Use `createSupabaseServerClient()` or `createSupabaseStaticClient()` from `@/utils/supabase/server`.
 4. **Environment Variables**:

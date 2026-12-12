@@ -481,6 +481,10 @@ export interface AppSettings {
   setup_completed?: boolean;
   created_at?: string;
   updated_at?: string;
+  /** Response-only (never stored): whether an API key is saved. The key itself is never sent to the browser. */
+  llm_api_key_set?: boolean;
+  /** Response-only (never stored): masked hint of the saved key, e.g. "••••abcd". */
+  llm_api_key_hint?: string | null;
 }
 
 // --- Automation Runs & Telemetry Interfaces ---

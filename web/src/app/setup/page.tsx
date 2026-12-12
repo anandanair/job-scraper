@@ -1,4 +1,5 @@
 import SetupWizard from "@/components/setup/SetupWizard";
+import { redactAppSettings } from "@/lib/security/settings-secrets";
 import fs from "fs";
 import path from "path";
 import { redirect } from "next/navigation";
@@ -114,7 +115,8 @@ async function getInitialSetupStatus(): Promise<{
         process.env.ANTHROPIC_API_KEY ||
         "";
 
-      const effectiveAiKey = settings?.llm_api_key || legacyAiKey;
+      // Never send the saved key to the browser; only pre-fill a legacy env key (migration aid).
+      const effectiveAiKey = settings?.llm_api_key ? "" : legacyAiKey;
       const hasAiKey = Boolean(settings?.llm_api_key && settings.llm_api_key.trim().length > 0);
       const savedModel = settings?.llm_model || "gemini-3.8-flash";
       const savedProvider = settings?.llm_provider || "gemini";
@@ -133,7 +135,7 @@ async function getInitialSetupStatus(): Promise<{
           savedProvider,
           savedBaseUrl,
           savedTier,
-          savedSettings: (settings as AppSettings) || null,
+          savedSettings: redactAppSettings((settings as AppSettings) || null),
           isComplete: false,
         };
       }
@@ -160,7 +162,7 @@ async function getInitialSetupStatus(): Promise<{
           savedProvider,
           savedBaseUrl,
           savedTier,
-          savedSettings: (settings as AppSettings) || null,
+          savedSettings: redactAppSettings((settings as AppSettings) || null),
           isComplete: false,
         };
       }
@@ -184,7 +186,7 @@ async function getInitialSetupStatus(): Promise<{
         savedProvider,
         savedBaseUrl,
         savedTier,
-        savedSettings: (settings as AppSettings) || null,
+        savedSettings: redactAppSettings((settings as AppSettings) || null),
         isComplete: false,
       };
     } else {

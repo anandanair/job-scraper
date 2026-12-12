@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import fs from "fs";
 import path from "path";
+import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 
 function isSupabaseConfigured(): boolean {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) {
@@ -35,14 +36,35 @@ function isSupabaseConfigured(): boolean {
   return false;
 }
 
+const ALLOWED_HOSTS = parseAllowedHosts(process.env.JOBTRACK_ALLOWED_HOSTS);
+const IS_HOSTED = Boolean(process.env.VERCEL);
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // 1. Allow internal Next.js assets, public files, and all API endpoints
+  // 1. Every route: reject non-local Host headers (DNS rebinding). API routes additionally
+  //    reject cross-site / cross-origin browser requests (CSRF). Pages still accept
+  //    cross-site top-level navigation (e.g. following a link to localhost:3000).
+  const isApi = pathname.startsWith("/api");
+  const verdict = checkApiRequest({
+    method: isApi ? request.method : "GET",
+    host: request.headers.get("host"),
+    origin: isApi ? request.headers.get("origin") : null,
+    secFetchSite: isApi ? request.headers.get("sec-fetch-site") : null,
+    allowedHosts: ALLOWED_HOSTS,
+    isHosted: IS_HOSTED,
+  });
+  if (!verdict.ok) {
+    return NextResponse.json({ error: verdict.reason }, { status: verdict.status });
+  }
+  if (isApi) {
+    return NextResponse.next();
+  }
+
+  // 2. Allow internal Next.js assets and public files
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/public") ||
-    pathname.startsWith("/api") ||
     pathname.includes(".") // static assets like favicon.ico, images, fonts
   ) {
     return NextResponse.next();
@@ -93,6 +115,7 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
+     * Static chunks contain NEXT_PUBLIC_* values only (Supabase URL + anon key).
      */
     "/((?!_next/static|_next/image|favicon.ico).*)",
   ],

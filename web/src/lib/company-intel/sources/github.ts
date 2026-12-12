@@ -1,3 +1,4 @@
+import { readTextCapped, safeFetch } from "@/lib/net/safe-fetch";
 import { CompanyGitHubActivity } from "@/types";
 import { EntityContext, extractDomainHost } from "../validators";
 
@@ -33,12 +34,13 @@ export async function fetchCompanyGitHubActivity(
   let org: string | null = null;
 
   try {
-    const homeRes = await fetch(`https://${domain}`, {
+    // Domain may come from a scraped application URL: guard against SSRF.
+    const homeRes = await safeFetch(`https://${domain}`, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; JobTrack/2.0)" },
-      signal: AbortSignal.timeout(4500),
+      timeoutMs: 4500,
     });
     if (homeRes.ok) {
-      const html = await homeRes.text();
+      const html = await readTextCapped(homeRes, 2 * 1024 * 1024);
       const matches = html.matchAll(/https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_-]{2,40})(?:\/|["'\s<])/gi);
       for (const m of matches) {
         const candidate = (m[1] || "").toLowerCase();

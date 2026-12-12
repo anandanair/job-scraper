@@ -19,8 +19,6 @@
     "score": "npm --prefix web run score --",
     "customize": "npm --prefix web run customize --",
     "manage": "npm --prefix web run manage --",
-    "pipeline": "npm --prefix web run pipeline --",
-    "parse-resume": "npm --prefix web run parse-resume --",
-    "pipeline": "npm --prefix web run pipeline --"
+    "parse-resume": "npm --prefix web run parse-resume --"
   }
 }

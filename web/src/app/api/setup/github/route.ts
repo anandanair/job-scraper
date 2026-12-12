@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { execSync } from "child_process";
+import { execFileSync } from "child_process";
 import { seal } from "tweetsodium";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
 
 const UPSTREAM_OWNER = "anandanair";
 const UPSTREAM_REPO = "job-scraper";
+// GitHub owner/repo names: letters, digits, ".", "_" and "-" only.
+const GITHUB_NAME_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
 function getEnvCredentials() {
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
@@ -207,6 +209,12 @@ export async function POST(req: Request) {
     const username = userData.login;
     let targetOwner = body.targetOwner || username;
     let targetRepo = body.targetRepo || "job-scraper";
+    if (!GITHUB_NAME_RE.test(String(targetOwner)) || !GITHUB_NAME_RE.test(String(targetRepo))) {
+      return NextResponse.json(
+        { error: "Invalid GitHub owner or repository name." },
+        { status: 400 }
+      );
+    }
     let forkCreated = false;
     let defaultBranch = "main";
 
@@ -410,7 +418,8 @@ export async function POST(req: Request) {
         ? path.resolve(process.cwd(), "..")
         : process.cwd();
 
-      execSync(`git remote set-url origin ${forkGitUrl}`, { cwd: repoRoot, stdio: "ignore" });
+      // Argument array (no shell): owner/repo can never be interpreted as shell syntax.
+      execFileSync("git", ["remote", "set-url", "origin", forkGitUrl], { cwd: repoRoot, stdio: "ignore" });
       localRemoteUpdated = true;
       console.log(`✓ Updated local git remote origin to ${forkGitUrl}`);
     } catch (gitErr) {

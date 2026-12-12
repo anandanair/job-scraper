@@ -1,12 +1,27 @@
 import { NextResponse } from "next/server";
 import { getAppSettings, updateAppSettings } from "@/lib/supabase/queries";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
+import { validateLLMSettings } from "@/lib/llm/gateway";
+import { isSameLLMTarget, redactAppSettings } from "@/lib/security/settings-secrets";
+import { isValidTimezone } from "@/lib/schedule-utils";
 import { AppSettings } from "@/types";
+
+// Columns the settings form may never write directly (system-managed or response-only).
+const PROTECTED_KEYS = [
+  "id",
+  "created_at",
+  "updated_at",
+  "setup_step",
+  "setup_completed",
+  "last_scraped_at",
+  "llm_api_key_set",
+  "llm_api_key_hint",
+] as const;
 
 export async function GET() {
   try {
     const settings = await getAppSettings();
-    return NextResponse.json({ settings });
+    return NextResponse.json({ settings: redactAppSettings(settings) });
   } catch (err: any) {
     console.error("GET /api/settings error:", err);
     return NextResponse.json(
@@ -18,10 +33,67 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as Partial<AppSettings>;
+    const raw = (await request.json()) as Record<string, unknown>;
 
-    if (!body || typeof body !== "object") {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+    }
+
+    const body: Partial<AppSettings> & Record<string, unknown> = { ...raw };
+    for (const key of PROTECTED_KEYS) delete body[key];
+
+    const current = await getAppSettings();
+
+    // --- LLM credentials: a blank key means "keep the saved key", but only for the same provider/endpoint.
+    const submittedKey = typeof body.llm_api_key === "string" ? body.llm_api_key.trim() : "";
+    delete body.llm_api_key;
+
+    const touchesLLM =
+      submittedKey.length > 0 ||
+      body.llm_provider !== undefined ||
+      body.llm_model !== undefined ||
+      body.llm_base_url !== undefined;
+
+    if (touchesLLM) {
+      const provider = body.llm_provider ?? current?.llm_provider;
+      const model = body.llm_model ?? current?.llm_model;
+      const baseUrl =
+        body.llm_base_url !== undefined ? (body.llm_base_url as string | null) : current?.llm_base_url;
+      const sameTarget = isSameLLMTarget(current, { provider, baseUrl });
+
+      let validated;
+      try {
+        validated = validateLLMSettings({
+          provider,
+          model,
+          // A missing key must not block saving unrelated settings, so validate provider/model/
+          // base URL with a placeholder when no key is available. The placeholder is never stored.
+          apiKey: submittedKey || (sameTarget ? current?.llm_api_key : "") || "validation-placeholder",
+          baseUrl,
+        });
+      } catch (validationErr: any) {
+        return NextResponse.json(
+          { error: validationErr.message || "Invalid AI configuration." },
+          { status: 400 }
+        );
+      }
+
+      body.llm_provider = validated.provider;
+      body.llm_model = validated.model;
+      body.llm_base_url = validated.provider === "openai_compatible" ? validated.baseUrl || null : null;
+      if (submittedKey) {
+        body.llm_api_key = submittedKey;
+      } else if (!sameTarget) {
+        // Provider or endpoint changed without a new key: never carry the old key to a new target.
+        body.llm_api_key = null;
+      }
+    }
+
+    if (body.schedule_timezone !== undefined && (typeof body.schedule_timezone !== "string" || !isValidTimezone(body.schedule_timezone))) {
+      return NextResponse.json(
+        { error: `Invalid schedule timezone "${String(body.schedule_timezone)}".` },
+        { status: 400 }
+      );
     }
 
     if (body.linkedin_location && typeof body.linkedin_location === "string") {
@@ -34,7 +106,7 @@ export async function POST(request: Request) {
     }
 
     const updated = await updateAppSettings(body);
-    return NextResponse.json({ success: true, settings: updated });
+    return NextResponse.json({ success: true, settings: redactAppSettings(updated) });
   } catch (err: any) {
     console.error("POST /api/settings error:", err);
     return NextResponse.json(
