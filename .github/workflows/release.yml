@@ -1,5 +1,8 @@
 name: Publish Release
 
+# Manual fallback: pushing a v* tag by hand publishes a release from CHANGELOG.md.
+# Normal releases come from merging the release PR (release-please.yml).
+
 on:
   push:
     tags:
@@ -10,6 +13,7 @@ permissions:
 
 jobs:
   publish_release:
+    if: github.repository == 'anandanair/job-scraper'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

@@ -74,7 +74,8 @@ graph TD
 │   ├── score_jobs.yml          # TypeScript AI job scorer (every 4 hrs)
 │   ├── hourly_resume_customization.yml # TypeScript resume tailor (every 4 hrs)
 │   ├── job_manager.yml         # TypeScript job status manager (daily)
-│   ├── release.yml             # Auto-publishes GitHub Releases from CHANGELOG.md on v* tag pushes
+│   ├── release-please.yml      # On push to main: maintains the release PR; merging it tags vX.Y.Z + publishes the GitHub Release
+│   ├── release.yml             # Manual fallback: publishes a GitHub Release from CHANGELOG.md on hand-pushed v* tags
 │   └── sync_upstream.yml       # Daily automatic fork sync from upstream repository
 ├── scripts/                    # Zero-dependency cross-platform launcher & self-updater helpers
 │   ├── launch-helper.mjs       # Port 3000 reuse, lock-hash / production build guard (npm stdout routed to stderr), and /api/system/health browser opener
