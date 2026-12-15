@@ -283,7 +283,12 @@ async function anthropicAdapter(req: AdapterRequest): Promise<LLMResult> {
 
   if (capabilities.supportsThinking) {
     if (thinkingMode === "off" || reasoningEffort === "none") {
-      thinking = { type: "disabled" };
+      if (capabilities.canDisableThinking === false) {
+        // Thinking is always on for this model (explicit disable returns 400) - run at lowest effort instead.
+        effort = "low";
+      } else {
+        thinking = { type: "disabled" };
+      }
     } else if (thinkingBudget !== undefined && capabilities.thinkingStyle === "budget") {
       thinking = {
         type: "enabled",
