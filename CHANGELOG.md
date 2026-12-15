@@ -2,6 +2,18 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.3.0](https://github.com/anandanair/job-scraper/compare/v2.2.0...v2.3.0) (2026-12-15)
+
+
+### Added
+
+* **models:** refresh model catalog for December 2026 ([eedab26](https://github.com/anandanair/job-scraper/commit/eedab26cefed156c70fb21e84fb5b37786ea09dc))
+
+
+### Fixed
+
+* **llm:** don't send disabled thinking to always-on Claude models ([72b7649](https://github.com/anandanair/job-scraper/commit/72b76495f94244d4e316147c18cc246e2b87d97a))
+
 ## [2.2.0] — 2026-12-12
 
 ### Security
