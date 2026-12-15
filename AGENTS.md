@@ -88,3 +88,12 @@ Always run commands from the project root:
   *(Note: All AI settings, API keys, and job preferences reside exclusively in the Supabase `app_settings` table)*
 
 For in-depth details on database schemas, types, and component architectures, see [`memory/context.md`](memory/context.md).
+
+---
+
+## 5. Commits & Releases
+
+- Commit messages **must** follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:` …; `feat!:` or a `BREAKING CHANGE:` footer for breaking changes). They decide the next version and the release notes.
+- Every push to `main` updates a `chore(release): vX.Y.Z` PR (`.github/workflows/release-please.yml`): `feat` → minor, `fix` → patch. Only `feat`, `fix`, `perf` and `revert` appear in `CHANGELOG.md`.
+- Merging the release PR tags `vX.Y.Z` and publishes the GitHub Release, which every user's in-app updater installs. Never bump `package.json` or edit released `CHANGELOG.md` sections by hand.
+- To add upgrade notes or migration callouts, edit `CHANGELOG.md` inside the release PR just before merging.
