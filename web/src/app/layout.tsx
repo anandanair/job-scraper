@@ -6,7 +6,8 @@ import Footer from "@/components/Footer";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
-import RealtimeUpdateBanner from "@/components/realtime/RealtimeUpdateBanner";
+import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
+import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,13 +38,14 @@ export default function RootLayout({
         <AppUpdateBanner />
         <SchemaUpdateBanner />
         <RealtimeJobsProvider>
-          <RealtimeUpdateBanner />
+          <RealtimeUpdateToast />
           {/* Main content area with overflow scrolling */}
           <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
             {children}
           </main>
         </RealtimeJobsProvider>
         <Footer />
+        <Toaster />
       </body>
     </html>
   );

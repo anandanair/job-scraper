@@ -23,7 +23,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
-import Toast, { ToastData } from "./applied/Toast";
+import { toast } from "sonner";
 import { OutreachDrawer } from "./OutreachDrawer";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { CompanyIntelModal } from "./CompanyIntelModal";
@@ -46,7 +46,6 @@ export default function JobDetailsClient({
   const [isInterviewPrepOpen, setIsInterviewPrepOpen] = useState(false);
   const [isCompanyIntelOpen, setIsCompanyIntelOpen] = useState(false);
   const [isInsightsExpanded, setIsInsightsExpanded] = useState(true);
-  const [toast, setToast] = useState<ToastData | null>(null);
   const router = useRouter();
   const searchParams = useSearchParams();
   const source = searchParams.get("source");
@@ -101,7 +100,7 @@ export default function JobDetailsClient({
 
   const handleGenerateCustomResume = async () => {
     if (job.is_interested === false) {
-      showToast("Cannot customize resume: this job is marked as Not Interested.", "error");
+      toast.error("Cannot customize resume: this job is marked as Not Interested.");
       return;
     }
     setIsGeneratingResume(true);
@@ -129,11 +128,11 @@ export default function JobDetailsClient({
         total_score: data.total_score !== undefined ? data.total_score : prev.total_score,
         score_breakdown: data.score_breakdown ?? prev.score_breakdown,
       }));
-      showToast("Custom resume generated and job rescored successfully!", "success");
+      toast.success("Custom resume generated and job rescored successfully!");
       router.refresh();
     } catch (err: any) {
       console.error("Error generating resume:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setIsGeneratingResume(false);
     }
@@ -162,12 +161,12 @@ export default function JobDetailsClient({
       const scoreDetail = data.dream_score !== null
         ? `Overall: ${data.total_score ?? data.resume_score}% (ATS: ${data.resume_score}, Dream: ${data.dream_score})`
         : `ATS Score: ${data.resume_score}/100`;
-      showToast(`Job rescored with latest company intel! ${scoreDetail}`, "success");
+      toast.success(`Job rescored with latest company intel! ${scoreDetail}`);
       setIsCompanyIntelOpen(true);
       router.refresh();
     } catch (err: any) {
       console.error("Error rescoring job:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setIsRescoring(false);
     }
@@ -193,14 +192,15 @@ export default function JobDetailsClient({
       }
       const updatedJob: Job = await response.json();
       setJob(updatedJob);
-      showToast("Job marked as applied successfully!", "success", () =>
-        handleUndoApplied(updatedJob)
-      );
+      toast.success("Job marked as applied successfully!", {
+        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob) },
+        duration: 8000,
+      });
       router.refresh();
     } catch (error) {
       console.error("Error marking job as applied:", error);
       const message = error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     } finally {
       setIsUpdating(false);
     }
@@ -233,24 +233,17 @@ export default function JobDetailsClient({
           : finalInterestValue === false
             ? "Job marked as Not Interested."
             : "Interest preference cleared.";
-      showToast(message, "success");
+      toast.success(message);
       router.refresh();
     } catch (error) {
       console.error("Error setting job interest:", error);
       const message = error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     } finally {
       setIsUpdatingInterest(false);
     }
   };
 
-  const showToast = (
-    message: string,
-    type: "success" | "error",
-    onUndo?: () => void
-  ) => {
-    setToast({ id: Date.now(), message, type, onUndo });
-  };
 
   const handleUndoApplied = async (jobToUndo: Job) => {
     markJobMutated(jobToUndo.job_id);
@@ -271,11 +264,11 @@ export default function JobDetailsClient({
         throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
       }
       setJob((prev) => ({ ...prev, status: "new", application_date: "" }));
-      showToast("Application reverted — job is back in your pipeline", "success");
+      toast.success("Application reverted — job is back in your pipeline");
       router.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     }
   };
 
@@ -691,7 +684,6 @@ export default function JobDetailsClient({
         isRescoring={isRescoring}
       />
 
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

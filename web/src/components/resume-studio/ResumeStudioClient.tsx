@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { toast } from "sonner";
 import {
   Resume,
   ResumeThemeConfig,
@@ -177,10 +178,6 @@ export default function ResumeStudioClient({
   const [previewScale, setPreviewScale] = useState<number>(1.0);
   const activePdfDataRef = useRef<Uint8Array | null>(null);
   const paperRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
 
   // Sync internal state if initialBaseResume updates asynchronously
   useEffect(() => {
@@ -291,13 +288,10 @@ export default function ResumeStudioClient({
             is_active: p.id === presetRecord.id,
           }))
         );
-        setToast({
-          message: `✓ Persona "${presetRecord.name}" is now the active default!`,
-          type: "success",
-        });
+        toast.success(`Persona "${presetRecord.name}" is now the active default!`);
       }
     } catch {
-      setToast({ message: "Failed to switch active persona", type: "error" });
+      toast.error("Failed to switch active persona");
     }
   };
 
@@ -325,16 +319,10 @@ export default function ResumeStudioClient({
         setSavedPresets((prev) => [newRecord, ...prev]);
         setSelectedPersonaId(newRecord.id || null);
         baselineThemeRef.current = JSON.parse(JSON.stringify(newRecord.theme_config));
-        setToast({
-          message: `Saved and selected new persona "${finalName}"!`,
-          type: "success",
-        });
+        toast.success(`Saved and selected new persona "${finalName}"!`);
       }
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to save new persona",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to save new persona");
     } finally {
       setIsSavingPreset(false);
     }
@@ -361,13 +349,10 @@ export default function ResumeStudioClient({
             setSelectedPersonaId(null);
           }
         }
-        setToast({
-          message: `Deleted persona "${name}".`,
-          type: "success",
-        });
+        toast.success(`Deleted persona "${name}".`);
       }
     } catch {
-      setToast({ message: "Failed to delete persona", type: "error" });
+      toast.error("Failed to delete persona");
     }
   };
 
@@ -381,17 +366,13 @@ export default function ResumeStudioClient({
     const personaName =
       savedPresets.find((p) => p.id === selectedPersonaId)?.name ||
       (theme.preset !== "custom" ? theme.preset : "your saved style");
-    setToast({
-      message: `Reverted unsaved changes. Style restored to "${personaName}" and content restored to your last saved profile.`,
-      type: "success",
-    });
+    toast.success(`Reverted unsaved changes. Style restored to "${personaName}" and content restored to your last saved profile.`);
   };
 
   // --- UNIFIED SAVE: Saves BOTH base resume content AND style settings ---
   // Style is saved specifically to the SELECTED persona!
   const handleSaveAll = async () => {
     setIsSavingAll(true);
-    setToast(null);
     try {
       const {
         id,
@@ -479,15 +460,9 @@ export default function ResumeStudioClient({
       }
 
       const targetPersonaName = selectedPersona?.name || "Selected Persona";
-      setToast({
-        message: `Saved all changes! Profile content updated, and design saved to "${targetPersonaName}".`,
-        type: "success",
-      });
+      toast.success(`Saved all changes! Profile content updated, and design saved to "${targetPersonaName}".`);
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to save changes",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to save changes");
     } finally {
       setIsSavingAll(false);
     }
@@ -514,10 +489,7 @@ export default function ResumeStudioClient({
           document.body.removeChild(a);
           setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-          setToast({
-            message: "✓ Resume PDF downloaded successfully (exact match with preview)!",
-            type: "success",
-          });
+          toast.success("Resume PDF downloaded successfully (exact match with preview)!");
           return;
         }
       }
@@ -553,16 +525,10 @@ export default function ResumeStudioClient({
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      setToast({
-        message: "✓ Resume PDF generated and downloaded successfully!",
-        type: "success",
-      });
+      toast.success("Resume PDF generated and downloaded successfully!");
     } catch (err: any) {
       console.error("Error downloading PDF:", err);
-      setToast({
-        message: err.message || "Error generating PDF",
-        type: "error",
-      });
+      toast.error(err.message || "Error generating PDF");
     } finally {
       setIsDownloading(false);
     }
@@ -578,7 +544,6 @@ export default function ResumeStudioClient({
 
   const handleSaveAiDefaults = async () => {
     setIsSavingAiDefaults(true);
-    setToast(null);
     try {
       // Persist against the saved baseline record so half-finished form edits aren't silently committed
       const sourceRecord =
@@ -616,15 +581,9 @@ export default function ResumeStudioClient({
         tailoring_preferences: draftAiPrefs,
       };
       setShowAiDefaultsModal(false);
-      setToast({
-        message: "Saved Default AI Tailoring Preferences for future tailored resumes.",
-        type: "success",
-      });
+      toast.success("Saved Default AI Tailoring Preferences for future tailored resumes.");
     } catch (err: any) {
-      setToast({
-        message: err?.message || "Failed to save AI tailoring defaults",
-        type: "error",
-      });
+      toast.error(err?.message || "Failed to save AI tailoring defaults");
     } finally {
       setIsSavingAiDefaults(false);
     }
@@ -647,24 +606,6 @@ export default function ResumeStudioClient({
 
   return (
     <div className="h-full flex flex-col min-h-0">
-      {/* Toast Alert */}
-      {toast && (
-        <div
-          className={`shrink-0 mb-2 p-3 rounded-xl flex items-center justify-between text-xs sm:text-sm shadow-sm transition-all ${
-            toast.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
-          }`}
-        >
-          <span className="font-medium">{toast.message}</span>
-          <button
-            onClick={() => setToast(null)}
-            className="text-xs font-semibold underline ml-4 hover:opacity-80"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Top Controls Bar: Tabs, View Modes & Quick Actions */}
       <div className="shrink-0 mb-3 flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 sm:px-4 rounded-2xl border border-gray-200/90 shadow-xs">
@@ -888,15 +829,9 @@ export default function ResumeStudioClient({
                     const res = computeAutoFitThemeForOnePage(theme);
                     if (res.changed) {
                       setTheme(res.nextTheme);
-                      setToast({
-                        message: `Auto-Fit applied: ${res.summary}`,
-                        type: "success",
-                      });
+                      toast.success(`Auto-Fit applied: ${res.summary}`);
                     } else {
-                      setToast({
-                        message: res.summary,
-                        type: "error",
-                      });
+                      toast.error(res.summary);
                     }
                   }}
                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"

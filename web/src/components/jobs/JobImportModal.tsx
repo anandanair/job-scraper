@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
 import { X, Link as LinkIcon, FileText, Sparkles, Loader2, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -14,7 +15,6 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"url" | "manual">("url");
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // URL mode state
   const [urlInput, setUrlInput] = useState("");
@@ -31,7 +31,6 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    setError(null);
 
     try {
       const payload = activeTab === "url"
@@ -65,7 +64,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
         router.refresh();
       }
     } catch (err: any) {
-      setError(err.message || "An unexpected error occurred.");
+      toast.error(err.message || "An unexpected error occurred.");
     } finally {
       setIsLoading(false);
     }
@@ -97,7 +96,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
         <div className="px-6 pt-4 flex gap-2 border-b border-gray-100">
           <button
             type="button"
-            onClick={() => { setActiveTab("url"); setError(null); }}
+            onClick={() => { setActiveTab("url"); }}
             className={`flex items-center gap-2 pb-3 px-3 text-sm font-semibold border-b-2 transition-all ${
               activeTab === "url"
                 ? "border-indigo-600 text-indigo-600"
@@ -109,7 +108,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
           </button>
           <button
             type="button"
-            onClick={() => { setActiveTab("manual"); setError(null); }}
+            onClick={() => { setActiveTab("manual"); }}
             className={`flex items-center gap-2 pb-3 px-3 text-sm font-semibold border-b-2 transition-all ${
               activeTab === "manual"
                 ? "border-indigo-600 text-indigo-600"
@@ -123,11 +122,6 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 flex-1">
-          {error && (
-            <div className="p-3 text-sm rounded-xl bg-red-50 border border-red-200 text-red-700">
-              {error}
-            </div>
-          )}
 
           {activeTab === "url" ? (
             <div className="space-y-3">

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Bot,
   Copy,
@@ -293,7 +294,7 @@ export function Step5GitHub({
       setSyncStatus("success");
     } catch (err: any) {
       setSyncStatus("error");
-      setSyncError(err.message || "An unexpected error occurred while syncing with GitHub.");
+      toast.error(err.message || "An unexpected error occurred while syncing with GitHub.");
     } finally {
       setIsSyncing(false);
     }

@@ -23,6 +23,7 @@ import {
 import { AutomationRun, AutomationWorkflowId } from "@/types";
 import { createClient } from "@/utils/supabase/client";
 import { ExecutionLogModal } from "./ExecutionLogModal";
+import { toast } from "sonner";
 
 interface StatsData {
   total: number;
@@ -82,12 +83,6 @@ export function ExecutionLogsTab() {
   // Trigger dropdown states
   const [triggerDropdownOpen, setTriggerDropdownOpen] = useState(false);
   const [triggerLoading, setTriggerLoading] = useState(false);
-  const [triggerFeedback, setTriggerFeedback] = useState<{
-    text: string;
-    workflowId?: AutomationWorkflowId;
-    workflowName?: string;
-    isError?: boolean;
-  } | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const stats = useMemo<StatsData>(() => {
@@ -207,6 +202,23 @@ export function ExecutionLogsTab() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const openLiveRun = (workflowId: AutomationWorkflowId, workflowName: string) => {
+    const nowIso = new Date().toISOString();
+    setSelectedRun({
+      id: "live-" + workflowId,
+      workflow_name: workflowName,
+      workflow_id: workflowId,
+      status: "running",
+      trigger_type: "local_web",
+      started_at: nowIso,
+      metrics: {},
+      error_count: 0,
+      warning_count: 0,
+      errors_list: [],
+      created_at: nowIso,
+    });
+  };
+
   const handleTriggerFromLogs = async (workflowId: AutomationWorkflowId, name: string) => {
     try {
       setTriggerLoading(true);
@@ -218,15 +230,11 @@ export function ExecutionLogsTab() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setTriggerFeedback({
-          text: `Error: ${data.error || "Failed to trigger workflow."}`,
-          isError: true,
-        });
+        toast.error(data.error || "Failed to trigger workflow.");
       } else {
-        setTriggerFeedback({
-          text: `Started ${name} locally (PID: ${data.pid}).`,
-          workflowId,
-          workflowName: name,
+        toast.success(`Started ${name} locally (PID: ${data.pid}).`, {
+          action: { label: "Watch live stream", onClick: () => openLiveRun(workflowId, name) },
+          duration: 10000,
         });
         setRealtimeEnabled(true);
         if (connectionStatus !== "live") {
@@ -234,13 +242,9 @@ export function ExecutionLogsTab() {
         }
       }
     } catch (e: any) {
-      setTriggerFeedback({
-        text: `Error: ${e?.message || "Network error"}`,
-        isError: true,
-      });
+      toast.error(e?.message || "Network error");
     } finally {
       setTriggerLoading(false);
-      setTimeout(() => setTriggerFeedback(null), 8000);
     }
   };
 
@@ -382,47 +386,6 @@ export function ExecutionLogsTab() {
         </div>
       </div>
 
-      {/* Trigger Feedback Notification */}
-      {triggerFeedback && (
-        <div
-          className={`p-3.5 rounded-xl text-xs font-medium flex items-center justify-between gap-2 border ${
-            triggerFeedback.isError
-              ? "bg-rose-50 border-rose-200 text-rose-800"
-              : "bg-indigo-50 border-indigo-200 text-indigo-900"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            <Info className={`w-4 h-4 shrink-0 ${triggerFeedback.isError ? "text-rose-600" : "text-indigo-600"}`} />
-            <span>{triggerFeedback.text}</span>
-          </div>
-
-          {triggerFeedback.workflowId && triggerFeedback.workflowName && (
-            <button
-              type="button"
-              onClick={() => {
-                const nowIso = new Date().toISOString();
-                setSelectedRun({
-                  id: "live-" + triggerFeedback.workflowId,
-                  workflow_name: triggerFeedback.workflowName!,
-                  workflow_id: triggerFeedback.workflowId!,
-                  status: "running",
-                  trigger_type: "local_web",
-                  started_at: nowIso,
-                  metrics: {},
-                  error_count: 0,
-                  warning_count: 0,
-                  errors_list: [],
-                  created_at: nowIso,
-                });
-              }}
-              className="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              <span>Watch Live Stream</span>
-            </button>
-          )}
-        </div>
-      )}
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">

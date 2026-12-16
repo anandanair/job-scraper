@@ -1,10 +1,7 @@
 "use client";
 
-import { ChangeEvent, useEffect, useState } from "react";
+import { ChangeEvent, useState } from "react";
 import {
-  CheckCircle2,
-  AlertCircle,
-  X,
   Plus,
   Trash2,
   ChevronDown,
@@ -240,43 +237,6 @@ export function TimelineItem({
           {description}
         </div>
       )}
-    </div>
-  );
-}
-
-// --- Toast ---
-
-export function Toast({
-  message,
-  type,
-  onClose,
-}: {
-  message: string;
-  type: "success" | "error";
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    const timer = setTimeout(onClose, 4000);
-    return () => clearTimeout(timer);
-  }, [onClose]);
-
-  return (
-    <div
-      className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg text-sm font-medium border transition-all animate-slide-up ${
-        type === "success"
-          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-          : "bg-red-50 text-red-800 border-red-200"
-      }`}
-    >
-      {type === "success" ? (
-        <CheckCircle2 size={16} />
-      ) : (
-        <AlertCircle size={16} />
-      )}
-      {message}
-      <button onClick={onClose} className="ml-2 opacity-60 hover:opacity-100">
-        <X size={14} />
-      </button>
     </div>
   );
 }

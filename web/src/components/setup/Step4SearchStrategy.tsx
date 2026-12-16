@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
 import {
   Target,
   Zap,
@@ -72,7 +73,6 @@ export function Step4SearchStrategy({
     initialSettings?.job_search_mode || "get_hired_fast"
   );
   const [isSaving, setIsSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Dream Job Profile State
   const rawProfile = (initialSettings?.dream_job_profile || {}) as Partial<DreamJobProfile>;
@@ -138,7 +138,6 @@ export function Step4SearchStrategy({
 
   const handleContinue = async () => {
     setIsSaving(true);
-    setErrorMsg(null);
     try {
       const payload: Partial<AppSettings> = {
         job_search_mode: mode,
@@ -162,7 +161,7 @@ export function Step4SearchStrategy({
       onNextStep();
     } catch (err: any) {
       console.error("Error saving search strategy:", err);
-      setErrorMsg(err.message || "Failed to save settings. Please try again.");
+      toast.error(err.message || "Failed to save settings. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -215,11 +214,6 @@ export function Step4SearchStrategy({
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
-          {errorMsg}
-        </div>
-      )}
 
       {/* Mode Selection Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Laptop,
   GitFork,
@@ -82,7 +83,6 @@ export function Step6Automation(props: Step6AutomationProps) {
   );
 
   const [isSaving, setIsSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const allowedTimes = useMemo(() => getAllowedExecutionTimes(timezone), [timezone]);
 
@@ -125,7 +125,6 @@ export function Step6Automation(props: Step6AutomationProps) {
 
   const handleEnableLocalAndFinish = async () => {
     setIsSaving(true);
-    setErrorMsg(null);
 
     try {
       // 1. Save preferred schedule timezone & hour/minute
@@ -158,14 +157,13 @@ export function Step6Automation(props: Step6AutomationProps) {
       // 3. Complete setup & open dashboard
       props.onFinish();
     } catch (err: any) {
-      setErrorMsg(err?.message || "Could not enable local automation.");
+      toast.error(err?.message || "Could not enable local automation.");
       setIsSaving(false);
     }
   };
 
   const handleSkipAutomation = async () => {
     setIsSaving(true);
-    setErrorMsg(null);
     try {
       await fetch("/api/settings", {
         method: "POST",
@@ -342,11 +340,6 @@ export function Step6Automation(props: Step6AutomationProps) {
             </div>
           </div>
 
-          {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
-              {errorMsg}
-            </div>
-          )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
             <button

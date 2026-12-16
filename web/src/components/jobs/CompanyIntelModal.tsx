@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { toast } from "sonner";
 import {
   X,
   Building,
@@ -43,7 +44,6 @@ export function CompanyIntelModal({
   const [deepProfile, setDeepProfile] = useState<CompanyProfile | null>(null);
   const [isLoadingDeep, setIsLoadingDeep] = useState(false);
   const [isRefreshingDeep, setIsRefreshingDeep] = useState(false);
-  const [deepError, setDeepError] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
 
   const loadDeepIntel = useCallback(
@@ -54,7 +54,6 @@ export function CompanyIntelModal({
 
       if (force) setIsRefreshingDeep(true);
       else setIsLoadingDeep(true);
-      setDeepError(null);
 
       try {
         const res = force
@@ -74,7 +73,7 @@ export function CompanyIntelModal({
         setDeepProfile(data.profile || null);
         setLoadedKey(key);
       } catch (err: any) {
-        setDeepError(err?.message || "Failed to fetch live company pulse");
+        toast.warning(err?.message || "Failed to fetch live company pulse");
       } finally {
         setIsLoadingDeep(false);
         setIsRefreshingDeep(false);
@@ -212,12 +211,6 @@ export function CompanyIntelModal({
 
         {/* Modal Scrollable Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {deepError && (
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-              <span>{deepError}</span>
-            </div>
-          )}
 
           {/* Quick Metrics Bar */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

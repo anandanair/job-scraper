@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import {
   Copy,
@@ -46,13 +47,11 @@ export function ApplyKitPanel({
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
-  const [qaError, setQaError] = useState<string | null>(null);
   const [isDraftingAnswer, setIsDraftingAnswer] = useState(false);
 
   const [coverLetterContent, setCoverLetterContent] = useState<string | null>(null);
   const [isLoadingCoverLetter, setIsLoadingCoverLetter] = useState(false);
   const [isGeneratingCoverLetter, setIsGeneratingCoverLetter] = useState(false);
-  const [coverLetterError, setCoverLetterError] = useState<string | null>(null);
 
   useEffect(() => {
     setDraftVault(screeningVault);
@@ -61,8 +60,6 @@ export function ApplyKitPanel({
   useEffect(() => {
     setQuestion("");
     setAnswer("");
-    setQaError(null);
-    setCoverLetterError(null);
     setCoverLetterContent(null);
 
     if (!job.cover_letters) return;
@@ -112,7 +109,6 @@ export function ApplyKitPanel({
   const handleDraftAnswer = async () => {
     if (!question.trim() || isDraftingAnswer) return;
     setIsDraftingAnswer(true);
-    setQaError(null);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/screening-answer`, {
         method: "POST",
@@ -125,7 +121,7 @@ export function ApplyKitPanel({
       }
       setAnswer(data.answer || "");
     } catch (err) {
-      setQaError(err instanceof Error ? err.message : "Failed to draft answer");
+      toast.error(err instanceof Error ? err.message : "Failed to draft answer");
     } finally {
       setIsDraftingAnswer(false);
     }
@@ -134,7 +130,6 @@ export function ApplyKitPanel({
   const handleGenerateCoverLetter = async () => {
     if (isGeneratingCoverLetter) return;
     setIsGeneratingCoverLetter(true);
-    setCoverLetterError(null);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/cover-letter`, {
         method: "POST",
@@ -147,9 +142,7 @@ export function ApplyKitPanel({
       }
       setCoverLetterContent(data.cover_letter?.content || "");
     } catch (err) {
-      setCoverLetterError(
-        err instanceof Error ? err.message : "Failed to generate cover letter",
-      );
+      toast.error(err instanceof Error ? err.message : "Failed to generate cover letter");
     } finally {
       setIsGeneratingCoverLetter(false);
     }
@@ -485,7 +478,6 @@ export function ApplyKitPanel({
             </button>
           )}
         </div>
-        {qaError && <p className="mt-1.5 text-xs text-rose-600">{qaError}</p>}
         {answer && (
           <div className="mt-2.5 rounded-xl border border-indigo-200/70 bg-white p-3 text-xs leading-relaxed text-zinc-800 whitespace-pre-wrap shadow-2xs">
             {answer}
@@ -508,9 +500,6 @@ export function ApplyKitPanel({
           </Link>
         </div>
 
-        {coverLetterError && (
-          <p className="mb-2 text-xs text-rose-600">{coverLetterError}</p>
-        )}
 
         {isLoadingCoverLetter ? (
           <div className="flex items-center gap-1.5 text-xs text-zinc-400">

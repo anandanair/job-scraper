@@ -53,9 +53,15 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Next.js 16 (App Router), React 19, Tailwind CSS v4.
    - Client components must start with `'use client';`.
    - Path alias: `@/*` maps to `web/src/*`.
+   - UI primitives come from shadcn/ui (`web/components.json`, generated into `web/src/components/ui/`). Add new ones with `npx shadcn@latest add <component>` from `web/`.
 7. **Plain, Human UI Copy**:
    - Across the entire app, write headings, labels, subtitles, buttons, and empty states in plain, everyday language that normal humans immediately understand.
    - Never use AI-sounding buzzwords, inflated phrasing, or marketing jargon; keep UI copy direct, simple, and consistent with existing tab and page names.
+8. **User Feedback = Sonner Toasts Only**:
+   - Every short-lived message to the user (success, error, info, warning, undo, progress) **must** use `toast` from `sonner` (`import { toast } from "sonner"`). It renders through the single `<Toaster />` in `web/src/app/layout.tsx` (configured in `web/src/components/ui/sonner.tsx`). Never mount a second `<Toaster />`.
+   - Do **not** build custom toast or notification components, `useState` message banners (`saveStatus`, `feedback`, `xxxError` text that only reports an action result), `setTimeout` auto-hide banners, or `window.alert`.
+   - Use `toast.success` / `toast.error` / `toast.info` / `toast.warning`; add detail with `description`. For Undo or a follow-up step, use `action: { label, onClick }` (Undo toasts use `duration: 8000`). For long work, use `toast.loading(msg, { id })`, then `toast.success` / `toast.error` with the same `id`. Give a fixed `id` to toasts that must update in place (e.g. realtime updates).
+   - Inline messages are allowed **only** for: form field validation next to the input, error screens that replace page content (e.g. "Job not found", "Failed to load PDF" with retry), and lasting page state (the app/schema update bars, sticky unsaved-changes bars, empty states).
 
 ---
 

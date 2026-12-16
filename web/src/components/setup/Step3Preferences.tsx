@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { toast } from "sonner";
 import {
   Briefcase,
   UploadCloud,
@@ -319,7 +320,7 @@ export function Step3Preferences({
         }
       } catch (err: any) {
         setIsUploadingResume(false);
-        setErrorMsg(err.message || "Failed to process resume.");
+        toast.error(err.message || "Failed to process resume.");
         return; // Prevent advancing if resume parsing failed
       } finally {
         setIsUploadingResume(false);
@@ -353,7 +354,7 @@ export function Step3Preferences({
         scrapingSources,
       });
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to save preferences.");
+      toast.error(err.message || "Failed to save preferences.");
     }
   };
 

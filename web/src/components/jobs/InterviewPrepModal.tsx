@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   X,
   Award,
@@ -53,7 +54,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
   const [isCheckingExisting, setIsCheckingExisting] = useState(false);
   const [hasCheckedExisting, setHasCheckedExisting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [expandedTechIdx, setExpandedTechIdx] = useState<number | null>(0);
   const [tone, setTone] = useState<string>("balanced");
   const [customNotes, setCustomNotes] = useState<string>("");
@@ -62,7 +62,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
   // Reset when job changes
   useEffect(() => {
     setPrep(null);
-    setError(null);
     setHasCheckedExisting(false);
     setShowSettings(false);
     setCustomNotes("");
@@ -92,7 +91,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
 
   const generatePrep = async () => {
     setIsLoading(true);
-    setError(null);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/interview-prep`, {
         method: "POST",
@@ -112,7 +110,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
       setPrep(data.prep);
       setShowSettings(false);
     } catch (err: any) {
-      setError(err.message || "Failed to load interview preparation guide.");
+      toast.error(err.message || "Failed to load interview preparation guide.");
     } finally {
       setIsLoading(false);
     }
@@ -260,12 +258,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                 />
               </div>
 
-              {/* Error Message */}
-              {error && (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
-                  {error}
-                </div>
-              )}
 
               {/* Generate Button */}
               <button

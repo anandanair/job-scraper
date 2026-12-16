@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   X,
   Send,
@@ -49,7 +50,6 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [outreach, setOutreach] = useState<OutreachVariants | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
 
   // Reset when job changes
@@ -57,13 +57,11 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
     setOutreach(null);
     setRecipientName("");
     setCustomNote("");
-    setError(null);
     setShowSettings(false);
   }, [job.job_id]);
 
   const fetchOutreach = async () => {
     setIsLoading(true);
-    setError(null);
 
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/outreach`, {
@@ -84,7 +82,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
       setOutreach(data.outreach);
       setShowSettings(false);
     } catch (err: any) {
-      setError(err.message || "Failed to generate outreach notes.");
+      toast.error(err.message || "Failed to generate outreach notes.");
     } finally {
       setIsLoading(false);
     }
@@ -193,12 +191,6 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 />
               </div>
 
-              {/* Error Message */}
-              {error && (
-                <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
-                  {error}
-                </div>
-              )}
 
               {/* Generate Button */}
               <button

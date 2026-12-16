@@ -14,7 +14,6 @@ import {
   Square,
   RefreshCw,
   Terminal,
-  AlertCircle,
   Zap,
   Laptop,
   Download,
@@ -31,6 +30,9 @@ import {
   isValidTimezone,
 } from "@/lib/schedule-utils";
 import { ExecutionLogModal } from "./ExecutionLogModal";
+import { toast } from "sonner";
+
+const UPDATE_TOAST_ID = "app-update-progress";
 
 interface CloudWorkflowsSettingsProps {
   settings: AppSettings;
@@ -131,23 +133,15 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   const [forceBypass, setForceBypass] = useState<boolean>(true);
   const [dryRun, setDryRun] = useState<boolean>(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{
-    type: "success" | "error" | "info";
-    text: string;
-    workflowId?: AutomationWorkflowId;
-    workflowName?: string;
-  } | null>(null);
   const [activeModalRun, setActiveModalRun] = useState<AutomationRun | null>(null);
 
   // App Version, Update & Fork Sync States
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateStatusResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
-  const [updateCheckMsg, setUpdateCheckMsg] = useState<string | null>(null);
   const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
   const [showReleaseNotes, setShowReleaseNotes] = useState(false);
   const [forkToken, setForkToken] = useState("");
   const [syncingFork, setSyncingFork] = useState(false);
-  const [forkFeedback, setForkFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Local OS Background Scheduler States
   const [localSched, setLocalSched] = useState<{
@@ -160,7 +154,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
     automationMode?: string | null;
   } | null>(null);
   const [schedLoading, setSchedLoading] = useState(false);
-  const [schedFeedback, setSchedFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const currentTz = settings.schedule_timezone || "Asia/Singapore";
   const currentHour = typeof settings.schedule_hour === "number" ? settings.schedule_hour : 19;
@@ -240,7 +233,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
   const loadAppUpdateInfo = useCallback(async (refresh = false) => {
     setCheckingUpdates(true);
-    if (refresh) setUpdateCheckMsg(null);
     try {
       const res = await fetch(`/api/system/app-update${refresh ? "?refresh=1" : ""}`, {
         cache: "no-store",
@@ -249,17 +241,17 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
         const json: AppUpdateStatusResponse = await res.json();
         setAppUpdateInfo(json);
         if (refresh) {
-          setUpdateCheckMsg(
-            json.updateAvailable && json.latestRelease
-              ? `Update available: v${json.latestRelease.version}`
-              : json.releaseError
-              ? json.releaseError
-              : `You are running the latest version (v${json.currentVersion}).`
-          );
+          if (json.updateAvailable && json.latestRelease) {
+            toast.info(`Update available: v${json.latestRelease.version}`);
+          } else if (json.releaseError) {
+            toast.error(json.releaseError);
+          } else {
+            toast.success(`You are running the latest version (v${json.currentVersion}).`);
+          }
         }
       }
     } catch {
-      if (refresh) setUpdateCheckMsg("Could not reach GitHub to check for updates.");
+      if (refresh) toast.error("Could not reach GitHub to check for updates.");
     } finally {
       setCheckingUpdates(false);
     }
@@ -284,7 +276,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
   const handleSwitchAutomationMode = async (nextMode: AutomationMode) => {
     setSchedLoading(true);
-    setSchedFeedback(null);
     try {
       const res = await fetch("/api/system/local-schedule", {
         method: "POST",
@@ -297,20 +288,15 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       }
       if (onChange) onChange("automation_mode", nextMode);
       await loadLocalScheduleStatus();
-      setSchedFeedback({
-        type: "success",
-        text:
-          nextMode === "local"
-            ? "Local Background Schedule enabled! Runs silently on your schedule."
-            : nextMode === "github"
-            ? "Switched to GitHub Actions (24/7 Cloud). Local background task disabled."
-            : "Automated background schedule paused (Manual runs only).",
-      });
+      toast.success(
+        nextMode === "local"
+          ? "Local Background Schedule enabled! Runs silently on your schedule."
+          : nextMode === "github"
+          ? "Switched to GitHub Actions (24/7 Cloud). Local background task disabled."
+          : "Automated background schedule paused (Manual runs only).",
+      );
     } catch (err: any) {
-      setSchedFeedback({
-        type: "error",
-        text: err?.message || "Failed to switch automation mode.",
-      });
+      toast.error(err?.message || "Failed to switch automation mode.");
     } finally {
       setSchedLoading(false);
     }
@@ -318,7 +304,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
   const handleRunFullPipelineNow = async () => {
     setSchedLoading(true);
-    setSchedFeedback(null);
     try {
       const res = await fetch("/api/system/local-schedule", {
         method: "POST",
@@ -329,15 +314,9 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to start local pipeline.");
       }
-      setSchedFeedback({
-        type: "success",
-        text: data.message || "Started full local pipeline in background.",
-      });
+      toast.success(data.message || "Started full local pipeline in background.");
     } catch (err: any) {
-      setSchedFeedback({
-        type: "error",
-        text: err?.message || "Could not start local pipeline.",
-      });
+      toast.error(err?.message || "Could not start local pipeline.");
     } finally {
       setSchedLoading(false);
     }
@@ -346,7 +325,10 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   const handleApplyAppUpdate = async () => {
     if (!appUpdateInfo?.latestRelease) return;
     setIsApplyingUpdate(true);
-    setUpdateCheckMsg("Starting update & restarting JobTrack...");
+    toast.loading("Starting update & restarting JobTrack...", {
+      id: UPDATE_TOAST_ID,
+      duration: Infinity,
+    });
     try {
       const res = await fetch("/api/system/app-update", {
         method: "POST",
@@ -358,7 +340,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       const data = await res.json();
       if (!res.ok || !data.started) {
         setIsApplyingUpdate(false);
-        setUpdateCheckMsg(data.error || "Failed to launch updater.");
+        toast.error(data.error || "Failed to launch updater.", { id: UPDATE_TOAST_ID, duration: 5000 });
         return;
       }
       const start = Date.now();
@@ -374,17 +356,19 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
         await new Promise((r) => setTimeout(r, 1500));
       }
       setIsApplyingUpdate(false);
-      setUpdateCheckMsg("Restart timed out. Reopen JobTrack from your Desktop shortcut.");
+      toast.error("Restart timed out. Reopen JobTrack from your Desktop shortcut.", {
+        id: UPDATE_TOAST_ID,
+        duration: Infinity,
+      });
     } catch (err: any) {
       setIsApplyingUpdate(false);
-      setUpdateCheckMsg(err?.message || "Update failed to start.");
+      toast.error(err?.message || "Update failed to start.", { id: UPDATE_TOAST_ID, duration: 5000 });
     }
   };
 
   const handleSyncFork = async () => {
     if (!forkToken.trim()) return;
     setSyncingFork(true);
-    setForkFeedback(null);
     try {
       const res = await fetch("/api/system/fork-sync", {
         method: "POST",
@@ -397,14 +381,14 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setForkFeedback({ type: "error", text: json.error || "Failed to sync fork." });
+        toast.error(json.error || "Failed to sync fork.");
       } else {
-        setForkFeedback({ type: "success", text: json.message || "Fork synced!" });
+        toast.success(json.message || "Fork synced!");
         setForkToken("");
         await loadAppUpdateInfo(true);
       }
     } catch (err: any) {
-      setForkFeedback({ type: "error", text: err?.message || "Network error syncing fork." });
+      toast.error(err?.message || "Network error syncing fork.");
     } finally {
       setSyncingFork(false);
     }
@@ -459,7 +443,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   const handleRunWorkflowLocally = async (workflowId: AutomationWorkflowId, workflowName: string) => {
     try {
       setActionLoadingId(workflowId);
-      setFeedback(null);
 
       const res = await fetch("/api/system/trigger-workflow", {
         method: "POST",
@@ -473,25 +456,20 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setFeedback({
-          type: "error",
-          text: data.error || `Failed to trigger ${workflowName}.`,
-        });
+        toast.error(data.error || `Failed to trigger ${workflowName}.`);
       } else {
-        setFeedback({
-          type: "success",
-          text: `Started ${workflowName} locally (PID: ${data.pid}).`,
-          workflowId,
-          workflowName,
+        toast.success(`Started ${workflowName} locally (PID: ${data.pid}).`, {
+          action: {
+            label: "Watch live stream",
+            onClick: () => handleOpenLiveModal(workflowId, workflowName),
+          },
+          duration: 10000,
         });
         await fetchRunningWorkflows();
         // Do NOT auto-launch stream: user can click "Watch Live Stream" or "Watch Live Terminal"
       }
     } catch (err: any) {
-      setFeedback({
-        type: "error",
-        text: err?.message || `Network error triggering ${workflowName}.`,
-      });
+      toast.error(err?.message || `Network error triggering ${workflowName}.`);
     } finally {
       setActionLoadingId(null);
     }
@@ -500,7 +478,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   const handleCancelWorkflow = async (workflowId: AutomationWorkflowId, workflowName: string) => {
     try {
       setActionLoadingId(workflowId);
-      setFeedback(null);
 
       const res = await fetch("/api/system/trigger-workflow", {
         method: "DELETE",
@@ -510,22 +487,13 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setFeedback({
-          type: "error",
-          text: data.error || `Failed to cancel ${workflowName}.`,
-        });
+        toast.error(data.error || `Failed to cancel ${workflowName}.`);
       } else {
-        setFeedback({
-          type: "info",
-          text: `Terminated ${workflowName} successfully.`,
-        });
+        toast.info(`Terminated ${workflowName} successfully.`);
         await fetchRunningWorkflows();
       }
     } catch (err: any) {
-      setFeedback({
-        type: "error",
-        text: err?.message || `Network error canceling ${workflowName}.`,
-      });
+      toast.error(err?.message || `Network error canceling ${workflowName}.`);
     } finally {
       setActionLoadingId(null);
     }
@@ -628,11 +596,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
           </div>
         </div>
 
-        {updateCheckMsg && (
-          <div className="text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 font-medium">
-            {updateCheckMsg}
-          </div>
-        )}
 
         {showReleaseNotes && appUpdateInfo?.latestRelease && (
           <div className="p-4 rounded-xl bg-indigo-50/40 border border-indigo-100 space-y-3 text-xs text-slate-700">
@@ -771,17 +734,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
           </button>
         </div>
 
-        {schedFeedback && (
-          <div
-            className={`p-3 rounded-xl text-xs font-medium border ${
-              schedFeedback.type === "success"
-                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
-          >
-            {schedFeedback.text}
-          </div>
-        )}
       </div>
 
       {/* 2. GitHub Fork & Sync Status Banner */}
@@ -852,15 +804,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
           </div>
         )}
 
-        {forkFeedback && (
-          <p
-            className={`text-xs font-semibold ${
-              forkFeedback.type === "success" ? "text-emerald-300" : "text-rose-300"
-            }`}
-          >
-            {forkFeedback.text}
-          </p>
-        )}
       </div>
 
       {/* 2. Interactive Daily Job Scraper Scheduling Card */}
@@ -1022,35 +965,6 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
           </div>
         </div>
 
-        {/* Action Feedback Banner */}
-        {feedback && (
-          <div
-            className={`p-3.5 rounded-xl text-xs flex items-center justify-between gap-2 border ${
-              feedback.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                : feedback.type === "error"
-                ? "bg-rose-50 text-rose-800 border-rose-200"
-                : "bg-indigo-50 text-indigo-800 border-indigo-200"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              {feedback.type === "success" && <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />}
-              {feedback.type === "error" && <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />}
-              {feedback.type === "info" && <RefreshCw className="w-4 h-4 shrink-0 text-indigo-600" />}
-              <span>{feedback.text}</span>
-            </div>
-            {feedback.workflowId && feedback.workflowName && (
-              <button
-                type="button"
-                onClick={() => handleOpenLiveModal(feedback.workflowId!, feedback.workflowName!)}
-                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold shrink-0 shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
-              >
-                <Terminal className="w-3.5 h-3.5" />
-                <span>Watch Live Stream</span>
-              </button>
-            )}
-          </div>
-        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {WORKFLOWS.map((wf) => {

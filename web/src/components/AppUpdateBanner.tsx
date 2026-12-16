@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { toast } from "sonner";
 import { usePathname } from "next/navigation";
 import {
   Sparkles,
@@ -65,15 +66,10 @@ export default function AppUpdateBanner() {
   // Update progress overlay
   const [isUpdating, setIsUpdating] = useState(false);
   const [updatePhase, setUpdatePhase] = useState<string>("");
-  const [updateError, setUpdateError] = useState<string | null>(null);
 
   // Optional 1-click Fork Sync inside modal
   const [forkToken, setForkToken] = useState("");
   const [isSyncingFork, setIsSyncingFork] = useState(false);
-  const [forkSyncMessage, setForkSyncMessage] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const checkUpdates = useCallback(async (forceRefresh = false) => {
     try {
@@ -118,7 +114,6 @@ export default function AppUpdateBanner() {
     const handleOpenEvent = async (ev: Event) => {
       const custom = ev as CustomEvent<{ refresh?: boolean }>;
       setIsModalOpen(true);
-      setUpdateError(null);
       if (custom.detail?.refresh || !status) {
         await checkUpdates(true);
       }
@@ -150,7 +145,6 @@ export default function AppUpdateBanner() {
   const handleStartUpdate = async () => {
     if (!status?.latestRelease) return;
     setIsUpdating(true);
-    setUpdateError(null);
     setUpdatePhase(
       `Downloading v${status.latestRelease.version} and preparing restart...`
     );
@@ -208,12 +202,13 @@ export default function AppUpdateBanner() {
         await new Promise((r) => setTimeout(r, 1500));
       }
 
-      setUpdateError(
-        "Update is taking longer than expected. Check .jobtrack/last-update.log or double-click your JobTrack shortcut to start."
-      );
+      toast.error("Update is taking longer than expected.", {
+        description: "Check .jobtrack/last-update.log or double-click your JobTrack shortcut to start.",
+        duration: Infinity,
+      });
       setIsUpdating(false);
     } catch (err: any) {
-      setUpdateError(err?.message || "Update failed.");
+      toast.error(err?.message || "Update failed.");
       setIsUpdating(false);
     }
   };
@@ -221,7 +216,6 @@ export default function AppUpdateBanner() {
   const handleSyncFork = async () => {
     if (!forkToken.trim()) return;
     setIsSyncingFork(true);
-    setForkSyncMessage(null);
     try {
       const res = await fetch("/api/system/fork-sync", {
         method: "POST",
@@ -236,17 +230,11 @@ export default function AppUpdateBanner() {
       if (!res.ok) {
         throw new Error(data.error || "Failed to sync fork.");
       }
-      setForkSyncMessage({
-        type: "success",
-        text: data.message || "Fork synced with upstream!",
-      });
+      toast.success(data.message || "Fork synced with upstream!");
       setForkToken("");
       await checkUpdates(true);
     } catch (err: any) {
-      setForkSyncMessage({
-        type: "error",
-        text: err?.message || "Could not sync fork.",
-      });
+      toast.error(err?.message || "Could not sync fork.");
     } finally {
       setIsSyncingFork(false);
     }
@@ -494,17 +482,6 @@ export default function AppUpdateBanner() {
                         </button>
                       </div>
 
-                      {forkSyncMessage && (
-                        <p
-                          className={`text-[11px] font-semibold ${
-                            forkSyncMessage.type === "success"
-                              ? "text-emerald-700"
-                              : "text-rose-700"
-                          }`}
-                        >
-                          {forkSyncMessage.text}
-                        </p>
-                      )}
                     </div>
                   )}
 
@@ -518,12 +495,6 @@ export default function AppUpdateBanner() {
                     </div>
                   )}
 
-                  {updateError && (
-                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                      <span>{updateError}</span>
-                    </div>
-                  )}
                 </>
               )}
             </div>

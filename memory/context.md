@@ -117,6 +117,7 @@ graph TD
 │   │   │   ├── settings/       # AI provider, job preferences, schedule & automation configuration
 │   │   │   └── setup/          # 6-Step interactive onboarding wizard (Local OS Schedule default + optional GitHub Actions)
 │   │   ├── components/         # React components organized by feature
+│   │   │   ├── ui/             # shadcn/ui primitives (sonner.tsx = app-wide <Toaster />); config in web/components.json
 │   │   │   ├── dashboard/      # Analytics page dashboard (Hero, KpiCards, PipelineFunnel, TopMatchesPreview, ActivityChart)
 │   │   │   ├── home/           # Daily Apply Sprint & Quick Triage experience (DailyApplyHub, MomentumBar, ApplySprintCard, ApplyKitPanel, QuickTriageDeck, DailyGoalCompleteCard)
 │   │   ├── lib/                # Core business logic (llm.ts, pdf.ts, resumeParser.ts, etc.)
@@ -190,7 +191,7 @@ graph TD
 12. **Supabase Realtime Publication** (migrations `20261110_04_realtime_jobs_publication`, `20261206_04_realtime_automation_runs`):
    - `jobs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and a read-only `"Allow public read access on jobs"` RLS policy (`FOR SELECT TO anon, authenticated`).
    - **Browser (anon) access lockdown** (migration `20261212_01_lockdown_anon_access`, mirrored at the end of `init.sql`): anon/authenticated have no write privileges on any table and may only `SELECT` `jobs` and `automation_runs` (Realtime). Every other table is server-only (service role). Default privileges no longer grant future tables/functions to anon/authenticated. New tables must not add anon policies unless the browser genuinely needs Realtime on them.
-   - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateBanner`) across all pages for background scrapes, cloud workflows, and local CLI runs. Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
+   - Powers zero-latency WebSocket update notifications (`useRealtimeJobs`, `RealtimeJobsProvider`, `RealtimeUpdateToast` — one persistent Sonner toast with a Refresh action) across all pages for background scrapes, cloud workflows, and local CLI runs. Local mutations are transiently ignored via `markJobMutated` to prevent self-notification loops.
    - `automation_runs` table added to `supabase_realtime` publication with `REPLICA IDENTITY FULL` and read-only (`SELECT`) RLS policy, powering live zero-polling updates in `ExecutionLogsTab` (with Live/Paused status pill) and `ExecutionLogModal` (combined with `/api/system/trigger-workflow?stream=true` SSE for instant local stdout streaming).
 
 ### Storage Architecture (On-Demand Streaming)
@@ -203,7 +204,7 @@ graph TD
 
 | Area | Technologies |
 | :--- | :--- |
-| **Frontend UI** | Next.js 16 (App Router), React 19, Tailwind CSS v4, Lucide React |
+| **Frontend UI** | Next.js 16 (App Router), React 19, Tailwind CSS v4, Lucide React, shadcn/ui (`web/components.json`), Sonner (toasts) |
 | **PDF Generation** | PDFKit (server-side 1:1 typesetting), React-PDF (client preview) |
 | **Database & Auth** | Supabase (PostgreSQL, Row Level Security, Storage Buckets, `@supabase/ssr`) |
 | **Job Scraper** | TypeScript, `impit` (Rust TLS/JA4 impersonation), `cheerio`, `node-html-markdown` |
@@ -317,6 +318,7 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
 2. **Components**:
    - Place components in `web/src/components/<feature>/`.
    - Client components must include `'use client';` at the top.
+   - **User feedback**: all short-lived messages (success/error/info/warning, Undo, progress) use `toast` from `sonner` via the single `<Toaster />` in `app/layout.tsx` (`components/ui/sonner.tsx`: light theme, bottom-right, rich colors, close button, 5s default). Undo = `action: { label: "Undo", onClick }` + `duration: 8000`; progress = `toast.loading(msg, { id })` then `toast.success/error` with the same `id`. Inline messages only for field validation, content-replacing error screens, and lasting page state. No custom toast components or `useState` message banners (see AGENTS.md guardrail 8).
 3. **Route Handlers**:
    - Endpoints belong in `web/src/app/api/<route>/route.ts`.
    - **Request guard (`web/src/proxy.ts` + `web/src/lib/security/request-guard.ts`)**: the API has no user auth and runs with the service-role key, so the server binds to `127.0.0.1` (`next start/dev -H 127.0.0.1`), every route rejects non-loopback `Host` headers (DNS-rebinding defence; extra hosts via `JOBTRACK_ALLOWED_HOSTS`, skipped on Vercel), and `/api/*` rejects `Sec-Fetch-Site: cross-site` and mismatched `Origin` (CSRF defence). Scripts/curl without Origin are allowed.
@@ -333,7 +335,7 @@ npm run parse-resume     # Parse master resume.pdf into base_resume table
    - **Analytics (`/analytics`, Navbar tab)**: Hosts the pipeline stats dashboard composed of server components in `web/src/components/dashboard/`: `DashboardHero` (Analytics header + feed freshness pill), `KpiCards` (New/Top Matches/Tailored/Applied — numbers sourced from `getJobsTabCounts()` to mirror the jobs page tab pills), `PipelineFunnel` (proportional stage bars with conversion %; pending/expired/provider stats for LinkedIn, CareersFuture, RemoteOK, and Direct ATS as footer chips via `remoteOkJobsCount` and `atsJobsCount`), `TopMatchesPreview` (top 5 overall composite fit via `getTopScoredJobs(1, 5)` displaying `total_score ?? resume_score` and dream score badge), and `ActivityChart` (pure-CSS 14-day applications bar chart).
    - Supporting queries in `web/src/lib/supabase/queries.ts`: `getAppliedJobsCountsLastNDays(days)` and `getLastScrapedAt()`.
    - All dashboard data fetches run in one `Promise.all` and fail soft (render zeros/empty states on error).
-   - **Applied page (`/jobs/applied`, "Application Tracker")**: redesigned tracking view composed of `web/src/components/jobs/applied/` components (`AppliedStatsBar` clickable status-count cards, `AppliedJobCard` with company avatar/event/follow-up badges + expandable notes & timeline, `StatusChangeModal` contextual status form, `StatusTimeline`, `NotesEditor`, `Toast`) orchestrated by `web/src/components/jobs/AppliedJobsList.tsx`. Shared status helpers (status metadata, follow-up/event urgency, company avatars, date formatting) live in `web/src/lib/applied-status.ts`. Supports `followUpOnly=true` search param for the needs-attention filter and `sortBy=follow_up_at`.
+   - **Applied page (`/jobs/applied`, "Application Tracker")**: redesigned tracking view composed of `web/src/components/jobs/applied/` components (`AppliedStatsBar` clickable status-count cards, `AppliedJobCard` with company avatar/event/follow-up badges + expandable notes & timeline, `StatusChangeModal` contextual status form, `StatusTimeline`, `NotesEditor`; feedback and Undo via Sonner toasts) orchestrated by `web/src/components/jobs/AppliedJobsList.tsx`. Shared status helpers (status metadata, follow-up/event urgency, company avatars, date formatting) live in `web/src/lib/applied-status.ts`. Supports `followUpOnly=true` search param for the needs-attention filter and `sortBy=follow_up_at`.
 6. **Resume Studio Architecture (shared components)**:
    - **Preview calibration (`web/src/lib/resume-preview.ts`)**: single source of truth for the 1:1 HTML preview mirror of the PDFKit engine — page dimensions (`PAGE_WIDTH_PX` 612 / `PAGE_HEIGHT_PX` 792), font-size scales, padding, line spacing, header-style resolution, `SECTION_LABELS`, and the `isRealValue` placeholder filter. Keep in sync with `web/src/lib/pdf.ts`.
    - **`ResumePreviewCanvas` (`web/src/components/resume/ResumePreviewCanvas.tsx`)** & **`PdfViewer` (`web/src/components/resume/PdfViewer.tsx`)**: reusable true 1:1 ATS live PDF preview powered by `react-pdf` and server-compiled PDFKit buffers (`/api/generate-resume`). Loaded via `dynamic(..., { ssr: false })` to eliminate Next.js/Turbopack SSR `DOMMatrix` errors; streams in-memory `Uint8Array` to eliminate blob URL response (0) exceptions. Renders authentic multi-page sheets with realistic paper shadows and natural spacing (identical to Acrobat/Chrome PDF viewers), live syncing indicator, zoom controls, and instant direct downloads. Used by both Master and Tailored studios.

@@ -33,6 +33,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useState, useEffect, ChangeEvent } from "react";
+import { toast } from "sonner";
 
 interface ProfileClientProps {
   initialData: Resume;
@@ -42,7 +43,6 @@ import {
   SectionCard,
   SkillTag,
   TimelineItem,
-  Toast,
 } from "../resume/ResumeFormUI";
 import { ResumeFormFields } from "../resume/ResumeFormFields";
 import { normalizeLinkHref, normalizeLinksList } from "@/lib/resume-sections";
@@ -54,10 +54,6 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   const [formData, setFormData] = useState<Resume>(initialData);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
 
   // Reset form when exiting edit mode
   const handleCancel = () => {
@@ -146,13 +142,10 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
         throw new Error(err?.error || `Save failed (${response.status})`);
       }
 
-      setToast({ message: "Profile saved successfully!", type: "success" });
+      toast.success("Profile saved successfully!");
       setIsEditing(false);
     } catch (err) {
-      setToast({
-        message: err instanceof Error ? err.message : "Failed to save profile",
-        type: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to save profile");
     } finally {
       setIsSaving(false);
     }
@@ -191,12 +184,9 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      setToast({ message: "Resume PDF downloaded!", type: "success" });
+      toast.success("Resume PDF downloaded!");
     } catch (err) {
-      setToast({
-        message: err instanceof Error ? err.message : "Failed to generate PDF",
-        type: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to generate PDF");
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -206,14 +196,6 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   if (!isEditing) {
     return (
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Toast */}
-        {toast && (
-          <Toast
-            message={toast.message}
-            type={toast.type}
-            onClose={() => setToast(null)}
-          />
-        )}
 
         {/* Hero Header */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
@@ -507,14 +489,6 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   // --- Edit Mode ---
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
-      {/* Toast */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
-        />
-      )}
 
       {/* Edit Header */}
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">

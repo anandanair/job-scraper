@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -124,10 +125,6 @@ export default function TailoredResumeStudio({
   const [isSyncingPreview, setIsSyncingPreview] = useState<boolean>(false);
   const activePdfDataRef = useRef<Uint8Array | null>(null);
   const paperRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
 
   // --- Tailoring, Rescore & Inline AI Assistant state ---
@@ -222,16 +219,12 @@ export default function TailoredResumeStudio({
   // --- Persona selection: apply a COPY of a global persona to this resume ---
   const handleSelectPersona = (preset: ResumeStyleSetting) => {
     setTheme(JSON.parse(JSON.stringify(preset.theme_config)));
-    setToast({
-      message: `Applied "${preset.name}" to this resume's live view. Save to persist it here — your global default is untouched.`,
-      type: "success",
-    });
+    toast.info(`Applied "${preset.name}" to this resume's live view. Save to persist it here — your global default is untouched.`);
   };
 
   // --- Save: PATCH this customized resume only (content + theme snapshot) ---
   const handleSave = async () => {
     setIsSaving(true);
-    setToast(null);
     try {
       const {
         id,
@@ -266,15 +259,9 @@ export default function TailoredResumeStudio({
       // Bust the PDF cache so the true-PDF view reflects the new snapshot
       setPdfTimestamp(Date.now());
 
-      setToast({
-        message: "Saved! This tailored resume has been updated.",
-        type: "success",
-      });
+      toast.success("Saved! This tailored resume has been updated.");
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to save changes",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to save changes");
     } finally {
       setIsSaving(false);
     }
@@ -283,7 +270,6 @@ export default function TailoredResumeStudio({
   // --- Rescore current live draft against the target JD ---
   const handleRescoreDraft = async () => {
     setIsRescoring(true);
-    setToast(null);
     markJobMutated(jobId);
     try {
       const res = await fetch(`/api/jobs/${jobId}/rescore`, {
@@ -299,15 +285,9 @@ export default function TailoredResumeStudio({
       if (typeof data.resume_score === "number") {
         setLiveScore(data.resume_score);
       }
-      setToast({
-        message: `Draft rescored: ${data.resume_score}/100 ATS match!`,
-        type: "success",
-      });
+      toast.success(`Draft rescored: ${data.resume_score}/100 ATS match!`);
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to rescore draft",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to rescore draft");
     } finally {
       setIsRescoring(false);
     }
@@ -316,7 +296,6 @@ export default function TailoredResumeStudio({
   // --- Regenerate tailored resume in-place with custom strategy preferences ---
   const handleRegenerateWithAi = async () => {
     setIsRegenerating(true);
-    setToast(null);
     markJobMutated(jobId);
     try {
       const res = await fetch(`/api/jobs/${jobId}/customize-resume`, {
@@ -348,15 +327,9 @@ export default function TailoredResumeStudio({
       }
       setPdfTimestamp(Date.now());
       setShowRegenerateModal(false);
-      setToast({
-        message: `Regenerated tailored resume (${typeof data.resume_score === "number" ? `ATS ${data.resume_score}/100` : "ready"})!`,
-        type: "success",
-      });
+      toast.success(`Regenerated tailored resume (${typeof data.resume_score === "number" ? `ATS ${data.resume_score}/100` : "ready"})!`);
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to regenerate resume",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to regenerate resume");
     } finally {
       setIsRegenerating(false);
     }
@@ -372,7 +345,6 @@ export default function TailoredResumeStudio({
           : `${req.targetType}-${req.index}`;
 
     setAiAssistBusyKey(busyKey);
-    setToast(null);
 
     try {
       let currentText = "";
@@ -477,15 +449,9 @@ export default function TailoredResumeStudio({
         }));
       }
 
-      setToast({
-        message: "AI polish applied to draft (Save Changes to persist).",
-        type: "success",
-      });
+      toast.success("AI polish applied to draft (Save Changes to persist).");
     } catch (err: any) {
-      setToast({
-        message: err.message || "AI polish failed",
-        type: "error",
-      });
+      toast.error(err.message || "AI polish failed");
     } finally {
       setAiAssistBusyKey(null);
     }
@@ -494,10 +460,7 @@ export default function TailoredResumeStudio({
   const handleResetToBaseline = () => {
     setFormData(JSON.parse(JSON.stringify(baselineFormDataRef.current)));
     setTheme(JSON.parse(JSON.stringify(baselineThemeRef.current)));
-    setToast({
-      message: "Reverted unsaved changes.",
-      type: "success",
-    });
+    toast.success("Reverted unsaved changes.");
   };
 
   // --- Download the PDF (from active live preview if unsaved, or persisted snapshot) ---
@@ -524,10 +487,7 @@ export default function TailoredResumeStudio({
           document.body.removeChild(link);
           setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 
-          setToast({
-            message: "✓ Downloaded PDF with current live edits!",
-            type: "success",
-          });
+          toast.success("Downloaded PDF with current live edits!");
           return;
         }
       }
@@ -551,16 +511,10 @@ export default function TailoredResumeStudio({
       document.body.removeChild(link);
       setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
 
-      setToast({
-        message: "✓ Resume PDF downloaded successfully!",
-        type: "success",
-      });
+      toast.success("Resume PDF downloaded successfully!");
     } catch (err: any) {
       console.error("Error downloading PDF:", err);
-      setToast({
-        message: err.message || "Error downloading PDF",
-        type: "error",
-      });
+      toast.error(err.message || "Error downloading PDF");
     } finally {
       setIsDownloading(false);
     }
@@ -1055,10 +1009,7 @@ export default function TailoredResumeStudio({
                                       ...exp,
                                       hidden: false,
                                     });
-                                    setToast({
-                                      message: `Imported "${exp.job_title}" from Master Resume.`,
-                                      type: "success",
-                                    });
+                                    toast.success(`Imported "${exp.job_title}" from Master Resume.`);
                                   }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg shrink-0 cursor-pointer"
                                 >
@@ -1089,10 +1040,7 @@ export default function TailoredResumeStudio({
                                       ...proj,
                                       hidden: false,
                                     });
-                                    setToast({
-                                      message: `Imported project "${proj.name}" from Master Resume.`,
-                                      type: "success",
-                                    });
+                                    toast.success(`Imported project "${proj.name}" from Master Resume.`);
                                   }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded-lg shrink-0 cursor-pointer"
                                 >
@@ -1127,10 +1075,7 @@ export default function TailoredResumeStudio({
                                         cs.id,
                                       ]);
                                     }
-                                    setToast({
-                                      message: `Imported "${cs.title}" from Master Resume.`,
-                                      type: "success",
-                                    });
+                                    toast.success(`Imported "${cs.title}" from Master Resume.`);
                                   }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 rounded-lg shrink-0 cursor-pointer"
                                 >
@@ -1223,15 +1168,9 @@ export default function TailoredResumeStudio({
                         const res = computeAutoFitThemeForOnePage(theme);
                         if (res.changed) {
                           setTheme(res.nextTheme);
-                          setToast({
-                            message: `Auto-Fit applied: ${res.summary}`,
-                            type: "success",
-                          });
+                          toast.success(`Auto-Fit applied: ${res.summary}`);
                         } else {
-                          setToast({
-                            message: res.summary,
-                            type: "error",
-                          });
+                          toast.error(res.summary);
                         }
                       }}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
@@ -1472,24 +1411,6 @@ export default function TailoredResumeStudio({
         </div>
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 right-6 z-[70] p-3 rounded-xl flex items-center justify-between text-xs sm:text-sm shadow-lg transition-all ${
-            toast.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
-          }`}
-        >
-          <span className="font-medium">{toast.message}</span>
-          <button
-            onClick={() => setToast(null)}
-            className="ml-4 opacity-60 hover:opacity-100"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }

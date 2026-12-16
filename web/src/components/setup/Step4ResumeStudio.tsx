@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles, Loader2, ArrowRight, ArrowLeft, RefreshCw, AlertCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Sparkles, Loader2, ArrowRight, ArrowLeft, RefreshCw } from "lucide-react";
 import { Resume, ResumeThemeConfig, ResumeStyleSetting } from "@/types";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import ResumeStudioClient from "@/components/resume-studio/ResumeStudioClient";
@@ -16,11 +17,9 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
   const [baseResume, setBaseResume] = useState<Resume | null>(null);
   const [activeStyle, setActiveStyle] = useState<ResumeThemeConfig>(DEFAULT_THEME_CONFIG);
   const [savedPresets, setSavedPresets] = useState<ResumeStyleSetting[]>([]);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadStudioData = async () => {
     setIsLoading(true);
-    setErrorMsg(null);
     try {
       // 1. Fetch Master Base Resume
       const resumeRes = await fetch("/api/base-resume");
@@ -50,7 +49,7 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
       }
     } catch (err: any) {
       console.error("Error loading resume studio data:", err);
-      setErrorMsg("Failed to load resume details. You can still customize or proceed.");
+      toast.error("Failed to load resume details. You can still customize or proceed.");
     } finally {
       setIsLoading(false);
     }
@@ -97,19 +96,6 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-          <span>{errorMsg}</span>
-          <button
-            type="button"
-            onClick={loadStudioData}
-            className="ml-auto underline font-semibold hover:text-amber-900"
-          >
-            Retry
-          </button>
-        </div>
-      )}
 
       {/* Main Studio Workspace */}
       {isLoading ? (

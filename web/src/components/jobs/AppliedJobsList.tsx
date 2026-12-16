@@ -21,7 +21,7 @@ import {
 import AppliedJobCard from "./applied/AppliedJobCard";
 import AppliedStatsBar, { FollowUpBanner } from "./applied/AppliedStatsBar";
 import StatusChangeModal from "./applied/StatusChangeModal";
-import Toast, { ToastData } from "./applied/Toast";
+import { toast } from "sonner";
 import { AppliedStatusCounts } from "@/lib/supabase/queries";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 
@@ -51,18 +51,11 @@ export default function AppliedJobsList({
   const [updatingJobId, setUpdatingJobId] = useState<string | null>(null);
   const [modalJob, setModalJob] = useState<Job | null>(null);
   const [modalStatus, setModalStatus] = useState<AppliedStatus>("applied");
-  const [toast, setToast] = useState<ToastData | null>(null);
 
   const activeStatusFilter = searchParams.get("applicationStatus") || "all";
   const followUpOnly = searchParams.get("followUpOnly") === "true";
   const sortBy = searchParams.get("sortBy");
 
-  const showToast = useCallback(
-    (message: string, type: "success" | "error", onUndo?: () => void) => {
-      setToast({ id: Date.now(), message, type, onUndo });
-    },
-    []
-  );
 
   const updateSearchParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -123,17 +116,17 @@ export default function AppliedJobsList({
             errorData?.error || `HTTP error! status: ${response.status}`
           );
         }
-        showToast(`Reverted to ${previousStatus}`, "success");
+        toast.success(`Reverted to ${previousStatus}`);
         router.refresh();
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "An unknown error occurred.";
-        showToast(`Error: ${message}`, "error");
+        toast.error(message);
       } finally {
         setUpdatingJobId(null);
       }
     },
-    [router, showToast]
+    [router]
   );
 
   const handleStatusChange = useCallback(
@@ -171,23 +164,22 @@ export default function AppliedJobsList({
 
         setModalJob(null);
         const previousStatus = job.status;
-        showToast(
-          `Moved to ${APPLIED_STATUS_META[payload.status].label}`,
-          "success",
-          () => handleUndoStatus(job, previousStatus)
-        );
+        toast.success(`Moved to ${APPLIED_STATUS_META[payload.status].label}`, {
+          action: { label: "Undo", onClick: () => handleUndoStatus(job, previousStatus) },
+          duration: 8000,
+        });
         router.refresh();
       } catch (error) {
         console.error("Error updating job status:", error);
         const message =
           error instanceof Error ? error.message : "An unknown error occurred.";
-        showToast(`Error: ${message}`, "error");
+        toast.error(message);
         throw error instanceof Error ? error : new Error(message);
       } finally {
         setUpdatingJobId(null);
       }
     },
-    [router, showToast, handleUndoStatus]
+    [router, handleUndoStatus]
   );
 
   const handleQuickFollowUp = useCallback(
@@ -210,17 +202,17 @@ export default function AppliedJobsList({
             errorData?.error || `HTTP error! status: ${response.status}`
           );
         }
-        showToast(`Reminder set for ${days} days from now`, "success");
+        toast.success(`Reminder set for ${days} days from now`);
         router.refresh();
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "An unknown error occurred.";
-        showToast(`Error: ${message}`, "error");
+        toast.error(message);
       } finally {
         setUpdatingJobId(null);
       }
     },
-    [router, showToast]
+    [router]
   );
 
   const handleSaveNotes = useCallback(
@@ -237,16 +229,16 @@ export default function AppliedJobsList({
             errorData?.error || `HTTP error! status: ${response.status}`
           );
         }
-        showToast("Note saved", "success");
+        toast.success("Note saved");
         router.refresh();
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "An unknown error occurred.";
-        showToast(`Error: ${message}`, "error");
+        toast.error(message);
         throw error;
       }
     },
-    [router, showToast]
+    [router]
   );
 
   const openStatusModal = useCallback((job: Job, status: AppliedStatus) => {
@@ -412,8 +404,6 @@ export default function AppliedJobsList({
         />
       )}
 
-      {/* Toast */}
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

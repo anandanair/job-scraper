@@ -5,8 +5,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   X,
-  Send,
-  RotateCcw,
   Loader2,
   Rocket,
   Zap,
@@ -28,6 +26,7 @@ import {
   SNOOZE_DEFAULT_DAYS,
 } from "@/lib/daily-sprint";
 import { GAMIFICATION_CONFIG } from "@/lib/gamification";
+import { toast } from "sonner";
 import { CompanyIntelModal } from "@/components/jobs/CompanyIntelModal";
 import { OutreachDrawer } from "@/components/jobs/OutreachDrawer";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
@@ -52,6 +51,8 @@ interface UndoRecord {
   previousInterest: boolean | null;
   previousSnoozedUntil: string | null;
 }
+
+const UNDO_TOAST_ID = "daily-apply-undo";
 
 interface DailyApplyHubProps {
   initialSprintJobs: Job[];
@@ -119,12 +120,7 @@ export function DailyApplyHub({
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [isRescoringIntel, setIsRescoringIntel] = useState(false);
 
-  // Toast & Post-Apply Outreach nudge
-  const [statusBanner, setStatusBanner] = useState<{
-    message: string;
-    tone: "success" | "info" | "error";
-    outreachJob?: Job;
-  } | null>(null);
+  // Pass/Snooze undo (shown as a Sonner toast with an Undo action; "Z" also undoes)
   const [undoRecord, setUndoRecord] = useState<UndoRecord | null>(null);
 
   // Modals
@@ -194,15 +190,9 @@ export function DailyApplyHub({
       if (data.appliedTodayCount < data.dailyApplyGoal) {
         setBonusMode(false);
       }
-      setStatusBanner({
-        message: `Daily goal set to ${data.dailyApplyGoal} application${data.dailyApplyGoal === 1 ? "" : "s"}/day.`,
-        tone: "info",
-      });
+      toast.info(`Daily goal set to ${data.dailyApplyGoal} application${data.dailyApplyGoal === 1 ? "" : "s"}/day.`);
     } catch (err) {
-      setStatusBanner({
-        message: err instanceof Error ? err.message : "Failed to save goal",
-        tone: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to save goal");
     } finally {
       setIsSavingGoal(false);
     }
@@ -217,10 +207,7 @@ export function DailyApplyHub({
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error || "Failed to save screening defaults");
     setScreeningVault(data.screeningVault);
-    setStatusBanner({
-      message: "Screening defaults saved.",
-      tone: "info",
-    });
+    toast.info("Screening defaults saved.");
   };
 
   const handleTailorNow = async (jobId: string) => {
@@ -251,15 +238,9 @@ export function DailyApplyHub({
 
       setSprintJobs((prev) => prev.map(patchJob));
       setTriageJobs((prev) => prev.map(patchJob));
-      setStatusBanner({
-        message: "Tailored PDF is ready to download!",
-        tone: "success",
-      });
+      toast.success("Tailored PDF is ready to download!");
     } catch (err) {
-      setStatusBanner({
-        message: err instanceof Error ? err.message : "Failed to tailor resume",
-        tone: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to tailor resume");
     } finally {
       setTailoringJobId(null);
     }
@@ -298,10 +279,7 @@ export function DailyApplyHub({
       if (res.ok && data.habitState) {
         setHabitState(data.habitState);
         if (data.rewards?.livesEarned > 0) {
-          setStatusBanner({
-            message: `❤️ +1 Life earned for reviewing ${GAMIFICATION_CONFIG.lives.reviewsRequiredForLife} jobs today! (${data.habitState.lives}/${GAMIFICATION_CONFIG.lives.maxLives} Lives)`,
-            tone: "success",
-          });
+          toast.success(`❤️ +1 Life earned for reviewing ${GAMIFICATION_CONFIG.lives.reviewsRequiredForLife} jobs today! (${data.habitState.lives}/${GAMIFICATION_CONFIG.lives.maxLives} Lives)`);
         }
       }
     } catch {
@@ -330,10 +308,62 @@ export function DailyApplyHub({
     }
   };
 
+  const clearUndo = useCallback(() => {
+    setUndoRecord(null);
+    toast.dismiss(UNDO_TOAST_ID);
+  }, []);
+
+  const undoJob = useCallback(
+    async (record: UndoRecord) => {
+      markJobMutated(record.job.job_id);
+      clearUndo();
+
+      setSprintJobs((prev) => rankSprintJobs([record.job, ...prev]));
+      if (record.previousInterest === null) {
+        setTriageJobs((prev) => [record.job, ...prev]);
+      }
+
+      try {
+        await fetch(`/api/jobs/${record.job.job_id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            is_interested: record.previousInterest,
+            snoozed_until: record.previousSnoozedUntil,
+          }),
+        });
+      } catch {
+        // Non-fatal
+      }
+    },
+    [markJobMutated, clearUndo],
+  );
+
+  /** Remember a Pass/Snooze so it can be undone via the toast's Undo action or the "Z" key. */
+  const recordUndo = useCallback(
+    (record: UndoRecord) => {
+      setUndoRecord(record);
+      const releaseRecord = () =>
+        setUndoRecord((current) => (current === record ? null : current));
+      toast(
+        record.type === "pass"
+          ? `Passed on "${record.job.job_title}" at ${record.job.company}.`
+          : `Snoozed "${record.job.job_title}" for ${SNOOZE_DEFAULT_DAYS} days.`,
+        {
+          id: UNDO_TOAST_ID,
+          duration: 8000,
+          action: { label: "Undo", onClick: () => void undoJob(record) },
+          onDismiss: releaseRecord,
+          onAutoClose: releaseRecord,
+        },
+      );
+    },
+    [undoJob],
+  );
+
   const handleMoveToSprintFromDialog = () => {
     void handleDismissLockPrompt();
-    setUndoRecord(null);
-    setStatusBanner(null);
+    clearUndo();
     if (recentLockedJobId) {
       setSelectedSprintJobId(recentLockedJobId);
     }
@@ -344,7 +374,7 @@ export function DailyApplyHub({
   const handlePass = useCallback(
     async (job: Job, fromTriage: boolean = false) => {
       markJobMutated(job.job_id);
-      setUndoRecord({
+      recordUndo({
         job,
         type: "pass",
         previousInterest: job.is_interested ?? null,
@@ -373,13 +403,10 @@ export function DailyApplyHub({
         if (!res.ok) throw new Error("Failed to pass job");
         if (fromTriage) await recordTriageProgress(false);
       } catch (err) {
-        setStatusBanner({
-          message: err instanceof Error ? err.message : "Failed to update job",
-          tone: "error",
-        });
+        toast.error(err instanceof Error ? err.message : "Failed to update job");
       }
     },
-    [markJobMutated, triageJobs, lockedCountToday],
+    [markJobMutated, triageJobs, lockedCountToday, recordUndo],
   );
 
   const handleSnooze = useCallback(
@@ -389,7 +416,7 @@ export function DailyApplyHub({
         Date.now() + SNOOZE_DEFAULT_DAYS * 24 * 60 * 60 * 1000,
       ).toISOString();
 
-      setUndoRecord({
+      recordUndo({
         job,
         type: "snooze",
         previousInterest: job.is_interested ?? null,
@@ -421,19 +448,16 @@ export function DailyApplyHub({
         if (!res.ok) throw new Error("Failed to snooze job");
         if (fromTriage) await recordTriageProgress(false);
       } catch (err) {
-        setStatusBanner({
-          message: err instanceof Error ? err.message : "Failed to snooze job",
-          tone: "error",
-        });
+        toast.error(err instanceof Error ? err.message : "Failed to snooze job");
       }
     },
-    [markJobMutated, triageJobs, lockedCountToday],
+    [markJobMutated, triageJobs, lockedCountToday, recordUndo],
   );
 
   const handleLockIn = useCallback(async (job: Job) => {
     markJobMutated(job.job_id);
     // Clear any stale Pass/Snooze undo toast when locking in a role
-    setUndoRecord(null);
+    clearUndo();
 
     const remainingTriageCount = triageJobs.filter(
       (j) => j.job_id !== job.job_id,
@@ -456,24 +480,19 @@ export function DailyApplyHub({
 
     const hitTarget = nextLocked >= dailyApplyGoal;
     if (remainingTriageCount === 0) {
-      setStatusBanner(null);
       setTargetHitDialog({
         lockedCount: nextLocked,
         reason: "completed",
         remainingTriage: 0,
       });
     } else if (hitTarget && !promptAlreadyDismissedToday) {
-      setStatusBanner(null);
       setTargetHitDialog({
         lockedCount: nextLocked,
         reason: "target",
         remainingTriage: remainingTriageCount,
       });
     } else {
-      setStatusBanner({
-        message: `Locked "${job.job_title}" at ${job.company} (${nextLocked}/${dailyApplyGoal} today).`,
-        tone: "info",
-      });
+      toast.info(`Locked "${job.job_title}" at ${job.company} (${nextLocked}/${dailyApplyGoal} today).`);
     }
 
     try {
@@ -486,32 +505,11 @@ export function DailyApplyHub({
     } catch {
       // Non-fatal
     }
-  }, [markJobMutated, triageJobs, habitState, dailyApplyGoal]);
+  }, [markJobMutated, triageJobs, habitState, dailyApplyGoal, clearUndo]);
 
-  const handleUndo = useCallback(async () => {
-    if (!undoRecord) return;
-    const record = undoRecord;
-    markJobMutated(record.job.job_id);
-    setUndoRecord(null);
-
-    setSprintJobs((prev) => rankSprintJobs([record.job, ...prev]));
-    if (record.previousInterest === null) {
-      setTriageJobs((prev) => [record.job, ...prev]);
-    }
-
-    try {
-      await fetch(`/api/jobs/${record.job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          is_interested: record.previousInterest,
-          snoozed_until: record.previousSnoozedUntil,
-        }),
-      });
-    } catch {
-      // Non-fatal
-    }
-  }, [undoRecord, markJobMutated]);
+  const handleUndo = useCallback(() => {
+    if (undoRecord) void undoJob(undoRecord);
+  }, [undoRecord, undoJob]);
 
   const handleMarkApplied = async (job: Job) => {
     if (applyingJobId) return;
@@ -545,16 +543,12 @@ export function DailyApplyHub({
         setAppliedTodayCount((c) => c + 1);
       }
 
-      setStatusBanner({
-        message: `Applied! "${job.job_title}" at ${job.company} logged to Applied.`,
-        tone: "success",
-        outreachJob: job,
+      toast.success(`Applied! "${job.job_title}" at ${job.company} logged to Applied.`, {
+        action: { label: "Send outreach note", onClick: () => setOutreachJob(job) },
+        duration: 10000,
       });
     } catch (err) {
-      setStatusBanner({
-        message: err instanceof Error ? err.message : "Failed to mark applied",
-        tone: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to mark applied");
     } finally {
       setApplyingJobId(null);
     }
@@ -654,8 +648,7 @@ export function DailyApplyHub({
       <MomentumBar
         mode={mode}
         onModeChange={(nextMode) => {
-          setUndoRecord(null);
-          setStatusBanner(null);
+          clearUndo();
           setMode(nextMode);
         }}
         sprintFilter={sprintFilter}
@@ -675,59 +668,6 @@ export function DailyApplyHub({
         isSavingGoal={isSavingGoal}
       />
 
-      {/* Status / Undo / Post-Apply Outreach Toast */}
-      {(statusBanner || undoRecord) && (
-        <div
-          className={`mb-3 shrink-0 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2 text-xs font-medium shadow-2xs ${
-            statusBanner?.tone === "error"
-              ? "border-rose-200 bg-rose-50 text-rose-800"
-              : statusBanner?.tone === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                : "border-zinc-200 bg-white text-zinc-700"
-          }`}
-        >
-          <span>
-            {statusBanner?.message ||
-              (undoRecord?.type === "pass"
-                ? `Passed on "${undoRecord.job.job_title}" at ${undoRecord.job.company}.`
-                : `Snoozed "${undoRecord?.job.job_title}" for 5 days.`)}
-          </span>
-
-          <div className="flex items-center gap-2">
-            {statusBanner?.outreachJob && (
-              <button
-                type="button"
-                onClick={() => setOutreachJob(statusBanner.outreachJob || null)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700 cursor-pointer"
-              >
-                <Send className="h-3 w-3" />
-                <span>Bonus: Send Outreach Note</span>
-              </button>
-            )}
-            {undoRecord && (
-              <button
-                type="button"
-                onClick={handleUndo}
-                className="inline-flex items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-800 hover:bg-zinc-50 cursor-pointer"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span>Undo</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setStatusBanner(null);
-                setUndoRecord(null);
-              }}
-              className="p-1 text-zinc-400 hover:text-zinc-700 cursor-pointer"
-              aria-label="Dismiss notification"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Main Stage */}
       <div className="lg:flex-1 lg:min-h-0 lg:overflow-hidden">
@@ -742,8 +682,7 @@ export function DailyApplyHub({
           onSnooze={(j) => handleSnooze(j, true)}
           onLockIn={handleLockIn}
           onSwitchToSprint={() => {
-            setUndoRecord(null);
-            setStatusBanner(null);
+            clearUndo();
             setMode("sprint");
           }}
         />
@@ -756,8 +695,7 @@ export function DailyApplyHub({
           triageCount={triageJobs.length}
           onStartBonusRound={() => setBonusMode(true)}
           onSwitchToTriage={() => {
-            setUndoRecord(null);
-            setStatusBanner(null);
+            clearUndo();
             setMode("triage");
           }}
         />

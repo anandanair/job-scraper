@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import {
   Database,
   Key,
@@ -136,7 +137,7 @@ export function Step1Database({
     } catch (err: any) {
       setTokenValidated(false);
       if (!silent) {
-        setStep1Error(err.message);
+        toast.error(err.message);
       }
     } finally {
       setIsValidatingToken(false);
@@ -241,7 +242,7 @@ export function Step1Database({
       onConnected(data.supabaseUrl || `https://${selectedProjectRef}.supabase.co`);
       onNextStep();
     } catch (err: any) {
-      setStep1Error(err.message);
+      toast.error(err.message);
     } finally {
       setIsConfiguringDb(false);
       setDbConfigStatus("");
@@ -345,7 +346,7 @@ export function Step1Database({
       onConnected(configData.supabaseUrl || `https://${targetProjectRef}.supabase.co`);
       onNextStep();
     } catch (err: any) {
-      setStep1Error(err.message);
+      toast.error(err.message);
     } finally {
       setIsConfiguringDb(false);
       setDbConfigStatus("");
@@ -385,7 +386,7 @@ export function Step1Database({
         onNextStep();
       }
     } catch (err: any) {
-      setStep1Error(err.message);
+      toast.error(err.message);
     } finally {
       setIsManualSaving(false);
     }
@@ -401,7 +402,7 @@ export function Step1Database({
         setTimeout(() => setCopiedSql(false), 3000);
       }
     } catch {
-      setStep1Error("Failed to fetch SQL schema.");
+      toast.error("Failed to fetch SQL schema.");
     }
   };
 
@@ -428,12 +429,12 @@ export function Step1Database({
           .filter(([_, exists]) => !exists)
           .map(([t]) => t);
         setMissingTables(missing);
-        setStep1Error(
+        toast.error(
           `Some tables are still missing: ${missing.join(", ")}. Please paste and run the SQL in your Supabase SQL Editor.`
         );
       }
     } catch (err: any) {
-      setStep1Error(err.message);
+      toast.error(err.message);
     } finally {
       setIsVerifyingTables(false);
     }

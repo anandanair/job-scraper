@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { usePathname } from "next/navigation";
 import {
   Database,
   ExternalLink,
   Copy,
   Check,
-  AlertTriangle,
   Sparkles,
   X,
   Loader2,
@@ -35,7 +35,6 @@ export default function SchemaUpdateBanner() {
   const [isOpen, setIsOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [showSqlDetails, setShowSqlDetails] = useState(false);
 
@@ -70,7 +69,6 @@ export default function SchemaUpdateBanner() {
 
   const handleVerify = async () => {
     setIsVerifying(true);
-    setVerifyError(null);
     try {
       const res = await fetch("/api/system/schema-status", { method: "POST" });
       const data = await res.json();
@@ -78,16 +76,12 @@ export default function SchemaUpdateBanner() {
         setStatus(null);
         setIsOpen(false);
       } else if (data.state === "unreachable") {
-        setVerifyError(
-          "Could not reach your Supabase project. Check your connection and try again."
-        );
+        toast.error("Could not reach your Supabase project. Check your connection and try again.");
       } else {
-        setVerifyError(
-          "Update not detected yet. Please make sure you pasted the SQL and clicked 'Run' in your Supabase SQL Editor."
-        );
+        toast.error("Update not detected yet. Please make sure you pasted the SQL and clicked 'Run' in your Supabase SQL Editor.");
       }
     } catch {
-      setVerifyError("Failed to verify database. Please check your connection and try again.");
+      toast.error("Failed to verify database. Please check your connection and try again.");
     } finally {
       setIsVerifying(false);
     }
@@ -295,13 +289,6 @@ export default function SchemaUpdateBanner() {
                 </div>
               )}
 
-              {/* Error Notice */}
-              {verifyError && (
-                <div className="bg-red-50 border border-red-200 text-red-700 p-3 rounded-xl text-xs flex items-start space-x-2">
-                  <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5 text-red-500" />
-                  <span>{verifyError}</span>
-                </div>
-              )}
             </div>
 
             {/* Modal Footer */}

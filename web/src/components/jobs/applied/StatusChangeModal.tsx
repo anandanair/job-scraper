@@ -84,8 +84,8 @@ export default function StatusChangeModal({
         follow_up_at: followUpAt ? new Date(followUpAt).toISOString() : null,
         note: note.trim(),
       });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update status");
+    } catch {
+      // The caller already surfaces API failures as a toast; keep the modal open for a retry.
       setIsSubmitting(false);
     }
   };

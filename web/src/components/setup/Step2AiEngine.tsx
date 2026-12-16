@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Cpu,
   CheckCircle2,
@@ -83,8 +84,6 @@ export function Step2AiEngine({
 
   // Testing & saving state
   const [isTestingAi, setIsTestingAi] = useState(false);
-  const [testLatencyMs, setTestLatencyMs] = useState<number | null>(null);
-  const [aiTestSuccess, setAiTestSuccess] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
 
   const activeProviderMeta = useMemo(() => {
@@ -196,7 +195,6 @@ export function Step2AiEngine({
 
     setStep2Error(null);
     setIsTestingAi(true);
-    setTestLatencyMs(null);
 
     try {
       // 1. Perform lightweight ping test through unified LLM Gateway
@@ -218,7 +216,7 @@ export function Step2AiEngine({
         );
       }
 
-      setTestLatencyMs(testData.latencyMs || 250);
+      const latencyMs: number = testData.latencyMs || 250;
 
       // 2. Persist AI configuration to Supabase app_settings
       const saveRes = await fetch("/api/setup/ai", {
@@ -242,7 +240,10 @@ export function Step2AiEngine({
         console.warn("Failed to persist AI settings to Supabase:", saveData.error);
       }
 
-      setAiTestSuccess(true);
+      toast.success(
+        `${resolvedModel.name} connection verified & saved (${latencyMs}ms latency)`,
+        { description: "Proceeding to preferences..." },
+      );
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       onSuccess({
@@ -257,7 +258,7 @@ export function Step2AiEngine({
         resumesPerDay: calcResumesPerDay,
       });
     } catch (err: any) {
-      setStep2Error(err.message || "Failed to connect to AI provider.");
+      toast.error(err.message || "Failed to connect to AI provider.");
     } finally {
       setIsTestingAi(false);
     }
@@ -338,15 +339,6 @@ export function Step2AiEngine({
         </div>
       )}
 
-      {aiTestSuccess && (
-        <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <p className="font-medium">
-            {resolvedModel.name} connection verified &amp; saved successfully
-            {testLatencyMs ? ` (${testLatencyMs}ms latency)` : ""}! Proceeding to preferences...
-          </p>
-        </div>
-      )}
 
       {/* RESPONSIVE SIDE-BY-SIDE LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

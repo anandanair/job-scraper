@@ -24,7 +24,7 @@ import {
   Banknote,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
-import Toast, { ToastData } from "./applied/Toast";
+import { toast } from "sonner";
 import { OutreachDrawer } from "./OutreachDrawer";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { CompanyIntelModal } from "./CompanyIntelModal";
@@ -156,7 +156,7 @@ export default function TopMatchesList({
     if (!selectedJob) return;
     const targetJobId = selectedJob.job_id;
     if (selectedJob.is_interested === false) {
-      showToast("Cannot customize resume: this job is marked as Not Interested.", "error");
+      toast.error("Cannot customize resume: this job is marked as Not Interested.");
       return;
     }
     if (generatingResumeJobIds[targetJobId]) return;
@@ -210,11 +210,11 @@ export default function TopMatchesList({
           : prev
       );
 
-      showToast("Custom resume generated and job rescored successfully!", "success");
+      toast.success("Custom resume generated and job rescored successfully!");
       router.refresh();
     } catch (err: any) {
       console.error("Error generating resume:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setGeneratingResumeJobIds((prev) => {
         const next = { ...prev };
@@ -268,12 +268,12 @@ export default function TopMatchesList({
       const scoreDetail = data.dream_score !== null
         ? `Overall: ${data.total_score ?? data.resume_score}% (ATS: ${data.resume_score}, Dream: ${data.dream_score})`
         : `ATS Score: ${data.resume_score}/100`;
-      showToast(`Job rescored with latest company intel! ${scoreDetail}`, "success");
+      toast.success(`Job rescored with latest company intel! ${scoreDetail}`);
       setIsCompanyIntelOpen(true);
       router.refresh();
     } catch (err: any) {
       console.error("Error rescoring job:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setRescoringJobIds((prev) => {
         const next = { ...prev };
@@ -424,9 +424,10 @@ export default function TopMatchesList({
         },
       }));
 
-      showToast("Job marked as applied successfully!", "success", () =>
-        handleUndoApplied(updatedJob)
-      );
+      toast.success("Job marked as applied successfully!", {
+        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob) },
+        duration: 8000,
+      });
       router.refresh();
     } catch (error) {
       console.error("Error marking job as applied:", error);
@@ -437,7 +438,7 @@ export default function TopMatchesList({
       });
       const message =
         error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     } finally {
       setUpdatingAppliedJobIds((prev) => {
         const next = { ...prev };
@@ -540,13 +541,14 @@ export default function TopMatchesList({
       }));
 
       if (finalInterestValue === false) {
-        showToast("Marked as not interested", "success", () =>
-          handleUndoInterest(targetJobId)
-        );
+        toast.success("Marked as not interested", {
+          action: { label: "Undo", onClick: () => handleUndoInterest(targetJobId) },
+          duration: 8000,
+        });
       } else if (finalInterestValue === true) {
-        showToast("Marked as interested", "success");
+        toast.success("Marked as interested");
       } else {
-        showToast("Interest status cleared", "success");
+        toast.success("Interest status cleared");
       }
 
       router.refresh();
@@ -559,7 +561,7 @@ export default function TopMatchesList({
       });
       const message =
         error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     } finally {
       setUpdatingInterestJobIds((prev) => {
         const next = { ...prev };
@@ -569,14 +571,6 @@ export default function TopMatchesList({
     }
   };
 
-  const [toast, setToast] = useState<ToastData | null>(null);
-  const showToast = (
-    message: string,
-    type: "success" | "error",
-    onUndo?: () => void
-  ) => {
-    setToast({ id: Date.now(), message, type, onUndo });
-  };
 
   const handleUndoInterest = async (jobId: string) => {
     markJobMutated(jobId);
@@ -598,10 +592,10 @@ export default function TopMatchesList({
         },
       }));
       handleJobSelect(updatedJob);
-      showToast("Job restored to your active matches", "success");
+      toast.success("Job restored to your active matches");
       router.refresh();
     } catch (err: any) {
-      showToast(err.message || "Failed to restore job", "error");
+      toast.error(err.message || "Failed to restore job");
     }
   };
 
@@ -639,12 +633,12 @@ export default function TopMatchesList({
         },
       }));
       handleJobSelect(updatedJob);
-      showToast("Application reverted — job is back in your pipeline", "success");
+      toast.success("Application reverted — job is back in your pipeline");
       router.refresh();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "An unknown error occurred.";
-      showToast(`Error: ${message}`, "error");
+      toast.error(message);
     }
   };
 
@@ -1295,8 +1289,6 @@ export default function TopMatchesList({
         </>
       )}
 
-      {/* Toast notifications */}
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

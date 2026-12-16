@@ -22,7 +22,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { Job, Resume, CoverLetter, CoverLetterTone } from "@/types";
-import Toast, { ToastData } from "./applied/Toast";
+import { toast } from "sonner";
 
 interface CoverLetterStudioClientProps {
   job: Job;
@@ -93,7 +93,6 @@ export default function CoverLetterStudioClient({
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [isCopied, setIsCopied] = useState<boolean>(false);
-  const [toast, setToast] = useState<ToastData | null>(null);
 
   // Dirty state detection
   const isDirty = useMemo(() => {
@@ -111,9 +110,6 @@ export default function CoverLetterStudioClient({
     return { words, chars, readMinutes };
   }, [content]);
 
-  const showToast = (message: string, type: "success" | "error") => {
-    setToast({ id: Date.now(), message, type });
-  };
 
   // Keyboard shortcut Ctrl+S / Cmd+S to save
   useEffect(() => {
@@ -151,11 +147,11 @@ export default function CoverLetterStudioClient({
       setContent(data.cover_letter.content);
       setTone(data.cover_letter.tone);
       setShowOptions(false);
-      showToast("Cover letter drafted successfully!", "success");
+      toast.success("Cover letter drafted successfully!");
       router.refresh();
     } catch (err: any) {
       console.error("Error generating cover letter:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setIsGenerating(false);
     }
@@ -181,11 +177,11 @@ export default function CoverLetterStudioClient({
       }
 
       setCoverLetter(data.cover_letter);
-      showToast("Changes saved successfully!", "success");
+      toast.success("Changes saved successfully!");
       router.refresh();
     } catch (err: any) {
       console.error("Error saving cover letter:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setIsSaving(false);
     }
@@ -206,11 +202,11 @@ export default function CoverLetterStudioClient({
       }
       setCoverLetter(null);
       setContent("");
-      showToast("Cover letter deleted", "success");
+      toast.success("Cover letter deleted");
       router.refresh();
     } catch (err: any) {
       console.error("Error deleting cover letter:", err);
-      showToast(err.message, "error");
+      toast.error(err.message);
     } finally {
       setIsDeleting(false);
     }
@@ -222,10 +218,10 @@ export default function CoverLetterStudioClient({
     try {
       await navigator.clipboard.writeText(content);
       setIsCopied(true);
-      showToast("Cover letter copied to clipboard!", "success");
+      toast.success("Cover letter copied to clipboard!");
       setTimeout(() => setIsCopied(false), 2500);
     } catch {
-      showToast("Failed to copy to clipboard", "error");
+      toast.error("Failed to copy to clipboard");
     }
   };
 
@@ -618,8 +614,6 @@ export default function CoverLetterStudioClient({
         )}
       </main>
 
-      {/* Floating Toast Notification */}
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

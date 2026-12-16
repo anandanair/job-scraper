@@ -124,7 +124,7 @@ Switch seamlessly between Gemini, OpenAI, Anthropic, Fireworks AI, or any OpenAI
 - **AI Interview Prep Copilot**: Persisted 1:1 guides with a 30-second elevator pitch, technical questions + focus areas, tailored STAR behavioral answers, and smart reverse questions.
 
 - **Real-Time & Self-Maintaining**:
-  - **Supabase Realtime Updates**: Live WebSocket banner alerts you the moment background scrapes or workflows finish.
+  - **Supabase Realtime Updates**: A live notification tells you the moment background scrapes or workflows finish, with a 1-click Refresh.
   - **In-App Release Updates**: Non-blocking **What's New & Update** banner checks GitHub Releases and performs safe 1-click local updates & restarts for both Git and ZIP installs.
   - **Hidden Local Background Scheduler**: Runs daily scraping, scoring, and tailoring silently via Windows Task Scheduler / macOS LaunchAgent / Linux cron by default—zero GitHub account required (with optional 24/7 GitHub Actions cloud mode).
   - **Automatic Schema Migrations**: Versioned SQL migrations (`schema_migrations`) apply automatically on startup and before scheduled runs.

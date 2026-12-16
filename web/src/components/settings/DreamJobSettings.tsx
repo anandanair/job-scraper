@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
 import {
   Sparkles,
   Flame,
@@ -13,7 +14,6 @@ import {
   CheckCircle2,
   Wand2,
   Loader2,
-  AlertCircle,
   HeartPulse,
   Laptop,
   GraduationCap,
@@ -309,14 +309,9 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
 
   // Auto-populate from Master Resume state
   const [isPopulating, setIsPopulating] = useState(false);
-  const [populateStatus, setPopulateStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   const handleAutoPopulateFromResume = async () => {
     setIsPopulating(true);
-    setPopulateStatus(null);
     try {
       const res = await fetch("/api/base-resume");
       if (!res.ok) {
@@ -399,19 +394,10 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
         target_seniorities: updatedSeniorities.length > 0 ? updatedSeniorities : profile.target_seniorities,
       });
 
-      setPopulateStatus({
-        type: "success",
-        message: `Auto-populated ${cleanedSkills.length} skills and seniority (${updatedSeniorities.join(", ")}) from "${resume.name}"'s Master Resume.`,
-      });
+      toast.success(`Auto-populated ${cleanedSkills.length} skills and seniority (${updatedSeniorities.join(", ")}) from "${resume.name}"'s Master Resume.`);
 
-      setTimeout(() => {
-        setPopulateStatus(null);
-      }, 7000);
     } catch (err: any) {
-      setPopulateStatus({
-        type: "error",
-        message: err.message || "Failed to auto-populate from Master Resume.",
-      });
+      toast.error(err.message || "Failed to auto-populate from Master Resume.");
     } finally {
       setIsPopulating(false);
     }
@@ -618,32 +604,6 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
             </button>
           </div>
 
-          {/* Populate feedback alert */}
-          {populateStatus && (
-            <div
-              className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-3 ${
-                populateStatus.type === "success"
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-900"
-                  : "bg-rose-50 border-rose-200 text-rose-900"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {populateStatus.type === "success" ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                )}
-                <span>{populateStatus.message}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPopulateStatus(null)}
-                className="hover:opacity-75"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
 
       {/* Seniority & Track */}
       <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">

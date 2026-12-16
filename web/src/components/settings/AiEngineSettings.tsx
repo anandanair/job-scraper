@@ -5,8 +5,6 @@ import {
   Key,
   Eye,
   EyeOff,
-  CheckCircle2,
-  AlertTriangle,
   RefreshCw,
   ExternalLink,
   ShieldCheck,
@@ -30,12 +28,6 @@ interface AiEngineSettingsProps {
   onApplyTierPreset: (tier: LLMTier) => void;
   onTestConnection: () => Promise<void>;
   isTesting: boolean;
-  testResult: {
-    success: boolean;
-    message?: string;
-    error?: string;
-    latencyMs?: number;
-  } | null;
 }
 
 export function AiEngineSettings({
@@ -44,7 +36,6 @@ export function AiEngineSettings({
   onApplyTierPreset,
   onTestConnection,
   isTesting,
-  testResult,
 }: AiEngineSettingsProps) {
   const [showApiKey, setShowApiKey] = useState(false);
 
@@ -272,30 +263,6 @@ export function AiEngineSettings({
           </button>
         </div>
 
-        {/* Live Test Feedback */}
-        {testResult && (
-          <div
-            className={`p-3.5 rounded-xl text-xs flex items-start gap-2.5 transition-all ${
-              testResult.success
-                ? "bg-emerald-50 text-emerald-900 border border-emerald-200"
-                : "bg-rose-50 text-rose-900 border border-rose-200"
-            }`}
-          >
-            {testResult.success ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            )}
-            <div className="flex-1">
-              <p className="font-bold">
-                {testResult.success
-                  ? `Connection Verified${testResult.latencyMs ? ` (${testResult.latencyMs}ms latency)` : ""}`
-                  : "Connection Failed"}
-              </p>
-              <p className="mt-0.5 opacity-90">{testResult.message || testResult.error}</p>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

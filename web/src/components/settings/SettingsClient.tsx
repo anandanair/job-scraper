@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, AlertTriangle, X } from "lucide-react";
+import { toast } from "sonner";
 import { AppSettings, LLMTier } from "@/types";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import { SettingsHeader } from "./SettingsHeader";
@@ -158,19 +158,9 @@ export default function SettingsClient({
 
   // Save states
   const [saving, setSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   // Live Connection Test states
   const [testingAi, setTestingAi] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    success: boolean;
-    message?: string;
-    error?: string;
-    latencyMs?: number;
-  } | null>(null);
 
   // Compute dirty state
   const isDirty = useMemo(() => {
@@ -212,7 +202,6 @@ export default function SettingsClient({
   // Run Test Connection
   const handleTestConnection = async () => {
     setTestingAi(true);
-    setTestResult(null);
 
     try {
       const res = await fetch("/api/settings/test-llm", {
@@ -228,21 +217,18 @@ export default function SettingsClient({
 
       const data = await res.json();
       if (res.ok && data.success) {
-        setTestResult({
-          success: true,
-          message: data.message,
-          latencyMs: data.latencyMs,
-        });
+        toast.success(
+          `Connection verified${data.latencyMs ? ` (${data.latencyMs}ms latency)` : ""}`,
+          { description: data.message },
+        );
       } else {
-        setTestResult({
-          success: false,
-          error: data.error || "Failed to connect to model.",
+        toast.error("Connection failed", {
+          description: data.error || "Failed to connect to model.",
         });
       }
     } catch (err: any) {
-      setTestResult({
-        success: false,
-        error: err.message || "Network error while connecting to LLM endpoint.",
+      toast.error("Connection failed", {
+        description: err.message || "Network error while connecting to LLM endpoint.",
       });
     } finally {
       setTestingAi(false);
@@ -252,7 +238,6 @@ export default function SettingsClient({
   // Save Settings
   const handleSave = async () => {
     setSaving(true);
-    setSaveStatus(null);
 
     try {
       const res = await fetch("/api/settings", {
@@ -266,23 +251,14 @@ export default function SettingsClient({
         const saved = data.settings || settings;
         setSettings(saved);
         setInitialSnapshot(saved);
-        setSaveStatus({
-          type: "success",
-          message:
-            "Settings successfully saved! Scrapers and AI workers will use these values on their next execution.",
+        toast.success("Settings saved", {
+          description: "Scrapers and AI workers will use these values on their next execution.",
         });
-        setTimeout(() => setSaveStatus(null), 5000);
       } else {
-        setSaveStatus({
-          type: "error",
-          message: data.error || "Failed to save settings.",
-        });
+        toast.error(data.error || "Failed to save settings.");
       }
     } catch (err: any) {
-      setSaveStatus({
-        type: "error",
-        message: err.message || "Network error while saving settings.",
-      });
+      toast.error(err.message || "Network error while saving settings.");
     } finally {
       setSaving(false);
     }
@@ -292,8 +268,6 @@ export default function SettingsClient({
   const handleReset = () => {
     if (confirm("Discard all unsaved changes and revert to the saved settings?")) {
       setSettings(initialSnapshot);
-      setTestResult(null);
-      setSaveStatus(null);
     }
   };
 
@@ -302,32 +276,6 @@ export default function SettingsClient({
       {/* Page Header */}
       <SettingsHeader settings={settings} />
 
-      {/* Save Status Notification Banner */}
-      {saveStatus && (
-        <div
-          className={`p-4 rounded-xl border flex items-center justify-between transition-all ${
-            saveStatus.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            {saveStatus.type === "success" ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
-            )}
-            <p className="text-xs sm:text-sm font-semibold">{saveStatus.message}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSaveStatus(null)}
-            className="text-xs underline hover:no-underline opacity-75 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {/* Tab Navigation */}
       <SettingsTabs activeTab={activeTab} onChangeTab={handleTabChange} />
@@ -340,7 +288,6 @@ export default function SettingsClient({
           onApplyTierPreset={handleApplyTierPreset}
           onTestConnection={handleTestConnection}
           isTesting={testingAi}
-          testResult={testResult}
         />
       )}
 
