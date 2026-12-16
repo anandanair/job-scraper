@@ -448,12 +448,12 @@ export function Step1Database({
   return (
     <div>
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-emerald-50 rounded-xl text-emerald-600 border border-emerald-100">
+        <div className="p-3 bg-success-soft rounded-xl text-success border border-success-border">
           <Database className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Connect your Supabase Database</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-xl font-bold text-foreground">Connect your Supabase Database</h2>
+          <p className="text-xs text-muted-foreground">
             Stores your scraped jobs, structured resume data, and custom ATS PDFs securely.
           </p>
         </div>
@@ -461,12 +461,12 @@ export function Step1Database({
 
       {/* Already Configured Callout */}
       {supabaseConnected && (
-        <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div className="mb-6 p-4 rounded-xl bg-success-soft border border-success-border text-success-soft-foreground text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-sm text-emerald-950">Database Already Configured &amp; Verified!</p>
-              <p className="text-emerald-800 text-[11px] mt-0.5">
+              <p className="font-bold text-sm text-success-soft-foreground">Database Already Configured &amp; Verified!</p>
+              <p className="text-success-soft-foreground text-[11px] mt-0.5">
                 Connected to Supabase {connectedSupabaseUrl ? `(${connectedSupabaseUrl})` : ""}. All required database tables and triggers are already initialized.
               </p>
             </div>
@@ -474,7 +474,7 @@ export function Step1Database({
           <button
             type="button"
             onClick={onNextStep}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
+            className="px-4 py-2 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
           >
             <span>Continue to Step 2</span>
             <ArrowRight className="w-4 h-4" />
@@ -484,11 +484,11 @@ export function Step1Database({
 
       {/* Schema Migration Notice for Existing Users */}
       {hasInitialMissing && !supabaseConnected && (
-        <div className="mb-6 p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3 shadow-sm">
-          <Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="mb-6 p-4 rounded-xl bg-warning-soft border border-warning-border text-warning-soft-foreground text-xs flex items-start gap-3 shadow-sm">
+          <Info className="w-5 h-5 text-warning shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold text-sm text-amber-950">Database Schema Update Required</p>
-            <p className="text-amber-800 text-[11px] mt-0.5">
+            <p className="font-bold text-sm text-warning-soft-foreground">Database Schema Update Required</p>
+            <p className="text-warning-soft-foreground text-[11px] mt-0.5">
               Your Supabase credentials are connected, but some required database tables are missing from earlier versions ({missingTables.join(", ")}). Please run the SQL schema below in Direct Keys mode, or use 1-Click Auto-Setup to upgrade your database automatically.
             </p>
           </div>
@@ -496,7 +496,7 @@ export function Step1Database({
       )}
 
       {/* Tabs for Mode Selection */}
-      <div className="flex items-center border-b border-slate-200 mb-6">
+      <div className="flex items-center border-b border-border mb-6">
         <button
           type="button"
           onClick={() => {
@@ -505,8 +505,8 @@ export function Step1Database({
           }}
           className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
             step1Mode === "token"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
           }`}
         >
           <Zap className="w-3.5 h-3.5" />
@@ -520,8 +520,8 @@ export function Step1Database({
           }}
           className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
             step1Mode === "direct"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
           }`}
         >
           <Key className="w-3.5 h-3.5" />
@@ -534,14 +534,14 @@ export function Step1Database({
         <div className="space-y-5">
           {/* Instructions Card (shown when token is not yet validated) */}
           {!tokenValidated && (
-            <div className="bg-slate-50 rounded-xl p-5 border border-slate-200">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-3">
+            <div className="bg-muted rounded-xl p-5 border border-border">
+              <h3 className="text-xs font-bold text-foreground-secondary uppercase tracking-wider mb-3">
                 How to generate your token in 30 seconds:
               </h3>
 
-              <div className="space-y-2.5 text-xs text-slate-700">
+              <div className="space-y-2.5 text-xs text-foreground-secondary">
                 <div className="flex items-start gap-2">
-                  <span className="font-bold bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
+                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
                     1
                   </span>
                   <div>
@@ -550,7 +550,7 @@ export function Step1Database({
                       href="https://supabase.com/dashboard/account/tokens"
                       target="_blank"
                       rel="noreferrer"
-                      className="font-bold text-indigo-600 underline inline-flex items-center gap-1"
+                      className="font-bold text-primary underline inline-flex items-center gap-1"
                     >
                       <span>Supabase Account Tokens</span>
                       <ExternalLink className="w-3 h-3" />
@@ -559,49 +559,49 @@ export function Step1Database({
                 </div>
 
                 <div className="flex items-start gap-2">
-                  <span className="font-bold bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
+                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
                     2
                   </span>
                   <div>
                     Click <strong>&quot;Generate new token&quot;</strong>:
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-slate-600 list-disc list-inside">
-                      <li>Name: type <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-indigo-700 font-bold">JobTrack</code></li>
+                    <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground list-disc list-inside">
+                      <li>Name: type <code className="bg-border px-1 py-0.5 rounded font-mono text-primary-soft-foreground font-bold">JobTrack</code></li>
                       <li>Expires in: change from default (7 days) to <strong>No expiration</strong> (or 1 year)</li>
                     </ul>
                   </div>
                 </div>
 
                 {/* Pro-Tip for Legacy Token */}
-                <div className="ml-7 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs">
-                  <p className="font-bold flex items-center gap-1.5 text-amber-800">
-                    <Zap className="w-3.5 h-3.5 text-amber-600" />
+                <div className="ml-7 p-3 rounded-lg bg-warning-soft border border-warning-border text-warning-soft-foreground text-xs">
+                  <p className="font-bold flex items-center gap-1.5 text-warning-soft-foreground">
+                    <Zap className="w-3.5 h-3.5 text-warning" />
                     Pro-Tip: Click &quot;Create legacy token&quot; for instant 1-click access
                   </p>
-                  <p className="mt-1 leading-relaxed text-[11px] text-amber-900">
+                  <p className="mt-1 leading-relaxed text-[11px] text-warning-soft-foreground">
                     In the token popup, look under <em>Resource access</em> and click{" "}
-                    <strong className="underline">Create legacy token</strong>. Enter name <code className="bg-amber-100 px-1 py-0.5 rounded font-mono text-amber-950 font-bold">JobTrack</code>, set <em>Expires in</em> to <strong>No expiration</strong>, and click Generate.
+                    <strong className="underline">Create legacy token</strong>. Enter name <code className="bg-warning/12 px-1 py-0.5 rounded font-mono text-warning-soft-foreground font-bold">JobTrack</code>, set <em>Expires in</em> to <strong>No expiration</strong>, and click Generate.
                   </p>
                 </div>
 
                 <div className="flex items-start gap-2">
-                  <span className="font-bold bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
+                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
                     3
                   </span>
                   <div>
                     Click <strong>Copy</strong> to copy the generated token immediately.
-                    <p className="mt-0.5 text-[11px] text-amber-700 font-medium">
+                    <p className="mt-0.5 text-[11px] text-warning-soft-foreground font-medium">
                       ⚠️ Important: Supabase only shows the token value once! Copy it before clicking &quot;Done&quot;.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-2">
-                  <span className="font-bold bg-indigo-100 text-indigo-700 w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
+                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
                     4
                   </span>
                   <div>
                     Paste the copied token (starts with{" "}
-                    <code className="bg-slate-200 px-1 py-0.5 rounded text-indigo-700 font-mono text-[11px]">
+                    <code className="bg-border px-1 py-0.5 rounded text-primary-soft-foreground font-mono text-[11px]">
                       sbp_...
                     </code>
                     ) into the field below:
@@ -612,21 +612,21 @@ export function Step1Database({
           )}
 
           {/* Token Input Card */}
-          <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3 shadow-sm">
+          <div className="p-4 bg-card border border-border rounded-xl space-y-3 shadow-sm">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <Key className="w-3.5 h-3.5 text-slate-500" />
+                <label className="text-xs font-semibold text-foreground-secondary flex items-center gap-1.5">
+                  <Key className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Supabase Personal Access Token</span>
                 </label>
                 {isValidatingToken ? (
-                  <span className="text-[11px] text-indigo-600 font-medium flex items-center gap-1">
+                  <span className="text-[11px] text-primary font-medium flex items-center gap-1">
                     <Loader2 className="w-3 h-3 animate-spin" />
                     Validating token...
                   </span>
                 ) : tokenValidated ? (
-                  <span className="text-[11px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-[11px] text-success-soft-foreground font-bold bg-success-soft px-2 py-0.5 rounded-full border border-success-border flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                     Authenticated ✓
                   </span>
                 ) : null}
@@ -639,7 +639,7 @@ export function Step1Database({
                   onChange={(e) => setPatToken(e.target.value)}
                   placeholder="sbp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                   disabled={isConfiguringDb}
-                  className="block w-full pl-3.5 pr-24 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                  className="block w-full pl-3.5 pr-24 py-2.5 bg-muted border border-border-strong rounded-lg text-sm text-foreground placeholder-subtle-foreground focus:outline-none focus:ring-2 focus:ring-primary font-mono"
                 />
                 {!tokenValidated && patToken.trim() && (
                   <div className="absolute inset-y-1 right-1">
@@ -647,7 +647,7 @@ export function Step1Database({
                       type="button"
                       onClick={() => fetchAccountInfo(patToken)}
                       disabled={isValidatingToken}
-                      className="h-full px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-md transition flex items-center gap-1 shadow-sm"
+                      className="h-full px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold rounded-md transition flex items-center gap-1 shadow-sm"
                     >
                       {isValidatingToken ? (
                         <>
@@ -664,16 +664,16 @@ export function Step1Database({
             </div>
 
             {tokenValidated && (
-              <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 border-t border-slate-100">
+              <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground border-t border-border">
                 <span className="flex items-center gap-1">
-                  <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                  <Building2 className="w-3.5 h-3.5 text-subtle-foreground" />
                   <span>{organizations.length} organization(s) • {projects.length} project(s) detected</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => fetchAccountInfo(patToken, false)}
                   disabled={isValidatingToken || isConfiguringDb}
-                  className="text-indigo-600 hover:text-indigo-800 font-semibold flex items-center gap-1 transition"
+                  className="text-primary hover:text-primary-soft-foreground font-semibold flex items-center gap-1 transition"
                 >
                   <RefreshCw className="w-3 h-3" />
                   <span>Refresh Account</span>
@@ -684,15 +684,15 @@ export function Step1Database({
 
           {/* Unified Context-Aware Project Configuration Card */}
           {tokenValidated && (
-            <div className="p-5 bg-white border border-slate-200 rounded-xl space-y-5 shadow-sm">
+            <div className="p-5 bg-card border border-border rounded-xl space-y-5 shadow-sm">
               {/* Card Header & Mode Switcher */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
                 <div>
-                  <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Database className="w-4 h-4 text-indigo-600" />
+                  <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <Database className="w-4 h-4 text-primary" />
                     <span>Database Configuration</span>
                   </h4>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     {projectAction === "connect_existing"
                       ? "Connect an existing Supabase database project to JobTrack"
                       : "Provision a fresh 'jobtrack' database on Supabase Free Tier"}
@@ -701,7 +701,7 @@ export function Step1Database({
 
                 {/* Mode Selector Tabs (only shown if user has projects) */}
                 {projects.length > 0 && (
-                  <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 self-start sm:self-auto">
+                  <div className="flex bg-surface-raised p-1 rounded-lg border border-border self-start sm:self-auto">
                     <button
                       type="button"
                       onClick={() => {
@@ -716,8 +716,8 @@ export function Step1Database({
                       }}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 ${
                         projectAction === "connect_existing"
-                          ? "bg-white text-indigo-700 shadow-sm font-bold"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-card text-primary-soft-foreground shadow-sm font-bold"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       <Layers className="w-3.5 h-3.5" />
@@ -732,8 +732,8 @@ export function Step1Database({
                       }}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 ${
                         projectAction === "create_new"
-                          ? "bg-white text-indigo-700 shadow-sm font-bold"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-card text-primary-soft-foreground shadow-sm font-bold"
+                          : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
@@ -746,12 +746,12 @@ export function Step1Database({
               {/* Target Organization Selector (shared across modes) */}
               {organizations.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-foreground-secondary mb-1 flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                      <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
                       Target Organization
                     </span>
-                    <span className="text-[10px] text-slate-400 font-normal">
+                    <span className="text-[10px] text-subtle-foreground font-normal">
                       {organizations.length === 1 ? "1 organization available" : `${organizations.length} organizations`}
                     </span>
                   </label>
@@ -759,7 +759,7 @@ export function Step1Database({
                     value={selectedOrgId}
                     onChange={(e) => handleOrgChange(e.target.value)}
                     disabled={isConfiguringDb}
-                    className="block w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                    className="block w-full px-3 py-2 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
                   >
                     {organizations.map((org) => (
                       <option key={org.id} value={org.id}>
@@ -778,12 +778,12 @@ export function Step1Database({
                 <div className="space-y-4">
                   {/* Existing Project Selector */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-foreground-secondary mb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
-                        <Database className="w-3.5 h-3.5 text-slate-500" />
+                        <Database className="w-3.5 h-3.5 text-muted-foreground" />
                         Select Supabase Project
                       </span>
-                      <span className="text-[10px] text-slate-400 font-normal">
+                      <span className="text-[10px] text-subtle-foreground font-normal">
                         {projects.length} project(s) found in account
                       </span>
                     </label>
@@ -799,7 +799,7 @@ export function Step1Database({
                         }
                       }}
                       disabled={isConfiguringDb}
-                      className="block w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                      className="block w-full px-3 py-2.5 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
                     >
                       {projects.map((proj) => (
                         <option key={proj.id} value={proj.id}>
@@ -817,13 +817,13 @@ export function Step1Database({
                     <div
                       className={`p-3.5 rounded-xl border text-xs flex items-start gap-3 ${
                         isJobtrackProjectSelected
-                          ? "bg-emerald-50/80 border-emerald-200 text-emerald-950"
-                          : "bg-indigo-50/60 border-indigo-200 text-indigo-950"
+                          ? "bg-success-soft/80 border-success-border text-success-soft-foreground"
+                          : "bg-primary-soft/60 border-primary-border text-primary-soft-foreground"
                       }`}
                     >
                       <CheckCircle2
                         className={`w-5 h-5 shrink-0 mt-0.5 ${
-                          isJobtrackProjectSelected ? "text-emerald-600" : "text-indigo-600"
+                          isJobtrackProjectSelected ? "text-success" : "text-primary"
                         }`}
                       />
                       <div className="space-y-1">
@@ -838,13 +838,13 @@ export function Step1Database({
                             : "This project will be initialized with JobTrack database tables and RPC functions."}
                         </p>
                         <div className="flex items-center gap-2 pt-1 font-mono text-[10px]">
-                          <span className="bg-white/80 px-2 py-0.5 rounded border border-slate-200">
+                          <span className="bg-card/80 px-2 py-0.5 rounded border border-border">
                             Ref: {currentProject.id}
                           </span>
-                          <span className="bg-white/80 px-2 py-0.5 rounded border border-slate-200">
+                          <span className="bg-card/80 px-2 py-0.5 rounded border border-border">
                             Region: {currentProject.region}
                           </span>
-                          <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">
+                          <span className="bg-success/12 text-success-soft-foreground px-2 py-0.5 rounded font-bold">
                             ● {currentProject.status}
                           </span>
                         </div>
@@ -854,8 +854,8 @@ export function Step1Database({
 
                   {/* Inline Error Notice */}
                   {step1Error && (
-                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
-                      <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                    <div className="p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold">Setup Notice</p>
                         <p className="mt-0.5 text-[11px]">{step1Error}</p>
@@ -869,7 +869,7 @@ export function Step1Database({
                       type="button"
                       onClick={handleConnectExistingProject}
                       disabled={isConfiguringDb || !selectedProjectRef}
-                      className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 text-sm"
+                      className="w-full py-3 bg-success hover:bg-success/90 disabled:bg-border-strong text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-sm"
                     >
                       {isConfiguringDb ? (
                         <>
@@ -883,7 +883,7 @@ export function Step1Database({
                         </>
                       )}
                     </button>
-                    <p className="text-[11px] text-slate-500 text-center mt-2">
+                    <p className="text-[11px] text-muted-foreground text-center mt-2">
                       Retrieves API keys, applies database schema &amp; triggers, and writes .env.local
                     </p>
                   </div>
@@ -894,11 +894,11 @@ export function Step1Database({
               {(projectAction === "create_new" || projects.length === 0) && (
                 <div className="space-y-4">
                   {/* Informational Callout */}
-                  <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950 text-xs flex items-start gap-3">
-                    <Sparkles className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <div className="p-3.5 rounded-xl bg-primary-soft/70 border border-primary-border text-primary-soft-foreground text-xs flex items-start gap-3">
+                    <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                     <div>
                       <p className="font-bold text-xs">Automated Supabase Free Tier Provisioning</p>
-                      <p className="text-[11px] text-indigo-900/80 mt-0.5 leading-relaxed">
+                      <p className="text-[11px] text-primary-soft-foreground/80 mt-0.5 leading-relaxed">
                         A new project named <strong>&quot;jobtrack&quot;</strong> will be created in your selected organization. PostgreSQL will be provisioned, tables created, and credentials saved automatically.
                       </p>
                     </div>
@@ -906,18 +906,18 @@ export function Step1Database({
 
                   {/* Cloud Region Selector */}
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-foreground-secondary mb-1 flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-slate-500" />
+                        <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                         Database Cloud Region
                       </span>
-                      <span className="text-[10px] text-slate-400 font-normal">Choose closest to your location</span>
+                      <span className="text-[10px] text-subtle-foreground font-normal">Choose closest to your location</span>
                     </label>
                     <select
                       value={selectedRegion}
                       onChange={(e) => setSelectedRegion(e.target.value)}
                       disabled={isConfiguringDb}
-                      className="block w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                      className="block w-full px-3 py-2.5 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
                     >
                       {REGION_OPTIONS.map((reg) => (
                         <option key={reg.id} value={reg.id}>
@@ -929,8 +929,8 @@ export function Step1Database({
 
                   {/* Inline Error Notice */}
                   {step1Error && (
-                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
-                      <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                    <div className="p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                       <div>
                         <p className="font-semibold">Setup Notice</p>
                         <p className="mt-0.5 text-[11px]">{step1Error}</p>
@@ -944,7 +944,7 @@ export function Step1Database({
                       type="button"
                       onClick={handleCreateNewProject}
                       disabled={isConfiguringDb || !patToken.trim()}
-                      className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-sm"
+                      className="w-full py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-sm"
                     >
                       {isConfiguringDb ? (
                         <>
@@ -953,13 +953,13 @@ export function Step1Database({
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-4 h-4 text-amber-300" />
+                          <Sparkles className="w-4 h-4 text-warning-soft-foreground" />
                           <span>1-Click Auto-Create &amp; Provision Database</span>
                           <ArrowRight className="w-4 h-4" />
                         </>
                       )}
                     </button>
-                    <p className="text-[11px] text-slate-500 text-center mt-2">
+                    <p className="text-[11px] text-muted-foreground text-center mt-2">
                       {selectedOrgId && selectedOrgId !== "__CREATE_NEW_ORG__"
                         ? `Provisions "jobtrack" inside "${organizations.find((o) => o.id === selectedOrgId)?.name || "selected organization"}" on Supabase Free Tier`
                         : "Provisions project on Supabase Free Tier and applies SQL schema"}
@@ -970,39 +970,39 @@ export function Step1Database({
 
               {/* Live Multi-Step Execution Banner */}
               {isConfiguringDb && (
-                <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl space-y-2.5">
+                <div className="p-4 bg-primary-soft border border-primary-border rounded-xl space-y-2.5">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-600 text-white rounded-lg">
+                    <div className="p-2 bg-primary text-primary-foreground rounded-lg">
                       <Loader2 className="w-4 h-4 animate-spin" />
                     </div>
                     <div>
-                      <h5 className="text-xs font-bold text-indigo-950">
+                      <h5 className="text-xs font-bold text-primary-soft-foreground">
                         Automating Supabase Setup...
                       </h5>
-                      <p className="text-xs text-indigo-700 font-mono mt-0.5">
+                      <p className="text-xs text-primary-soft-foreground font-mono mt-0.5">
                         {dbConfigStatus || "Connecting to Supabase Management API..."}
                       </p>
                     </div>
                   </div>
-                  <p className="text-[11px] text-indigo-800/80 leading-relaxed pl-1">
+                  <p className="text-[11px] text-primary-soft-foreground/80 leading-relaxed pl-1">
                     Cloud PostgreSQL takes ~20–45s to initialize. As soon as it is online, we will automatically run schema migrations and advance to Step 2.
                   </p>
                 </div>
               )}
 
               {/* Collapsible Manual Alternative */}
-              <div className="pt-2 border-t border-slate-100">
-                <details className="text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium hover:text-slate-900 select-none text-[11px] text-slate-500">
+              <div className="pt-2 border-t border-border">
+                <details className="text-xs text-muted-foreground">
+                  <summary className="cursor-pointer font-medium hover:text-foreground select-none text-[11px] text-muted-foreground">
                     Prefer to create or manage the project manually in the Supabase Dashboard? Click here
                   </summary>
-                  <div className="mt-3 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="mt-3 bg-muted p-4 rounded-xl border border-border space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div>
-                        <p className="text-xs font-bold text-slate-900">
+                        <p className="text-xs font-bold text-foreground">
                           1. Open the project creation screen on Supabase:
                         </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
                           {organizations.length > 0
                             ? `Pre-configured for "${organizations[0].name}"`
                             : "Opens your Supabase project creation form"}
@@ -1016,7 +1016,7 @@ export function Step1Database({
                         }
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition shadow-sm shrink-0"
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-inverse-hover hover:bg-inverse text-inverse-foreground font-bold rounded-xl text-xs transition shadow-sm shrink-0"
                       >
                         <span>Create Project on Supabase</span>
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -1024,47 +1024,47 @@ export function Step1Database({
                     </div>
 
                     {/* Cheat-Sheet Values */}
-                    <div className="bg-white p-3 rounded-lg text-xs space-y-2 border border-slate-200">
-                      <p className="font-semibold text-slate-700 text-[11px] uppercase tracking-wider">
+                    <div className="bg-card p-3 rounded-lg text-xs space-y-2 border border-border">
+                      <p className="font-semibold text-foreground-secondary text-[11px] uppercase tracking-wider">
                         Recommended settings for your project:
                       </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-800 font-mono text-xs">
-                        <div className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-foreground-secondary font-mono text-xs">
+                        <div className="flex items-center justify-between bg-muted px-2.5 py-1.5 rounded-lg border border-border">
                           <span>Name: <strong>jobtrack</strong></span>
                           <button
                             type="button"
                             onClick={() => copyToClipboard("jobtrack", "name")}
-                            className="text-[10px] font-sans font-bold text-indigo-600 hover:text-indigo-800 transition"
+                            className="text-[10px] font-sans font-bold text-primary hover:text-primary-soft-foreground transition"
                           >
                             {copiedField === "name" ? "✓ Copied!" : "Copy"}
                           </button>
                         </div>
-                        <div className="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                        <div className="flex items-center justify-between bg-muted px-2.5 py-1.5 rounded-lg border border-border">
                           <span className="truncate mr-2">Pass: <strong>{suggestedPassword}</strong></span>
                           <button
                             type="button"
                             onClick={() => copyToClipboard(suggestedPassword, "pass")}
-                            className="text-[10px] font-sans font-bold text-indigo-600 hover:text-indigo-800 transition shrink-0"
+                            className="text-[10px] font-sans font-bold text-primary hover:text-primary-soft-foreground transition shrink-0"
                           >
                             {copiedField === "pass" ? "✓ Copied!" : "Copy"}
                           </button>
                         </div>
                       </div>
-                      <p className="text-[11px] text-slate-600 font-sans leading-relaxed">
+                      <p className="text-[11px] text-muted-foreground font-sans leading-relaxed">
                         Select <strong>Free Plan</strong> and choose your closest Region (e.g. <em>Singapore</em>). Then click <em>&quot;Create new project&quot;</em>.
                       </p>
                     </div>
 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                      <div className="text-xs text-slate-700 leading-relaxed">
+                      <div className="text-xs text-foreground-secondary leading-relaxed">
                         <p className="font-semibold">2. Once created on Supabase:</p>
-                        <p className="text-[11px] text-slate-500">Wait ~45s for provisioning to finish, then click refresh below:</p>
+                        <p className="text-[11px] text-muted-foreground">Wait ~45s for provisioning to finish, then click refresh below:</p>
                       </div>
                       <button
                         type="button"
                         onClick={() => fetchAccountInfo(patToken, false)}
                         disabled={isValidatingToken || isConfiguringDb}
-                        className="px-4 py-2 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5 shrink-0"
+                        className="px-4 py-2 bg-inverse-hover hover:bg-inverse disabled:bg-border-strong text-inverse-foreground font-bold rounded-xl text-xs transition shadow-sm flex items-center justify-center gap-1.5 shrink-0"
                       >
                         <RefreshCw className={`w-3.5 h-3.5 ${isValidatingToken ? "animate-spin" : ""}`} />
                         <span>Refresh Projects</span>
@@ -1082,65 +1082,65 @@ export function Step1Database({
       {step1Mode === "direct" && (
         <div className="space-y-4">
           {/* Notice for Creating Supabase Database Projects Manually */}
-          <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs">
+          <div className="p-4 rounded-xl bg-blue-soft border border-blue-border text-blue-soft-foreground text-xs">
             <div className="flex items-start gap-2.5">
-              <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+              <Info className="w-5 h-5 text-blue shrink-0 mt-0.5" />
               <div className="w-full">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                  <p className="font-bold text-sm text-blue-900">Need a Supabase database project?</p>
+                  <p className="font-bold text-sm text-blue-soft-foreground">Need a Supabase database project?</p>
                   <a
                     href="https://supabase.com/dashboard"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-bold text-blue-700 hover:text-blue-900 underline"
+                    className="inline-flex items-center gap-1 font-bold text-blue-soft-foreground hover:text-blue-soft-foreground underline"
                   >
                     <span>Open Supabase Dashboard</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
-                <p className="mt-1 text-blue-800">
+                <p className="mt-1 text-blue-soft-foreground">
                   Supabase offers 2 free PostgreSQL database projects:
                 </p>
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Box 1: Existing Account */}
-                  <div className="bg-white/80 p-3 rounded-lg border border-blue-100">
-                    <div className="flex items-center gap-1.5 font-bold text-blue-950 mb-1">
-                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">1</span>
+                  <div className="bg-card/80 p-3 rounded-lg border border-blue-border">
+                    <div className="flex items-center gap-1.5 font-bold text-blue-soft-foreground mb-1">
+                      <span className="w-4 h-4 rounded-full bg-blue text-blue-foreground flex items-center justify-center text-[10px]">1</span>
                       <span>Already have a Supabase account?</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Go to <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-700 font-bold underline">Supabase Dashboard</a> and click <strong>&quot;+ New project&quot;</strong> in your organization. Name it <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-bold">jobtrack</code>.
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Go to <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-soft-foreground font-bold underline">Supabase Dashboard</a> and click <strong>&quot;+ New project&quot;</strong> in your organization. Name it <code className="bg-surface-raised px-1 py-0.5 rounded text-blue-soft-foreground font-bold">jobtrack</code>.
                     </p>
                   </div>
 
                   {/* Box 2: First Time User */}
-                  <div className="bg-white/80 p-3 rounded-lg border border-blue-100">
-                    <div className="flex items-center gap-1.5 font-bold text-blue-950 mb-1">
-                      <span className="w-4 h-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px]">2</span>
+                  <div className="bg-card/80 p-3 rounded-lg border border-blue-border">
+                    <div className="flex items-center gap-1.5 font-bold text-blue-soft-foreground mb-1">
+                      <span className="w-4 h-4 rounded-full bg-blue text-blue-foreground flex items-center justify-center text-[10px]">2</span>
                       <span>Brand new to Supabase?</span>
                     </div>
-                    <p className="text-[11px] text-slate-600 leading-relaxed">
-                      Sign up for free at <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-700 font-bold underline">supabase.com</a>. Create an organization (e.g. <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-900 font-bold">Personal</code>), then create your project.
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      Sign up for free at <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-soft-foreground font-bold underline">supabase.com</a>. Create an organization (e.g. <code className="bg-surface-raised px-1 py-0.5 rounded text-blue-soft-foreground font-bold">Personal</code>), then create your project.
                     </p>
                   </div>
                 </div>
 
-                <p className="mt-2 text-[11px] text-blue-900/90 font-medium">
+                <p className="mt-2 text-[11px] text-blue-soft-foreground/90 font-medium">
                   💡 Once your project is created on Supabase, copy the Project URL and Service Role Key below to connect.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="bg-slate-50 rounded-xl p-5 border border-slate-200">
-            <p className="text-xs text-slate-600 mb-4">
+          <div className="bg-muted rounded-xl p-5 border border-border">
+            <p className="text-xs text-muted-foreground mb-4">
               In your Supabase project dashboard, click the <strong>&quot;Connect&quot;</strong> button at the top header (or navigate to <em>Project Settings &gt; API</em>) to view your credentials:
             </p>
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-foreground-secondary mb-1">
                   Supabase Project URL
                 </label>
                 <input
@@ -1148,11 +1148,11 @@ export function Step1Database({
                   value={manualUrl}
                   onChange={(e) => setManualUrl(e.target.value)}
                   placeholder="https://abcdefghijklm.supabase.co"
-                  className="block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                  className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs text-foreground font-mono focus:ring-primary focus:border-primary"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-foreground-secondary mb-1">
                   Supabase Secret Key / Service Role Key
                 </label>
                 <input
@@ -1160,11 +1160,11 @@ export function Step1Database({
                   value={manualServiceKey}
                   onChange={(e) => setManualServiceKey(e.target.value)}
                   placeholder="sb_secret_... or eyJhbGciOi..."
-                  className="block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                  className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs text-foreground font-mono focus:ring-primary focus:border-primary"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-foreground-secondary mb-1">
                   Supabase Anon / Publishable Key (Recommended)
                 </label>
                 <input
@@ -1172,17 +1172,17 @@ export function Step1Database({
                   value={manualAnonKey}
                   onChange={(e) => setManualAnonKey(e.target.value)}
                   placeholder="sb_publishable_... or eyJhbGciOi... (anon)"
-                  className="block w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 font-mono focus:ring-indigo-500 focus:border-indigo-500"
+                  className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs text-foreground font-mono focus:ring-primary focus:border-primary"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   Enables live in-app updates. Never paste the Secret / Service Role key here: this key is
                   embedded in the browser.
                 </p>
               </div>
 
               {step1Error && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-lg bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                   <span>{step1Error}</span>
                 </div>
               )}
@@ -1192,7 +1192,7 @@ export function Step1Database({
                   type="button"
                   onClick={handleDirectConnect}
                   disabled={isManualSaving || !manualUrl.trim() || !manualServiceKey.trim()}
-                  className="w-full mt-2 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full mt-2 py-2.5 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
                 >
                   {isManualSaving ? (
                     <>
@@ -1204,17 +1204,17 @@ export function Step1Database({
                   )}
                 </button>
               ) : (
-                <div className="mt-4 pt-4 border-t border-slate-200">
-                  <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 mb-3">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="mt-4 pt-4 border-t border-border">
+                  <div className="p-3 bg-success-soft rounded-lg border border-success-border text-success-soft-foreground text-xs flex items-center gap-2 mb-3">
+                    <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                     <span>Project credentials connected!</span>
                   </div>
 
                   {missingTables.length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-xs text-slate-700">
+                      <p className="text-xs text-foreground-secondary">
                         Some database tables are missing:{" "}
-                        <span className="font-mono text-rose-600">{missingTables.join(", ")}</span>.
+                        <span className="font-mono text-danger">{missingTables.join(", ")}</span>.
                         Please run the setup SQL schema in your Supabase SQL Editor:
                       </p>
 
@@ -1222,7 +1222,7 @@ export function Step1Database({
                         <button
                           type="button"
                           onClick={handleCopySql}
-                          className="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5"
                         >
                           {copiedSql ? (
                             <>
@@ -1240,7 +1240,7 @@ export function Step1Database({
                           href="https://supabase.com/dashboard/project/_/sql/new"
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5"
+                          className="flex-1 py-2 bg-inverse hover:bg-inverse-hover text-inverse-foreground text-xs font-semibold rounded-lg shadow-sm transition flex items-center justify-center gap-1.5"
                         >
                           <span>Open Supabase SQL Editor</span>
                           <ExternalLink className="w-3 h-3" />
@@ -1251,7 +1251,7 @@ export function Step1Database({
                         type="button"
                         onClick={handleVerifyTables}
                         disabled={isVerifyingTables}
-                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
+                        className="w-full py-2.5 bg-success hover:bg-success/90 disabled:bg-border-strong text-success-foreground font-semibold rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-sm"
                       >
                         {isVerifyingTables ? (
                           <>

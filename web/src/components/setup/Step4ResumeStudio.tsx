@@ -62,16 +62,16 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
   return (
     <div className="flex flex-col space-y-4">
       {/* Studio Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-indigo-50/80 via-white to-purple-50/50 border border-indigo-100 rounded-2xl shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-primary-soft/80 via-card to-purple-soft/50 border border-primary-border rounded-2xl shadow-sm">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-100/70 text-indigo-800 text-[11px] font-bold uppercase tracking-wider mb-1">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft/70 text-primary-soft-foreground text-[11px] font-bold uppercase tracking-wider mb-1">
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
             Step 5: Master Resume Studio & Typography
           </div>
-          <h2 className="text-base font-bold text-slate-900 tracking-tight">
+          <h2 className="text-base font-bold text-foreground tracking-tight">
             Verify Parsed Details & Set Preferred ATS Style
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
             Review your extracted baseline profile below. Feel free to polish any text, adjust font sizes, margins, or color palettes. All settings saved here automatically calibrate future AI job-tailored resumes.
           </p>
         </div>
@@ -80,7 +80,7 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
           <button
             type="button"
             onClick={onBack}
-            className="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition flex items-center gap-1.5"
+            className="px-3.5 py-2 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back
@@ -88,7 +88,7 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
           <button
             type="button"
             onClick={onNextStep}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
+            className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs shadow-md shadow-primary/20 transition flex items-center gap-1.5"
           >
             <span>Continue to Automation</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -99,17 +99,17 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
 
       {/* Main Studio Workspace */}
       {isLoading ? (
-        <div className="h-[600px] flex flex-col items-center justify-center bg-slate-50/50 rounded-2xl border border-slate-200">
-          <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
-          <p className="text-sm font-semibold text-slate-800">
+        <div className="h-[600px] flex flex-col items-center justify-center bg-muted/50 rounded-2xl border border-border">
+          <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+          <p className="text-sm font-semibold text-foreground-secondary">
             Loading your Master Resume & ATS Typography Studio...
           </p>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Preparing your profile fields, active ATS style, and live canvas preview.
           </p>
         </div>
       ) : (
-        <div className="h-[760px] border border-slate-200 rounded-2xl overflow-hidden shadow-sm bg-white">
+        <div className="h-[760px] border border-border rounded-2xl overflow-hidden shadow-sm bg-card">
           <ResumeStudioClient
             initialBaseResume={baseResume}
             initialThemeConfig={activeStyle}
@@ -124,7 +124,7 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
         <button
           type="button"
           onClick={onBack}
-          className="px-5 py-2.5 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition flex items-center gap-1.5"
+          className="px-5 py-2.5 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition flex items-center gap-1.5"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Preferences
@@ -132,7 +132,7 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
         <button
           type="button"
           onClick={onNextStep}
-          className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-600/20 transition flex items-center gap-2"
+          className="px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs shadow-md shadow-primary/20 transition flex items-center gap-2"
         >
           <span>Continue to Cloud Automation</span>
           <ArrowRight className="w-4 h-4" />

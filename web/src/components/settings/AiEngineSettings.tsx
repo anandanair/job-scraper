@@ -123,29 +123,29 @@ export function AiEngineSettings({
   return (
     <div className="space-y-6">
       {/* Active AI Summary Banner */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-indigo-50/80 via-white to-slate-50 border border-indigo-100 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-primary-soft/80 via-card to-muted border border-primary-border shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-xs">
+          <div className="p-2.5 rounded-xl bg-primary text-primary-foreground shadow-xs">
             <Cpu className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+              <span className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground">
                 Active AI Engine
               </span>
               <span
                 className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                   knownProvider
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
-                    : "bg-amber-100 text-amber-800 border-amber-200"
+                    ? "bg-success/12 text-success-soft-foreground border-success-border"
+                    : "bg-warning/12 text-warning-soft-foreground border-warning-border"
                 }`}
               >
                 {knownProvider ? "Unified SDK Gateway" : "Action Required"}
               </span>
             </div>
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">
+            <p className="text-sm sm:text-base font-extrabold text-foreground mt-0.5">
               {knownProvider ? activeProviderMeta.name : `Unsupported (${settings.llm_provider || "none"})`} •{" "}
-              <span className="font-mono text-indigo-900">{settings.llm_model || "Not set"}</span>
+              <span className="font-mono text-primary-soft-foreground">{settings.llm_model || "Not set"}</span>
             </p>
           </div>
         </div>
@@ -154,10 +154,10 @@ export function AiEngineSettings({
           <span
             className={`px-3 py-1 text-xs font-bold rounded-lg border ${
               activeModel.isCustomPricing
-                ? "bg-slate-100 text-slate-700 border-slate-200"
+                ? "bg-surface-raised text-foreground-secondary border-border"
                 : settings.llm_tier === "free" && activeModel.supportsFreeTier
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                ? "bg-success-soft text-success-soft-foreground border-success-border"
+                : "bg-primary-soft text-primary-soft-foreground border-primary-border"
             }`}
           >
             {activeModel.isCustomPricing
@@ -166,14 +166,14 @@ export function AiEngineSettings({
               ? "Free Tier (Unbilled)"
               : "Paid Pay-As-You-Go"}
           </span>
-          <span className="text-xs text-slate-500 font-mono">
+          <span className="text-xs text-muted-foreground font-mono">
             Delay: {settings.llm_request_delay_seconds}s
           </span>
         </div>
       </div>
 
       {/* 1 & 2. Provider-First Selection */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6">
         <ProviderModelSelector
           provider={settings.llm_provider}
           model={settings.llm_model}
@@ -188,18 +188,18 @@ export function AiEngineSettings({
       </div>
 
       {/* 3. API Key & Live Connection Test */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
+            <label className="block text-xs font-bold text-foreground-secondary uppercase tracking-wider">
               3. {activeProviderMeta.keyName}
               {isLocalhostOpenAICompatible && (
-                <span className="ml-2 text-[11px] font-semibold normal-case text-emerald-700">
+                <span className="ml-2 text-[11px] font-semibold normal-case text-success-soft-foreground">
                   (Optional for localhost)
                 </span>
               )}
             </label>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Saved in your Supabase database and used across scoring, tailoring, cover letters, and interview prep.
             </p>
           </div>
@@ -208,7 +208,7 @@ export function AiEngineSettings({
               href={activeProviderMeta.keyUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 shrink-0"
+              className="text-xs font-bold text-primary hover:text-primary-soft-foreground inline-flex items-center gap-1 shrink-0"
             >
               <span>Get key from {activeProviderMeta.shortName}</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -218,7 +218,7 @@ export function AiEngineSettings({
 
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-subtle-foreground">
               <Key className="w-4 h-4" />
             </div>
             <input
@@ -232,12 +232,12 @@ export function AiEngineSettings({
                   ? "Optional for localhost servers (e.g. Ollama)"
                   : activeProviderMeta.keyPlaceholder
               }
-              className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+              className="w-full pl-9 pr-10 py-2.5 text-xs sm:text-sm rounded-xl border border-border-strong focus:outline-none focus:ring-2 focus:ring-primary font-mono"
             />
             <button
               type="button"
               onClick={() => setShowApiKey(!showApiKey)}
-              className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+              className="absolute inset-y-0 right-0 pr-3 flex items-center text-subtle-foreground hover:text-muted-foreground"
             >
               {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -247,16 +247,16 @@ export function AiEngineSettings({
             type="button"
             disabled={!canTestConnection}
             onClick={onTestConnection}
-            className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+            className="px-4 py-2.5 rounded-xl border border-border-strong bg-card hover:bg-muted text-foreground-secondary text-xs font-bold flex items-center justify-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
             {isTesting ? (
               <>
-                <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
+                <RefreshCw className="w-4 h-4 animate-spin text-primary" />
                 <span>Testing Connection...</span>
               </>
             ) : (
               <>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <ShieldCheck className="w-4 h-4 text-success" />
                 <span>Test Live Connection</span>
               </>
             )}

@@ -338,22 +338,22 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
   );
 
   const statusBadge = isLive ? (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 animate-pulse">
-      <span className="size-1.5 rounded-full bg-emerald-500" />
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success-soft-foreground animate-pulse">
+      <span className="size-1.5 rounded-full bg-success" />
       LIVE STREAMING
     </span>
   ) : (
     <span
       className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
         isSuccess
-          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+          ? "border-success-border bg-success-soft text-success-soft-foreground"
           : isWarning
-            ? "border-amber-200 bg-amber-50 text-amber-700"
+            ? "border-warning-border bg-warning-soft text-warning-soft-foreground"
             : isFailed
-              ? "border-rose-200 bg-rose-50 text-rose-700"
+              ? "border-danger-border bg-danger-soft text-danger-soft-foreground"
               : isStopped
-                ? "border-slate-200 bg-slate-100 text-slate-600"
-                : "border-sky-200 bg-sky-50 text-sky-700"
+                ? "border-border bg-surface-raised text-muted-foreground"
+                : "border-info-border bg-info-soft text-info-soft-foreground"
       }`}
     >
       {liveStatus}
@@ -374,7 +374,7 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
         title={run.workflow_name}
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
+            <span className="rounded-md border border-border bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
               {run.workflow_id}
             </span>
             {statusBadge}
@@ -398,7 +398,7 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
               href={run.github_run_url}
               target="_blank"
               rel="noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground-secondary transition-colors hover:bg-muted"
             >
               <span>GitHub Action</span>
               <ExternalLink className="size-3.5" />
@@ -410,10 +410,10 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
       {/* Light Telemetry Summary & Terminal Controls */}
       <AppDialogSubHeader className="space-y-3 py-3">
         {(liveSummary || isLive || (liveMetrics && Object.keys(liveMetrics).length > 0)) && (
-          <div className="space-y-2 border-b border-slate-200/80 pb-3">
+          <div className="space-y-2 border-b border-border/80 pb-3">
             {(liveSummary || isLive) && (
-              <div className="text-xs sm:text-sm text-slate-700">
-                <span className="mr-1.5 font-semibold text-slate-900">Summary:</span>
+              <div className="text-xs sm:text-sm text-foreground-secondary">
+                <span className="mr-1.5 font-semibold text-foreground">Summary:</span>
                 <span>
                   {liveSummary ||
                     (isLive ? "Worker executing locally..." : "Completed execution.")}
@@ -423,7 +423,7 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
 
             {liveMetrics && Object.keys(liveMetrics).length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="flex items-center gap-1 text-xs font-medium text-slate-500">
+                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
                   <Layers className="size-3.5" />
                   Metrics:
                 </span>
@@ -439,10 +439,10 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
                     return (
                       <span
                         key={key}
-                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] text-slate-700"
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-foreground-secondary"
                       >
-                        <span className="text-slate-500">{key}:</span>
-                        <span className="font-semibold text-slate-900">{displayVal}</span>
+                        <span className="text-muted-foreground">{key}:</span>
+                        <span className="font-semibold text-foreground">{displayVal}</span>
                       </span>
                     );
                   })}
@@ -452,10 +452,10 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-mono text-xs text-slate-600">
-            <Terminal className="size-4 text-indigo-600" />
+          <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+            <Terminal className="size-4 text-primary" />
             <span>live_stream.log</span>
-            <span className="text-slate-400">({filteredLogs.length} lines)</span>
+            <span className="text-subtle-foreground">({filteredLogs.length} lines)</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -464,31 +464,31 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
               onClick={() => setAutoScroll(!autoScroll)}
               className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 autoScroll
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                  ? "border-success-border bg-success-soft text-success-soft-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-surface-raised"
               }`}
               title="Automatically follow new output"
             >
               <ArrowDown
-                className={`size-3 ${autoScroll ? "text-emerald-600" : "text-slate-400"}`}
+                className={`size-3 ${autoScroll ? "text-success" : "text-subtle-foreground"}`}
               />
               <span>Auto-Scroll {autoScroll ? "ON" : "OFF"}</span>
             </button>
 
             <div className="relative">
-              <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-subtle-foreground" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Filter logs..."
-                className="w-32 rounded-lg border border-slate-200 bg-white py-1 pr-6 pl-8 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none sm:w-44"
+                className="w-32 rounded-lg border border-border bg-card py-1 pr-6 pl-8 text-xs text-foreground-secondary placeholder-subtle-foreground focus:border-primary focus:outline-none sm:w-44"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm("")}
-                  className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 text-subtle-foreground hover:text-foreground-secondary cursor-pointer"
                 >
                   <X className="size-3" />
                 </button>
@@ -498,12 +498,12 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
             >
               {copied ? (
                 <>
-                  <Check className="size-3.5 text-emerald-600" />
-                  <span className="text-emerald-700">Copied</span>
+                  <Check className="size-3.5 text-success" />
+                  <span className="text-success-soft-foreground">Copied</span>
                 </>
               ) : (
                 <>
@@ -516,53 +516,53 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
         </div>
       </AppDialogSubHeader>
 
-      {/* Dark Terminal Viewport Inside Light Chrome */}
-      <AppDialogBody padded={false} className="bg-slate-100/70 p-4 sm:p-5">
-        <div className="min-h-[260px] max-h-[50vh] overflow-y-auto rounded-xl border border-slate-800 bg-slate-950 p-4 font-mono text-[11px] leading-relaxed text-slate-300 select-text sm:text-xs custom-scrollbar">
+      {/* Terminal viewport: always dark (.dark scope), in both themes */}
+      <AppDialogBody padded={false} className="bg-surface-raised/70 p-4 sm:p-5">
+        <div className="min-h-[260px] max-h-[50vh] overflow-y-auto dark rounded-xl border border-border bg-background p-4 font-mono text-[11px] leading-relaxed text-foreground-secondary select-text sm:text-xs custom-scrollbar">
           {filteredLogs.length === 0 ? (
-            <div className="flex h-full items-center justify-center py-12 text-slate-500">
+            <div className="flex h-full items-center justify-center py-12 text-muted-foreground">
               {searchTerm ? (
                 "No log lines match your search filter."
               ) : (
                 <div className="flex flex-col items-center gap-2">
-                  <RefreshCw className="size-5 animate-spin text-indigo-400" />
+                  <RefreshCw className="size-5 animate-spin text-primary" />
                   <span>Waiting for worker process stdout output...</span>
                 </div>
               )}
             </div>
           ) : (
             filteredLogs.map((line: string, idx: number) => {
-              let lineClass = "text-slate-300";
+              let lineClass = "text-foreground-secondary";
               if (
                 line.includes("[ERROR]") ||
                 line.includes("✗") ||
                 line.includes("Fatal error") ||
                 line.includes("[stderr]")
               ) {
-                lineClass = "text-rose-400 font-semibold";
+                lineClass = "text-danger font-semibold";
               } else if (
                 line.includes("[WARN]") ||
                 line.includes("⚠") ||
                 line.includes("429")
               ) {
-                lineClass = "text-amber-300";
+                lineClass = "text-warning-soft-foreground";
               } else if (line.includes("✓") || line.includes("[SUCCESS]")) {
-                lineClass = "text-emerald-400";
+                lineClass = "text-success";
               } else if (
                 line.includes("[INFO]") ||
                 line.includes("[CLI]") ||
                 line.includes("[Schedule]") ||
                 line.includes("[FORCE BYPASS]")
               ) {
-                lineClass = "text-sky-300";
+                lineClass = "text-info-soft-foreground";
               } else if (line.startsWith("===") || line.startsWith("---")) {
-                lineClass = "text-slate-500";
+                lineClass = "text-muted-foreground";
               }
 
               return (
                 <div
                   key={idx}
-                  className={`rounded px-1 py-0.5 whitespace-pre-wrap transition-colors hover:bg-slate-900/60 ${lineClass}`}
+                  className={`rounded px-1 py-0.5 whitespace-pre-wrap transition-colors hover:bg-card ${lineClass}`}
                 >
                   {line}
                 </div>
@@ -577,7 +577,7 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+          className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
         >
           Close
         </button>

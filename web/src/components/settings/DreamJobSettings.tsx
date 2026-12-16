@@ -203,25 +203,25 @@ const CATEGORIES: Array<{
     name: "Benefits & Perks",
     title: "Benefits, Healthcare & Equipment",
     description: "Healthcare coverage, top-tier hardware, and professional growth budgets",
-    badgeColor: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    badgeColor: "bg-success-soft text-success-soft-foreground border-success-border",
   },
   {
     name: "Time Off & Wellbeing",
     title: "Time Off, Flexibility & Balance",
     description: "Rest, vacations, flexible hours, and protected personal time",
-    badgeColor: "bg-blue-50 text-blue-700 border-blue-200",
+    badgeColor: "bg-blue-soft text-blue-soft-foreground border-blue-border",
   },
   {
     name: "Financial Growth",
     title: "Financial Upside & Wealth Creation",
     description: "Equity grants, liquid RSUs, bonuses, and retirement contributions",
-    badgeColor: "bg-purple-50 text-purple-700 border-purple-200",
+    badgeColor: "bg-purple-soft text-purple-soft-foreground border-purple-border",
   },
   {
     name: "Culture & Autonomy",
     title: "Operating Culture & Engineering Standards",
     description: "Deep work autonomy, staff+ mentorship, AI tooling, and global mobility",
-    badgeColor: "bg-amber-50 text-amber-700 border-amber-200",
+    badgeColor: "bg-warning-soft text-warning-soft-foreground border-warning-border",
   },
 ];
 
@@ -466,13 +466,13 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
   return (
     <div className="space-y-6">
       {/* Search Strategy Selector */}
-      <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-4">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-4">
         <div>
-          <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-            <Target className="h-5 w-5 text-indigo-600" />
+          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Target className="h-5 w-5 text-primary" />
             Job Search Strategy & Intent
           </h3>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Choose whether JobTrack prioritizes high-volume qualification matches to get you hired quickly, or enforces strict dream criteria.
           </p>
         </div>
@@ -483,27 +483,27 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
             onClick={() => handleModeChange("get_hired_fast")}
             className={`cursor-pointer rounded-xl p-4 border-2 transition-all relative ${
               currentMode === "get_hired_fast"
-                ? "border-emerald-600 bg-emerald-50/50 shadow-sm"
-                : "border-gray-200 hover:border-gray-300 bg-white"
+                ? "border-success bg-success-soft/50 shadow-sm"
+                : "border-border hover:border-border-strong bg-card"
             }`}
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-lg ${currentMode === "get_hired_fast" ? "bg-emerald-600 text-white" : "bg-gray-100 text-gray-600"}`}>
+                <div className={`p-2 rounded-lg ${currentMode === "get_hired_fast" ? "bg-success text-success-foreground" : "bg-surface-raised text-muted-foreground"}`}>
                   <Zap className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-gray-900">Get Hired Fast</h4>
-                  <span className="text-[10px] font-semibold text-emerald-700 uppercase tracking-wide">
+                  <h4 className="text-sm font-bold text-foreground">Get Hired Fast</h4>
+                  <span className="text-[10px] font-semibold text-success-soft-foreground uppercase tracking-wide">
                     Default &bull; Maximize Callbacks
                   </span>
                 </div>
               </div>
               {currentMode === "get_hired_fast" && (
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
               )}
             </div>
-            <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
               <strong>100% ATS Qualification Fit.</strong> Evaluates jobs purely against your resume skills and experience. Never penalizes or hides jobs for missing perks, vague salaries, or strict filters. Auto-tailoring runs on any match &ge; 60%.
             </p>
           </div>
@@ -513,27 +513,27 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
             onClick={() => handleModeChange("dream_hunter")}
             className={`cursor-pointer rounded-xl p-4 border-2 transition-all relative ${
               currentMode === "dream_hunter"
-                ? "border-indigo-600 bg-indigo-50/50 shadow-sm"
-                : "border-gray-200 hover:border-gray-300 bg-white"
+                ? "border-primary bg-primary-soft/50 shadow-sm"
+                : "border-border hover:border-border-strong bg-card"
             }`}
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-lg ${currentMode === "dream_hunter" ? "bg-indigo-600 text-white" : "bg-gray-100 text-gray-600"}`}>
+                <div className={`p-2 rounded-lg ${currentMode === "dream_hunter" ? "bg-primary text-primary-foreground" : "bg-surface-raised text-muted-foreground"}`}>
                   <Flame className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-gray-900">Dream Hunter</h4>
-                  <span className="text-[10px] font-semibold text-indigo-700 uppercase tracking-wide">
+                  <h4 className="text-sm font-bold text-foreground">Dream Hunter</h4>
+                  <span className="text-[10px] font-semibold text-primary-soft-foreground uppercase tracking-wide">
                     Selective &bull; Strict Filters
                   </span>
                 </div>
               </div>
               {currentMode === "dream_hunter" && (
-                <CheckCircle2 className="w-5 h-5 text-indigo-600 shrink-0" />
+                <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
               )}
             </div>
-            <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
               <strong>Dual Evaluation (ATS + Dream Checklist).</strong> Enforces strict salary floor, remote/hybrid preference, tech stacks, and culture priorities. Auto-tailoring gates jobs failing your dream criteria.
             </p>
           </div>
@@ -542,16 +542,16 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
 
       {/* Notice when in Get Hired Fast mode */}
       {currentMode === "get_hired_fast" && (
-        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-success-soft/70 border border-success-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+            <div className="w-8 h-8 rounded-lg bg-success/12 text-success-soft-foreground flex items-center justify-center shrink-0 mt-0.5">
               <Check className="w-4 h-4" />
             </div>
             <div>
-              <h4 className="text-sm font-bold text-emerald-950">
+              <h4 className="text-sm font-bold text-success-soft-foreground">
                 Dream Checklist is Dormant in "Get Hired Fast" Mode
               </h4>
-              <p className="text-xs text-emerald-800 mt-0.5 max-w-2xl leading-relaxed">
+              <p className="text-xs text-success-soft-foreground mt-0.5 max-w-2xl leading-relaxed">
                 JobTrack is prioritizing immediate qualification without filtering out viable opportunities. All jobs are scored 100% on ATS fit. Your dream criteria below remain saved if you switch to Dream Hunter later.
               </p>
             </div>
@@ -559,7 +559,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
           <button
             type="button"
             onClick={() => setShowDormantChecklist(!showDormantChecklist)}
-            className="px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-white border border-emerald-200 rounded-xl hover:bg-emerald-50 transition shrink-0 flex items-center gap-1.5"
+            className="px-3.5 py-2 text-xs font-semibold text-success-soft-foreground bg-card border border-success-border rounded-xl hover:bg-success-soft transition shrink-0 flex items-center gap-1.5"
           >
             <span>{showDormantChecklist ? "Hide Saved Checklist" : "View / Edit Saved Checklist"}</span>
             {showDormantChecklist ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -571,16 +571,16 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
       {(currentMode === "dream_hunter" || showDormantChecklist) && (
         <>
           {/* Banner with Auto-Populate Button */}
-          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-gradient-to-r from-warning-soft to-orange-soft border border-warning-border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-warning/12 border border-warning-border flex items-center justify-center text-warning-soft-foreground shrink-0">
                 <Flame className="h-5 w-5" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-gray-900">
+                <h3 className="text-lg font-bold text-foreground">
                   {currentMode === "get_hired_fast" ? "Saved Dream Job Checklist (Dormant)" : "Dream Job Checklist & Criteria"}
                 </h3>
-                <p className="text-xs text-gray-600 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   {currentMode === "get_hired_fast"
                     ? "These criteria are currently preserved in your settings. They will be actively evaluated once you switch to Dream Hunter mode."
                     : "Set your target aspirations, salary floor, perks, and dealbreakers. JobTrack calculates a dedicated Dream Match (0-100) alongside your ATS Resume score."}
@@ -592,7 +592,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
               type="button"
               onClick={handleAutoPopulateFromResume}
               disabled={isPopulating}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-warning hover:bg-warning/90 text-warning-foreground rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 shrink-0 cursor-pointer"
               title="Inspect your Master Resume and pre-populate your skills & seniority"
             >
               {isPopulating ? (
@@ -606,8 +606,8 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
 
 
       {/* Seniority & Track */}
-      <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">
-        <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
+        <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
           Target Seniority Levels
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
@@ -620,12 +620,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                 onClick={() => toggleSeniority(opt.id)}
                 className={`p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
                   isSelected
-                    ? "bg-amber-50 border-amber-300 text-amber-900 shadow-xs"
-                    : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                    ? "bg-warning-soft border-warning/50 text-warning-soft-foreground shadow-xs"
+                    : "bg-muted border-border text-muted-foreground hover:bg-surface-raised"
                 }`}
               >
                 <span>{opt.label}</span>
-                {isSelected && <CheckCircle2 className="h-4 w-4 text-amber-600 flex-shrink-0" />}
+                {isSelected && <CheckCircle2 className="h-4 w-4 text-warning flex-shrink-0" />}
               </button>
             );
           })}
@@ -635,8 +635,8 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
       {/* Workplace Preferences & Compensation Floor */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Workplace Model */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-gray-900">Workplace Arrangement</h4>
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
+          <h4 className="text-sm font-bold text-foreground">Workplace Arrangement</h4>
           <div className="space-y-2">
             {WORKPLACE_OPTIONS.map((opt) => {
               const isSelected = (profile.workplace_models || []).includes(opt.id);
@@ -647,12 +647,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                   onClick={() => toggleWorkplace(opt.id)}
                   className={`w-full p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
                     isSelected
-                      ? "bg-purple-50 border-purple-300 text-purple-900"
-                      : "bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100"
+                      ? "bg-purple-soft border-purple/50 text-purple-soft-foreground"
+                      : "bg-muted border-border text-muted-foreground hover:bg-surface-raised"
                   }`}
                 >
                   <span>{opt.label}</span>
-                  {isSelected && <Check className="h-4 w-4 text-purple-600" />}
+                  {isSelected && <Check className="h-4 w-4 text-purple" />}
                 </button>
               );
             })}
@@ -660,25 +660,25 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
         </div>
 
         {/* Compensation Floor */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-            <DollarSign className="h-4 w-4 text-emerald-600" />
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
+          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <DollarSign className="h-4 w-4 text-success" />
             Minimum Acceptable Base Salary
           </h4>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-muted-foreground">
             Jobs with transparent compensation below this threshold will be flagged or de-prioritized.
           </p>
           <div className="space-y-2 pt-1">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {/* Currency Selector */}
               <div>
-                <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                   Currency
                 </label>
                 <select
                   value={profile.salary_floor_currency || "SGD"}
                   onChange={(e) => updateProfile({ salary_floor_currency: e.target.value })}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
                 >
                   {WORLD_CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>
@@ -690,7 +690,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
 
               {/* Amount Input */}
               <div>
-                <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                   Base Amount
                 </label>
                 <input
@@ -702,13 +702,13 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                       salary_floor_min: e.target.value ? Number(e.target.value) : null,
                     })
                   }
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
                 />
               </div>
 
               {/* Period Selector (Monthly vs Annual) */}
               <div>
-                <label className="block text-[10px] font-semibold text-gray-500 uppercase tracking-wider mb-1">
+                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                   Frequency
                 </label>
                 <select
@@ -718,7 +718,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                       salary_floor_period: e.target.value as "month" | "year",
                     })
                   }
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
                 >
                   <option value="month">Monthly (/month)</option>
                   <option value="year">Annual (/year)</option>
@@ -728,7 +728,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
 
             {/* Equivalent calculation helper */}
             {salaryNum && salaryNum > 0 && (
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/80 px-3 py-1.5 text-[11px] text-emerald-800 flex items-center justify-between">
+              <div className="rounded-lg bg-success-soft/70 border border-success-border/80 px-3 py-1.5 text-[11px] text-success-soft-foreground flex items-center justify-between">
                 <span>
                   Configured:{" "}
                   <strong>
@@ -736,7 +736,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                     {isMonthly ? "month" : "year"}
                   </strong>
                 </span>
-                <span className="text-emerald-700">
+                <span className="text-success-soft-foreground">
                   ≈ {profile.salary_floor_currency}{" "}
                   {isMonthly
                     ? `${(salaryNum * 12).toLocaleString()} / year`
@@ -751,12 +751,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
       {/* Tech Stack Loves vs Dealbreakers */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Loves */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-            <Heart className="h-4 w-4 text-emerald-600" />
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
+          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <Heart className="h-4 w-4 text-success" />
             Must-Have / Favorite Tech Stack
           </h4>
-          <p className="text-xs text-gray-500">Roles with these tools receive positive score multipliers.</p>
+          <p className="text-xs text-muted-foreground">Roles with these tools receive positive score multipliers.</p>
           <div className="flex gap-2">
             <input
               type="text"
@@ -769,12 +769,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                   handleAddLoveTech();
                 }
               }}
-              className="flex-1 px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 px-3 py-1.5 text-xs bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-success"
             />
             <button
               type="button"
               onClick={handleAddLoveTech}
-              className="px-3 py-1.5 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-colors"
+              className="px-3 py-1.5 bg-success text-success-foreground rounded-xl text-xs font-semibold hover:bg-success/90 transition-colors"
             >
               Add
             </button>
@@ -783,31 +783,31 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
             {(profile.favorite_tech_stack || []).map((tech) => (
               <span
                 key={tech}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-success-soft text-success-soft-foreground border border-success-border"
               >
                 {tech}
                 <button
                   type="button"
                   onClick={() => handleRemoveLoveTech(tech)}
-                  className="hover:text-emerald-950 transition-colors"
+                  className="hover:text-success-soft-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </span>
             ))}
             {(profile.favorite_tech_stack || []).length === 0 && (
-              <span className="text-xs text-gray-400 italic">No favorite tech stack specified.</span>
+              <span className="text-xs text-subtle-foreground italic">No favorite tech stack specified.</span>
             )}
           </div>
         </div>
 
         {/* Dealbreakers */}
-        <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
-            <ShieldAlert className="h-4 w-4 text-red-600" />
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
+          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+            <ShieldAlert className="h-4 w-4 text-danger" />
             Dealbreaker Technologies & Stacks
           </h4>
-          <p className="text-xs text-gray-500">Roles requiring these will be de-prioritized or flagged.</p>
+          <p className="text-xs text-muted-foreground">Roles requiring these will be de-prioritized or flagged.</p>
           <div className="flex gap-2">
             <input
               type="text"
@@ -820,12 +820,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                   handleAddHateTech();
                 }
               }}
-              className="flex-1 px-3 py-1.5 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500"
+              className="flex-1 px-3 py-1.5 text-xs bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-danger"
             />
             <button
               type="button"
               onClick={handleAddHateTech}
-              className="px-3 py-1.5 bg-red-600 text-white rounded-xl text-xs font-semibold hover:bg-red-700 transition-colors"
+              className="px-3 py-1.5 bg-danger text-danger-foreground rounded-xl text-xs font-semibold hover:bg-danger/90 transition-colors"
             >
               Add
             </button>
@@ -834,40 +834,40 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
             {(profile.dealbreaker_tech_stack || []).map((tech) => (
               <span
                 key={tech}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-red-50 text-red-800 border border-red-200"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-danger-soft text-danger-soft-foreground border border-danger-border"
               >
                 {tech}
                 <button
                   type="button"
                   onClick={() => handleRemoveHateTech(tech)}
-                  className="hover:text-red-950 transition-colors"
+                  className="hover:text-danger-soft-foreground transition-colors"
                 >
                   <X size={12} />
                 </button>
               </span>
             ))}
             {(profile.dealbreaker_tech_stack || []).length === 0 && (
-              <span className="text-xs text-gray-400 italic">No dealbreaker technologies specified.</span>
+              <span className="text-xs text-subtle-foreground italic">No dealbreaker technologies specified.</span>
             )}
           </div>
         </div>
       </div>
 
       {/* Culture, Perks & Dream Benefits Priorities */}
-      <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 pb-4">
+      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-border pb-4">
           <div>
-            <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-600" />
+            <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-warning" />
               Culture, Perks & Dream Benefits
             </h4>
-            <p className="text-xs text-gray-500 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Select the perks, cultural values, and company benefits that matter most to you. The AI evaluates each job posting for these signals to boost your Dream Match score.
             </p>
           </div>
           <div className="flex-shrink-0">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
-              <Flame size={12} className="text-amber-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-warning-soft text-warning-soft-foreground border border-warning-border">
+              <Flame size={12} className="text-warning" />
               {selectedCultureCount} Selected
             </span>
           </div>
@@ -884,9 +884,9 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                     <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cat.badgeColor}`}>
                       {cat.name}
                     </span>
-                    <span className="text-xs font-semibold text-gray-800">{cat.title}</span>
+                    <span className="text-xs font-semibold text-foreground-secondary">{cat.title}</span>
                   </div>
-                  <span className="text-[11px] text-gray-400 hidden sm:inline">{cat.description}</span>
+                  <span className="text-[11px] text-subtle-foreground hidden sm:inline">{cat.description}</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -900,29 +900,29 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                         onClick={() => toggleCulture(opt.id)}
                         className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 ${
                           isSelected
-                            ? "bg-amber-50/80 border-amber-300 shadow-xs ring-1 ring-amber-400/30"
-                            : "bg-gray-50/60 border-gray-200/80 hover:bg-gray-100/70"
+                            ? "bg-warning-soft/80 border-warning/50 shadow-xs ring-1 ring-warning-border/30"
+                            : "bg-muted/60 border-border/80 hover:bg-surface-raised/70"
                         }`}
                       >
                         <div
                           className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
                             isSelected
-                              ? "bg-amber-100 text-amber-700"
-                              : "bg-white text-gray-500 border border-gray-200"
+                              ? "bg-warning/12 text-warning-soft-foreground"
+                              : "bg-card text-muted-foreground border border-border"
                           }`}
                         >
                           <IconComponent className="h-4 w-4" />
                         </div>
                         <div className="flex-1 min-w-0 pr-1">
                           <div className="flex items-center justify-between gap-1">
-                            <span className={`text-xs font-bold leading-snug ${isSelected ? "text-amber-950" : "text-gray-900"}`}>
+                            <span className={`text-xs font-bold leading-snug ${isSelected ? "text-warning-soft-foreground" : "text-foreground"}`}>
                               {opt.label}
                             </span>
                             {isSelected && (
-                              <CheckCircle2 className="h-4 w-4 text-amber-600 flex-shrink-0 ml-1" />
+                              <CheckCircle2 className="h-4 w-4 text-warning flex-shrink-0 ml-1" />
                             )}
                           </div>
-                          <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
+                          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                             {opt.description}
                           </p>
                         </div>

@@ -251,19 +251,19 @@ export function ExecutionLogsTab() {
   return (
     <div className="space-y-6">
       {/* Top Banner / Explainer */}
-      <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-4 rounded-xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end text-muted-foreground flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400">
+          <div className="p-2.5 rounded-lg bg-primary-soft border border-primary-border text-primary">
             <Terminal className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+            <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
               Workflow Execution Telemetry
-              <span className="text-xs font-normal text-indigo-300 px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20">
+              <span className="text-xs font-normal text-primary-soft-foreground px-2 py-0.5 rounded-full bg-primary-soft border border-primary-border">
                 100 Runs Retention
               </span>
             </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Live execution logs, non-fatal rate-limit warnings, and runtime metrics for all GitHub Action and local workflows.
             </p>
           </div>
@@ -276,7 +276,7 @@ export function ExecutionLogsTab() {
               type="button"
               onClick={() => setTriggerDropdownOpen(!triggerDropdownOpen)}
               disabled={triggerLoading}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-success hover:bg-success/90 text-success-foreground flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
             >
               {triggerLoading ? (
                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
@@ -288,41 +288,41 @@ export function ExecutionLogsTab() {
             </button>
 
             {triggerDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-xl z-30 py-1.5 text-xs divide-y divide-slate-800">
-                <div className="px-3 py-1 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+              <div className="absolute right-0 mt-1.5 w-56 bg-popover border border-border rounded-xl shadow-xl z-30 py-1.5 text-xs divide-y divide-border">
+                <div className="px-3 py-1 text-[10px] uppercase font-bold text-subtle-foreground tracking-wider">
                   Select Workflow To Run
                 </div>
                 <div>
                   <button
                     type="button"
                     onClick={() => handleTriggerFromLogs("scrape_jobs", "Daily Job Scraper")}
-                    className="w-full text-left px-3 py-2 text-slate-200 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition"
+                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
                   >
-                    <span className="w-2 h-2 rounded-full bg-indigo-400" />
+                    <span className="w-2 h-2 rounded-full bg-primary" />
                     <span>Daily Job Scraper</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTriggerFromLogs("score_jobs", "AI Job Scorer")}
-                    className="w-full text-left px-3 py-2 text-slate-200 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition"
+                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
                   >
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                    <span className="w-2 h-2 rounded-full bg-success" />
                     <span>AI Job Scorer</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTriggerFromLogs("customize_resumes", "ATS Resume Tailor")}
-                    className="w-full text-left px-3 py-2 text-slate-200 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition"
+                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
                   >
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
+                    <span className="w-2 h-2 rounded-full bg-warning" />
                     <span>ATS Resume Tailor</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleTriggerFromLogs("job_manager", "Job Expiration Manager")}
-                    className="w-full text-left px-3 py-2 text-slate-200 hover:bg-slate-800 hover:text-white flex items-center gap-2 transition"
+                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
                   >
-                    <span className="w-2 h-2 rounded-full bg-sky-400" />
+                    <span className="w-2 h-2 rounded-full bg-info" />
                     <span>Job Expiration Manager</span>
                   </button>
                 </div>
@@ -342,23 +342,23 @@ export function ExecutionLogsTab() {
             }
             className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
               !realtimeEnabled
-                ? "bg-slate-800 text-slate-400 border-slate-700 hover:text-white"
+                ? "bg-card text-muted-foreground border-border hover:text-foreground"
                 : connectionStatus === "live"
-                ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/15"
+                ? "bg-success/10 text-success border-success/30 hover:bg-success/15"
                 : connectionStatus === "offline"
-                ? "bg-amber-500/10 text-amber-300 border-amber-500/30 hover:bg-amber-500/15"
-                : "bg-sky-500/10 text-sky-300 border-sky-500/30"
+                ? "bg-warning/10 text-warning-soft-foreground border-warning/30 hover:bg-warning/15"
+                : "bg-info/10 text-info-soft-foreground border-info/30"
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
                 !realtimeEnabled
-                  ? "bg-slate-500"
+                  ? "bg-muted-foreground"
                   : connectionStatus === "live"
-                  ? "bg-emerald-400 animate-pulse"
+                  ? "bg-success animate-pulse"
                   : connectionStatus === "offline"
-                  ? "bg-amber-400"
-                  : "bg-sky-400 animate-pulse"
+                  ? "bg-warning"
+                  : "bg-info animate-pulse"
               }`}
             />
             <Radio className="w-3.5 h-3.5 opacity-80" />
@@ -377,7 +377,7 @@ export function ExecutionLogsTab() {
             type="button"
             onClick={fetchRuns}
             disabled={loading}
-            className="p-1.5 px-2.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="p-1.5 px-2.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 transition-colors disabled:opacity-50"
             title="Refresh logs"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
@@ -390,69 +390,69 @@ export function ExecutionLogsTab() {
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
         {/* Total Runs */}
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-slate-100 text-slate-700">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-surface-raised text-foreground-secondary">
             <Layers className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Recorded Runs</div>
-            <div className="text-xl sm:text-2xl font-bold text-slate-900">{stats.total}</div>
+            <div className="text-xs font-semibold text-muted-foreground">Recorded Runs</div>
+            <div className="text-xl sm:text-2xl font-bold text-foreground">{stats.total}</div>
           </div>
         </div>
 
         {/* Success Runs */}
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-emerald-50 text-emerald-600">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-success-soft text-success">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Successful</div>
-            <div className="text-xl sm:text-2xl font-bold text-emerald-600">{stats.success}</div>
+            <div className="text-xs font-semibold text-muted-foreground">Successful</div>
+            <div className="text-xl sm:text-2xl font-bold text-success">{stats.success}</div>
           </div>
         </div>
 
         {/* Warning Runs (Rate limits etc.) */}
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-amber-50 text-amber-600">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-warning-soft text-warning">
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+            <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
               Warnings
-              <span className="text-[10px] text-slate-400 font-normal">(429 / retry)</span>
+              <span className="text-[10px] text-subtle-foreground font-normal">(429 / retry)</span>
             </div>
-            <div className="text-xl sm:text-2xl font-bold text-amber-600">{stats.warning}</div>
+            <div className="text-xl sm:text-2xl font-bold text-warning">{stats.warning}</div>
           </div>
         </div>
 
         {/* Failed Runs */}
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-rose-50 text-rose-600">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-danger-soft text-danger">
             <XCircle className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Failed</div>
-            <div className="text-xl sm:text-2xl font-bold text-rose-600">{stats.failed}</div>
+            <div className="text-xs font-semibold text-muted-foreground">Failed</div>
+            <div className="text-xl sm:text-2xl font-bold text-danger">{stats.failed}</div>
           </div>
         </div>
 
         {/* Stopped Runs */}
-        <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-slate-100 text-slate-600">
+        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
+          <div className="p-2.5 rounded-lg bg-surface-raised text-muted-foreground">
             <Square className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-slate-500">Stopped</div>
-            <div className="text-xl sm:text-2xl font-bold text-slate-700">{stats.stopped || 0}</div>
+            <div className="text-xs font-semibold text-muted-foreground">Stopped</div>
+            <div className="text-xl sm:text-2xl font-bold text-foreground-secondary">{stats.stopped || 0}</div>
           </div>
         </div>
       </div>
 
       {/* Filter Pills Toolbar */}
-      <div className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-3">
+      <div className="p-4 rounded-xl bg-card border border-border shadow-sm space-y-3">
         {/* Workflow Filters */}
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-xs font-semibold text-slate-400 mr-1 flex items-center gap-1">
+          <span className="text-xs font-semibold text-subtle-foreground mr-1 flex items-center gap-1">
             <Filter className="w-3.5 h-3.5" /> Workflow:
           </span>
           {WORKFLOW_FILTERS.map((wf) => {
@@ -464,8 +464,8 @@ export function ExecutionLogsTab() {
                 onClick={() => setSelectedWorkflow(wf.id)}
                 className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
                   isActive
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "bg-surface-raised text-muted-foreground hover:bg-border"
                 }`}
               >
                 {wf.label}
@@ -475,8 +475,8 @@ export function ExecutionLogsTab() {
         </div>
 
         {/* Status Filters */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-slate-100">
-          <span className="text-xs font-semibold text-slate-400 mr-2 flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-border">
+          <span className="text-xs font-semibold text-subtle-foreground mr-2 flex items-center gap-1">
             Status:
           </span>
           {STATUS_FILTERS.map((st) => {
@@ -488,8 +488,8 @@ export function ExecutionLogsTab() {
                 onClick={() => setSelectedStatus(st.id)}
                 className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all ${
                   isActive
-                    ? "bg-slate-900 text-white"
-                    : "bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                    ? "bg-inverse text-inverse-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-surface-raised hover:text-foreground-secondary"
                 }`}
               >
                 {st.label}
@@ -502,15 +502,15 @@ export function ExecutionLogsTab() {
       {/* Runs List */}
       <div className="space-y-3">
         {loading && runs.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200 shadow-sm text-slate-400">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-500" />
+          <div className="p-12 text-center bg-card rounded-xl border border-border shadow-sm text-subtle-foreground">
+            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
             <p className="text-sm font-medium">Loading automation telemetry...</p>
           </div>
         ) : runs.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-xl border border-slate-200 shadow-sm text-slate-500">
-            <Terminal className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
-            <p className="text-sm font-semibold text-slate-800">No automation runs found</p>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+          <div className="p-12 text-center bg-card rounded-xl border border-border shadow-sm text-muted-foreground">
+            <Terminal className="w-8 h-8 text-subtle-foreground mx-auto mb-2 opacity-50" />
+            <p className="text-sm font-semibold text-foreground-secondary">No automation runs found</p>
+            <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
               Runs are recorded whenever an actual scraping, scoring, tailoring, or manager job executes. Skipped
               hourly gatekeeper evaluations are excluded to preserve telemetry storage.
             </p>
@@ -526,7 +526,7 @@ export function ExecutionLogsTab() {
               <div
                 key={run.id}
                 onClick={() => setSelectedRun(run)}
-                className="group p-4 bg-white rounded-xl border border-slate-200 shadow-sm hover:border-indigo-300 hover:shadow-md transition-all cursor-pointer"
+                className="group p-4 bg-card rounded-xl border border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all cursor-pointer"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   {/* Left: Status Icon + Title + Details */}
@@ -534,42 +534,42 @@ export function ExecutionLogsTab() {
                     <div
                       className={`mt-0.5 p-2 rounded-xl shrink-0 ${
                         isSuccess
-                          ? "bg-emerald-50 text-emerald-600 border border-emerald-100"
+                          ? "bg-success-soft text-success border border-success-border"
                           : isWarning
-                          ? "bg-amber-50 text-amber-600 border border-amber-100"
+                          ? "bg-warning-soft text-warning border border-warning-border"
                           : isFailed
-                          ? "bg-rose-50 text-rose-600 border border-rose-100"
+                          ? "bg-danger-soft text-danger border border-danger-border"
                           : isStopped
-                          ? "bg-slate-100 text-slate-600 border border-slate-200"
-                          : "bg-sky-50 text-sky-600 border border-sky-100"
+                          ? "bg-surface-raised text-muted-foreground border border-border"
+                          : "bg-info-soft text-info border border-info-border"
                       }`}
                     >
                       {isSuccess && <CheckCircle2 className="w-4 h-4" />}
                       {isWarning && <AlertTriangle className="w-4 h-4" />}
                       {isFailed && <XCircle className="w-4 h-4" />}
                       {isStopped && <Square className="w-4 h-4" />}
-                      {run.status === "running" && <RefreshCw className="w-4 h-4 animate-spin text-emerald-500" />}
+                      {run.status === "running" && <RefreshCw className="w-4 h-4 animate-spin text-success" />}
                     </div>
 
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                        <span className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
                           {run.workflow_name}
                         </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-raised text-muted-foreground border border-border">
                           {run.workflow_id}
                         </span>
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                             isSuccess
-                              ? "bg-emerald-100 text-emerald-800"
+                              ? "bg-success/12 text-success-soft-foreground"
                               : isWarning
-                              ? "bg-amber-100 text-amber-800"
+                              ? "bg-warning/12 text-warning-soft-foreground"
                               : isFailed
-                              ? "bg-rose-100 text-rose-800"
+                              ? "bg-danger/12 text-danger-soft-foreground"
                               : isStopped
-                              ? "bg-slate-200 text-slate-700"
-                              : "bg-sky-100 text-sky-800"
+                              ? "bg-border text-foreground-secondary"
+                              : "bg-info/12 text-info-soft-foreground"
                           }`}
                         >
                           {run.status}
@@ -577,7 +577,7 @@ export function ExecutionLogsTab() {
 
                         {/* Non-fatal warning flag */}
                         {run.warning_count > 0 && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground border border-warning-border">
                             ⚠️ {run.warning_count} rate-limit warning(s)
                           </span>
                         )}
@@ -585,7 +585,7 @@ export function ExecutionLogsTab() {
 
                       {/* Summary sentence */}
                       {run.summary && (
-                        <p className="text-xs text-slate-600 line-clamp-1">{run.summary}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-1">{run.summary}</p>
                       )}
 
                       {/* Metrics tags (render compact scalars & short arrays only) */}
@@ -600,10 +600,10 @@ export function ExecutionLogsTab() {
                               return (
                                 <span
                                   key={k}
-                                  className="text-[11px] px-2 py-0.5 rounded bg-slate-50 text-slate-600 border border-slate-200 font-mono"
+                                  className="text-[11px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border font-mono"
                                 >
-                                  <span className="text-slate-400">{k}:</span>{" "}
-                                  <span className="font-semibold text-slate-700">{displayVal}</span>
+                                  <span className="text-subtle-foreground">{k}:</span>{" "}
+                                  <span className="font-semibold text-foreground-secondary">{displayVal}</span>
                                 </span>
                               );
                             })}
@@ -613,10 +613,10 @@ export function ExecutionLogsTab() {
                   </div>
 
                   {/* Right: Timing + Action Button */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 shrink-0">
-                    <div className="text-right text-xs text-slate-500 space-y-0.5">
-                      <div className="font-medium text-slate-700">{formatTimeAgo(run.started_at)}</div>
-                      <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-border shrink-0">
+                    <div className="text-right text-xs text-muted-foreground space-y-0.5">
+                      <div className="font-medium text-foreground-secondary">{formatTimeAgo(run.started_at)}</div>
+                      <div className="flex items-center gap-1 text-[11px] text-subtle-foreground">
                         <Clock className="w-3 h-3" />
                         <span>{formatDuration(run.duration_seconds)}</span>
                         <span>•</span>
@@ -631,7 +631,7 @@ export function ExecutionLogsTab() {
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 border border-transparent hover:border-indigo-100 transition-colors"
+                          className="p-1.5 rounded-lg text-subtle-foreground hover:text-primary hover:bg-primary-soft border border-transparent hover:border-primary-border transition-colors"
                           title="Open GitHub Action Run"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -646,13 +646,13 @@ export function ExecutionLogsTab() {
                         }}
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                           run.status === "running"
-                            ? "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 animate-pulse font-bold"
-                            : "text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200"
+                            ? "text-success-soft-foreground bg-success-soft hover:bg-success/12 border border-success/50 animate-pulse font-bold"
+                            : "text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 border border-primary-border"
                         }`}
                       >
                         {run.status === "running" ? (
                           <>
-                            <Terminal className="w-3.5 h-3.5 text-emerald-600" />
+                            <Terminal className="w-3.5 h-3.5 text-success" />
                             <span>Watch Live Terminal</span>
                           </>
                         ) : (
@@ -672,8 +672,8 @@ export function ExecutionLogsTab() {
       </div>
 
       {/* Explanatory footer note */}
-      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500 flex items-center gap-2">
-        <Info className="w-4 h-4 text-slate-400 shrink-0" />
+      <div className="p-3.5 rounded-xl bg-muted border border-border text-xs text-muted-foreground flex items-center gap-2">
+        <Info className="w-4 h-4 text-subtle-foreground shrink-0" />
         <span>
           Telemetry logs are automatically pruned to retain the latest 100 actual worker executions (~7 to 10 days of
           complete history across all 4 workflows). Skipped hourly schedule checks are omitted.

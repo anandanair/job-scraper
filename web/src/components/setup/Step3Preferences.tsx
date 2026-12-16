@@ -362,12 +362,12 @@ export function Step3Preferences({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="p-3 bg-indigo-50 rounded-xl text-indigo-600 border border-indigo-100">
+        <div className="p-3 bg-primary-soft rounded-xl text-primary border border-primary-border">
           <Briefcase className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Job Preferences & Master Resume</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-xl font-bold text-foreground">Job Preferences & Master Resume</h2>
+          <p className="text-xs text-muted-foreground">
             Customize the job titles you want to track, your target location, and upload your baseline resume.
           </p>
         </div>
@@ -375,8 +375,8 @@ export function Step3Preferences({
 
       {/* Error alert */}
       {errorMsg && (
-        <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-xl bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">Action Required</p>
             <p className="mt-0.5">{errorMsg}</p>
@@ -385,21 +385,21 @@ export function Step3Preferences({
       )}
 
       {/* 1. Target Search Titles (Tag-Chip Editor) */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <label className="block text-xs font-bold text-slate-800">
+            <label className="block text-xs font-bold text-foreground-secondary">
               Target Job Titles
             </label>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted-foreground">
               Specify 3 to 5 job titles you are looking for.
             </p>
           </div>
           <span
             className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
               queries.length >= 3 && queries.length <= 5
-                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                : "bg-amber-50 text-amber-700 border-amber-200"
+                ? "bg-success-soft text-success-soft-foreground border-success-border"
+                : "bg-warning-soft text-warning-soft-foreground border-warning-border"
             }`}
           >
             {queries.length} / 5 set {queries.length < 3 && "(at least 3 required)"}
@@ -409,22 +409,22 @@ export function Step3Preferences({
         {/* Existing tags */}
         <div className="flex flex-wrap gap-2 pt-1 min-h-[36px]">
           {queries.length === 0 && (
-            <p className="text-xs text-slate-400 italic py-1">
+            <p className="text-xs text-subtle-foreground italic py-1">
               No job titles added yet. Type a title below and press Enter.
             </p>
           )}
           {queries.map((q, idx) => (
             <span
               key={idx}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-soft text-primary-soft-foreground border border-primary-border text-xs font-semibold"
             >
-              <Search className="w-3 h-3 text-indigo-500" />
+              <Search className="w-3 h-3 text-primary" />
               <span>{q}</span>
               <button
                 type="button"
                 onClick={() => handleRemoveQuery(idx)}
                 title="Remove"
-                className="hover:bg-indigo-100 rounded p-0.5 text-indigo-500 hover:text-indigo-800 transition"
+                className="hover:bg-primary/12 rounded p-0.5 text-primary hover:text-primary-soft-foreground transition"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -441,12 +441,12 @@ export function Step3Preferences({
               onChange={(e) => setQueryInput(e.target.value)}
               onKeyDown={handleQueryKeyDown}
               placeholder="e.g. AI Engineer, Python Backend Developer (Press Enter)"
-              className="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              className="flex-1 px-3.5 py-2.5 bg-muted border border-border-strong rounded-xl text-xs text-foreground focus:bg-card focus:ring-2 focus:ring-primary focus:border-primary"
             />
             <button
               type="button"
               onClick={handleAddQuery}
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
+              className="px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add</span>
@@ -456,12 +456,12 @@ export function Step3Preferences({
       </div>
 
       {/* 2. Target Location (Search as you type Combobox) */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-3">
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1">
+          <label className="block text-xs font-bold text-foreground-secondary mb-1">
             Target Location
           </label>
-          <p className="text-[11px] text-slate-500 mb-2">
+          <p className="text-[11px] text-muted-foreground mb-2">
             Search for a country, major metro hub, or type your preferred city.
           </p>
           <LocationCombobox
@@ -473,38 +473,38 @@ export function Step3Preferences({
       </div>
 
       {/* 3. Job Boards (Only shows MyCareersFuture if Singapore is selected) */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
-        <label className="block text-xs font-bold text-slate-800">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-3">
+        <label className="block text-xs font-bold text-foreground-secondary">
           Job Boards
         </label>
 
         <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
           {/* LinkedIn (Always Active) */}
-          <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 flex items-center justify-between">
+          <div className="p-3.5 rounded-xl border border-success-border bg-success-soft/40 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-success text-success-foreground flex items-center justify-center font-bold text-xs">
                 in
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-900">LinkedIn</p>
-                <p className="text-[11px] text-slate-500">Searching jobs in {selectedLocation}</p>
+                <p className="text-xs font-bold text-foreground">LinkedIn</p>
+                <p className="text-[11px] text-muted-foreground">Searching jobs in {selectedLocation}</p>
               </div>
             </div>
-            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-success/12 text-success-soft-foreground border border-success-border">
               Active
             </span>
           </div>
 
           {/* MyCareersFuture (Visible ONLY for Singapore) */}
           {isSingaporeActive && (
-            <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/30 flex items-center justify-between transition animate-in fade-in duration-200">
+            <div className="p-3.5 rounded-xl border border-primary-border bg-primary-soft/30 flex items-center justify-between transition animate-in fade-in duration-200">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-red-600 text-white flex items-center justify-center font-bold text-xs">
+                <div className="w-8 h-8 rounded-lg bg-danger text-danger-foreground flex items-center justify-center font-bold text-xs">
                   SG
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-slate-900">MyCareersFuture</p>
-                  <p className="text-[11px] text-slate-500">For Singapore Citizens & PRs</p>
+                  <p className="text-xs font-bold text-foreground">MyCareersFuture</p>
+                  <p className="text-[11px] text-muted-foreground">For Singapore Citizens & PRs</p>
                 </div>
               </div>
 
@@ -513,22 +513,22 @@ export function Step3Preferences({
                   type="checkbox"
                   checked={includeCareersFuture}
                   onChange={(e) => setIncludeCareersFuture(e.target.checked)}
-                  className="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
+                  className="w-4 h-4 text-primary rounded border-border-strong focus:ring-primary"
                 />
-                <span className="text-xs font-semibold text-slate-700">Include</span>
+                <span className="text-xs font-semibold text-foreground-secondary">Include</span>
               </label>
             </div>
           )}
 
           {/* RemoteOK */}
-          <div className="p-3.5 rounded-xl border border-sky-200 bg-sky-50/30 flex items-center justify-between transition animate-in fade-in duration-200">
+          <div className="p-3.5 rounded-xl border border-info-border bg-info-soft/30 flex items-center justify-between transition animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-info text-info-foreground flex items-center justify-center font-bold text-xs">
                 <Globe className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-900">RemoteOK</p>
-                <p className="text-[11px] text-slate-500">100% remote worldwide tech feeds</p>
+                <p className="text-xs font-bold text-foreground">RemoteOK</p>
+                <p className="text-[11px] text-muted-foreground">100% remote worldwide tech feeds</p>
               </div>
             </div>
 
@@ -537,21 +537,21 @@ export function Step3Preferences({
                 type="checkbox"
                 checked={includeRemoteOk}
                 onChange={(e) => setIncludeRemoteOk(e.target.checked)}
-                className="w-4 h-4 text-sky-600 rounded border-slate-300 focus:ring-sky-500"
+                className="w-4 h-4 text-info rounded border-border-strong focus:ring-info"
               />
-              <span className="text-xs font-semibold text-slate-700">Include</span>
+              <span className="text-xs font-semibold text-foreground-secondary">Include</span>
             </label>
           </div>
 
           {/* Direct ATS Boards */}
-          <div className="p-3.5 rounded-xl border border-purple-200 bg-purple-50/30 flex items-center justify-between transition animate-in fade-in duration-200">
+          <div className="p-3.5 rounded-xl border border-purple-border bg-purple-soft/30 flex items-center justify-between transition animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="w-8 h-8 rounded-lg bg-purple text-purple-foreground flex items-center justify-center font-bold text-xs">
                 <Building className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-bold text-slate-900">Direct ATS Boards</p>
-                <p className="text-[11px] text-slate-500">Greenhouse, Lever, Ashby targets</p>
+                <p className="text-xs font-bold text-foreground">Direct ATS Boards</p>
+                <p className="text-[11px] text-muted-foreground">Greenhouse, Lever, Ashby targets</p>
               </div>
             </div>
 
@@ -560,19 +560,19 @@ export function Step3Preferences({
                 type="checkbox"
                 checked={includeAts}
                 onChange={(e) => setIncludeAts(e.target.checked)}
-                className="w-4 h-4 text-purple-600 rounded border-slate-300 focus:ring-purple-500"
+                className="w-4 h-4 text-purple rounded border-border-strong focus:ring-purple"
               />
-              <span className="text-xs font-semibold text-slate-700">Include</span>
+              <span className="text-xs font-semibold text-foreground-secondary">Include</span>
             </label>
           </div>
         </div>
       </div>
 
       {/* 4. Employment & Workplace Preferences */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-4">
         {/* Employment Type */}
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1.5">
+          <label className="block text-xs font-bold text-foreground-secondary mb-1.5">
             Employment Types
           </label>
           <div className="flex flex-wrap gap-2">
@@ -590,8 +590,8 @@ export function Step3Preferences({
                   onClick={() => toggleJobType(item.code)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${
                     isSelected
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "bg-muted text-foreground-secondary border-border hover:bg-surface-raised"
                   }`}
                 >
                   {isSelected && <Check className="w-3 h-3" />}
@@ -604,7 +604,7 @@ export function Step3Preferences({
 
         {/* Workplace Type */}
         <div>
-          <label className="block text-xs font-bold text-slate-800 mb-1.5">
+          <label className="block text-xs font-bold text-foreground-secondary mb-1.5">
             Workplace Model
           </label>
           <div className="flex flex-wrap gap-2">
@@ -621,8 +621,8 @@ export function Step3Preferences({
                   onClick={() => toggleWorkplaceType(item.code)}
                   className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${
                     isSelected
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm"
-                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                      : "bg-muted text-foreground-secondary border-border hover:bg-surface-raised"
                   }`}
                 >
                   {isSelected && <Check className="w-3 h-3" />}
@@ -635,27 +635,27 @@ export function Step3Preferences({
       </div>
 
       {/* 5. Master Baseline Resume PDF */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-3">
         <div>
-          <label className="block text-xs font-bold text-slate-800">
+          <label className="block text-xs font-bold text-foreground-secondary">
             Master Resume (PDF)
           </label>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted-foreground">
             Upload your baseline resume. Your AI engine will parse it and use it to score job matches.
           </p>
         </div>
 
         {resumeUploaded && parsedInfo?.name && !resumeFile ? (
-          <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-success-soft/80 border border-success-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm shrink-0">
-                <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+              <div className="w-10 h-10 rounded-xl bg-success/12 text-success-soft-foreground flex items-center justify-center font-bold text-sm shrink-0">
+                <CheckCircle2 className="w-6 h-6 text-success" />
               </div>
               <div>
-                <p className="text-xs font-bold text-emerald-950">
+                <p className="text-xs font-bold text-success-soft-foreground">
                   Master Resume Profile Active: {parsedInfo.name}
                 </p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">
+                <p className="text-[11px] text-success-soft-foreground mt-0.5">
                   {parsedInfo.experienceCount ?? 0} experiences &bull; {parsedInfo.skillsCount ?? 0} skills &bull; Stored in Supabase
                 </p>
               </div>
@@ -670,7 +670,7 @@ export function Step3Preferences({
               />
               <label
                 htmlFor="resume-upload"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-300 hover:bg-emerald-50 text-emerald-800 rounded-lg text-xs font-semibold cursor-pointer transition shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-card border border-success/50 hover:bg-success-soft text-success-soft-foreground rounded-lg text-xs font-semibold cursor-pointer transition shadow-xs"
               >
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span>Replace PDF</span>
@@ -678,7 +678,7 @@ export function Step3Preferences({
             </div>
           </div>
         ) : (
-          <div className="border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-xl p-5 text-center bg-slate-50/50 transition">
+          <div className="border-2 border-dashed border-border-strong hover:border-primary/50 rounded-xl p-5 text-center bg-muted/50 transition">
             <input
               type="file"
               accept=".pdf"
@@ -687,20 +687,20 @@ export function Step3Preferences({
               className="hidden"
             />
             <label htmlFor="resume-upload" className="cursor-pointer block">
-              <div className="mx-auto w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center mb-2">
+              <div className="mx-auto w-10 h-10 bg-primary-soft text-primary rounded-xl flex items-center justify-center mb-2">
                 {isUploadingResume ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <UploadCloud className="w-5 h-5" />
                 )}
               </div>
-              <p className="text-xs font-semibold text-slate-800">
+              <p className="text-xs font-semibold text-foreground-secondary">
                 {resumeFile ? resumeFile.name : "Click or drag & drop your Master Resume (PDF)"}
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">
+              <p className="text-[11px] text-muted-foreground mt-1">
                 {resumeFile ? (
-                  <span className="text-indigo-600 font-semibold inline-flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span className="text-primary font-semibold inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-success" />
                     {(resumeFile.size / 1024).toFixed(1)} KB selected — will be parsed with AI when you continue
                   </span>
                 ) : (
@@ -714,7 +714,7 @@ export function Step3Preferences({
                 onClick={() => {
                   setResumeFile(null);
                 }}
-                className="mt-2 text-[11px] text-rose-500 hover:text-rose-700 inline-flex items-center gap-1 font-semibold transition"
+                className="mt-2 text-[11px] text-danger hover:text-danger-soft-foreground inline-flex items-center gap-1 font-semibold transition"
               >
                 <X className="w-3 h-3" /> Remove selected file
               </button>
@@ -728,7 +728,7 @@ export function Step3Preferences({
         <button
           type="button"
           onClick={onBack}
-          className="px-5 py-3 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition"
+          className="px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition"
         >
           Back to AI Engine
         </button>
@@ -736,7 +736,7 @@ export function Step3Preferences({
           type="button"
           onClick={handleProceed}
           disabled={isSaving || isUploadingResume}
-          className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-xs"
+          className="flex-1 py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-xs"
         >
           {isUploadingResume ? (
             <>

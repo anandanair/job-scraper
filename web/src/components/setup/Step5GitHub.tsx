@@ -331,32 +331,32 @@ export function Step5GitHub({
     <div className="space-y-6">
       {/* 1. Header Banner */}
       <div>
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold uppercase tracking-wider mb-2">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-primary-soft-foreground text-[11px] font-bold uppercase tracking-wider mb-2">
           <Bot className="w-3.5 h-3.5" />
           Step 6: Cloud Scheduling & Rate-Limit Quotas
         </div>
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">
+        <h2 className="text-xl font-bold text-foreground tracking-tight">
           Calibrate Daily Volumes & Connect GitHub Actions
         </h2>
-        <p className="text-xs text-slate-600 mt-1 max-w-3xl">
+        <p className="text-xs text-muted-foreground mt-1 max-w-3xl">
           Set how many jobs to score and customize each day within your AI provider's safety limits. Your scheduled cloud workflows will automatically run on autopilot without needing your computer on.
         </p>
       </div>
 
       {/* 2. Volume & Quota Rate-Limit Sliders */}
-      <div className="bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 rounded-2xl border border-indigo-100 p-5 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-indigo-100/70 gap-2">
+      <div className="bg-gradient-to-br from-primary-soft/70 via-card to-muted rounded-2xl border border-primary-border p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-primary-border/70 gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-xs">
+            <div className="p-2 bg-primary text-primary-foreground rounded-xl shadow-xs">
               <Sliders className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
                 Daily Workload & Rate-Limit Guardrails
               </h3>
-              <p className="text-[11px] text-slate-500">
-                Calibrated for <span className="font-semibold text-slate-800">{activeModelDef.name}</span> (
-                <span className={isFreeTier ? "text-emerald-700 font-bold" : "text-indigo-700 font-bold"}>
+              <p className="text-[11px] text-muted-foreground">
+                Calibrated for <span className="font-semibold text-foreground-secondary">{activeModelDef.name}</span> (
+                <span className={isFreeTier ? "text-success-soft-foreground font-bold" : "text-primary-soft-foreground font-bold"}>
                   {isFreeTier ? `Free Tier • Max ${maxFreeRpd} calls/day` : "Paid Tier"}
                 </span>
                 )
@@ -365,14 +365,14 @@ export function Step5GitHub({
           </div>
 
           <div className="text-left sm:text-right">
-            <span className="text-xs font-bold text-slate-900 font-mono">
+            <span className="text-xs font-bold text-foreground font-mono">
               {costCalc.dailyCalls} / {isFreeTier ? `${maxFreeRpd} max requests/day` : "day"}
             </span>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-muted-foreground">
               {isFreeTier ? (
-                <span className="text-emerald-600 font-semibold">100% Free Tier Guaranteed</span>
+                <span className="text-success font-semibold">100% Free Tier Guaranteed</span>
               ) : (
-                <span className="text-indigo-600 font-semibold">{costCalc.formattedCost}</span>
+                <span className="text-primary font-semibold">{costCalc.formattedCost}</span>
               )}
             </p>
           </div>
@@ -381,10 +381,10 @@ export function Step5GitHub({
         {/* Sliders Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Slider 1: Jobs Scored / Day */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+          <div className="bg-card p-4 rounded-xl border border-border shadow-xs space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-foreground-secondary">
               <span>Jobs Scored / Day</span>
-              <span className="font-bold text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded text-xs">
+              <span className="font-bold text-primary font-mono bg-primary-soft px-2 py-0.5 rounded text-xs">
                 {jobsPerDay} jobs/day
               </span>
             </div>
@@ -395,23 +395,23 @@ export function Step5GitHub({
               step={1}
               value={jobsPerDay}
               onChange={(e) => setJobsPerDay(Number(e.target.value))}
-              className="w-full accent-indigo-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+              className="w-full accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
             />
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+            <div className="flex justify-between text-[10px] text-subtle-foreground font-mono">
               <span>1 job/day</span>
-              <span className="text-indigo-600 font-semibold">{jobsPerRun} per run (6x/day)</span>
+              <span className="text-primary font-semibold">{jobsPerRun} per run (6x/day)</span>
               <span>{maxJobsAllowed} max</span>
             </div>
-            <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+            <p className="text-[10px] text-muted-foreground pt-1 border-t border-border">
               Runs every 4 hours. Evaluates <strong>{jobsPerRun} jobs per run</strong> to meet your {jobsPerDay} daily goal.
             </p>
           </div>
 
           {/* Slider 2: Resumes Tailored / Day */}
-          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+          <div className="bg-card p-4 rounded-xl border border-border shadow-xs space-y-2">
+            <div className="flex items-center justify-between text-xs font-semibold text-foreground-secondary">
               <span>Resumes Tailored / Day</span>
-              <span className="font-bold text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded text-xs">
+              <span className="font-bold text-primary font-mono bg-primary-soft px-2 py-0.5 rounded text-xs">
                 {resumesPerDay} resumes/day
               </span>
             </div>
@@ -422,14 +422,14 @@ export function Step5GitHub({
               step={1}
               value={resumesPerDay}
               onChange={(e) => setResumesPerDay(Number(e.target.value))}
-              className="w-full accent-indigo-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+              className="w-full accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
             />
-            <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+            <div className="flex justify-between text-[10px] text-subtle-foreground font-mono">
               <span>1 resume</span>
-              <span className="text-indigo-600 font-semibold">{resumesPerRun} per run (6x/day)</span>
+              <span className="text-primary font-semibold">{resumesPerRun} per run (6x/day)</span>
               <span>{maxResumesAllowed} max</span>
             </div>
-            <p className="text-[10px] text-slate-500 pt-1 border-t border-slate-100">
+            <p className="text-[10px] text-muted-foreground pt-1 border-t border-border">
               Runs every 4 hours. Generates up to <strong>{resumesPerRun} customized PDF resumes per run</strong>.
             </p>
           </div>
@@ -437,14 +437,14 @@ export function Step5GitHub({
 
         {/* Free Quota Safety Meter */}
         {isFreeTier && (
-          <div className="p-3 bg-emerald-50/80 rounded-xl border border-emerald-200 flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2 text-emerald-800">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="p-3 bg-success-soft/80 rounded-xl border border-success-border flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 text-success-soft-foreground">
+              <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
               <span>
                 <strong>Rate-Limit Safe:</strong> Consumes {costCalc.dailyCalls} of {maxFreeRpd} daily requests. Safe buffer of {costCalc.bufferRemaining} calls remaining.
               </span>
             </div>
-            <span className="font-bold font-mono text-[11px] text-emerald-700 shrink-0">
+            <span className="font-bold font-mono text-[11px] text-success-soft-foreground shrink-0">
               {costCalc.rpdUsagePercent}% utilized
             </span>
           </div>
@@ -454,69 +454,69 @@ export function Step5GitHub({
       {/* 3. Scheduled Jobs Architecture Overview (No YAML filenames) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-            <Clock className="w-4 h-4 text-indigo-600" />
+          <h3 className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+            <Clock className="w-4 h-4 text-primary" />
             Configured Cloud Automations (Calibrated to Your Daily Volumes)
           </h3>
-          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+          <span className="text-[11px] font-medium text-success-soft-foreground bg-success-soft border border-success-border px-2.5 py-0.5 rounded-full">
             ● 24/7 Cloud Actions Active
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {/* Job 1: Scraper */}
-          <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-2">
+          <div className="p-4 bg-card rounded-xl border border-border shadow-xs flex flex-col justify-between space-y-2">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-soft text-blue-soft-foreground border border-blue-border">
                   Discovery & Scraping
                 </span>
-                <span className="text-[11px] font-bold text-blue-800">Once Daily</span>
+                <span className="text-[11px] font-bold text-blue-soft-foreground">Once Daily</span>
               </div>
-              <h4 className="text-xs font-bold text-slate-900">Autonomous Job Scraper</h4>
-              <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              <h4 className="text-xs font-bold text-foreground">Autonomous Job Scraper</h4>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                 Discovers all postings published over the past 24 hours on LinkedIn & MyCareersFuture matching your target keywords.
               </p>
             </div>
-            <p className="text-[10px] font-bold text-slate-600 pt-2 border-t border-slate-100">
+            <p className="text-[10px] font-bold text-muted-foreground pt-2 border-t border-border">
               Runs Daily at 7:00 PM SGT
             </p>
           </div>
 
           {/* Job 2: Match Scorer */}
-          <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-2">
+          <div className="p-4 bg-card rounded-xl border border-border shadow-xs flex flex-col justify-between space-y-2">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-primary-soft text-primary-soft-foreground border border-primary-border">
                   AI Evaluation
                 </span>
-                <span className="text-[11px] font-bold text-indigo-800">Every 4 Hours</span>
+                <span className="text-[11px] font-bold text-primary-soft-foreground">Every 4 Hours</span>
               </div>
-              <h4 className="text-xs font-bold text-slate-900">AI Job Match Scorer</h4>
-              <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              <h4 className="text-xs font-bold text-foreground">AI Job Match Scorer</h4>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                 Evaluates incoming jobs against your Master Resume using Gemini to calculate match scores (0–100) and missing skills.
               </p>
             </div>
-            <p className="text-[10px] font-bold text-indigo-700 pt-2 border-t border-slate-100">
+            <p className="text-[10px] font-bold text-primary-soft-foreground pt-2 border-t border-border">
               Scores {jobsPerRun} jobs/run &bull; {jobsPerDay} total/day
             </p>
           </div>
 
           {/* Job 3: Resume Tailoring */}
-          <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-2">
+          <div className="p-4 bg-card rounded-xl border border-border shadow-xs flex flex-col justify-between space-y-2">
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-100">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-soft text-purple-soft-foreground border border-purple-border">
                   Smart Tailoring
                 </span>
-                <span className="text-[11px] font-bold text-purple-800">Every 4 Hours</span>
+                <span className="text-[11px] font-bold text-purple-soft-foreground">Every 4 Hours</span>
               </div>
-              <h4 className="text-xs font-bold text-slate-900">Resume Tailoring Engine</h4>
-              <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+              <h4 className="text-xs font-bold text-foreground">Resume Tailoring Engine</h4>
+              <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
                 Autonomously drafts custom ATS resumes in PDF format for high-matching jobs (≥ 75%) with your active styling.
               </p>
             </div>
-            <p className="text-[10px] font-bold text-purple-700 pt-2 border-t border-slate-100">
+            <p className="text-[10px] font-bold text-purple-soft-foreground pt-2 border-t border-border">
               Tailors up to {resumesPerRun} resumes/run &bull; {resumesPerDay} total/day
             </p>
           </div>
@@ -527,21 +527,21 @@ export function Step5GitHub({
           <button
             type="button"
             onClick={() => setShowHousekeeping(!showHousekeeping)}
-            className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 transition"
+            className="text-[11px] font-semibold text-muted-foreground hover:text-foreground-secondary inline-flex items-center gap-1 transition"
           >
             <span>Secondary / Maintenance Automation (Daily Cleanup)</span>
             {showHousekeeping ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           {showHousekeeping && (
-            <div className="mt-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs flex items-center justify-between animate-in fade-in duration-150">
+            <div className="mt-2 p-3 bg-muted rounded-xl border border-border text-xs flex items-center justify-between animate-in fade-in duration-150">
               <div>
-                <p className="font-semibold text-slate-800">Database Lifecycle & Stale Job Manager</p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
+                <p className="font-semibold text-foreground-secondary">Database Lifecycle & Stale Job Manager</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
                   Archives expired postings and maintains optimal query speeds. Runs daily at 1:00 AM SGT. (Not required for initial launch).
                 </p>
               </div>
-              <span className="text-[10px] font-semibold px-2 py-1 rounded bg-slate-200 text-slate-700 shrink-0">
+              <span className="text-[10px] font-semibold px-2 py-1 rounded bg-border text-foreground-secondary shrink-0">
                 Housekeeping
               </span>
             </div>
@@ -550,27 +550,27 @@ export function Step5GitHub({
       </div>
 
       {/* 4. GitHub Setup Tabs (1-Click Auto vs Manual) */}
-      <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4">
+      <div className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-4">
         {/* Tab switch header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-200 gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-border gap-3">
           <div>
-            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-success" />
               Configure Cloud Repository Secrets (Only 2 Secrets Required)
             </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
+            <p className="text-[11px] text-muted-foreground mt-0.5">
               Your AI Model and API Key are loaded dynamically from Supabase, so GitHub only needs database connection credentials.
             </p>
           </div>
 
-          <div className="inline-flex p-1 bg-slate-100 rounded-xl shrink-0 self-start sm:self-auto">
+          <div className="inline-flex p-1 bg-surface-raised rounded-xl shrink-0 self-start sm:self-auto">
             <button
               type="button"
               onClick={() => setSetupMode("auto")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 setupMode === "auto"
-                  ? "bg-white text-indigo-700 shadow-xs font-bold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-card text-primary-soft-foreground shadow-xs font-bold"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               1-Click Auto-Fork & Sync
@@ -580,8 +580,8 @@ export function Step5GitHub({
               onClick={() => setSetupMode("manual")}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                 setupMode === "manual"
-                  ? "bg-white text-indigo-700 shadow-xs font-bold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-card text-primary-soft-foreground shadow-xs font-bold"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Manual Copy & Paste
@@ -593,15 +593,15 @@ export function Step5GitHub({
         {setupMode === "auto" && (
           <div className="space-y-4">
             {/* Repository Info Callout */}
-            <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100 flex items-start gap-3 text-xs">
-              <GitFork className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-primary-soft/70 border border-primary-border flex items-start gap-3 text-xs">
+              <GitFork className="w-4 h-4 text-primary shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold text-indigo-950">
+                <p className="font-bold text-primary-soft-foreground">
                   {repoInfo.isUpstream
                     ? "Template Repository Detected"
                     : `Personal Fork Connected: ${repoInfo.owner}/${repoInfo.repo}`}
                 </p>
-                <p className="text-[11px] text-indigo-700 mt-0.5">
+                <p className="text-[11px] text-primary-soft-foreground mt-0.5">
                   {repoInfo.isUpstream
                     ? `You are currently on the upstream template (${repoInfo.upstreamOwner}/${repoInfo.upstreamRepo}). 1-Click Sync will automatically create your personal fork and configure your secrets.`
                     : `Secrets will be synced directly to your fork (${repoInfo.owner}/${repoInfo.repo}) where your scheduled workflows run.`}
@@ -612,15 +612,15 @@ export function Step5GitHub({
             {/* Token Generation & Input Box */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
+                <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-primary" />
                   GitHub Personal Access Token
                 </label>
                 <a
                   href={tokenCreationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 underline"
+                  className="text-[11px] font-bold text-primary hover:text-primary-soft-foreground inline-flex items-center gap-1 underline"
                 >
                   <span>Generate Token on GitHub (Pre-filled scope)</span>
                   <ExternalLink className="w-3 h-3" />
@@ -637,12 +637,12 @@ export function Step5GitHub({
                       setSyncError(null);
                     }}
                     placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    className="w-full px-3.5 py-2.5 bg-muted border border-border-strong rounded-xl text-xs font-mono text-foreground focus:bg-card focus:ring-2 focus:ring-primary focus:border-primary"
                   />
                   <button
                     type="button"
                     onClick={() => setShowToken(!showToken)}
-                    className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 font-semibold"
+                    className="absolute right-3 top-2.5 text-xs text-subtle-foreground hover:text-muted-foreground font-semibold"
                   >
                     {showToken ? "Hide" : "Show"}
                   </button>
@@ -652,7 +652,7 @@ export function Step5GitHub({
                   type="button"
                   onClick={handleAutoSync}
                   disabled={isSyncing || !tokenInput.trim()}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition shrink-0"
+                  className="px-5 py-2.5 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm transition shrink-0"
                 >
                   {isSyncing ? (
                     <>
@@ -667,15 +667,15 @@ export function Step5GitHub({
                   )}
                 </button>
               </div>
-              <p className="text-[11px] text-slate-500">
-                Requires both <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">repo</code> and <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700 font-mono">workflow</code> scopes (pre-selected in the link above) so fork syncs can also update GitHub Actions workflows. Token is never stored on disk.
+              <p className="text-[11px] text-muted-foreground">
+                Requires both <code className="bg-surface-raised px-1 py-0.5 rounded text-foreground-secondary font-mono">repo</code> and <code className="bg-surface-raised px-1 py-0.5 rounded text-foreground-secondary font-mono">workflow</code> scopes (pre-selected in the link above) so fork syncs can also update GitHub Actions workflows. Token is never stored on disk.
               </p>
             </div>
 
             {/* Error Message */}
             {syncError && (
-              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <div className="p-3.5 rounded-xl bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 text-danger shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">Sync Failed</p>
                   <p className="mt-0.5">{syncError}</p>
@@ -685,12 +685,12 @@ export function Step5GitHub({
 
             {/* Success Results Banner */}
             {syncStatus === "success" && syncResult && (
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-2 animate-in fade-in duration-200">
-                <div className="flex items-center gap-2 font-bold text-emerald-900">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <div className="p-4 rounded-xl bg-success-soft border border-success-border text-xs space-y-2 animate-in fade-in duration-200">
+                <div className="flex items-center gap-2 font-bold text-success-soft-foreground">
+                  <CheckCircle2 className="w-4 h-4 text-success" />
                   <span>Cloud Automation Ready on GitHub!</span>
                 </div>
-                <div className="space-y-1 text-emerald-800 text-[11px] pl-6">
+                <div className="space-y-1 text-success-soft-foreground text-[11px] pl-6">
                   {syncResult.forkCreated && (
                     <p>✓ Created personal fork: <span className="font-mono font-bold">{syncResult.targetRepo}</span></p>
                   )}
@@ -704,7 +704,7 @@ export function Step5GitHub({
                     <p>✓ Enabled GitHub Actions & scheduled automation workflows</p>
                   )}
                   {syncResult.workflowDispatched ? (
-                    <p className="font-semibold text-emerald-950">
+                    <p className="font-semibold text-success-soft-foreground">
                       ✓ Triggered Daily Job Scraper initial run (scraping jobs in background...)
                     </p>
                   ) : (
@@ -716,7 +716,7 @@ export function Step5GitHub({
                     href={`${syncResult.repoUrl}/actions`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] shadow-xs transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-success hover:bg-success/90 text-success-foreground rounded-lg font-bold text-[11px] shadow-xs transition"
                   >
                     <span>View Live Runs on GitHub Actions</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -731,12 +731,12 @@ export function Step5GitHub({
         {setupMode === "manual" && (
           <div className="space-y-4">
             {/* Step 1: Fork Link */}
-            <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="p-4 bg-muted rounded-xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5">
-                <GitFork className="w-5 h-5 text-indigo-600 shrink-0" />
+                <GitFork className="w-5 h-5 text-primary shrink-0" />
                 <div>
-                  <p className="font-bold text-slate-900">Step 1: Fork the Repository to your GitHub Account</p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="font-bold text-foreground">Step 1: Fork the Repository to your GitHub Account</p>
+                  <p className="text-[11px] text-muted-foreground">
                     If you haven't forked yet, create a copy under your personal GitHub profile.
                   </p>
                 </div>
@@ -745,7 +745,7 @@ export function Step5GitHub({
                 href={`https://github.com/${repoInfo.upstreamOwner}/${repoInfo.upstreamRepo}/fork`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 rounded-lg text-xs font-bold transition shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-card border border-border-strong hover:bg-surface-raised text-foreground-secondary rounded-lg text-xs font-bold transition shrink-0"
               >
                 <GitFork className="w-3.5 h-3.5" />
                 <span>Fork on GitHub (1 Click)</span>
@@ -755,40 +755,40 @@ export function Step5GitHub({
             {/* Step 2: Secrets Table */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-900">
+                <p className="text-xs font-bold text-foreground">
                   Step 2: Add these 2 Repository Secrets to your Fork
                 </p>
                 <a
                   href={manualSecretsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 underline"
+                  className="text-[11px] font-bold text-primary hover:text-primary-soft-foreground inline-flex items-center gap-1 underline"
                 >
                   <span>Open Fork Secrets Settings</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
 
-              <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden bg-white">
+              <div className="divide-y divide-border border border-border rounded-xl overflow-hidden bg-card">
                 {secretsList.map((s) => (
                   <div key={s.name} className="p-3 flex items-center justify-between gap-3 text-xs">
                     <div className="min-w-0">
-                      <p className="font-mono font-bold text-slate-900">{s.name}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{s.description}</p>
+                      <p className="font-mono font-bold text-foreground">{s.name}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{s.description}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => copyToClipboard(s.value, s.name)}
-                      className="shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-[11px] flex items-center gap-1 transition"
+                      className="shrink-0 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground-secondary font-semibold text-[11px] flex items-center gap-1 transition"
                     >
                       {copiedKey === s.name ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="text-emerald-600 font-bold">Copied!</span>
+                          <Check className="w-3.5 h-3.5 text-success" />
+                          <span className="text-success font-bold">Copied!</span>
                         </>
                       ) : (
                         <>
-                          <Copy className="w-3.5 h-3.5 text-slate-500" />
+                          <Copy className="w-3.5 h-3.5 text-muted-foreground" />
                           <span>Copy Value</span>
                         </>
                       )}
@@ -806,7 +806,7 @@ export function Step5GitHub({
         <button
           type="button"
           onClick={onBack}
-          className="w-full sm:w-auto px-5 py-3 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
+          className="w-full sm:w-auto px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition flex items-center justify-center gap-1.5"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           Back to Resume Studio
@@ -816,7 +816,7 @@ export function Step5GitHub({
           <button
             type="button"
             onClick={handleCompleteSetup}
-            className="w-full sm:w-auto px-5 py-3 border border-slate-300 hover:border-slate-400 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition flex items-center justify-center gap-1.5"
+            className="w-full sm:w-auto px-5 py-3 border border-border-strong hover:border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition flex items-center justify-center gap-1.5"
           >
             Skip Automation for Now
           </button>
@@ -825,7 +825,7 @@ export function Step5GitHub({
         <button
           type="button"
           onClick={handleCompleteSetup}
-          className="w-full sm:flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 text-xs"
+          className="w-full sm:flex-1 py-3 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-xs"
         >
           <Sparkles className="w-4 h-4" />
           <span>{syncStatus === "success" ? "Launch Dashboard" : "Complete Setup & Launch Dashboard"}</span>

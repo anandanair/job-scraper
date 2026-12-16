@@ -530,19 +530,19 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
   return (
     <div className="space-y-6">
       {/* 0. App Version & Updates Card */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-4">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles className="w-4 h-4 text-indigo-600" />
-              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <h3 className="text-sm font-bold text-foreground uppercase tracking-wide">
                 JobTrack Version &amp; Updates
               </h3>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-primary-soft text-primary-soft-foreground border border-primary-border">
                 v{appUpdateInfo?.currentVersion || "2.1.0"}
               </span>
               {appUpdateInfo && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-surface-raised text-muted-foreground border border-border">
                   {appUpdateInfo.installMode === "git"
                     ? "Local (Git)"
                     : appUpdateInfo.installMode === "archive"
@@ -551,7 +551,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-muted-foreground">
               Check for new releases, inspect What&apos;s New &amp; Fixed notes, and apply 1-click updates safely.
             </p>
           </div>
@@ -561,7 +561,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
               type="button"
               onClick={() => loadAppUpdateInfo(true)}
               disabled={checkingUpdates || isApplyingUpdate}
-              className="px-3.5 py-2 text-xs font-bold border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 rounded-xl inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 text-xs font-bold border border-border-strong bg-card hover:bg-muted text-foreground-secondary rounded-xl inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
               <span>{checkingUpdates ? "Checking..." : "Check for Updates"}</span>
@@ -572,7 +572,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                 <button
                   type="button"
                   onClick={() => setShowReleaseNotes((v) => !v)}
-                  className="px-3.5 py-2 text-xs font-bold border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl cursor-pointer"
+                  className="px-3.5 py-2 text-xs font-bold border border-primary-border bg-primary-soft hover:bg-primary/12 text-primary-soft-foreground rounded-xl cursor-pointer"
                 >
                   {showReleaseNotes ? "Hide Notes" : `What's New in v${appUpdateInfo.latestRelease.version}`}
                 </button>
@@ -581,7 +581,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                     type="button"
                     onClick={handleApplyAppUpdate}
                     disabled={isApplyingUpdate}
-                    className="px-4 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
+                    className="px-4 py-2 text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60"
                   >
                     {isApplyingUpdate ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -598,10 +598,10 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
 
 
         {showReleaseNotes && appUpdateInfo?.latestRelease && (
-          <div className="p-4 rounded-xl bg-indigo-50/40 border border-indigo-100 space-y-3 text-xs text-slate-700">
+          <div className="p-4 rounded-xl bg-primary-soft/40 border border-primary-border space-y-3 text-xs text-foreground-secondary">
             {appUpdateInfo.latestRelease.parsed.highlights.length > 0 && (
               <div>
-                <p className="font-bold text-indigo-800 mb-1">What&apos;s New</p>
+                <p className="font-bold text-primary-soft-foreground mb-1">What&apos;s New</p>
                 <ul className="space-y-1 list-disc pl-4">
                   {appUpdateInfo.latestRelease.parsed.highlights.map((h, i) => (
                     <li key={i}>{h.replace(/\*\*/g, "")}</li>
@@ -611,7 +611,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             )}
             {appUpdateInfo.latestRelease.parsed.fixes.length > 0 && (
               <div>
-                <p className="font-bold text-emerald-800 mb-1 flex items-center gap-1">
+                <p className="font-bold text-success-soft-foreground mb-1 flex items-center gap-1">
                   <Wrench className="w-3 h-3" />
                   <span>Fixes</span>
                 </p>
@@ -627,16 +627,16 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       </div>
 
       {/* 1. Automation Mode & Local OS Scheduler */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border">
           <div>
             <div className="flex items-center gap-2">
-              <Laptop className="w-4 h-4 text-indigo-600" />
-              <label className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              <Laptop className="w-4 h-4 text-primary" />
+              <label className="text-sm font-bold text-foreground uppercase tracking-wide">
                 Automation Mode (Local vs Cloud)
               </label>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Choose whether daily scraping, scoring, and tailoring runs automatically on your computer or via GitHub Actions.
             </p>
           </div>
@@ -646,7 +646,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
               type="button"
               onClick={handleRunFullPipelineNow}
               disabled={schedLoading}
-              className="px-3.5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              className="px-3.5 py-2 text-xs font-bold bg-success hover:bg-success/90 text-success-foreground rounded-xl inline-flex items-center gap-1.5 shadow-2xs cursor-pointer disabled:opacity-50 self-start sm:self-auto"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               <span>Run Full Pipeline Now</span>
@@ -661,22 +661,22 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             onClick={() => handleSwitchAutomationMode("local")}
             className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
               activeAutomationMode === "local"
-                ? "border-indigo-600 bg-indigo-50/40"
-                : "border-slate-200 hover:border-slate-300"
+                ? "border-primary bg-primary-soft/40"
+                : "border-border hover:border-border-strong"
             }`}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <Laptop className="w-3.5 h-3.5 text-indigo-600" />
+              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Laptop className="w-3.5 h-3.5 text-primary" />
                 <span>Local Background Task</span>
               </span>
               {activeAutomationMode === "local" && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success/12 text-success-soft-foreground">
                   Active
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               Hidden OS task ({localSched?.taskLabel || "Task Scheduler / Cron"}). Zero GitHub account needed.
             </p>
           </button>
@@ -687,22 +687,22 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             onClick={() => handleSwitchAutomationMode("github")}
             className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 ${
               activeAutomationMode === "github"
-                ? "border-indigo-600 bg-indigo-50/40"
-                : "border-slate-200 hover:border-slate-300"
+                ? "border-primary bg-primary-soft/40"
+                : "border-border hover:border-border-strong"
             }`}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <GitFork className="w-3.5 h-3.5 text-slate-700" />
+              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <GitFork className="w-3.5 h-3.5 text-foreground-secondary" />
                 <span>GitHub Actions (Cloud)</span>
               </span>
               {activeAutomationMode === "github" && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success/12 text-success-soft-foreground">
                   Active
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               24/7 cloud runs on your GitHub fork. Automatically disables local OS task to avoid double runs.
             </p>
           </button>
@@ -713,22 +713,22 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             onClick={() => handleSwitchAutomationMode("manual")}
             className={`text-left p-4 rounded-xl border-2 transition cursor-pointer disabled:opacity-50 ${
               activeAutomationMode === "manual"
-                ? "border-indigo-600 bg-indigo-50/40"
-                : "border-slate-200 hover:border-slate-300"
+                ? "border-primary bg-primary-soft/40"
+                : "border-border hover:border-border-strong"
             }`}
           >
             <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                <PauseCircle className="w-3.5 h-3.5 text-slate-500" />
+              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <PauseCircle className="w-3.5 h-3.5 text-muted-foreground" />
                 <span>Manual Only</span>
               </span>
               {activeAutomationMode === "manual" && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-border text-foreground-secondary">
                   Paused
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               Pauses scheduled background automation. Trigger scrapes/scoring anytime from the buttons below.
             </p>
           </button>
@@ -737,27 +737,27 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       </div>
 
       {/* 2. GitHub Fork & Sync Status Banner */}
-      <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xs space-y-4">
+      <div className="p-5 rounded-2xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end text-foreground shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-white/10 text-white backdrop-blur-xs border border-white/10 shadow-xs">
-              <GitFork className="w-5 h-5 text-indigo-300" />
+            <div className="p-2.5 rounded-xl bg-primary-soft border border-primary-border shadow-xs">
+              <GitFork className="w-5 h-5 text-primary" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground">
                   Cloud GitHub Automation
                 </span>
                 {repoInfo.isUpstream ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-slate-200 border border-white/15">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-raised text-muted-foreground border border-border">
                     No Personal Fork Configured
                   </span>
                 ) : appUpdateInfo?.forkStatus?.isBehind ? (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground border border-warning-border">
                     Behind by {appUpdateInfo.forkStatus.behindBy} commit(s)
                   </span>
                 ) : (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-success-soft text-success-soft-foreground border border-success-border">
                     Active Fork • In Sync
                   </span>
                 )}
@@ -773,7 +773,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
               href={actionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition inline-flex items-center gap-2 shadow-xs"
+              className="px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl transition inline-flex items-center gap-2 shadow-xs"
             >
               <span>GitHub Actions</span>
               <ExternalLink className="w-3.5 h-3.5" />
@@ -782,8 +782,8 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
         </div>
 
         {!repoInfo.isUpstream && appUpdateInfo?.forkStatus?.isBehind && (
-          <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
-            <span className="text-indigo-200 shrink-0">
+          <div className="pt-3 border-t border-hero-indigo-border flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
+            <span className="text-muted-foreground shrink-0">
               Sync your fork so cloud workflows match upstream:
             </span>
             <input
@@ -791,13 +791,13 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
               value={forkToken}
               onChange={(e) => setForkToken(e.target.value)}
               placeholder="Paste GitHub PAT (repo + workflow)"
-              className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-1.5 text-white placeholder:text-slate-400 text-xs"
+              className="flex-1 bg-card border border-input rounded-lg px-3 py-1.5 text-foreground placeholder:text-subtle-foreground text-xs"
             />
             <button
               type="button"
               onClick={handleSyncFork}
               disabled={syncingFork || !forkToken.trim()}
-              className="px-3.5 py-1.5 bg-white text-slate-900 hover:bg-indigo-50 font-bold rounded-lg disabled:opacity-50 cursor-pointer shrink-0"
+              className="px-3.5 py-1.5 bg-inverse text-inverse-foreground hover:bg-inverse-hover font-bold rounded-lg disabled:opacity-50 cursor-pointer shrink-0"
             >
               {syncingFork ? "Syncing..." : "Sync Fork Now"}
             </button>
@@ -807,16 +807,16 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       </div>
 
       {/* 2. Interactive Daily Job Scraper Scheduling Card */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border">
           <div>
             <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-600" />
-              <label className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+              <Calendar className="w-4 h-4 text-primary" />
+              <label className="text-sm font-bold text-foreground uppercase tracking-wide">
                 Daily Job Scraper Schedule
               </label>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Select your local timezone and preferred daily run time. The background workflow evaluates hourly and scrapes fresh jobs at your scheduled time.
             </p>
           </div>
@@ -825,10 +825,10 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             <button
               type="button"
               onClick={handleDetectBrowserTimezone}
-              className="px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition inline-flex items-center gap-1.5 shadow-2xs"
+              className="px-3 py-1.5 text-xs font-semibold text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 border border-primary-border rounded-lg transition inline-flex items-center gap-1.5 shadow-2xs"
               title="Automatically detect timezone from your current browser"
             >
-              <MapPin className="w-3.5 h-3.5 text-indigo-600" />
+              <MapPin className="w-3.5 h-3.5 text-primary" />
               <span>Detect My Timezone</span>
             </button>
           </div>
@@ -837,13 +837,13 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {/* Timezone Selection */}
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+            <label className="block text-xs font-bold text-foreground-secondary uppercase tracking-wider flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-slate-500" />
+                <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                 Local Timezone
               </span>
               {currentTimeStr && (
-                <span className="text-[11px] font-mono text-indigo-600 bg-indigo-50/70 px-2 py-0.5 rounded border border-indigo-100">
+                <span className="text-[11px] font-mono text-primary bg-primary-soft/70 px-2 py-0.5 rounded border border-primary-border">
                   {currentTimeStr}
                 </span>
               )}
@@ -851,7 +851,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             <select
               value={currentTz}
               onChange={(e) => handleTimezoneChange(e.target.value)}
-              className="w-full text-xs sm:text-sm font-medium border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs"
+              className="w-full text-xs sm:text-sm font-medium border border-border-strong rounded-xl px-3.5 py-2.5 bg-card text-foreground-secondary focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs"
             >
               {COMMON_TIMEZONES.some((tz) => tz.value === currentTz) ? null : (
                 <option value={currentTz}>
@@ -864,26 +864,26 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-slate-500">
-              Current IANA ID: <span className="font-mono text-slate-700 font-semibold">{currentTz}</span>
+            <p className="text-[11px] text-muted-foreground">
+              Current IANA ID: <span className="font-mono text-foreground-secondary font-semibold">{currentTz}</span>
             </p>
           </div>
 
           {/* Timezone-Aware Allowed Running Times */}
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center justify-between">
+            <label className="block text-xs font-bold text-foreground-secondary uppercase tracking-wider flex items-center justify-between">
               <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-slate-500" />
+                <Clock className="w-3.5 h-3.5 text-muted-foreground" />
                 Preferred Run Time
               </span>
-              <span className="text-[10px] text-slate-400 font-medium">
+              <span className="text-[10px] text-subtle-foreground font-medium">
                 Runs once daily
               </span>
             </label>
             <select
               value={`${currentHour}:${currentMinute}`}
               onChange={handleTimeSlotSelect}
-              className="w-full text-xs sm:text-sm font-medium border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs"
+              className="w-full text-xs sm:text-sm font-medium border border-border-strong rounded-xl px-3.5 py-2.5 bg-card text-foreground-secondary focus:outline-hidden focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs"
             >
               {allowedTimes.map((slot) => {
                 const val = `${slot.hour24}:${slot.minute}`;
@@ -895,19 +895,19 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                 );
               })}
             </select>
-            <p className="text-[11px] text-slate-500">
-              Slots occur at the <span className="font-semibold text-slate-700">{minutePatternStr}</span> based on your timezone offset.
+            <p className="text-[11px] text-muted-foreground">
+              Slots occur at the <span className="font-semibold text-foreground-secondary">{minutePatternStr}</span> based on your timezone offset.
             </p>
           </div>
         </div>
 
         {/* Schedule Summary & Last Scraped Status Bar */}
-        <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80">
+        <div className="pt-3 border-t border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-muted/70 p-3.5 rounded-xl border border-border/80">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="text-slate-700 font-medium">
+            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+            <span className="text-foreground-secondary font-medium">
               Daily Scrape Schedule:{" "}
-              <strong className="text-slate-900 font-bold">
+              <strong className="text-foreground font-bold">
                 {allowedTimes.find((t) => t.hour24 === currentHour && t.minute === currentMinute)?.label ||
                   `${currentHour}:${currentMinute.toString().padStart(2, "0")}`}
               </strong>{" "}
@@ -915,9 +915,9 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-slate-500">
+          <div className="flex items-center gap-2 text-muted-foreground">
             <span>Last Completed Run:</span>
-            <span className="font-mono text-slate-700 font-semibold bg-white px-2 py-0.5 rounded border border-slate-200">
+            <span className="font-mono text-foreground-secondary font-semibold bg-card px-2 py-0.5 rounded border border-border">
               {lastScrapedDisplay}
             </span>
           </div>
@@ -925,40 +925,40 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       </div>
 
       {/* 3. Local Automation Runner & Cloud Workflows */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+      <div className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-emerald-600" />
-              <label className="text-sm font-bold text-slate-800 uppercase tracking-wide">
+              <Zap className="w-4 h-4 text-success" />
+              <label className="text-sm font-bold text-foreground-secondary uppercase tracking-wide">
                 Automation Workflows & On-Demand Local Runner
               </label>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Trigger any background job on demand locally with real-time live terminal streaming, or inspect automated runs.
             </p>
           </div>
 
           {/* Local Run Options Toolbar */}
-          <div className="flex flex-wrap items-center gap-3 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+          <div className="flex flex-wrap items-center gap-3 bg-muted p-2.5 rounded-xl border border-border">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground-secondary cursor-pointer">
               <input
                 type="checkbox"
                 checked={forceBypass}
                 onChange={(e) => setForceBypass(e.target.checked)}
-                className="rounded text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 border-slate-300"
+                className="rounded text-primary focus:ring-primary h-3.5 w-3.5 border-border-strong"
               />
               <span>Force Bypass Daily Caps & Schedule</span>
             </label>
 
-            <span className="text-slate-300">|</span>
+            <span className="text-subtle-foreground">|</span>
 
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+            <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground-secondary cursor-pointer">
               <input
                 type="checkbox"
                 checked={dryRun}
                 onChange={(e) => setDryRun(e.target.checked)}
-                className="rounded text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5 border-slate-300"
+                className="rounded text-primary focus:ring-primary h-3.5 w-3.5 border-border-strong"
               />
               <span>Dry-Run (Simulate Only)</span>
             </label>
@@ -977,8 +977,8 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                 key={wf.id}
                 className={`p-4 rounded-xl border transition-all ${
                   isRunning
-                    ? "border-emerald-300 bg-emerald-50/20 shadow-md ring-2 ring-emerald-500/20"
-                    : "border-slate-200/90 bg-white shadow-xs"
+                    ? "border-success/50 bg-success-soft/20 shadow-md ring-2 ring-success/20"
+                    : "border-border/90 bg-card shadow-xs"
                 } space-y-3 flex flex-col justify-between`}
               >
                 <div>
@@ -986,33 +986,33 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                         isRunning
-                          ? "bg-emerald-100 text-emerald-800 border-emerald-300 animate-pulse"
-                          : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                          ? "bg-success/12 text-success-soft-foreground border-success/50 animate-pulse"
+                          : "bg-primary-soft text-primary-soft-foreground border-primary-border"
                       }`}
                     >
                       {isRunning ? "● Running Locally" : wf.badge}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                    <span className="font-mono text-[11px] text-subtle-foreground bg-muted px-2 py-0.5 rounded border border-border">
                       {wf.cron}
                     </span>
                   </div>
 
-                  <h4 className="text-sm font-bold text-slate-900">{wf.name}</h4>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  <h4 className="text-sm font-bold text-foreground">{wf.name}</h4>
+                  <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                     {wf.description}
                   </p>
 
                   {/* Active running info */}
                   {isRunning && runningRec && (
-                    <div className="mt-2 text-[11px] text-emerald-700 font-mono bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 flex items-center justify-between">
+                    <div className="mt-2 text-[11px] text-success-soft-foreground font-mono bg-success-soft px-2.5 py-1.5 rounded-lg border border-success-border flex items-center justify-between">
                       <span className="flex items-center gap-1.5">
-                        <RefreshCw className="w-3 h-3 animate-spin text-emerald-600" />
+                        <RefreshCw className="w-3 h-3 animate-spin text-success" />
                         <span>PID: {runningRec.pid}</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => handleOpenLiveModal(wf.workflowId, wf.name)}
-                        className="font-bold underline hover:no-underline text-emerald-800 flex items-center gap-1"
+                        className="font-bold underline hover:no-underline text-success-soft-foreground flex items-center gap-1"
                       >
                         <Terminal className="w-3 h-3" />
                         <span>Watch Live Terminal</span>
@@ -1021,14 +1021,14 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-1.5">
                     {isRunning ? (
                       <button
                         type="button"
                         onClick={() => handleCancelWorkflow(wf.workflowId, wf.name)}
                         disabled={isLoading}
-                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50"
+                        className="px-3 py-1.5 rounded-lg bg-danger hover:bg-danger/90 text-danger-foreground font-bold flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50"
                       >
                         <Square className="w-3.5 h-3.5 fill-current" />
                         <span>Stop Run</span>
@@ -1038,7 +1038,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                         type="button"
                         onClick={() => handleRunWorkflowLocally(wf.workflowId, wf.name)}
                         disabled={isLoading || runningWorkflows.length > 0}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-3 py-1.5 rounded-lg bg-success hover:bg-success/90 text-success-foreground font-bold flex items-center gap-1.5 shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed"
                         title={runningWorkflows.length > 0 ? "Another workflow is currently running locally" : "Trigger execution immediately"}
                       >
                         {isLoading ? (
@@ -1055,7 +1055,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
                     href={`https://github.com/${repoOwner}/${repoName}/actions/workflows/${wf.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-slate-500 hover:text-indigo-600 font-semibold inline-flex items-center gap-1 text-xs"
+                    className="text-muted-foreground hover:text-primary font-semibold inline-flex items-center gap-1 text-xs"
                   >
                     <span>Cloud History</span>
                     <ExternalLink className="w-3 h-3" />
