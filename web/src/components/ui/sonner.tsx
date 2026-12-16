@@ -1,17 +1,19 @@
 "use client"
 
+import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 /**
  * The app's single toast outlet. Mounted once in `app/layout.tsx`.
  * All transient user feedback goes through `toast()` from "sonner" — see AGENTS.md.
- * The app is light-only (no ThemeProvider), so the theme is pinned to "light".
+ * Follows the active app theme (light / dark / system) via next-themes.
  */
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { theme = "system" } = useTheme()
   return (
     <Sonner
-      theme="light"
+      theme={theme as ToasterProps["theme"]}
       position="bottom-right"
       richColors
       closeButton

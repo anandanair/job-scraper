@@ -24,11 +24,11 @@ const SIZE_CLASSES: Record<DialogSize, string> = {
 };
 
 export const DIALOG_TONE_ICON_STYLES: Record<DialogTone, string> = {
-  neutral: "bg-slate-100 text-slate-700 border-slate-200/80",
-  brand: "bg-indigo-50 text-indigo-600 border-indigo-200/80",
-  success: "bg-emerald-50 text-emerald-600 border-emerald-200/80",
-  warning: "bg-amber-50 text-amber-600 border-amber-200/80",
-  danger: "bg-rose-50 text-rose-600 border-rose-200/80",
+  neutral: "bg-surface-raised text-foreground-secondary border-border/80",
+  brand: "bg-primary-soft text-primary border-primary-border/80",
+  success: "bg-success-soft text-success border-success-border/80",
+  warning: "bg-warning-soft text-warning border-warning-border/80",
+  danger: "bg-danger-soft text-danger border-danger-border/80",
 };
 
 interface AppDialogContextValue {
@@ -103,7 +103,7 @@ export function AppDialog({
           <DialogPrimitive.Popup
             data-slot="app-dialog-content"
             className={cn(
-              "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-white text-slate-900 shadow-2xl ring-1 ring-slate-200/90 outline-none",
+              "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-card text-foreground shadow-2xl ring-1 ring-border/90 outline-none",
               "inset-x-0 bottom-0 max-h-[92dvh] w-full rounded-t-2xl rounded-b-none",
               "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-h-[88dvh] sm:rounded-2xl",
               SIZE_CLASSES[size],
@@ -156,7 +156,7 @@ export function AppDialogHeader({
     <div
       data-slot="app-dialog-header"
       className={cn(
-        "shrink-0 border-b border-slate-200/80 bg-white px-5 py-4 sm:px-6",
+        "shrink-0 border-b border-border/80 bg-card px-5 py-4 sm:px-6",
         className
       )}
     >
@@ -174,13 +174,13 @@ export function AppDialogHeader({
           )}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <DialogTitle className="text-base font-semibold tracking-tight text-slate-900 sm:text-[17px]">
+              <DialogTitle className="text-base font-semibold tracking-tight text-foreground sm:text-[17px]">
                 {title}
               </DialogTitle>
               {badge}
             </div>
             {description && (
-              <DialogDescription className="mt-0.5 text-xs leading-relaxed text-slate-500 sm:text-[13px]">
+              <DialogDescription className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
                 {description}
               </DialogDescription>
             )}
@@ -195,7 +195,7 @@ export function AppDialogHeader({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close dialog"
-                className="inline-flex size-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer"
+                className="inline-flex size-8 items-center justify-center rounded-lg text-subtle-foreground transition-colors hover:bg-surface-raised hover:text-foreground-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -218,7 +218,7 @@ export function AppDialogSubHeader({
     <div
       data-slot="app-dialog-subheader"
       className={cn(
-        "shrink-0 border-b border-slate-200/80 bg-slate-50/75 px-5 py-2.5 sm:px-6",
+        "shrink-0 border-b border-border/80 bg-muted/75 px-5 py-2.5 sm:px-6",
         className
       )}
       {...props}
@@ -268,14 +268,14 @@ export function AppDialogFooter({
     <div
       data-slot="app-dialog-footer"
       className={cn(
-        "shrink-0 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5 sm:px-6",
+        "shrink-0 border-t border-border/80 bg-muted/80 px-5 py-3.5 sm:px-6",
         "flex flex-col-reverse gap-2.5 sm:flex-row sm:items-center sm:justify-between",
         className
       )}
       {...props}
     >
       {meta ? (
-        <div className="min-w-0 text-xs text-slate-500">{meta}</div>
+        <div className="min-w-0 text-xs text-muted-foreground">{meta}</div>
       ) : (
         <div className="hidden sm:block" />
       )}

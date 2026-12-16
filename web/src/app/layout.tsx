@@ -9,6 +9,7 @@ import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvide
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -31,10 +32,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-gray-50 overflow-hidden`} // Added h-screen and overflow-hidden
+        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden
       >
+        <ThemeProvider>
         <ConfirmDialogProvider>
           <Navbar /> {/* Fixed at top */}
           <AppUpdateBanner />
@@ -49,6 +51,7 @@ export default function RootLayout({
           <Footer />
           <Toaster />
         </ConfirmDialogProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -23,11 +23,11 @@ import {
 } from "@/components/ui/app-dialog";
 
 const CONFIRM_BUTTON_STYLES: Record<DialogTone, string> = {
-  neutral: "bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-slate-900/30",
-  brand: "bg-slate-900 text-white hover:bg-slate-800 focus-visible:ring-indigo-600/30",
-  success: "bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-600/30",
-  warning: "bg-amber-600 text-white hover:bg-amber-700 focus-visible:ring-amber-600/30",
-  danger: "bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-600/30",
+  neutral: "bg-inverse text-inverse-foreground hover:bg-inverse-hover focus-visible:ring-inverse/30",
+  brand: "bg-inverse text-inverse-foreground hover:bg-inverse-hover focus-visible:ring-primary/30",
+  success: "bg-success text-success-foreground hover:bg-success/90 focus-visible:ring-success/30",
+  warning: "bg-warning text-warning-foreground hover:bg-warning/90 focus-visible:ring-warning/30",
+  danger: "bg-danger text-danger-foreground hover:bg-danger/90 focus-visible:ring-danger/30",
 };
 
 function defaultToneIcon(tone: DialogTone) {
@@ -117,10 +117,10 @@ export function ConfirmDialog({
 
   const secondaryVariantClass =
     secondaryAction?.variant === "danger"
-      ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+      ? "border-danger-border bg-danger-soft text-danger-soft-foreground hover:bg-danger/12"
       : secondaryAction?.variant === "default"
-        ? "border-transparent bg-slate-900 text-white hover:bg-slate-800"
-        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50";
+        ? "border-transparent bg-inverse text-inverse-foreground hover:bg-inverse-hover"
+        : "border-border bg-card text-foreground-secondary hover:bg-muted";
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
@@ -129,7 +129,7 @@ export function ConfirmDialog({
         <AlertDialogPrimitive.Popup
           data-slot="confirm-dialog-content"
           className={cn(
-            "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-white text-slate-900 shadow-2xl ring-1 ring-slate-200/90 outline-none",
+            "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-card text-foreground shadow-2xl ring-1 ring-border/90 outline-none",
             "inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl rounded-b-none",
             "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl",
             "duration-200 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 sm:data-open:slide-in-from-bottom-0 sm:data-open:zoom-in-95",
@@ -148,15 +148,15 @@ export function ConfirmDialog({
               </div>
               <div className="min-w-0 flex-1">
                 {eyebrow && (
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     {eyebrow}
                   </p>
                 )}
-                <AlertDialogTitle className="text-base font-semibold tracking-tight text-slate-900">
+                <AlertDialogTitle className="text-base font-semibold tracking-tight text-foreground">
                   {title}
                 </AlertDialogTitle>
                 {description && (
-                  <AlertDialogDescription className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  <AlertDialogDescription className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                     {description}
                   </AlertDialogDescription>
                 )}
@@ -165,12 +165,12 @@ export function ConfirmDialog({
             {children && <div className="mt-4">{children}</div>}
           </div>
 
-          <div className="flex flex-col-reverse gap-2 border-t border-slate-200/80 bg-slate-50/80 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+          <div className="flex flex-col-reverse gap-2 border-t border-border/80 bg-muted/80 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-end sm:px-6">
             <button
               type="button"
               disabled={isConfirming}
               onClick={handleCancelClick}
-              className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer sm:text-sm"
+              className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm"
             >
               {cancelLabel}
             </button>
@@ -181,7 +181,7 @@ export function ConfirmDialog({
                 disabled={isConfirming || secondaryAction.disabled}
                 onClick={secondaryAction.onClick}
                 className={cn(
-                  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40 cursor-pointer sm:text-sm",
+                  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm",
                   secondaryVariantClass
                 )}
               >
