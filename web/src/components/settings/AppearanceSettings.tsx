@@ -6,6 +6,7 @@ import { Check, Flame } from "lucide-react";
 import { THEME_OPTIONS, useHydrated } from "@/components/ThemeToggle";
 import { PALETTES, type Palette } from "@/lib/theme/palettes";
 import { usePalette } from "@/lib/theme/use-palette";
+import { SettingsSectionHeader } from "./SettingsPrimitives";
 
 /** Mini app mock in the active color theme (scoped via .light / .dark). */
 function ModePreview({ mode }: { mode: "light" | "dark" }) {
@@ -53,8 +54,12 @@ export function AppearanceSettings() {
   const hydrated = useHydrated();
 
   return (
-    <div className="space-y-6">
-      <section className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-4">
+    <div className="space-y-5">
+      <SettingsSectionHeader
+        title="Appearance"
+        description="Choose a color theme and light or dark mode. Changes apply right away."
+      />
+      <section className="bg-card rounded-2xl shadow-xs border border-border p-5 space-y-4">
         <div>
           <h2 className="text-base font-semibold text-foreground">Color theme</h2>
           <p className="text-sm text-muted-foreground mt-0.5">

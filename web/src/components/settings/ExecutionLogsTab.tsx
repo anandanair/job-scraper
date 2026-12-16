@@ -10,13 +10,9 @@ import {
   Clock,
   ExternalLink,
   ChevronRight,
-  Filter,
-  Info,
   Layers,
-  Sparkles,
   Play,
   ChevronDown,
-  Check,
   Square,
   Radio,
 } from "lucide-react";
@@ -24,27 +20,28 @@ import { AutomationRun, AutomationWorkflowId } from "@/types";
 import { createClient } from "@/utils/supabase/client";
 import { ExecutionLogModal } from "./ExecutionLogModal";
 import { toast } from "sonner";
+import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 
 interface StatsData {
   total: number;
   success: number;
   warning: number;
   failed: number;
-  stopped?: number;
+  stopped: number;
   running: number;
 }
 
 const WORKFLOW_FILTERS: { id: string; label: string; workflowId?: AutomationWorkflowId }[] = [
-  { id: "all", label: "All Workflows" },
-  { id: "scrape_jobs", label: "Job Scraper", workflowId: "scrape_jobs" },
-  { id: "score_jobs", label: "AI Scorer", workflowId: "score_jobs" },
-  { id: "customize_resumes", label: "Resume Tailor", workflowId: "customize_resumes" },
-  { id: "job_manager", label: "Expiration Manager", workflowId: "job_manager" },
+  { id: "all", label: "All tasks" },
+  { id: "scrape_jobs", label: "Find jobs", workflowId: "scrape_jobs" },
+  { id: "score_jobs", label: "Score jobs", workflowId: "score_jobs" },
+  { id: "customize_resumes", label: "Tailor resumes", workflowId: "customize_resumes" },
+  { id: "job_manager", label: "Cleanup", workflowId: "job_manager" },
 ];
 
 const STATUS_FILTERS = [
-  { id: "all", label: "All Statuses" },
-  { id: "success", label: "Success" },
+  { id: "all", label: "All" },
+  { id: "success", label: "Succeeded" },
   { id: "warning", label: "Warnings" },
   { id: "failed", label: "Failed" },
   { id: "stopped", label: "Stopped" },
@@ -62,7 +59,7 @@ function formatTimeAgo(isoString: string): string {
 }
 
 function formatDuration(seconds: number | null | undefined): string {
-  if (typeof seconds !== "number") return "-";
+  if (typeof seconds !== "number") return "—";
   if (seconds < 60) return `${seconds.toFixed(1)}s`;
   const mins = Math.floor(seconds / 60);
   const secs = (seconds % 60).toFixed(0);
@@ -78,9 +75,9 @@ export function ExecutionLogsTab() {
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [selectedRun, setSelectedRun] = useState<AutomationRun | null>(null);
   const [realtimeEnabled, setRealtimeEnabled] = useState(true);
-  const [connectionStatus, setConnectionStatus] = useState<RealtimeConnectionStatus>("connecting");
+  const [connectionStatus, setConnectionStatus] =
+    useState<RealtimeConnectionStatus>("connecting");
 
-  // Trigger dropdown states
   const [triggerDropdownOpen, setTriggerDropdownOpen] = useState(false);
   const [triggerLoading, setTriggerLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -98,7 +95,7 @@ export function ExecutionLogsTab() {
       if (r.status === "success") computed.success++;
       else if (r.status === "warning") computed.warning++;
       else if (r.status === "failed") computed.failed++;
-      else if (r.status === "stopped") computed.stopped = (computed.stopped || 0) + 1;
+      else if (r.status === "stopped") computed.stopped++;
       else if (r.status === "running") computed.running++;
     }
     return computed;
@@ -116,14 +113,13 @@ export function ExecutionLogsTab() {
     try {
       setLoading(true);
       const res = await fetch("/api/system/automation-runs?limit=100");
-      if (!res.ok) throw new Error("Failed to load automation runs");
+      if (!res.ok) throw new Error("Failed to load run history");
       const json = await res.json();
-
       if (json.success) {
         setAllRuns(json.runs || []);
       }
     } catch (err) {
-      console.error("Error loading execution logs:", err);
+      console.error("Error loading run history:", err);
     } finally {
       setLoading(false);
     }
@@ -133,7 +129,6 @@ export function ExecutionLogsTab() {
     fetchRuns();
   }, [fetchRuns]);
 
-  // Supabase Realtime WebSocket subscription for automation_runs
   useEffect(() => {
     if (!realtimeEnabled) {
       setConnectionStatus("paused");
@@ -167,7 +162,10 @@ export function ExecutionLogsTab() {
             setAllRuns((prev) => {
               const without = prev.filter((item) => item.id !== incoming.id);
               const next = [incoming, ...without];
-              next.sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
+              next.sort(
+                (a, b) =>
+                  new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
+              );
               return next.slice(0, 100);
             });
           } else if (payload.eventType === "DELETE") {
@@ -178,9 +176,8 @@ export function ExecutionLogsTab() {
         }
       )
       .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          setConnectionStatus("live");
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        if (status === "SUBSCRIBED") setConnectionStatus("live");
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           setConnectionStatus("offline");
         }
       });
@@ -191,7 +188,6 @@ export function ExecutionLogsTab() {
     };
   }, [realtimeEnabled]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -219,7 +215,10 @@ export function ExecutionLogsTab() {
     });
   };
 
-  const handleTriggerFromLogs = async (workflowId: AutomationWorkflowId, name: string) => {
+  const handleTriggerFromLogs = async (
+    workflowId: AutomationWorkflowId,
+    name: string
+  ) => {
     try {
       setTriggerLoading(true);
       setTriggerDropdownOpen(false);
@@ -230,10 +229,10 @@ export function ExecutionLogsTab() {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        toast.error(data.error || "Failed to trigger workflow.");
+        toast.error(data.error || "Failed to start task.");
       } else {
-        toast.success(`Started ${name} locally (PID: ${data.pid}).`, {
-          action: { label: "Watch live stream", onClick: () => openLiveRun(workflowId, name) },
+        toast.success(`Started "${name}"`, {
+          action: { label: "Watch live", onClick: () => openLiveRun(workflowId, name) },
           duration: 10000,
         });
         setRealtimeEnabled(true);
@@ -249,272 +248,218 @@ export function ExecutionLogsTab() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner / Explainer */}
-      <div className="p-4 rounded-xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end text-muted-foreground flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-primary-soft border border-primary-border text-primary">
-            <Terminal className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-              Workflow Execution Telemetry
-              <span className="text-xs font-normal text-primary-soft-foreground px-2 py-0.5 rounded-full bg-primary-soft border border-primary-border">
-                100 Runs Retention
-              </span>
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Live execution logs, non-fatal rate-limit warnings, and runtime metrics for all GitHub Action and local workflows.
-            </p>
-          </div>
-        </div>
+    <div className="space-y-4 md:flex md:h-full md:min-h-0 md:flex-col md:space-y-0 md:gap-4">
+      <div className="shrink-0">
+        <SettingsSectionHeader
+          title="Run history"
+          description="Recent automatic and manual runs, kept for the latest 100 executions."
+          action={
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Run task dropdown */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                type="button"
+                onClick={() => setTriggerDropdownOpen((v) => !v)}
+                disabled={triggerLoading}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {triggerLoading ? (
+                  <RefreshCw className="size-3.5 animate-spin" />
+                ) : (
+                  <Play className="size-3.5 fill-current" />
+                )}
+                <span>Run task</span>
+                <ChevronDown className="size-3.5 opacity-80" />
+              </button>
 
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-center">
-          {/* Run Job Locally Dropdown */}
-          <div className="relative" ref={dropdownRef}>
+              {triggerDropdownOpen && (
+                <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-border bg-popover py-1.5 text-xs shadow-xl">
+                  {(
+                    [
+                      { id: "scrape_jobs", name: "Find new jobs", dot: "bg-primary" },
+                      { id: "score_jobs", name: "Score new jobs", dot: "bg-success" },
+                      { id: "customize_resumes", name: "Tailor resumes", dot: "bg-warning" },
+                      { id: "job_manager", name: "Clean up expired jobs", dot: "bg-info" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleTriggerFromLogs(item.id, item.name)}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-foreground-secondary hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+                    >
+                      <span className={`size-2 rounded-full ${item.dot}`} />
+                      <span>{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
-              onClick={() => setTriggerDropdownOpen(!triggerDropdownOpen)}
-              disabled={triggerLoading}
-              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-success hover:bg-success/90 text-success-foreground flex items-center gap-1.5 transition-colors shadow-xs disabled:opacity-50"
+              onClick={() => setRealtimeEnabled((prev) => !prev)}
+              title={
+                realtimeEnabled
+                  ? connectionStatus === "offline"
+                    ? "Live updates disconnected — click to pause"
+                    : "Live updates active — click to pause"
+                  : "Live updates paused — click to resume"
+              }
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                !realtimeEnabled
+                  ? "border-border bg-card text-muted-foreground hover:text-foreground"
+                  : connectionStatus === "live"
+                  ? "border-success-border bg-success-soft text-success-soft-foreground"
+                  : connectionStatus === "offline"
+                  ? "border-warning-border bg-warning-soft text-warning-soft-foreground"
+                  : "border-info-border bg-info-soft text-info-soft-foreground"
+              }`}
             >
-              {triggerLoading ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Play className="w-3.5 h-3.5 fill-current" />
-              )}
-              <span>Run Job Locally</span>
-              <ChevronDown className="w-3 h-3 ml-0.5 opacity-70" />
+              <Radio className="size-3.5" />
+              <span>
+                {!realtimeEnabled
+                  ? "Paused"
+                  : connectionStatus === "live"
+                  ? "Live"
+                  : connectionStatus === "offline"
+                  ? "Offline"
+                  : "Connecting"}
+              </span>
             </button>
 
-            {triggerDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-56 bg-popover border border-border rounded-xl shadow-xl z-30 py-1.5 text-xs divide-y divide-border">
-                <div className="px-3 py-1 text-[10px] uppercase font-bold text-subtle-foreground tracking-wider">
-                  Select Workflow To Run
-                </div>
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerFromLogs("scrape_jobs", "Daily Job Scraper")}
-                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-primary" />
-                    <span>Daily Job Scraper</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerFromLogs("score_jobs", "AI Job Scorer")}
-                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-success" />
-                    <span>AI Job Scorer</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerFromLogs("customize_resumes", "ATS Resume Tailor")}
-                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-warning" />
-                    <span>ATS Resume Tailor</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleTriggerFromLogs("job_manager", "Job Expiration Manager")}
-                    className="w-full text-left px-3 py-2 text-foreground-secondary hover:bg-surface-raised hover:text-foreground flex items-center gap-2 transition"
-                  >
-                    <span className="w-2 h-2 rounded-full bg-info" />
-                    <span>Job Expiration Manager</span>
-                  </button>
-                </div>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={fetchRuns}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground-secondary hover:bg-muted hover:text-foreground transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setRealtimeEnabled((prev) => !prev)}
-            title={
-              realtimeEnabled
-                ? connectionStatus === "offline"
-                  ? "Realtime disconnected — click to pause or use Refresh"
-                  : "Subscribed to Supabase Realtime — click to pause live updates"
-                : "Realtime paused — click to resume live updates"
-            }
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors flex items-center gap-1.5 ${
-              !realtimeEnabled
-                ? "bg-card text-muted-foreground border-border hover:text-foreground"
-                : connectionStatus === "live"
-                ? "bg-success/10 text-success border-success/30 hover:bg-success/15"
-                : connectionStatus === "offline"
-                ? "bg-warning/10 text-warning-soft-foreground border-warning/30 hover:bg-warning/15"
-                : "bg-info/10 text-info-soft-foreground border-info/30"
-            }`}
-          >
-            <span
-              className={`w-2 h-2 rounded-full ${
-                !realtimeEnabled
-                  ? "bg-muted-foreground"
-                  : connectionStatus === "live"
-                  ? "bg-success animate-pulse"
-                  : connectionStatus === "offline"
-                  ? "bg-warning"
-                  : "bg-info animate-pulse"
-              }`}
-            />
-            <Radio className="w-3.5 h-3.5 opacity-80" />
-            <span>
-              {!realtimeEnabled
-                ? "Realtime Paused"
-                : connectionStatus === "live"
-                ? "Realtime Live"
-                : connectionStatus === "offline"
-                ? "Realtime Offline"
-                : "Connecting..."}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={fetchRuns}
-            disabled={loading}
-            className="p-1.5 px-2.5 rounded-lg text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground flex items-center gap-1.5 transition-colors disabled:opacity-50"
-            title="Refresh logs"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
+        }
+        />
       </div>
 
-
-      {/* KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-        {/* Total Runs */}
-        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-surface-raised text-foreground-secondary">
-            <Layers className="w-5 h-5" />
+      {/* 5-Up KPI Summary Strip */}
+      <div className="grid shrink-0 grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
+          <div className="rounded-xl bg-muted p-2 text-foreground-secondary">
+            <Layers className="size-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-muted-foreground">Recorded Runs</div>
-            <div className="text-xl sm:text-2xl font-bold text-foreground">{stats.total}</div>
+            <p className="text-xs text-muted-foreground">Total runs</p>
+            <p className="text-lg font-bold text-foreground tabular-nums">{stats.total}</p>
           </div>
         </div>
 
-        {/* Success Runs */}
-        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-success-soft text-success">
-            <CheckCircle2 className="w-5 h-5" />
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
+          <div className="rounded-xl bg-success-soft p-2 text-success">
+            <CheckCircle2 className="size-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-muted-foreground">Successful</div>
-            <div className="text-xl sm:text-2xl font-bold text-success">{stats.success}</div>
+            <p className="text-xs text-muted-foreground">Succeeded</p>
+            <p className="text-lg font-bold text-success tabular-nums">{stats.success}</p>
           </div>
         </div>
 
-        {/* Warning Runs (Rate limits etc.) */}
-        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-warning-soft text-warning">
-            <AlertTriangle className="w-5 h-5" />
+        <div
+          title="Runs that succeeded with rate-limit retries"
+          className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs"
+        >
+          <div className="rounded-xl bg-warning-soft p-2 text-warning">
+            <AlertTriangle className="size-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-              Warnings
-              <span className="text-[10px] text-subtle-foreground font-normal">(429 / retry)</span>
-            </div>
-            <div className="text-xl sm:text-2xl font-bold text-warning">{stats.warning}</div>
+            <p className="text-xs text-muted-foreground">Warnings</p>
+            <p className="text-lg font-bold text-warning tabular-nums">{stats.warning}</p>
           </div>
         </div>
 
-        {/* Failed Runs */}
-        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-danger-soft text-danger">
-            <XCircle className="w-5 h-5" />
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
+          <div className="rounded-xl bg-danger-soft p-2 text-danger">
+            <XCircle className="size-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-muted-foreground">Failed</div>
-            <div className="text-xl sm:text-2xl font-bold text-danger">{stats.failed}</div>
+            <p className="text-xs text-muted-foreground">Failed</p>
+            <p className="text-lg font-bold text-danger tabular-nums">{stats.failed}</p>
           </div>
         </div>
 
-        {/* Stopped Runs */}
-        <div className="p-4 rounded-xl bg-card border border-border shadow-sm flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-surface-raised text-muted-foreground">
-            <Square className="w-5 h-5" />
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs col-span-2 sm:col-span-1">
+          <div className="rounded-xl bg-muted p-2 text-muted-foreground">
+            <Square className="size-4" />
           </div>
           <div>
-            <div className="text-xs font-semibold text-muted-foreground">Stopped</div>
-            <div className="text-xl sm:text-2xl font-bold text-foreground-secondary">{stats.stopped || 0}</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter Pills Toolbar */}
-      <div className="p-4 rounded-xl bg-card border border-border shadow-sm space-y-3">
-        {/* Workflow Filters */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <span className="text-xs font-semibold text-subtle-foreground mr-1 flex items-center gap-1">
-            <Filter className="w-3.5 h-3.5" /> Workflow:
-          </span>
-          {WORKFLOW_FILTERS.map((wf) => {
-            const isActive = selectedWorkflow === wf.id;
-            return (
-              <button
-                key={wf.id}
-                type="button"
-                onClick={() => setSelectedWorkflow(wf.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "bg-surface-raised text-muted-foreground hover:bg-border"
-                }`}
-              >
-                {wf.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Status Filters */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-border">
-          <span className="text-xs font-semibold text-subtle-foreground mr-2 flex items-center gap-1">
-            Status:
-          </span>
-          {STATUS_FILTERS.map((st) => {
-            const isActive = selectedStatus === st.id;
-            return (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setSelectedStatus(st.id)}
-                className={`px-2.5 py-0.5 rounded-md text-xs font-semibold transition-all ${
-                  isActive
-                    ? "bg-inverse text-inverse-foreground"
-                    : "bg-muted text-muted-foreground hover:bg-surface-raised hover:text-foreground-secondary"
-                }`}
-              >
-                {st.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Runs List */}
-      <div className="space-y-3">
-        {loading && runs.length === 0 ? (
-          <div className="p-12 text-center bg-card rounded-xl border border-border shadow-sm text-subtle-foreground">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
-            <p className="text-sm font-medium">Loading automation telemetry...</p>
-          </div>
-        ) : runs.length === 0 ? (
-          <div className="p-12 text-center bg-card rounded-xl border border-border shadow-sm text-muted-foreground">
-            <Terminal className="w-8 h-8 text-subtle-foreground mx-auto mb-2 opacity-50" />
-            <p className="text-sm font-semibold text-foreground-secondary">No automation runs found</p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-              Runs are recorded whenever an actual scraping, scoring, tailoring, or manager job executes. Skipped
-              hourly gatekeeper evaluations are excluded to preserve telemetry storage.
+            <p className="text-xs text-muted-foreground">Stopped</p>
+            <p className="text-lg font-bold text-foreground-secondary tabular-nums">
+              {stats.stopped}
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Compact Filter Bar */}
+      <SettingsCard className="shrink-0 p-3.5 sm:p-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {WORKFLOW_FILTERS.map((wf) => {
+              const isActive = selectedWorkflow === wf.id;
+              return (
+                <button
+                  key={wf.id}
+                  type="button"
+                  onClick={() => setSelectedWorkflow(wf.id)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {wf.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 border-t lg:border-t-0 border-border pt-2.5 lg:pt-0">
+            {STATUS_FILTERS.map((st) => {
+              const isActive = selectedStatus === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setSelectedStatus(st.id)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? "bg-inverse text-inverse-foreground"
+                      : "bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </SettingsCard>
+
+      {/* Runs List (scrolls independently on desktop) */}
+      <div className="space-y-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1 pb-4">
+        {loading && runs.length === 0 ? (
+          <SettingsCard className="py-12 text-center text-muted-foreground">
+            <RefreshCw className="mx-auto mb-2 size-5 animate-spin text-primary" />
+            <p className="text-sm font-medium">Loading run history...</p>
+          </SettingsCard>
+        ) : runs.length === 0 ? (
+          <SettingsCard className="py-12 text-center text-muted-foreground">
+            <Terminal className="mx-auto mb-2 size-7 text-subtle-foreground opacity-60" />
+            <p className="text-sm font-semibold text-foreground-secondary">No runs recorded yet</p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+              Runs appear here whenever scraping, scoring, resume tailoring, or cleanup finishes.
+            </p>
+          </SettingsCard>
         ) : (
           runs.map((run) => {
             const isSuccess = run.status === "success";
@@ -526,84 +471,87 @@ export function ExecutionLogsTab() {
               <div
                 key={run.id}
                 onClick={() => setSelectedRun(run)}
-                className="group p-4 bg-card rounded-xl border border-border shadow-sm hover:border-primary/50 hover:shadow-md transition-all cursor-pointer"
+                className="group rounded-2xl border border-border bg-card p-4 shadow-xs hover:border-primary/40 transition-all cursor-pointer"
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  {/* Left: Status Icon + Title + Details */}
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className={`mt-0.5 p-2 rounded-xl shrink-0 ${
+                      className={`mt-0.5 rounded-xl p-2 shrink-0 ${
                         isSuccess
-                          ? "bg-success-soft text-success border border-success-border"
+                          ? "bg-success-soft text-success"
                           : isWarning
-                          ? "bg-warning-soft text-warning border border-warning-border"
+                          ? "bg-warning-soft text-warning"
                           : isFailed
-                          ? "bg-danger-soft text-danger border border-danger-border"
+                          ? "bg-danger-soft text-danger"
                           : isStopped
-                          ? "bg-surface-raised text-muted-foreground border border-border"
-                          : "bg-info-soft text-info border border-info-border"
+                          ? "bg-muted text-muted-foreground"
+                          : "bg-info-soft text-info"
                       }`}
                     >
-                      {isSuccess && <CheckCircle2 className="w-4 h-4" />}
-                      {isWarning && <AlertTriangle className="w-4 h-4" />}
-                      {isFailed && <XCircle className="w-4 h-4" />}
-                      {isStopped && <Square className="w-4 h-4" />}
-                      {run.status === "running" && <RefreshCw className="w-4 h-4 animate-spin text-success" />}
+                      {isSuccess && <CheckCircle2 className="size-4" />}
+                      {isWarning && <AlertTriangle className="size-4" />}
+                      {isFailed && <XCircle className="size-4" />}
+                      {isStopped && <Square className="size-4" />}
+                      {run.status === "running" && (
+                        <RefreshCw className="size-4 animate-spin text-success" />
+                      )}
                     </div>
 
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                        <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
                           {run.workflow_name}
                         </span>
-                        <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-raised text-muted-foreground border border-border">
-                          {run.workflow_id}
-                        </span>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
                             isSuccess
-                              ? "bg-success/12 text-success-soft-foreground"
+                              ? "bg-success-soft text-success-soft-foreground"
                               : isWarning
-                              ? "bg-warning/12 text-warning-soft-foreground"
+                              ? "bg-warning-soft text-warning-soft-foreground"
                               : isFailed
-                              ? "bg-danger/12 text-danger-soft-foreground"
+                              ? "bg-danger-soft text-danger-soft-foreground"
                               : isStopped
-                              ? "bg-border text-foreground-secondary"
-                              : "bg-info/12 text-info-soft-foreground"
+                              ? "bg-muted text-muted-foreground"
+                              : "bg-info-soft text-info-soft-foreground"
                           }`}
                         >
                           {run.status}
                         </span>
-
-                        {/* Non-fatal warning flag */}
                         {run.warning_count > 0 && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-warning-soft text-warning-soft-foreground border border-warning-border">
-                            ⚠️ {run.warning_count} rate-limit warning(s)
+                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-soft-foreground">
+                            {run.warning_count} rate-limit{" "}
+                            {run.warning_count === 1 ? "retry" : "retries"}
                           </span>
                         )}
                       </div>
 
-                      {/* Summary sentence */}
                       {run.summary && (
-                        <p className="text-xs text-muted-foreground line-clamp-1">{run.summary}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-1">
+                          {run.summary}
+                        </p>
                       )}
 
-                      {/* Metrics tags (render compact scalars & short arrays only) */}
                       {run.metrics && Object.keys(run.metrics).length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           {Object.entries(run.metrics)
-                            .filter(([, v]) => v === null || typeof v !== "object" || Array.isArray(v))
-                            .slice(0, 6)
+                            .filter(
+                              ([, v]) =>
+                                v === null || typeof v !== "object" || Array.isArray(v)
+                            )
+                            .slice(0, 5)
                             .map(([k, v]) => {
                               const rawStr = Array.isArray(v) ? v.join(", ") : String(v);
-                              const displayVal = rawStr.length > 48 ? `${rawStr.slice(0, 45)}...` : rawStr;
+                              const displayVal =
+                                rawStr.length > 44 ? `${rawStr.slice(0, 41)}...` : rawStr;
                               return (
                                 <span
                                   key={k}
-                                  className="text-[11px] px-2 py-0.5 rounded bg-muted text-muted-foreground border border-border font-mono"
+                                  className="rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
                                 >
-                                  <span className="text-subtle-foreground">{k}:</span>{" "}
-                                  <span className="font-semibold text-foreground-secondary">{displayVal}</span>
+                                  {k}:{" "}
+                                  <span className="font-semibold text-foreground-secondary">
+                                    {displayVal}
+                                  </span>
                                 </span>
                               );
                             })}
@@ -612,16 +560,19 @@ export function ExecutionLogsTab() {
                     </div>
                   </div>
 
-                  {/* Right: Timing + Action Button */}
-                  <div className="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-border shrink-0">
-                    <div className="text-right text-xs text-muted-foreground space-y-0.5">
-                      <div className="font-medium text-foreground-secondary">{formatTimeAgo(run.started_at)}</div>
-                      <div className="flex items-center gap-1 text-[11px] text-subtle-foreground">
-                        <Clock className="w-3 h-3" />
+                  <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-border pt-2.5 sm:pt-0 shrink-0">
+                    <div className="text-left sm:text-right text-xs text-muted-foreground">
+                      <p className="font-medium text-foreground-secondary">
+                        {formatTimeAgo(run.started_at)}
+                      </p>
+                      <p className="flex items-center gap-1 text-[11px] text-subtle-foreground">
+                        <Clock className="size-3" />
                         <span>{formatDuration(run.duration_seconds)}</span>
-                        <span>•</span>
-                        <span className="capitalize">{run.trigger_type.replace("_", " ")}</span>
-                      </div>
+                        <span>&middot;</span>
+                        <span className="capitalize">
+                          {run.trigger_type.replace("_", " ")}
+                        </span>
+                      </p>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -631,10 +582,10 @@ export function ExecutionLogsTab() {
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="p-1.5 rounded-lg text-subtle-foreground hover:text-primary hover:bg-primary-soft border border-transparent hover:border-primary-border transition-colors"
-                          title="Open GitHub Action Run"
+                          className="rounded-lg p-1.5 text-subtle-foreground hover:bg-muted hover:text-primary transition-colors"
+                          title="Open in GitHub Actions"
                         >
-                          <ExternalLink className="w-4 h-4" />
+                          <ExternalLink className="size-4" />
                         </a>
                       )}
 
@@ -644,21 +595,21 @@ export function ExecutionLogsTab() {
                           e.stopPropagation();
                           setSelectedRun(run);
                         }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                           run.status === "running"
-                            ? "text-success-soft-foreground bg-success-soft hover:bg-success/12 border border-success/50 animate-pulse font-bold"
-                            : "text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 border border-primary-border"
+                            ? "border-success-border bg-success-soft text-success-soft-foreground"
+                            : "border-border bg-card text-foreground-secondary hover:bg-muted hover:text-foreground"
                         }`}
                       >
                         {run.status === "running" ? (
                           <>
-                            <Terminal className="w-3.5 h-3.5 text-success" />
-                            <span>Watch Live Terminal</span>
+                            <Terminal className="size-3.5 text-success" />
+                            <span>Watch live</span>
                           </>
                         ) : (
                           <>
-                            <span>View Logs</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
+                            <span>View logs</span>
+                            <ChevronRight className="size-3.5" />
                           </>
                         )}
                       </button>
@@ -671,18 +622,11 @@ export function ExecutionLogsTab() {
         )}
       </div>
 
-      {/* Explanatory footer note */}
-      <div className="p-3.5 rounded-xl bg-muted border border-border text-xs text-muted-foreground flex items-center gap-2">
-        <Info className="w-4 h-4 text-subtle-foreground shrink-0" />
-        <span>
-          Telemetry logs are automatically pruned to retain the latest 100 actual worker executions (~7 to 10 days of
-          complete history across all 4 workflows). Skipped hourly schedule checks are omitted.
-        </span>
-      </div>
-
-      {/* Modal Dialog */}
       {selectedRun && (
-        <ExecutionLogModal run={selectedRun} onClose={() => setSelectedRun(null)} />
+        <ExecutionLogModal
+          run={selectedRun}
+          onClose={() => setSelectedRun(null)}
+        />
       )}
     </div>
   );

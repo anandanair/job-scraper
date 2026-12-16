@@ -129,11 +129,11 @@ export function ProviderModelSelector({
       {/* Step 1: Choose Provider */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between">
-          <label className="block text-xs font-bold text-foreground-secondary uppercase tracking-wider">
-            1. Select AI Provider
+          <label className="block text-sm font-semibold text-foreground">
+            1. Provider
           </label>
-          <span className="text-[11px] text-muted-foreground">
-            Official SDKs &amp; Direct Endpoints
+          <span className="text-xs text-muted-foreground">
+            Direct provider connections
           </span>
         </div>
 
@@ -190,8 +190,8 @@ export function ProviderModelSelector({
       {/* Step 2: Select Model (or Endpoint + Model for OpenAI-Compatible) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <label className="block text-xs font-bold text-foreground-secondary uppercase tracking-wider">
-            2. {providerDef.supportsCuratedModels ? `Choose ${providerDef.name} Model` : "Configure Endpoint & Model"}
+          <label className="block text-sm font-semibold text-foreground">
+            2. {providerDef.supportsCuratedModels ? `${providerDef.shortName} model` : "Endpoint & model"}
           </label>
           {providerDef.supportsCuratedModels && (
             <button
@@ -379,11 +379,11 @@ export function ProviderModelSelector({
       {selectedCuratedModel?.supportsFreeTier ? (
         <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground-secondary">
-              Project Tier for {selectedCuratedModel.name}
+            <span className="text-sm font-semibold text-foreground">
+              3. Billing tier for {selectedCuratedModel.name}
             </span>
-            <span className="text-[11px] text-muted-foreground font-medium">
-              {tier === "free" ? "Default Unbilled AI Studio Project" : "Paid Cloud Project"}
+            <span className="text-xs text-muted-foreground">
+              {tier === "free" ? "Free AI Studio tier" : "Paid account"}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -7,8 +7,6 @@ import {
   Flame,
   ShieldAlert,
   Heart,
-  DollarSign,
-  Plus,
   X,
   Check,
   CheckCircle2,
@@ -31,11 +29,11 @@ import {
   Shield,
   Layers,
   Zap,
-  Target,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
 import { AppSettings, DreamJobProfile, JobSearchMode } from "@/types";
+import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 
 interface DreamJobSettingsProps {
   settings: AppSettings;
@@ -43,220 +41,188 @@ interface DreamJobSettingsProps {
 }
 
 const SENIORITY_OPTIONS = [
-  { id: "junior", label: "Junior / Entry (1-2 yrs)" },
-  { id: "mid", label: "Mid-Level (3-5 yrs)" },
-  { id: "senior", label: "Senior Engineer (5-8 yrs)" },
-  { id: "lead", label: "Staff / Principal / Lead (8+ yrs)" },
-  { id: "manager", label: "Engineering Management" },
+  { id: "junior", label: "Junior (1–2 yrs)" },
+  { id: "mid", label: "Mid-level (3–5 yrs)" },
+  { id: "senior", label: "Senior (5–8 yrs)" },
+  { id: "lead", label: "Staff / Lead (8+ yrs)" },
+  { id: "manager", label: "Engineering manager" },
 ];
 
 const WORKPLACE_OPTIONS = [
-  { id: "remote", label: "100% Remote (Worldwide / Regional)" },
-  { id: "hybrid", label: "Hybrid (1-2 days office)" },
-  { id: "onsite", label: "On-Site" },
+  { id: "remote", label: "Remote" },
+  { id: "hybrid", label: "Hybrid" },
+  { id: "onsite", label: "On-site" },
 ];
 
 export interface CultureBenefitItem {
   id: string;
-  category: "Benefits & Perks" | "Time Off & Wellbeing" | "Financial Growth" | "Culture & Autonomy";
+  category: "Benefits & perks" | "Time off & balance" | "Pay & equity" | "Work culture";
   label: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
 }
 
 export const CULTURE_AND_BENEFITS_OPTIONS: CultureBenefitItem[] = [
-  // 1. Benefits & Perks
   {
     id: "health_family",
-    category: "Benefits & Perks",
-    label: "Comprehensive Healthcare & Family Coverage",
-    description: "Medical, dental, vision, mental health therapy, and dependent/family insurance.",
+    category: "Benefits & perks",
+    label: "Healthcare & family coverage",
+    description: "Medical, dental, vision, mental health, and dependent coverage.",
     icon: HeartPulse,
   },
   {
     id: "home_office_perks",
-    category: "Benefits & Perks",
-    label: "Home Office & Top-Spec Tech Equipment",
-    description: "Latest MacBook Pro (M3/M4 Max), 4K monitors, ergonomic chair budget, and monthly internet stipend.",
+    category: "Benefits & perks",
+    label: "Home office & laptop stipend",
+    description: "Equipment budget, monitors, ergonomic chair, and internet stipend.",
     icon: Laptop,
   },
   {
     id: "learning_stipend",
-    category: "Benefits & Perks",
-    label: "Learning, Books & Conference Budget",
-    description: "Annual dedicated budget ($1,500+) for courses, books, and international tech conferences.",
+    category: "Benefits & perks",
+    label: "Learning & conference budget",
+    description: "Annual allowance for courses, books, and conferences.",
     icon: GraduationCap,
   },
   {
     id: "parental_leave",
-    category: "Benefits & Perks",
-    label: "Generous Paid Parental Leave",
-    description: "16+ weeks paid maternity/paternity leave, baby bonuses, and flexible phased return-to-work.",
+    category: "Benefits & perks",
+    label: "Paid parental leave",
+    description: "16+ weeks paid parental leave and flexible return-to-work.",
     icon: Baby,
   },
   {
     id: "wellness_gym",
-    category: "Benefits & Perks",
-    label: "Wellness, Fitness & Commuter Passes",
-    description: "Monthly gym/fitness allowance, mental health subscriptions, or commuter transit passes.",
+    category: "Benefits & perks",
+    label: "Wellness & commuter passes",
+    description: "Gym or fitness stipend, wellness apps, or transit passes.",
     icon: Activity,
   },
-
-  // 2. Time Off & Wellbeing
   {
     id: "wlb",
-    category: "Time Off & Wellbeing",
-    label: "Strict Work-Life Balance (Protected 40h)",
-    description: "No weekend or after-hours pings, respect for off-hours, protected deep focus blocks.",
+    category: "Time off & balance",
+    label: "Protected work-life balance",
+    description: "Respect for evenings and weekends, minimal after-hours pings.",
     icon: Clock,
   },
   {
     id: "generous_pto",
-    category: "Time Off & Wellbeing",
-    label: "Generous / Unlimited Paid Time Off (PTO)",
-    description: "25+ days annual leave, company-wide shutdown weeks (e.g., year-end), and summer recharge days.",
+    category: "Time off & balance",
+    label: "Generous or unlimited PTO",
+    description: "25+ days leave, company shutdown weeks, or recharge days.",
     icon: Palmtree,
   },
   {
     id: "four_day_week",
-    category: "Time Off & Wellbeing",
-    label: "4-Day Work Week / Flexible Core Hours",
-    description: "32-hour work weeks or complete freedom to work around your personal peak productivity hours.",
+    category: "Time off & balance",
+    label: "4-day week / flexible hours",
+    description: "Compressed work week or flexible daily schedule.",
     icon: Coffee,
   },
   {
     id: "sabbatical",
-    category: "Time Off & Wellbeing",
-    label: "Paid Sabbaticals & Recharge Breaks",
-    description: "Extended paid time off after tenure milestones (e.g. 1 month paid sabbatical after 3 years).",
+    category: "Time off & balance",
+    label: "Paid sabbaticals",
+    description: "Extended paid break after tenure milestones.",
     icon: Calendar,
   },
-
-  // 3. Financial Growth & Security
   {
     id: "equity",
-    category: "Financial Growth",
-    label: "Meaningful Equity / RSUs / Stock Grants",
-    description: "Liquid public RSUs, high-upside pre-IPO options, or employee stock purchase plans (ESPP).",
+    category: "Pay & equity",
+    label: "Equity / stock grants",
+    description: "Public RSUs, startup options, or employee stock purchase plans.",
     icon: Coins,
   },
   {
     id: "performance_bonus",
-    category: "Financial Growth",
-    label: "Annual Performance Bonuses & Profit Sharing",
-    description: "Predictable, transparent 10-25%+ cash bonuses tied to individual & company milestones.",
+    category: "Pay & equity",
+    label: "Annual performance bonus",
+    description: "Clear cash bonus structure tied to individual and company goals.",
     icon: TrendingUp,
   },
   {
     id: "retirement_match",
-    category: "Financial Growth",
-    label: "Retirement / Pension Contribution Match",
-    description: "Generous 401(k), CPF voluntary top-up, or pension contribution matching.",
+    category: "Pay & equity",
+    label: "Retirement / pension match",
+    description: "401(k), CPF voluntary top-up, or employer pension matching.",
     icon: PiggyBank,
   },
-
-  // 4. Culture, Autonomy & Leadership
   {
     id: "autonomy",
-    category: "Culture & Autonomy",
-    label: "Async-First & Minimal Recurring Meetings",
-    description: "Deep work culture, documentation-driven decisions, async status updates over meetings.",
+    category: "Work culture",
+    label: "Async-first & fewer meetings",
+    description: "Written decisions, protected focus time, and light meeting calendars.",
     icon: Shield,
   },
   {
     id: "ai_rd",
-    category: "Culture & Autonomy",
-    label: "Cutting-Edge AI / Innovation / High Compute",
-    description: "Access to state-of-the-art models, generous GPU/cloud compute budgets, and novel R&D autonomy.",
+    category: "Work culture",
+    label: "Modern AI & strong tooling",
+    description: "Access to modern AI tools, compute budgets, and R&D freedom.",
     icon: Sparkles,
   },
   {
     id: "mentorship",
-    category: "Culture & Autonomy",
-    label: "Staff+ Engineering Mentorship & Clear Ladders",
-    description: "Rigorous code reviews, clear engineering levels, and direct guidance from industry veterans.",
+    category: "Work culture",
+    label: "Strong mentorship & career paths",
+    description: "Thoughtful code reviews, clear leveling, and senior peers.",
     icon: Users,
   },
   {
     id: "global_mobility",
-    category: "Culture & Autonomy",
-    label: "Global Mobility & Work From Anywhere",
-    description: "Freedom to work abroad for 30-90 days/year, or visa sponsorship & international transfer pathways.",
+    category: "Work culture",
+    label: "Work from anywhere / relocation",
+    description: "Remote travel weeks, visa sponsorship, or transfer options.",
     icon: Globe,
   },
   {
     id: "transparency",
-    category: "Culture & Autonomy",
-    label: "Transparent Leadership & Psychological Safety",
-    description: "Open company financials, blameless postmortems, transparent pay bands, and authentic executive comms.",
+    category: "Work culture",
+    label: "Transparent leadership",
+    description: "Open goals, blameless postmortems, and clear pay bands.",
     icon: Layers,
   },
 ];
 
-const CATEGORIES: Array<{
-  name: CultureBenefitItem["category"];
-  title: string;
-  description: string;
-  badgeColor: string;
-}> = [
-  {
-    name: "Benefits & Perks",
-    title: "Benefits, Healthcare & Equipment",
-    description: "Healthcare coverage, top-tier hardware, and professional growth budgets",
-    badgeColor: "bg-success-soft text-success-soft-foreground border-success-border",
-  },
-  {
-    name: "Time Off & Wellbeing",
-    title: "Time Off, Flexibility & Balance",
-    description: "Rest, vacations, flexible hours, and protected personal time",
-    badgeColor: "bg-blue-soft text-blue-soft-foreground border-blue-border",
-  },
-  {
-    name: "Financial Growth",
-    title: "Financial Upside & Wealth Creation",
-    description: "Equity grants, liquid RSUs, bonuses, and retirement contributions",
-    badgeColor: "bg-purple-soft text-purple-soft-foreground border-purple-border",
-  },
-  {
-    name: "Culture & Autonomy",
-    title: "Operating Culture & Engineering Standards",
-    description: "Deep work autonomy, staff+ mentorship, AI tooling, and global mobility",
-    badgeColor: "bg-warning-soft text-warning-soft-foreground border-warning-border",
-  },
+const CATEGORIES: CultureBenefitItem["category"][] = [
+  "Benefits & perks",
+  "Time off & balance",
+  "Pay & equity",
+  "Work culture",
 ];
 
 export const WORLD_CURRENCIES = [
-  { code: "SGD", label: "SGD - Singapore Dollar (S$)" },
-  { code: "USD", label: "USD - US Dollar ($)" },
-  { code: "EUR", label: "EUR - Euro (€)" },
-  { code: "GBP", label: "GBP - British Pound (£)" },
-  { code: "INR", label: "INR - Indian Rupee (₹)" },
-  { code: "AUD", label: "AUD - Australian Dollar (A$)" },
-  { code: "CAD", label: "CAD - Canadian Dollar (C$)" },
-  { code: "JPY", label: "JPY - Japanese Yen (¥)" },
-  { code: "CHF", label: "CHF - Swiss Franc (CHF)" },
-  { code: "HKD", label: "HKD - Hong Kong Dollar (HK$)" },
-  { code: "NZD", label: "NZD - New Zealand Dollar (NZ$)" },
-  { code: "AED", label: "AED - UAE Dirham (AED)" },
-  { code: "MYR", label: "MYR - Malaysian Ringgit (RM)" },
-  { code: "CNY", label: "CNY - Chinese Yuan (¥)" },
-  { code: "BRL", label: "BRL - Brazilian Real (R$)" },
-  { code: "DKK", label: "DKK - Danish Krone (kr)" },
-  { code: "IDR", label: "IDR - Indonesian Rupiah (Rp)" },
-  { code: "ILS", label: "ILS - Israeli Shekel (₪)" },
-  { code: "KRW", label: "KRW - South Korean Won (₩)" },
-  { code: "MXN", label: "MXN - Mexican Peso (Mex$)" },
-  { code: "NOK", label: "NOK - Norwegian Krone (kr)" },
-  { code: "PHP", label: "PHP - Philippine Peso (₱)" },
-  { code: "PLN", label: "PLN - Polish Zloty (zł)" },
-  { code: "QAR", label: "QAR - Qatari Riyal (QR)" },
-  { code: "SAR", label: "SAR - Saudi Riyal (SAR)" },
-  { code: "SEK", label: "SEK - Swedish Krona (kr)" },
-  { code: "THB", label: "THB - Thai Baht (฿)" },
-  { code: "TRY", label: "TRY - Turkish Lira (₺)" },
-  { code: "TWD", label: "TWD - New Taiwan Dollar (NT$)" },
-  { code: "VND", label: "VND - Vietnamese Dong (₫)" },
-  { code: "ZAR", label: "ZAR - South African Rand (R)" },
+  { code: "SGD", label: "SGD (S$)" },
+  { code: "USD", label: "USD ($)" },
+  { code: "EUR", label: "EUR (€)" },
+  { code: "GBP", label: "GBP (£)" },
+  { code: "INR", label: "INR (₹)" },
+  { code: "AUD", label: "AUD (A$)" },
+  { code: "CAD", label: "CAD (C$)" },
+  { code: "JPY", label: "JPY (¥)" },
+  { code: "CHF", label: "CHF" },
+  { code: "HKD", label: "HKD (HK$)" },
+  { code: "NZD", label: "NZD (NZ$)" },
+  { code: "AED", label: "AED" },
+  { code: "MYR", label: "MYR (RM)" },
+  { code: "CNY", label: "CNY (¥)" },
+  { code: "BRL", label: "BRL (R$)" },
+  { code: "DKK", label: "DKK (kr)" },
+  { code: "IDR", label: "IDR (Rp)" },
+  { code: "ILS", label: "ILS (₪)" },
+  { code: "KRW", label: "KRW (₩)" },
+  { code: "MXN", label: "MXN" },
+  { code: "NOK", label: "NOK (kr)" },
+  { code: "PHP", label: "PHP (₱)" },
+  { code: "PLN", label: "PLN (zł)" },
+  { code: "QAR", label: "QAR" },
+  { code: "SAR", label: "SAR" },
+  { code: "SEK", label: "SEK (kr)" },
+  { code: "THB", label: "THB (฿)" },
+  { code: "TRY", label: "TRY (₺)" },
+  { code: "TWD", label: "TWD (NT$)" },
+  { code: "VND", label: "VND (₫)" },
+  { code: "ZAR", label: "ZAR (R)" },
 ];
 
 const DEFAULT_DREAM_PROFILE: DreamJobProfile = {
@@ -275,67 +241,66 @@ const DEFAULT_DREAM_PROFILE: DreamJobProfile = {
 export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) {
   const currentMode: JobSearchMode = settings.job_search_mode || "get_hired_fast";
   const [showDormantChecklist, setShowDormantChecklist] = useState(false);
+  const [techLoveInput, setTechLoveInput] = useState("");
+  const [techHateInput, setTechHateInput] = useState("");
+  const [isPopulating, setIsPopulating] = useState(false);
 
   const rawProfile = (settings.dream_job_profile || {}) as Partial<DreamJobProfile>;
   const profile: DreamJobProfile = {
     ...DEFAULT_DREAM_PROFILE,
     ...rawProfile,
-    target_titles: Array.isArray(rawProfile.target_titles) ? rawProfile.target_titles : DEFAULT_DREAM_PROFILE.target_titles,
-    target_seniorities: Array.isArray(rawProfile.target_seniorities) ? rawProfile.target_seniorities : DEFAULT_DREAM_PROFILE.target_seniorities,
-    workplace_models: Array.isArray(rawProfile.workplace_models) ? rawProfile.workplace_models : DEFAULT_DREAM_PROFILE.workplace_models,
-    salary_floor_currency: rawProfile.salary_floor_currency || DEFAULT_DREAM_PROFILE.salary_floor_currency,
-    salary_floor_period: rawProfile.salary_floor_period || DEFAULT_DREAM_PROFILE.salary_floor_period,
-    favorite_tech_stack: Array.isArray(rawProfile.favorite_tech_stack) ? rawProfile.favorite_tech_stack : DEFAULT_DREAM_PROFILE.favorite_tech_stack,
-    dealbreaker_tech_stack: Array.isArray(rawProfile.dealbreaker_tech_stack) ? rawProfile.dealbreaker_tech_stack : DEFAULT_DREAM_PROFILE.dealbreaker_tech_stack,
-    culture_priorities: Array.isArray(rawProfile.culture_priorities) ? rawProfile.culture_priorities : DEFAULT_DREAM_PROFILE.culture_priorities,
-    target_ats_companies: Array.isArray(rawProfile.target_ats_companies) ? rawProfile.target_ats_companies : DEFAULT_DREAM_PROFILE.target_ats_companies,
+    target_titles: Array.isArray(rawProfile.target_titles)
+      ? rawProfile.target_titles
+      : DEFAULT_DREAM_PROFILE.target_titles,
+    target_seniorities: Array.isArray(rawProfile.target_seniorities)
+      ? rawProfile.target_seniorities
+      : DEFAULT_DREAM_PROFILE.target_seniorities,
+    workplace_models: Array.isArray(rawProfile.workplace_models)
+      ? rawProfile.workplace_models
+      : DEFAULT_DREAM_PROFILE.workplace_models,
+    salary_floor_currency:
+      rawProfile.salary_floor_currency || DEFAULT_DREAM_PROFILE.salary_floor_currency,
+    salary_floor_period:
+      rawProfile.salary_floor_period || DEFAULT_DREAM_PROFILE.salary_floor_period,
+    favorite_tech_stack: Array.isArray(rawProfile.favorite_tech_stack)
+      ? rawProfile.favorite_tech_stack
+      : DEFAULT_DREAM_PROFILE.favorite_tech_stack,
+    dealbreaker_tech_stack: Array.isArray(rawProfile.dealbreaker_tech_stack)
+      ? rawProfile.dealbreaker_tech_stack
+      : DEFAULT_DREAM_PROFILE.dealbreaker_tech_stack,
+    culture_priorities: Array.isArray(rawProfile.culture_priorities)
+      ? rawProfile.culture_priorities
+      : DEFAULT_DREAM_PROFILE.culture_priorities,
+    target_ats_companies: Array.isArray(rawProfile.target_ats_companies)
+      ? rawProfile.target_ats_companies
+      : DEFAULT_DREAM_PROFILE.target_ats_companies,
   };
 
   const updateProfile = (updates: Partial<DreamJobProfile>) => {
-    const updated: DreamJobProfile = {
+    onChange("dream_job_profile", {
       ...profile,
       ...updates,
-    };
-    onChange("dream_job_profile", updated);
+    });
   };
-
-  const handleModeChange = (newMode: JobSearchMode) => {
-    onChange("job_search_mode", newMode);
-  };
-
-  // Tag inputs
-  const [techLoveInput, setTechLoveInput] = useState("");
-  const [techHateInput, setTechHateInput] = useState("");
-
-  // Auto-populate from Master Resume state
-  const [isPopulating, setIsPopulating] = useState(false);
 
   const handleAutoPopulateFromResume = async () => {
     setIsPopulating(true);
     try {
       const res = await fetch("/api/base-resume");
-      if (!res.ok) {
-        throw new Error("Failed to load Master Resume from database.");
-      }
+      if (!res.ok) throw new Error("Failed to load your master resume.");
       const resume = await res.json();
       if (!resume || !resume.name || resume.name === "NA") {
-        throw new Error("No parsed Master Resume found. Please parse or upload a resume in Resume Studio first.");
+        throw new Error("No master resume found yet. Add one in Resume Studio first.");
       }
 
-      // 1. Extract core tech skills (up to 15 top skills)
       const rawSkills: string[] = Array.isArray(resume.skills) ? resume.skills : [];
-      const cleanedSkills = rawSkills
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 15);
+      const cleanedSkills = rawSkills.map((s) => s.trim()).filter(Boolean).slice(0, 15);
+      const mergedTech = Array.from(
+        new Set([...(profile.favorite_tech_stack || []), ...cleanedSkills])
+      );
 
-      // Merge with existing favorite tech stack without duplicates
-      const mergedTech = Array.from(new Set([...(profile.favorite_tech_stack || []), ...cleanedSkills]));
-
-      // 2. Infer seniority levels based on experience
       const experiences = Array.isArray(resume.experience) ? resume.experience : [];
       const detectedSeniorities = new Set<string>();
-
       let hasLeadTitle = false;
       let hasSeniorTitle = false;
       let hasManagerTitle = false;
@@ -382,22 +347,21 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
         detectedSeniorities.add("senior");
       }
 
-      if (hasManagerTitle) {
-        detectedSeniorities.add("manager");
-      }
+      if (hasManagerTitle) detectedSeniorities.add("manager");
 
       const updatedSeniorities = Array.from(detectedSeniorities);
 
-      // Apply updates to profile
       updateProfile({
         favorite_tech_stack: mergedTech.length > 0 ? mergedTech : profile.favorite_tech_stack,
-        target_seniorities: updatedSeniorities.length > 0 ? updatedSeniorities : profile.target_seniorities,
+        target_seniorities:
+          updatedSeniorities.length > 0 ? updatedSeniorities : profile.target_seniorities,
       });
 
-      toast.success(`Auto-populated ${cleanedSkills.length} skills and seniority (${updatedSeniorities.join(", ")}) from "${resume.name}"'s Master Resume.`);
-
+      toast.success(
+        `Added ${cleanedSkills.length} skills and experience level from "${resume.name}".`
+      );
     } catch (err: any) {
-      toast.error(err.message || "Failed to auto-populate from Master Resume.");
+      toast.error(err.message || "Could not read your master resume.");
     } finally {
       setIsPopulating(false);
     }
@@ -413,9 +377,8 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
   };
 
   const handleRemoveLoveTech = (tech: string) => {
-    const current = profile.favorite_tech_stack || [];
     updateProfile({
-      favorite_tech_stack: current.filter((t) => t !== tech),
+      favorite_tech_stack: (profile.favorite_tech_stack || []).filter((t) => t !== tech),
     });
   };
 
@@ -429,513 +392,512 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
   };
 
   const handleRemoveHateTech = (tech: string) => {
-    const current = profile.dealbreaker_tech_stack || [];
     updateProfile({
-      dealbreaker_tech_stack: current.filter((t) => t !== tech),
+      dealbreaker_tech_stack: (profile.dealbreaker_tech_stack || []).filter((t) => t !== tech),
     });
   };
 
   const toggleSeniority = (id: string) => {
     const current = profile.target_seniorities || [];
-    const next = current.includes(id)
-      ? current.filter((s) => s !== id)
-      : [...current, id];
-    updateProfile({ target_seniorities: next });
+    updateProfile({
+      target_seniorities: current.includes(id)
+        ? current.filter((s) => s !== id)
+        : [...current, id],
+    });
   };
 
   const toggleWorkplace = (id: string) => {
     const current = profile.workplace_models || [];
-    const next = current.includes(id)
-      ? current.filter((m) => m !== id)
-      : [...current, id];
-    updateProfile({ workplace_models: next });
+    updateProfile({
+      workplace_models: current.includes(id)
+        ? current.filter((m) => m !== id)
+        : [...current, id],
+    });
   };
 
   const toggleCulture = (id: string) => {
     const current = profile.culture_priorities || [];
-    const next = current.includes(id)
-      ? current.filter((c) => c !== id)
-      : [...current, id];
-    updateProfile({ culture_priorities: next });
+    updateProfile({
+      culture_priorities: current.includes(id)
+        ? current.filter((c) => c !== id)
+        : [...current, id],
+    });
   };
 
   const salaryNum = profile.salary_floor_min ? Number(profile.salary_floor_min) : null;
   const isMonthly = profile.salary_floor_period !== "year";
   const selectedCultureCount = (profile.culture_priorities || []).length;
+  const showChecklist = currentMode === "dream_hunter" || showDormantChecklist;
 
   return (
-    <div className="space-y-6">
-      {/* Search Strategy Selector */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-4">
+    <div className="space-y-5">
+      <SettingsSectionHeader
+        title="Match criteria"
+        description="Choose how JobTrack scores each role and what matters most in your next job."
+      />
+
+      {/* 1. Search Mode */}
+      <SettingsCard className="space-y-4">
         <div>
-          <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-            <Target className="h-5 w-5 text-primary" />
-            Job Search Strategy & Intent
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">
-            Choose whether JobTrack prioritizes high-volume qualification matches to get you hired quickly, or enforces strict dream criteria.
+          <h3 className="text-sm font-semibold text-foreground">Scoring mode</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Decide whether to prioritize getting callbacks fast or filter strictly for dream roles.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Card 1: Get Hired Fast */}
-          <div
-            onClick={() => handleModeChange("get_hired_fast")}
-            className={`cursor-pointer rounded-xl p-4 border-2 transition-all relative ${
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={() => onChange("job_search_mode", "get_hired_fast")}
+            aria-pressed={currentMode === "get_hired_fast"}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
               currentMode === "get_hired_fast"
-                ? "border-success bg-success-soft/50 shadow-sm"
-                : "border-border hover:border-border-strong bg-card"
+                ? "border-success bg-success-soft/45 ring-1 ring-success/25"
+                : "border-border bg-card hover:bg-muted/60"
             }`}
           >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-lg ${currentMode === "get_hired_fast" ? "bg-success text-success-foreground" : "bg-surface-raised text-muted-foreground"}`}>
-                  <Zap className="w-4 h-4" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`rounded-lg p-2 ${
+                    currentMode === "get_hired_fast"
+                      ? "bg-success text-success-foreground"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Zap className="size-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-foreground">Get Hired Fast</h4>
-                  <span className="text-[10px] font-semibold text-success-soft-foreground uppercase tracking-wide">
-                    Default &bull; Maximize Callbacks
-                  </span>
+                  <p className="text-sm font-semibold text-foreground">Get Hired Fast</p>
+                  <p className="text-xs text-success-soft-foreground font-medium">
+                    Recommended &middot; More callbacks
+                  </p>
                 </div>
               </div>
               {currentMode === "get_hired_fast" && (
-                <CheckCircle2 className="w-5 h-5 text-success shrink-0" />
+                <CheckCircle2 className="size-4 text-success shrink-0" />
               )}
             </div>
-            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-              <strong>100% ATS Qualification Fit.</strong> Evaluates jobs purely against your resume skills and experience. Never penalizes or hides jobs for missing perks, vague salaries, or strict filters. Auto-tailoring runs on any match &ge; 60%.
+            <p className="mt-2.5 text-xs text-muted-foreground leading-relaxed">
+              Scores jobs purely on how well your resume qualifies. Never penalizes listings for missing perks or hidden salary ranges.
             </p>
-          </div>
+          </button>
 
-          {/* Card 2: Dream Hunter */}
-          <div
-            onClick={() => handleModeChange("dream_hunter")}
-            className={`cursor-pointer rounded-xl p-4 border-2 transition-all relative ${
+          <button
+            type="button"
+            onClick={() => onChange("job_search_mode", "dream_hunter")}
+            aria-pressed={currentMode === "dream_hunter"}
+            className={`rounded-xl border p-4 text-left transition-all cursor-pointer ${
               currentMode === "dream_hunter"
-                ? "border-primary bg-primary-soft/50 shadow-sm"
-                : "border-border hover:border-border-strong bg-card"
+                ? "border-primary bg-primary-soft/45 ring-1 ring-primary/25"
+                : "border-border bg-card hover:bg-muted/60"
             }`}
           >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2">
-                <div className={`p-2 rounded-lg ${currentMode === "dream_hunter" ? "bg-primary text-primary-foreground" : "bg-surface-raised text-muted-foreground"}`}>
-                  <Flame className="w-4 h-4" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div
+                  className={`rounded-lg p-2 ${
+                    currentMode === "dream_hunter"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  <Flame className="size-4" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-bold text-foreground">Dream Hunter</h4>
-                  <span className="text-[10px] font-semibold text-primary-soft-foreground uppercase tracking-wide">
-                    Selective &bull; Strict Filters
-                  </span>
+                  <p className="text-sm font-semibold text-foreground">Dream Hunter</p>
+                  <p className="text-xs text-primary-soft-foreground font-medium">
+                    Selective &middot; Strict filters
+                  </p>
                 </div>
               </div>
               {currentMode === "dream_hunter" && (
-                <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
+                <CheckCircle2 className="size-4 text-primary shrink-0" />
               )}
             </div>
-            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
-              <strong>Dual Evaluation (ATS + Dream Checklist).</strong> Enforces strict salary floor, remote/hybrid preference, tech stacks, and culture priorities. Auto-tailoring gates jobs failing your dream criteria.
+            <p className="mt-2.5 text-xs text-muted-foreground leading-relaxed">
+              Combines resume fit with your dream checklist below (minimum pay, work style, preferred stack, and company culture).
             </p>
-          </div>
+          </button>
         </div>
-      </div>
+      </SettingsCard>
 
-      {/* Notice when in Get Hired Fast mode */}
+      {/* Dormant notice in Get Hired Fast mode */}
       {currentMode === "get_hired_fast" && (
-        <div className="bg-success-soft/70 border border-success-border rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-8 h-8 rounded-lg bg-success/12 text-success-soft-foreground flex items-center justify-center shrink-0 mt-0.5">
-              <Check className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-success-soft-foreground">
-                Dream Checklist is Dormant in "Get Hired Fast" Mode
-              </h4>
-              <p className="text-xs text-success-soft-foreground mt-0.5 max-w-2xl leading-relaxed">
-                JobTrack is prioritizing immediate qualification without filtering out viable opportunities. All jobs are scored 100% on ATS fit. Your dream criteria below remain saved if you switch to Dream Hunter later.
-              </p>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-border bg-muted/50 px-5 py-3.5">
+          <div>
+            <p className="text-xs sm:text-sm font-semibold text-foreground">
+              Dream checklist is paused
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Your preferences below stay saved and apply automatically if you switch to Dream Hunter.
+            </p>
           </div>
           <button
             type="button"
-            onClick={() => setShowDormantChecklist(!showDormantChecklist)}
-            className="px-3.5 py-2 text-xs font-semibold text-success-soft-foreground bg-card border border-success-border rounded-xl hover:bg-success-soft transition shrink-0 flex items-center gap-1.5"
+            onClick={() => setShowDormantChecklist((v) => !v)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground-secondary hover:bg-muted transition-colors cursor-pointer self-start sm:self-auto"
           >
-            <span>{showDormantChecklist ? "Hide Saved Checklist" : "View / Edit Saved Checklist"}</span>
-            {showDormantChecklist ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            <span>{showDormantChecklist ? "Hide checklist" : "Edit saved checklist"}</span>
+            {showDormantChecklist ? (
+              <ChevronUp className="size-3.5" />
+            ) : (
+              <ChevronDown className="size-3.5" />
+            )}
           </button>
         </div>
       )}
 
-      {/* Checklist section: displayed if in dream_hunter mode OR user explicitly clicks to view/edit saved checklist */}
-      {(currentMode === "dream_hunter" || showDormantChecklist) && (
-        <>
-          {/* Banner with Auto-Populate Button */}
-          <div className="bg-gradient-to-r from-warning-soft to-orange-soft border border-warning-border rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-warning/12 border border-warning-border flex items-center justify-center text-warning-soft-foreground shrink-0">
-                <Flame className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-lg font-bold text-foreground">
-                  {currentMode === "get_hired_fast" ? "Saved Dream Job Checklist (Dormant)" : "Dream Job Checklist & Criteria"}
-                </h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {currentMode === "get_hired_fast"
-                    ? "These criteria are currently preserved in your settings. They will be actively evaluated once you switch to Dream Hunter mode."
-                    : "Set your target aspirations, salary floor, perks, and dealbreakers. JobTrack calculates a dedicated Dream Match (0-100) alongside your ATS Resume score."}
-                </p>
-              </div>
+      {/* 2. Dream Checklist */}
+      {showChecklist && (
+        <div className="space-y-5">
+          {/* Checklist action bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <div>
+              <h3 className="text-base font-bold text-foreground">
+                {currentMode === "get_hired_fast"
+                  ? "Saved dream checklist"
+                  : "Your ideal role"}
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Used to score Dream Hunter matches and filter out dealbreakers.
+              </p>
             </div>
-
             <button
               type="button"
               onClick={handleAutoPopulateFromResume}
               disabled={isPopulating}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-warning hover:bg-warning/90 text-warning-foreground rounded-xl text-xs font-bold transition shadow-xs disabled:opacity-50 shrink-0 cursor-pointer"
-              title="Inspect your Master Resume and pre-populate your skills & seniority"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50 cursor-pointer self-start sm:self-auto"
             >
               {isPopulating ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="size-3.5 animate-spin text-primary" />
               ) : (
-                <Wand2 className="w-4 h-4" />
+                <Wand2 className="size-3.5 text-primary" />
               )}
-              <span>Auto-Populate from Resume</span>
+              <span>Auto-fill from resume</span>
             </button>
           </div>
 
-
-      {/* Seniority & Track */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
-        <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-          Target Seniority Levels
-        </h4>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-          {SENIORITY_OPTIONS.map((opt) => {
-            const isSelected = (profile.target_seniorities || []).includes(opt.id);
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => toggleSeniority(opt.id)}
-                className={`p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
-                  isSelected
-                    ? "bg-warning-soft border-warning/50 text-warning-soft-foreground shadow-xs"
-                    : "bg-muted border-border text-muted-foreground hover:bg-surface-raised"
-                }`}
-              >
-                <span>{opt.label}</span>
-                {isSelected && <CheckCircle2 className="h-4 w-4 text-warning flex-shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Workplace Preferences & Compensation Floor */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Workplace Model */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-foreground">Workplace Arrangement</h4>
-          <div className="space-y-2">
-            {WORKPLACE_OPTIONS.map((opt) => {
-              const isSelected = (profile.workplace_models || []).includes(opt.id);
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => toggleWorkplace(opt.id)}
-                  className={`w-full p-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
-                    isSelected
-                      ? "bg-purple-soft border-purple/50 text-purple-soft-foreground"
-                      : "bg-muted border-border text-muted-foreground hover:bg-surface-raised"
-                  }`}
-                >
-                  <span>{opt.label}</span>
-                  {isSelected && <Check className="h-4 w-4 text-purple" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Compensation Floor */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <DollarSign className="h-4 w-4 text-success" />
-            Minimum Acceptable Base Salary
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            Jobs with transparent compensation below this threshold will be flagged or de-prioritized.
-          </p>
-          <div className="space-y-2 pt-1">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {/* Currency Selector */}
-              <div>
-                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
-                  Currency
-                </label>
-                <select
-                  value={profile.salary_floor_currency || "SGD"}
-                  onChange={(e) => updateProfile({ salary_floor_currency: e.target.value })}
-                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
-                >
-                  {WORLD_CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Amount Input */}
-              <div>
-                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
-                  Base Amount
-                </label>
-                <input
-                  type="number"
-                  placeholder={isMonthly ? "e.g. 10000" : "e.g. 120000"}
-                  value={profile.salary_floor_min ?? ""}
-                  onChange={(e) =>
-                    updateProfile({
-                      salary_floor_min: e.target.value ? Number(e.target.value) : null,
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
-                />
-              </div>
-
-              {/* Period Selector (Monthly vs Annual) */}
-              <div>
-                <label className="block text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
-                  Frequency
-                </label>
-                <select
-                  value={profile.salary_floor_period || "month"}
-                  onChange={(e) =>
-                    updateProfile({
-                      salary_floor_period: e.target.value as "month" | "year",
-                    })
-                  }
-                  className="w-full px-3 py-2 bg-muted border border-border rounded-xl text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-warning"
-                >
-                  <option value="month">Monthly (/month)</option>
-                  <option value="year">Annual (/year)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Equivalent calculation helper */}
-            {salaryNum && salaryNum > 0 && (
-              <div className="rounded-lg bg-success-soft/70 border border-success-border/80 px-3 py-1.5 text-[11px] text-success-soft-foreground flex items-center justify-between">
-                <span>
-                  Configured:{" "}
-                  <strong>
-                    {profile.salary_floor_currency} {salaryNum.toLocaleString()} /{" "}
-                    {isMonthly ? "month" : "year"}
-                  </strong>
-                </span>
-                <span className="text-success-soft-foreground">
-                  ≈ {profile.salary_floor_currency}{" "}
-                  {isMonthly
-                    ? `${(salaryNum * 12).toLocaleString()} / year`
-                    : `${Math.round(salaryNum / 12).toLocaleString()} / month`}
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tech Stack Loves vs Dealbreakers */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Loves */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <Heart className="h-4 w-4 text-success" />
-            Must-Have / Favorite Tech Stack
-          </h4>
-          <p className="text-xs text-muted-foreground">Roles with these tools receive positive score multipliers.</p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="e.g. TypeScript, React, Go"
-              value={techLoveInput}
-              onChange={(e) => setTechLoveInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddLoveTech();
-                }
-              }}
-              className="flex-1 px-3 py-1.5 text-xs bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-success"
-            />
-            <button
-              type="button"
-              onClick={handleAddLoveTech}
-              className="px-3 py-1.5 bg-success text-success-foreground rounded-xl text-xs font-semibold hover:bg-success/90 transition-colors"
-            >
-              Add
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {(profile.favorite_tech_stack || []).map((tech) => (
-              <span
-                key={tech}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-success-soft text-success-soft-foreground border border-success-border"
-              >
-                {tech}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveLoveTech(tech)}
-                  className="hover:text-success-soft-foreground transition-colors"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-            {(profile.favorite_tech_stack || []).length === 0 && (
-              <span className="text-xs text-subtle-foreground italic">No favorite tech stack specified.</span>
-            )}
-          </div>
-        </div>
-
-        {/* Dealbreakers */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-3">
-          <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-            <ShieldAlert className="h-4 w-4 text-danger" />
-            Dealbreaker Technologies & Stacks
-          </h4>
-          <p className="text-xs text-muted-foreground">Roles requiring these will be de-prioritized or flagged.</p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="e.g. PHP 5, WordPress, COBOL"
-              value={techHateInput}
-              onChange={(e) => setTechHateInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  handleAddHateTech();
-                }
-              }}
-              className="flex-1 px-3 py-1.5 text-xs bg-muted border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-danger"
-            />
-            <button
-              type="button"
-              onClick={handleAddHateTech}
-              className="px-3 py-1.5 bg-danger text-danger-foreground rounded-xl text-xs font-semibold hover:bg-danger/90 transition-colors"
-            >
-              Add
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {(profile.dealbreaker_tech_stack || []).map((tech) => (
-              <span
-                key={tech}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-danger-soft text-danger-soft-foreground border border-danger-border"
-              >
-                {tech}
-                <button
-                  type="button"
-                  onClick={() => handleRemoveHateTech(tech)}
-                  className="hover:text-danger-soft-foreground transition-colors"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            ))}
-            {(profile.dealbreaker_tech_stack || []).length === 0 && (
-              <span className="text-xs text-subtle-foreground italic">No dealbreaker technologies specified.</span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Culture, Perks & Dream Benefits Priorities */}
-      <div className="bg-card rounded-2xl p-6 border border-border shadow-xs space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-border pb-4">
-          <div>
-            <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-warning" />
-              Culture, Perks & Dream Benefits
-            </h4>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Select the perks, cultural values, and company benefits that matter most to you. The AI evaluates each job posting for these signals to boost your Dream Match score.
-            </p>
-          </div>
-          <div className="flex-shrink-0">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-warning-soft text-warning-soft-foreground border border-warning-border">
-              <Flame size={12} className="text-warning" />
-              {selectedCultureCount} Selected
-            </span>
-          </div>
-        </div>
-
-        {/* Grouped by Categories */}
-        <div className="space-y-6">
-          {CATEGORIES.map((cat) => {
-            const items = CULTURE_AND_BENEFITS_OPTIONS.filter((opt) => opt.category === cat.name);
-            return (
-              <div key={cat.name} className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cat.badgeColor}`}>
-                      {cat.name}
-                    </span>
-                    <span className="text-xs font-semibold text-foreground-secondary">{cat.title}</span>
-                  </div>
-                  <span className="text-[11px] text-subtle-foreground hidden sm:inline">{cat.description}</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                  {items.map((opt) => {
-                    const isSelected = (profile.culture_priorities || []).includes(opt.id);
-                    const IconComponent = opt.icon;
+          {/* Row 1: Seniority & Work Style (7 cols) + Minimum Pay (5 cols) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <SettingsCard className="lg:col-span-7 space-y-5">
+              <div className="space-y-2.5">
+                <h4 className="text-sm font-semibold text-foreground">Experience level</h4>
+                <div className="flex flex-wrap gap-2">
+                  {SENIORITY_OPTIONS.map((opt) => {
+                    const isSelected = (profile.target_seniorities || []).includes(opt.id);
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => toggleCulture(opt.id)}
-                        className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                        onClick={() => toggleSeniority(opt.id)}
+                        aria-pressed={isSelected}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                           isSelected
-                            ? "bg-warning-soft/80 border-warning/50 shadow-xs ring-1 ring-warning-border/30"
-                            : "bg-muted/60 border-border/80 hover:bg-surface-raised/70"
+                            ? "border-primary bg-primary-soft text-primary-soft-foreground"
+                            : "border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
                         }`}
                       >
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${
-                            isSelected
-                              ? "bg-warning/12 text-warning-soft-foreground"
-                              : "bg-card text-muted-foreground border border-border"
-                          }`}
-                        >
-                          <IconComponent className="h-4 w-4" />
-                        </div>
-                        <div className="flex-1 min-w-0 pr-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className={`text-xs font-bold leading-snug ${isSelected ? "text-warning-soft-foreground" : "text-foreground"}`}>
-                              {opt.label}
-                            </span>
-                            {isSelected && (
-                              <CheckCircle2 className="h-4 w-4 text-warning flex-shrink-0 ml-1" />
-                            )}
-                          </div>
-                          <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed">
-                            {opt.description}
-                          </p>
-                        </div>
+                        {isSelected && <Check className="size-3.5 text-primary" />}
+                        <span>{opt.label}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
-            );
-          })}
+
+              <div className="border-t border-border pt-4 space-y-2.5">
+                <div>
+                  <h4 className="text-sm font-semibold text-foreground">
+                    Preferred work style
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Used to score matches — separate from job board search filters.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {WORKPLACE_OPTIONS.map((opt) => {
+                    const isSelected = (profile.workplace_models || []).includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => toggleWorkplace(opt.id)}
+                        aria-pressed={isSelected}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-primary bg-primary-soft text-primary-soft-foreground"
+                            : "border-border bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        }`}
+                      >
+                        {isSelected && <Check className="size-3.5 text-primary" />}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </SettingsCard>
+
+            <SettingsCard className="lg:col-span-5 space-y-3">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">Minimum base pay</h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Roles with listed pay below this floor are flagged. Undisclosed pay is never penalized.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-1">
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">
+                    Currency
+                  </label>
+                  <select
+                    value={profile.salary_floor_currency || "SGD"}
+                    onChange={(e) => updateProfile({ salary_floor_currency: e.target.value })}
+                    className="w-full rounded-xl border border-input bg-muted/50 px-2.5 py-2 text-xs font-semibold text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    {WORLD_CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">
+                    Amount
+                  </label>
+                  <input
+                    type="number"
+                    placeholder={isMonthly ? "10000" : "120000"}
+                    value={profile.salary_floor_min ?? ""}
+                    onChange={(e) =>
+                      updateProfile({
+                        salary_floor_min: e.target.value ? Number(e.target.value) : null,
+                      })
+                    }
+                    className="w-full rounded-xl border border-input bg-muted/50 px-2.5 py-2 text-xs font-semibold text-foreground placeholder:text-subtle-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-muted-foreground mb-1">
+                    Period
+                  </label>
+                  <select
+                    value={profile.salary_floor_period || "month"}
+                    onChange={(e) =>
+                      updateProfile({
+                        salary_floor_period: e.target.value as "month" | "year",
+                      })
+                    }
+                    className="w-full rounded-xl border border-input bg-muted/50 px-2.5 py-2 text-xs font-semibold text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="month">Monthly</option>
+                    <option value="year">Yearly</option>
+                  </select>
+                </div>
+              </div>
+
+              {salaryNum && salaryNum > 0 ? (
+                <div className="rounded-xl border border-success-border bg-success-soft/60 px-3 py-2 text-xs text-success-soft-foreground flex items-center justify-between tabular-nums">
+                  <span className="font-medium">
+                    {profile.salary_floor_currency} {salaryNum.toLocaleString()} /{" "}
+                    {isMonthly ? "mo" : "yr"}
+                  </span>
+                  <span>
+                    &approx; {profile.salary_floor_currency}{" "}
+                    {isMonthly
+                      ? `${(salaryNum * 12).toLocaleString()} / yr`
+                      : `${Math.round(salaryNum / 12).toLocaleString()} / mo`}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-subtle-foreground pt-1">
+                  Leave blank to skip salary filtering.
+                </p>
+              )}
+            </SettingsCard>
+          </div>
+
+          {/* Row 2: Skills you want vs Skills to avoid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <SettingsCard className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Heart className="size-4 text-success" />
+                <h4 className="text-sm font-semibold text-foreground">Skills you want</h4>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Roles using these tools or skills get a higher match score.
+              </p>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g. TypeScript, React, Go"
+                  value={techLoveInput}
+                  onChange={(e) => setTechLoveInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddLoveTech();
+                    }
+                  }}
+                  className="flex-1 rounded-xl border border-input bg-muted/50 px-3 py-2 text-xs text-foreground placeholder:text-subtle-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddLoveTech}
+                  disabled={!techLoveInput.trim()}
+                  className="rounded-xl bg-success px-3.5 py-2 text-xs font-semibold text-success-foreground hover:bg-success/90 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(profile.favorite_tech_stack || []).map((tech) => (
+                  <span
+                    key={tech}
+                    className="inline-flex items-center gap-1 rounded-lg border border-success-border bg-success-soft px-2.5 py-1 text-xs font-medium text-success-soft-foreground"
+                  >
+                    <span>{tech}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveLoveTech(tech)}
+                      aria-label={`Remove ${tech}`}
+                      className="rounded p-0.5 hover:bg-success/15 transition-colors cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {(profile.favorite_tech_stack || []).length === 0 && (
+                  <span className="text-xs text-subtle-foreground italic">
+                    None added yet.
+                  </span>
+                )}
+              </div>
+            </SettingsCard>
+
+            <SettingsCard className="space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="size-4 text-danger" />
+                <h4 className="text-sm font-semibold text-foreground">Skills to avoid</h4>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Roles centered around these tools are flagged as dealbreakers.
+              </p>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="e.g. PHP, WordPress, COBOL"
+                  value={techHateInput}
+                  onChange={(e) => setTechHateInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddHateTech();
+                    }
+                  }}
+                  className="flex-1 rounded-xl border border-input bg-muted/50 px-3 py-2 text-xs text-foreground placeholder:text-subtle-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddHateTech}
+                  disabled={!techHateInput.trim()}
+                  className="rounded-xl bg-danger px-3.5 py-2 text-xs font-semibold text-danger-foreground hover:bg-danger/90 transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(profile.dealbreaker_tech_stack || []).map((tech) => (
+                  <span
+                    key={tech}
+                    className="inline-flex items-center gap-1 rounded-lg border border-danger-border bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger-soft-foreground"
+                  >
+                    <span>{tech}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveHateTech(tech)}
+                      aria-label={`Remove ${tech}`}
+                      className="rounded p-0.5 hover:bg-danger/15 transition-colors cursor-pointer"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                ))}
+                {(profile.dealbreaker_tech_stack || []).length === 0 && (
+                  <span className="text-xs text-subtle-foreground italic">
+                    None added yet.
+                  </span>
+                )}
+              </div>
+            </SettingsCard>
+          </div>
+
+          {/* Row 3: Compact Culture & Benefits */}
+          <SettingsCard className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-sm font-semibold text-foreground">
+                  Culture &amp; benefits
+                </h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Pick the perks and workplace values you care about. Hover any option for details.
+                </p>
+              </div>
+              <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground-secondary">
+                {selectedCultureCount} selected
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
+              {CATEGORIES.map((category) => {
+                const items = CULTURE_AND_BENEFITS_OPTIONS.filter(
+                  (opt) => opt.category === category
+                );
+                return (
+                  <div key={category} className="space-y-2">
+                    <p className="text-xs font-semibold text-muted-foreground">{category}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {items.map((opt) => {
+                        const isSelected = (profile.culture_priorities || []).includes(opt.id);
+                        const Icon = opt.icon;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => toggleCulture(opt.id)}
+                            title={opt.description}
+                            aria-pressed={isSelected}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              isSelected
+                                ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                                : "border-border bg-muted/40 text-foreground-secondary hover:bg-muted hover:text-foreground"
+                            }`}
+                          >
+                            <Icon
+                              className={`size-3.5 shrink-0 ${
+                                isSelected ? "text-primary" : "text-muted-foreground"
+                              }`}
+                            />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </SettingsCard>
         </div>
-      </div>
-        </>
       )}
     </div>
   );
