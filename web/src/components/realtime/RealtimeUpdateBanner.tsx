@@ -18,54 +18,47 @@ export default function RealtimeUpdateBanner() {
   const renderIcon = () => {
     switch (pendingType) {
       case "scored":
-        return <Flame size={15} className="text-amber-400 shrink-0" />;
+        return <Flame size={14} className="text-amber-500 shrink-0" />;
       case "customized":
-        return <FileText size={15} className="text-purple-400 shrink-0" />;
+        return <FileText size={14} className="text-purple-500 shrink-0" />;
       case "new_jobs":
       default:
-        return <Sparkles size={15} className="text-indigo-400 shrink-0" />;
+        return <Sparkles size={14} className="text-indigo-500 shrink-0" />;
     }
   };
 
   return (
-    <div className="fixed top-18 left-1/2 -translate-x-1/2 z-50 pointer-events-auto transition-all animate-in fade-in slide-in-from-top-4 duration-300">
-      <div className="flex items-center gap-2.5 sm:gap-3.5 px-4 py-2 bg-slate-900/95 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium rounded-full shadow-2xl border border-indigo-500/30 backdrop-blur-md">
-        {/* Pulsing beacon indicator */}
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-        </span>
-
+    <div className="fixed bottom-4 right-4 z-40 pointer-events-auto animate-[var(--animate-slide-up)]">
+      <div className="flex items-center gap-2.5 rounded-xl border border-zinc-200/90 bg-white/95 px-3.5 py-2 text-xs text-zinc-700 shadow-lg backdrop-blur-md">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
         {renderIcon()}
 
-        <span className="truncate max-w-[240px] sm:max-w-none text-slate-100 font-medium">
-          {pendingMessage}
+        <span className="max-w-[240px] truncate font-medium text-zinc-700">
+          {pendingMessage.replace(/^[\p{Emoji_Presentation}\p{Extended_Pictographic}\s]+/u, "")}
         </span>
 
-        {/* Click to update action */}
         <button
           type="button"
           onClick={triggerRefresh}
           disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-70 cursor-pointer"
-          title="Refresh page to load fresh data"
+          className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2.5 py-1 text-[11px] font-semibold text-zinc-800 transition-colors hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-60 cursor-pointer"
+          title="Refresh to load background updates"
         >
           <RefreshCw
-            size={12}
-            className={`transition-transform ${isRefreshing ? "animate-spin" : ""}`}
+            size={11}
+            className={isRefreshing ? "animate-spin" : ""}
           />
-          <span>{isRefreshing ? "Updating..." : "Update"}</span>
+          <span>{isRefreshing ? "Refreshing" : "Refresh"}</span>
         </button>
 
-        {/* Dismiss button */}
         <button
           type="button"
           onClick={dismiss}
-          className="text-slate-400 hover:text-white p-1 rounded-full transition-colors cursor-pointer -mr-1"
-          title="Dismiss notification"
+          className="rounded-md p-0.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 cursor-pointer"
+          title="Dismiss"
           aria-label="Dismiss"
         >
-          <X size={14} />
+          <X size={13} />
         </button>
       </div>
     </div>

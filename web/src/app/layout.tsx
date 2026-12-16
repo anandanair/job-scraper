@@ -39,7 +39,7 @@ export default function RootLayout({
         <RealtimeJobsProvider>
           <RealtimeUpdateBanner />
           {/* Main content area with overflow scrolling */}
-          <main className="flex-grow container mx-auto p-4 overflow-auto">
+          <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
             {children}
           </main>
         </RealtimeJobsProvider>

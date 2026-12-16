@@ -14,6 +14,7 @@ import {
   Sparkles,
   Settings,
   Flame,
+  BarChart3,
 } from "lucide-react";
 
 export default function Navbar() {
@@ -77,6 +78,7 @@ export default function Navbar() {
     { href: "/", icon: <Home size={18} />, text: "Home" },
     { href: "/jobs/new", icon: <Briefcase size={18} />, text: "Jobs" },
     { href: "/jobs/applied", icon: <CheckSquare size={18} />, text: "Applied" },
+    { href: "/analytics", icon: <BarChart3 size={18} />, text: "Analytics" },
     { href: "/resume-studio", icon: <Sparkles size={18} />, text: "Resume Studio" },
     { href: "/settings", icon: <Settings size={18} />, text: "Settings" },
   ];
@@ -90,6 +92,9 @@ export default function Navbar() {
     }
     if (href === "/jobs/applied") {
       return pathname.startsWith("/jobs/applied");
+    }
+    if (href === "/analytics") {
+      return pathname.startsWith("/analytics");
     }
     if (href === "/resume-studio") {
       return (

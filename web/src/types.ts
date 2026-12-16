@@ -37,6 +37,8 @@ export interface Job {
   job_interview_prep?: JobInterviewPrep | null;
   score_attempts?: number;
   last_score_error?: string | null;
+  snoozed_until?: string | null;
+  last_surfaced_at?: string | null;
 }
 
 export interface ScoreBreakdown {
@@ -444,6 +446,79 @@ export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
 export type LinkedInSortBy = "relevance" | "recent";
 export type AutomationMode = "local" | "github" | "manual";
 
+export interface HabitState {
+  current_streak: number;
+  longest_streak: number;
+  last_completed_date: string | null; // YYYY-MM-DD in schedule_timezone
+  lives: number; // Default 1, max 2; earned via 3+ reviews/day
+  life_earned_date?: string | null; // YYYY-MM-DD when today's extra life was earned
+  streak_freezes_left?: number; // Legacy mirror kept for backwards compatibility
+  freeze_week_key?: string | null;
+  frozen_dates?: string[]; // recent auto-protected YYYY-MM-DD dates
+  triage_date: string | null; // YYYY-MM-DD
+  triage_count_today: number; // 3+ reviews/day earns +1 Life
+  locked_date?: string | null; // YYYY-MM-DD
+  locked_count_today?: number; // resets daily in schedule_timezone
+  lock_prompt_dismissed_date?: string | null; // suppresses re-prompting today after Keep Triaging
+  goal_completed_date?: string | null; // YYYY-MM-DD when full dailyApplyGoal was met
+  xp?: number;
+  total_applies?: number;
+  total_reviews?: number;
+  badges?: string[];
+}
+
+export type GameEvent =
+  | { type: "sync" }
+  | { type: "apply_submitted" }
+  | { type: "triage_reviewed"; count?: number; locked?: boolean }
+  | { type: "goal_updated"; dailyGoal: number }
+  | { type: "dismiss_lock_prompt" };
+
+export interface GameTransitionReward {
+  streakAdvanced: boolean;
+  livesEarned: number;
+  livesConsumed: number;
+  xpEarned: number;
+  dailyGoalJustCompleted: boolean;
+  unlockedBadges: string[];
+}
+
+export interface GameEvaluationResult {
+  state: HabitState;
+  rewards: GameTransitionReward;
+}
+
+export interface ScreeningSnippet {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface ScreeningVault {
+  work_authorization?: string;
+  sponsorship_required?: string;
+  notice_period?: string;
+  salary_expectation?: string;
+  relocation_preference?: string;
+  years_of_experience?: string;
+  custom_snippets?: ScreeningSnippet[];
+}
+
+export interface AtsEffortInfo {
+  tier: "fast" | "standard" | "long";
+  label: string;
+  badge: string;
+}
+
+export interface ApplyProfileChips {
+  name: string;
+  email: string;
+  phone?: string;
+  location?: string;
+  professional_title?: string;
+  links: ResumeLinkItem[];
+}
+
 export interface AppSettings {
   id?: string;
   job_search_mode?: JobSearchMode;
@@ -481,6 +556,9 @@ export interface AppSettings {
   github_repo_name?: string | null;
   setup_step?: number;
   setup_completed?: boolean;
+  daily_apply_goal?: number;
+  habit_state?: HabitState | null;
+  screening_vault?: ScreeningVault | null;
   created_at?: string;
   updated_at?: string;
   /** Response-only (never stored): whether an API key is saved. The key itself is never sent to the browser. */

@@ -56,6 +56,11 @@ export async function PATCH(
       updates.status_history = history;
     }
 
+    // If marking as applied without an explicit application_date, stamp it now
+    if (updates.status === "applied" && !updates.application_date) {
+      updates.application_date = new Date().toISOString();
+    }
+
     const updatedJob = await updateJobById(job_id, updates);
 
     if (!updatedJob) {

@@ -27,6 +27,7 @@ import Toast, { ToastData } from "./applied/Toast";
 import { OutreachDrawer } from "./OutreachDrawer";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { CompanyIntelModal } from "./CompanyIntelModal";
+import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { Job } from "@/types";
 
 interface JobDetailsClientProps {
@@ -49,6 +50,7 @@ export default function JobDetailsClient({
   const router = useRouter();
   const searchParams = useSearchParams();
   const source = searchParams.get("source");
+  const { markJobMutated } = useRealtimeJobs();
 
   const handleBack = () => {
     if (source) {
@@ -103,10 +105,12 @@ export default function JobDetailsClient({
       return;
     }
     setIsGeneratingResume(true);
+    markJobMutated(job.job_id);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/customize-resume`, {
         method: "POST",
       });
+      markJobMutated(job.job_id);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || data.details || "Failed to customize resume");
@@ -137,10 +141,12 @@ export default function JobDetailsClient({
 
   const handleRescore = async () => {
     setIsRescoring(true);
+    markJobMutated(job.job_id);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}/rescore`, {
         method: "POST",
       });
+      markJobMutated(job.job_id);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || data.details || "Failed to rescore job");
@@ -170,6 +176,7 @@ export default function JobDetailsClient({
   const handleMarkAsApplied = async () => {
     if (job.status === "applied") return;
     setIsUpdating(true);
+    markJobMutated(job.job_id);
     const currentDate = new Date().toISOString();
     try {
       const response = await fetch(`/api/jobs/${job.job_id}`, {
@@ -201,6 +208,7 @@ export default function JobDetailsClient({
 
   const handleSetInterest = async (newInterestValue: boolean | null) => {
     setIsUpdatingInterest(true);
+    markJobMutated(job.job_id);
     let finalInterestValue: boolean | null;
     if (job.is_interested === newInterestValue) {
       finalInterestValue = null;
@@ -245,6 +253,7 @@ export default function JobDetailsClient({
   };
 
   const handleUndoApplied = async (jobToUndo: Job) => {
+    markJobMutated(jobToUndo.job_id);
     try {
       const response = await fetch(`/api/jobs/${jobToUndo.job_id}`, {
         method: "PATCH",

@@ -1,4 +1,27 @@
-import { Job, Resume, DashboardStats, ResumeThemeConfig, ResumeStyleSetting, AppSettings, CoverLetter, CoverLetterTone, JobSearchMode } from "@/types";
+import {
+  Job,
+  Resume,
+  DashboardStats,
+  ResumeThemeConfig,
+  ResumeStyleSetting,
+  AppSettings,
+  CoverLetter,
+  CoverLetterTone,
+  JobSearchMode,
+  ApplyProfileChips,
+  HabitState,
+  ScreeningVault,
+} from "@/types";
+import {
+  clampDailyApplyGoal,
+  getDayBoundsUtc,
+  getLocalDateKey,
+  rankSprintJobs,
+  sanitizeScreeningVault,
+} from "@/lib/daily-sprint";
+import { reduceGameState } from "@/lib/gamification";
+import { normalizeLinksList } from "@/lib/resume-sections";
+import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { createSupabaseServerClient, createSupabaseStaticClient } from "@/utils/supabase/server";
 import { unstable_cache } from "next/cache";
@@ -1347,6 +1370,163 @@ export async function getLastScrapedAt(): Promise<string | null> {
   }
 
   return data?.[0]?.scraped_at ?? null;
+}
+
+export interface AppliedTodaySummaryItem {
+  job_id: string;
+  company: string;
+  job_title: string;
+}
+
+export interface HomeSprintData {
+  candidateProfile: ApplyProfileChips;
+  hasBaseResume: boolean;
+  hasApiKey: boolean;
+  dailyApplyGoal: number;
+  appliedTodayCount: number;
+  appliedTodayJobs: AppliedTodaySummaryItem[];
+  habitState: HabitState;
+  screeningVault: ScreeningVault;
+  sprintJobs: Job[];
+  triageJobs: Job[];
+  dueFollowUpsCount: number;
+  upcomingInterviewsCount: number;
+  lastScrapedAt: string | null;
+  scheduleTimezone: string;
+}
+
+/**
+ * Counts applications submitted today in the user's local schedule_timezone.
+ */
+export async function getAppliedTodaySummary(timezone?: string | null): Promise<{
+  count: number;
+  jobs: AppliedTodaySummaryItem[];
+  todayKey: string;
+}> {
+  const safeTz = normalizeTimezone(timezone);
+  const todayKey = getLocalDateKey(new Date(), safeTz);
+  const { startIso, endIso } = getDayBoundsUtc(todayKey, safeTz);
+  const supabase = createSupabaseStaticClient();
+
+  const { data, error } = await supabase
+    .from("jobs")
+    .select("job_id, company, job_title")
+    .eq("is_active", true)
+    .in("status", ["applied", "interviewing", "offer"])
+    .eq("job_state", "new")
+    .gte("application_date", startIso)
+    .lt("application_date", endIso)
+    .order("application_date", { ascending: false });
+
+  if (error) {
+    console.warn("Failed to load applied today summary:", error.message);
+    return { count: 0, jobs: [], todayKey };
+  }
+
+  const jobs = (data ?? []) as AppliedTodaySummaryItem[];
+  return { count: jobs.length, jobs, todayKey };
+}
+
+/**
+ * Loads all data required for the Home (/) Daily Apply Sprint & Quick Triage experience.
+ */
+export async function getHomeSprintData(): Promise<HomeSprintData> {
+  const supabase = createSupabaseStaticClient();
+  const appSettings = await getAppSettings().catch(() => null);
+  const scheduleTimezone = normalizeTimezone(appSettings?.schedule_timezone);
+  const activeMode: JobSearchMode = appSettings?.job_search_mode || "get_hired_fast";
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const sevenDaysIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+  let poolQuery = supabase
+    .from("jobs")
+    .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
+    .eq("is_active", true)
+    .in("status", ACTIVE_UNAPPLIED_STATUSES)
+    .eq("job_state", "new")
+    .not("resume_score", "is", null)
+    .or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)")
+    .or("is_interested.is.null,is_interested.eq.true")
+    .or(`snoozed_until.is.null,snoozed_until.lte.${nowIso}`)
+    .order("scraped_at", { ascending: false })
+    .limit(200);
+
+  if (activeMode === "dream_hunter") {
+    poolQuery = poolQuery.gte("dream_score", 60);
+  }
+
+  const [
+    baseResume,
+    appliedToday,
+    poolRes,
+    followUpsRes,
+    interviewsRes,
+    lastScrapedAt,
+  ] = await Promise.all([
+    getUserProfileByEmail().catch(() => null),
+    getAppliedTodaySummary(scheduleTimezone).catch(() => ({
+      count: 0,
+      jobs: [] as AppliedTodaySummaryItem[],
+      todayKey: getLocalDateKey(now, scheduleTimezone),
+    })),
+    poolQuery,
+    supabase
+      .from("jobs")
+      .select("*", { count: "exact", head: true })
+      .eq("is_active", true)
+      .in("status", ["applied", "interviewing", "offer"])
+      .lte("follow_up_at", nowIso),
+    supabase
+      .from("jobs")
+      .select("*", { count: "exact", head: true })
+      .eq("is_active", true)
+      .in("status", ["applied", "interviewing", "offer"])
+      .gte("next_event_at", nowIso)
+      .lte("next_event_at", sevenDaysIso),
+    getLastScrapedAt().catch(() => null),
+  ]);
+
+  const rawPool = ((poolRes.data ?? []) as Job[]).filter(
+    (j) => j.is_interested !== false,
+  );
+  const sprintJobs = rankSprintJobs(rawPool, now);
+  const triageJobs = sprintJobs.filter((j) => j.is_interested === null);
+
+  const dailyApplyGoal = clampDailyApplyGoal(appSettings?.daily_apply_goal);
+  const { state: habitState } = reduceGameState({
+    rawState: appSettings?.habit_state,
+    appliedTodayCount: appliedToday.count,
+    dailyGoal: dailyApplyGoal,
+    todayKey: appliedToday.todayKey,
+    event: { type: "sync" },
+  });
+
+  const candidateProfile: ApplyProfileChips = {
+    name: baseResume?.name || "",
+    email: baseResume?.email || "",
+    phone: baseResume?.phone || "",
+    location: baseResume?.location || "",
+    professional_title: baseResume?.professional_title || "",
+    links: normalizeLinksList(baseResume?.links),
+  };
+
+  return {
+    candidateProfile,
+    hasBaseResume: Boolean(baseResume),
+    hasApiKey: Boolean(appSettings?.llm_api_key),
+    dailyApplyGoal,
+    appliedTodayCount: appliedToday.count,
+    appliedTodayJobs: appliedToday.jobs,
+    habitState,
+    screeningVault: sanitizeScreeningVault(appSettings?.screening_vault),
+    sprintJobs,
+    triageJobs,
+    dueFollowUpsCount: followUpsRes.count ?? 0,
+    upcomingInterviewsCount: interviewsRes.count ?? 0,
+    lastScrapedAt,
+    scheduleTimezone,
+  };
 }
 
 // --- Resume Style Settings Queries ---

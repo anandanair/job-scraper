@@ -94,7 +94,9 @@ CREATE TABLE IF NOT EXISTS "public"."jobs" (
     "dream_score" smallint,
     "total_score" smallint,
     "score_breakdown" "jsonb",
-    "application_url" "text"
+    "application_url" "text",
+    "snoozed_until" timestamp with time zone,
+    "last_surfaced_at" timestamp with time zone
 );
 
 -- Upgrade existing jobs tables if columns are missing from earlier versions
@@ -129,6 +131,8 @@ ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "dream_score" smallint;
 ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "total_score" smallint;
 ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "score_breakdown" "jsonb";
 ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "application_url" "text";
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "snoozed_until" timestamp with time zone;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_surfaced_at" timestamp with time zone;
 
 
 ALTER TABLE "public"."jobs" OWNER TO "postgres";
@@ -818,6 +822,9 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
     "linkedin_sort_by" text NOT NULL DEFAULT 'relevance',
     "setup_step" integer NOT NULL DEFAULT 1,
     "setup_completed" boolean NOT NULL DEFAULT false,
+    "daily_apply_goal" integer NOT NULL DEFAULT 3,
+    "habit_state" jsonb DEFAULT '{}'::jsonb,
+    "screening_vault" jsonb DEFAULT '{}'::jsonb,
     "created_at" timestamp with time zone DEFAULT now(),
     "updated_at" timestamp with time zone DEFAULT now()
 );
@@ -853,6 +860,9 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "llm_base_url" "tex
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "automation_mode" text DEFAULT NULL;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_owner" text DEFAULT NULL;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_name" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "daily_apply_goal" integer NOT NULL DEFAULT 3;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "habit_state" jsonb DEFAULT '{}'::jsonb;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "screening_vault" jsonb DEFAULT '{}'::jsonb;
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)
@@ -1133,6 +1143,13 @@ CREATE INDEX IF NOT EXISTS "idx_jobs_unscored_queue"
     WHERE "resume_score" IS NULL AND "is_active" = true;
 
 -- ============================================================================
+-- Daily Apply Sprint & Habit Engine (mirrors migration 20261217_01_daily_apply_sprint_and_habits)
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS "idx_jobs_sprint_snooze"
+    ON "public"."jobs" ("snoozed_until")
+    WHERE "is_active" = true AND "job_state" = 'new';
+
+-- ============================================================================
 -- Browser (anon) access lockdown (mirrors migration 20261212_01_lockdown_anon_access)
 -- ============================================================================
 -- 1. Replace the permissive "public all access" policies. The browser (anon key) only needs
@@ -1201,5 +1218,7 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261206_03_automation_mode_and_fork_metadata'),
        ('20261206_04_realtime_automation_runs'),
        ('20261212_01_lockdown_anon_access'),
-       ('20261212_02_job_score_attempts')
+       ('20261212_02_job_score_attempts'),
+       ('20261216_01_retire_deepseek_v4p1_flash'),
+       ('20261217_01_daily_apply_sprint_and_habits')
 ON CONFLICT ("version") DO NOTHING;

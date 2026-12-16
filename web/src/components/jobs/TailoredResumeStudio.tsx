@@ -53,6 +53,7 @@ import {
 
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
+import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -90,6 +91,7 @@ export default function TailoredResumeStudio({
 }: TailoredResumeStudioProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { markJobMutated } = useRealtimeJobs();
 
   // --- Viewer state ---
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -282,12 +284,14 @@ export default function TailoredResumeStudio({
   const handleRescoreDraft = async () => {
     setIsRescoring(true);
     setToast(null);
+    markJobMutated(jobId);
     try {
       const res = await fetch(`/api/jobs/${jobId}/rescore`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resumeData: formData }),
       });
+      markJobMutated(jobId);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error || "Failed to rescore draft");
@@ -313,6 +317,7 @@ export default function TailoredResumeStudio({
   const handleRegenerateWithAi = async () => {
     setIsRegenerating(true);
     setToast(null);
+    markJobMutated(jobId);
     try {
       const res = await fetch(`/api/jobs/${jobId}/customize-resume`, {
         method: "POST",
@@ -324,6 +329,7 @@ export default function TailoredResumeStudio({
           custom_guidance: regenPrefs.custom_guidance || "",
         }),
       });
+      markJobMutated(jobId);
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error || data?.details || "Failed to regenerate resume");

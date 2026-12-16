@@ -728,6 +728,29 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261216_01_retire_deepseek_v4p1_flash')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261217_01_daily_apply_sprint_and_habits",
+    title: "Daily Apply Sprint & Habit Engine",
+    description:
+      "Adds snoozed_until and last_surfaced_at columns on jobs plus daily_apply_goal, habit_state, and screening_vault on app_settings.",
+    sql: `-- 1. Snooze and feed rotation columns on jobs
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "snoozed_until" timestamp with time zone;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_surfaced_at" timestamp with time zone;
+
+CREATE INDEX IF NOT EXISTS "idx_jobs_sprint_snooze"
+    ON "public"."jobs" ("snoozed_until")
+    WHERE "is_active" = true AND "job_state" = 'new';
+
+-- 2. Daily goal, streak habit state, and screening answers vault on app_settings
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "daily_apply_goal" integer NOT NULL DEFAULT 3;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "habit_state" jsonb DEFAULT '{}'::jsonb;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "screening_vault" jsonb DEFAULT '{}'::jsonb;
+
+-- 3. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261217_01_daily_apply_sprint_and_habits')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

@@ -1,95 +1,45 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { Sparkles, ArrowRight } from "lucide-react";
+import { Sparkles, ArrowRight, RefreshCw } from "lucide-react";
 import {
-  getCachedDashboardStats,
   getAppSettings,
-  getJobsTabCounts,
-  getTopScoredJobs,
-  getUserProfileByEmail,
-  getAppliedJobsCountsLastNDays,
-  getLastScrapedAt,
+  getHomeSprintData,
 } from "@/lib/supabase/queries";
-import DashboardHero from "@/components/dashboard/DashboardHero";
-import KpiCards from "@/components/dashboard/KpiCards";
-import PipelineFunnel from "@/components/dashboard/PipelineFunnel";
-import TopMatchesPreview from "@/components/dashboard/TopMatchesPreview";
-import ActivityChart from "@/components/dashboard/ActivityChart";
+import { ensureSetupCompleted } from "@/lib/setup/page-guard";
+import { DailyApplyHub } from "@/components/home/DailyApplyHub";
 
 export const dynamic = "force-dynamic";
 
+function computeHomeRenderMeta(lastScrapedAt: string | null): {
+  nowIso: string;
+  isScrapeStale: boolean;
+} {
+  const now = new Date();
+  const isScrapeStale = !lastScrapedAt
+    ? true
+    : (now.getTime() - new Date(lastScrapedAt).getTime()) / (1000 * 60 * 60) >= 24;
+  return {
+    nowIso: now.toISOString(),
+    isScrapeStale,
+  };
+}
+
 export default async function Home() {
-  const cookieStore = await cookies();
-  const hasSupabase = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL,
+  const [appSettings, sprintData] = await Promise.all([
+    getAppSettings().catch(() => null),
+    getHomeSprintData().catch(() => null),
+  ]);
+
+  await ensureSetupCompleted(appSettings?.setup_completed);
+
+  const hasApiKey = sprintData?.hasApiKey ?? Boolean(appSettings?.llm_api_key);
+  const { nowIso, isScrapeStale } = computeHomeRenderMeta(
+    sprintData?.lastScrapedAt ?? null,
   );
 
-  if (!hasSupabase) {
-    redirect("/setup");
-  }
-
-  let isSetupComplete =
-    cookieStore.get("jobtrack_setup_complete")?.value === "true";
-
-  // Server's local date in YYYY-MM-DD format (same convention as the stats RPC)
-  const now = new Date();
-  const localToday = `${now.getFullYear()}-${(now.getMonth() + 1)
-    .toString()
-    .padStart(2, "0")}-${now.getDate().toString().padStart(2, "0")}`;
-
-  // Fetch all dashboard data in parallel; each call fails soft so the page
-  // still renders (with zeros) when a dependency is unavailable.
-  const [statsData, appSettings, tabCounts, topMatches, profile, activity, lastScrapedAt] =
-    await Promise.all([
-      getCachedDashboardStats(localToday).catch(() => null),
-      getAppSettings().catch(() => null),
-      getJobsTabCounts().catch(() => null),
-      getTopScoredJobs(1, 5).catch(() => [] as Awaited<ReturnType<typeof getTopScoredJobs>>),
-      getUserProfileByEmail().catch(() => null),
-      getAppliedJobsCountsLastNDays(14).catch(
-        () => [] as { date: string; count: number }[],
-      ),
-      getLastScrapedAt().catch(() => null),
-    ]);
-
-  if (appSettings?.setup_completed === true) {
-    isSetupComplete = true;
-  }
-
-  if (!isSetupComplete) {
-    redirect("/setup");
-  }
-
-  const stats = statsData ?? {
-    totalNewJobs: 0,
-    totalAppliedJobs: 0,
-    totalTopMatches: 0,
-    expiredJobsCount: 0,
-    pendingScoreJobsCount: 0,
-    scoredJobsCount: 0,
-    customResumeJobsCount: 0,
-    noCustomResumeJobsCount: 0,
-    scoredWithOriginalResumeCount: 0,
-    scoredWithCustomResumeCount: 0,
-    linkedInJobsCount: 0,
-    careersFutureJobsCount: 0,
-    remoteOkJobsCount: 0,
-    atsJobsCount: 0,
-    appliedTodayCount: 0,
-  };
-
-  const hasApiKey = Boolean(appSettings?.llm_api_key);
-
-  // KPI numbers mirror the jobs page tab pills so both views always agree
-  const newCount = tabCounts?.newCount ?? stats.totalNewJobs;
-  const matchesCount = tabCounts?.matchesCount ?? stats.totalTopMatches;
-  const tailoredCount = tabCounts?.tailoredCount ?? stats.customResumeJobsCount;
-
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full lg:h-full lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden">
       {!hasApiKey && (
-        <div className="mb-8 flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-6 sm:flex-row sm:items-center">
+        <div className="mb-3 shrink-0 flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-4">
             <div className="shrink-0 rounded-xl bg-indigo-100 p-3 text-indigo-600">
               <Sparkles className="h-6 w-6" />
@@ -115,31 +65,41 @@ export default async function Home() {
         </div>
       )}
 
-      <DashboardHero
-        userName={profile?.name ?? null}
-        newJobsCount={newCount}
-        topMatchesCount={matchesCount}
-        tailoredCount={tailoredCount}
-        lastScrapedAt={lastScrapedAt}
-      />
-
-      <KpiCards
-        newCount={newCount}
-        matchesCount={matchesCount}
-        tailoredCount={tailoredCount}
-        appliedCount={stats.totalAppliedJobs}
-      />
-
-      <PipelineFunnel stats={stats} />
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <TopMatchesPreview jobs={topMatches} />
+      {isScrapeStale && (
+        <div className="mb-3 shrink-0 flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+          <div className="flex items-center gap-2">
+            <RefreshCw className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <span>
+              {sprintData?.lastScrapedAt
+                ? "Your job feed hasn't been updated in over 24 hours."
+                : "No scrapes recorded yet."}
+            </span>
+          </div>
+          <Link
+            href="/settings?tab=cloud"
+            className="font-semibold underline hover:no-underline shrink-0"
+          >
+            Run Scraper
+          </Link>
         </div>
-        <div className="lg:col-span-2">
-          <ActivityChart data={activity} />
-        </div>
-      </div>
+      )}
+
+      {sprintData && (
+        <DailyApplyHub
+          initialSprintJobs={sprintData.sprintJobs}
+          initialTriageJobs={sprintData.triageJobs}
+          initialDailyApplyGoal={sprintData.dailyApplyGoal}
+          initialAppliedTodayCount={sprintData.appliedTodayCount}
+          initialAppliedTodayJobs={sprintData.appliedTodayJobs}
+          initialHabitState={sprintData.habitState}
+          initialScreeningVault={sprintData.screeningVault}
+          candidateProfile={sprintData.candidateProfile}
+          hasApiKey={hasApiKey}
+          dueFollowUpsCount={sprintData.dueFollowUpsCount}
+          upcomingInterviewsCount={sprintData.upcomingInterviewsCount}
+          initialNowIso={nowIso}
+        />
+      )}
     </div>
   );
 }
