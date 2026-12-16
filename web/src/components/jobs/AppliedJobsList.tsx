@@ -284,9 +284,10 @@ export default function AppliedJobsList({
   };
 
   return (
-    <div className="space-y-4">
+    // Only the list scrolls; filters, sort and pagination stay in place.
+    <div className="flex min-h-0 flex-1 flex-col gap-3 pb-1">
       {/* Status filter + follow-up toggle */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         <AppliedStatsBar
           counts={statusCounts}
           activeFilter={followUpOnly ? "" : activeStatusFilter}
@@ -310,9 +311,9 @@ export default function AppliedJobsList({
       </div>
 
       {jobs.length > 0 ? (
-        <section className={`${homeCard} overflow-clip`}>
+        <section className={`${homeCard} flex min-h-0 flex-1 flex-col overflow-clip`}>
           {/* Count + sort */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5">
             <p className="text-xs font-semibold text-muted-foreground">
               {totalCount} application{totalCount === 1 ? "" : "s"}
               {activeStatusFilter !== "all" &&
@@ -352,7 +353,7 @@ export default function AppliedJobsList({
             </div>
           </div>
 
-          <ul>
+          <ul className="custom-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
             {jobs.map((job) => (
               <AppliedJobCard
                 key={job.job_id}
@@ -367,13 +368,15 @@ export default function AppliedJobsList({
               />
             ))}
           </ul>
+
+          {totalPages > 1 && (
+            <div className="shrink-0 border-t border-border/60 px-4 py-2 sm:px-5">
+              <PaginationControls currentPage={currentPage} totalPages={totalPages} />
+            </div>
+          )}
         </section>
       ) : (
         <EmptyState />
-      )}
-
-      {totalPages > 1 && (
-        <PaginationControls currentPage={currentPage} totalPages={totalPages} />
       )}
 
       {/* Status change modal */}

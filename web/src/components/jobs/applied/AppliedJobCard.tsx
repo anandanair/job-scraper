@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -250,7 +250,7 @@ export default function AppliedJobCard({
   );
 }
 
-/** Status pill that opens a "Move to" menu. */
+/** Status pill that opens a "Move to" menu. The menu floats (fixed) so the scrolling list never clips it. */
 function StatusMenu({
   job,
   isUpdating,
@@ -260,17 +260,42 @@ function StatusMenu({
   isUpdating: boolean;
   onSelect: (status: AppliedStatus) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<CSSProperties | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpen(false), []);
+  const close = useCallback(() => setPos(null), []);
+  const open = pos !== null;
   useDismiss(ref, open, close);
+
+  // Close when the list scrolls or the window resizes (the menu is anchored to the button).
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, close]);
+
+  const toggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (open) return close();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const right = window.innerWidth - rect.right;
+    const MENU_HEIGHT = 170;
+    setPos(
+      rect.bottom + MENU_HEIGHT + 8 > window.innerHeight
+        ? { position: "fixed", right, bottom: window.innerHeight - rect.top + 6 }
+        : { position: "fixed", right, top: rect.bottom + 6 }
+    );
+  };
+
   const meta = getStatusMeta(job.status);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
         disabled={isUpdating}
         aria-expanded={open}
         aria-label={`Status: ${meta.label}. Change status`}
@@ -281,10 +306,10 @@ function StatusMenu({
         <span className="max-sm:hidden">{isUpdating ? "Saving..." : meta.label}</span>
         <ChevronDown className="size-3 opacity-70" />
       </button>
-      {open && (
+      {pos && (
         <div
-          style={{ animation: "var(--animate-pop-in)" }}
-          className={`${popoverPanel} absolute right-0 z-40 mt-2 w-48 overflow-hidden py-1`}
+          style={{ ...pos, animation: "var(--animate-pop-in)" }}
+          className={`${popoverPanel} z-50 w-48 overflow-hidden py-1`}
         >
           <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
             Move to
@@ -296,7 +321,7 @@ function StatusMenu({
                 key={key}
                 type="button"
                 onClick={() => {
-                  setOpen(false);
+                  close();
                   onSelect(key);
                 }}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground-secondary transition-colors hover:bg-muted cursor-pointer"

@@ -48,9 +48,9 @@ export default async function AppliedJobsPage({
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   return (
-    <div className="mx-auto max-w-5xl px-1 py-3 sm:px-4 sm:py-5">
+    <div className="mx-auto flex h-full min-h-0 max-w-5xl flex-col px-1 pt-3 sm:px-4 sm:pt-5">
       {/* Page header with actions */}
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-4 flex shrink-0 flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">Applied</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
