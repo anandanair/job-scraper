@@ -39,16 +39,16 @@ export default async function Home() {
   return (
     <div className="w-full lg:h-full lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden">
       {!hasApiKey && (
-        <div className="mb-3 shrink-0 flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50 p-4 sm:flex-row sm:items-center">
+        <div className="mb-3 shrink-0 flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary-border bg-primary-soft p-4 sm:flex-row sm:items-center">
           <div className="flex items-start gap-4">
-            <div className="shrink-0 rounded-xl bg-indigo-100 p-3 text-indigo-600">
+            <div className="shrink-0 rounded-xl bg-primary/12 p-3 text-primary">
               <Sparkles className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-indigo-900">
+              <h2 className="text-base font-bold text-primary-soft-foreground">
                 Welcome to JobTrack! Get started in 2 minutes
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-indigo-700">
+              <p className="mt-1 max-w-2xl text-sm text-primary-soft-foreground">
                 Connect your AI API key and configure your job search
                 preferences in Settings to enable automated job scoring,
                 resume personalization, and scraping.
@@ -57,7 +57,7 @@ export default async function Home() {
           </div>
           <Link
             href="/settings"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-indigo-700"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition-all hover:bg-primary/90"
           >
             Configure Settings
             <ArrowRight className="h-4 w-4" />
@@ -66,9 +66,9 @@ export default async function Home() {
       )}
 
       {isScrapeStale && (
-        <div className="mb-3 shrink-0 flex items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+        <div className="mb-3 shrink-0 flex items-center justify-between gap-3 rounded-xl border border-warning-border/80 bg-warning-soft px-4 py-2 text-xs text-warning-soft-foreground">
           <div className="flex items-center gap-2">
-            <RefreshCw className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <RefreshCw className="h-3.5 w-3.5 text-warning shrink-0" />
             <span>
               {sprintData?.lastScrapedAt
                 ? "Your job feed hasn't been updated in over 24 hours."

@@ -67,14 +67,15 @@ export function getStatusMeta(status: string | null | undefined) {
 /** Deterministic pastel avatar gradient from a company name */
 export function getCompanyAvatarClass(company: string | null | undefined): string {
   const gradients = [
-    "from-indigo-500 to-violet-500",
-    "from-sky-500 to-cyan-500",
-    "from-emerald-500 to-teal-500",
-    "from-amber-500 to-orange-500",
-    "from-rose-500 to-pink-500",
-    "from-blue-500 to-indigo-500",
-    "from-fuchsia-500 to-purple-500",
-    "from-teal-500 to-emerald-500",
+    // Gradient + matching on-fill text color (white in light mode, near-black in dark).
+    "from-primary to-violet text-primary-foreground",
+    "from-info to-teal text-info-foreground",
+    "from-success to-teal text-success-foreground",
+    "from-warning to-orange text-warning-foreground",
+    "from-danger to-purple text-danger-foreground",
+    "from-blue to-primary text-blue-foreground",
+    "from-purple to-violet text-purple-foreground",
+    "from-teal to-success text-teal-foreground",
   ];
   const name = (company || "?").trim();
   let hash = 0;

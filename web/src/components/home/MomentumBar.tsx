@@ -75,7 +75,7 @@ export function MomentumBar({
   };
 
   return (
-    <section className="mb-2.5 shrink-0 overflow-visible rounded-2xl border border-slate-800/80 bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 px-3.5 py-2 text-white shadow-sm">
+    <section className="mb-2.5 shrink-0 overflow-visible rounded-2xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end px-3.5 py-2 text-foreground shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Left: Compact Mission Button + Visual Slots + Streak Hover Pill */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -88,31 +88,31 @@ export function MomentumBar({
                 setIsGoalMenuOpen((v) => !v);
                 setIsStreakOpen(false);
               }}
-              className="group flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-left transition-all hover:border-indigo-400/50 hover:bg-white/15 cursor-pointer"
+              className="group flex items-center gap-2 rounded-xl border border-border bg-card/70 px-2.5 py-1.5 text-left transition-all hover:border-primary-border hover:bg-card cursor-pointer"
               title="Click to adjust your daily application target"
             >
               <span
                 className={`flex h-6 min-w-[2.25rem] items-center justify-center rounded-md px-1.5 text-xs font-extrabold tabular-nums ${
                   isGoalHit
-                    ? "bg-emerald-500 text-white"
-                    : "bg-indigo-500/35 text-indigo-100 border border-indigo-400/40"
+                    ? "bg-success text-success-foreground"
+                    : "bg-primary-soft text-primary-soft-foreground border border-primary-border"
                 }`}
               >
                 {appliedTodayCount}/{dailyApplyGoal}
               </span>
-              <span className="text-xs font-bold text-white whitespace-nowrap">
+              <span className="text-xs font-bold text-foreground whitespace-nowrap">
                 {isGoalHit ? "Mission Done" : "Daily Goal"}
               </span>
-              <SlidersHorizontal className="h-3 w-3 text-slate-400 group-hover:text-indigo-300" />
+              <SlidersHorizontal className="h-3 w-3 text-subtle-foreground group-hover:text-primary-soft-foreground" />
             </button>
 
             {isGoalMenuOpen && (
-              <div className="absolute left-0 top-full z-40 mt-2 w-72 rounded-xl border border-zinc-200 bg-white p-4 text-zinc-900 shadow-2xl">
+              <div className="absolute left-0 top-full z-40 mt-2 w-72 rounded-xl border border-border bg-card p-4 text-foreground shadow-2xl">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-zinc-900">
+                  <span className="text-xs font-bold text-foreground">
                     Daily Apply Commitment
                   </span>
-                  <span className="text-[11px] text-zinc-400">1–20 / day</span>
+                  <span className="text-[11px] text-subtle-foreground">1–20 / day</span>
                 </div>
                 <div className="mb-3 grid grid-cols-4 gap-1.5">
                   {GOAL_PRESETS.map((preset) => (
@@ -123,8 +123,8 @@ export function MomentumBar({
                       onClick={() => handleSelectGoal(preset)}
                       className={`rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                         dailyApplyGoal === preset
-                          ? "border-indigo-600 bg-indigo-600 text-white"
-                          : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100"
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-muted text-foreground-secondary hover:bg-surface-raised"
                       }`}
                     >
                       {preset}/day
@@ -144,13 +144,13 @@ export function MomentumBar({
                     max={20}
                     value={customGoalInput}
                     onChange={(e) => setCustomGoalInput(e.target.value)}
-                    className="w-20 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-semibold text-zinc-900 focus:border-indigo-500 focus:outline-none"
+                    className="w-20 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
                     aria-label="Custom daily application goal"
                   />
                   <button
                     type="submit"
                     disabled={isSavingGoal}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
                   >
                     <Check className="h-3.5 w-3.5" />
                     {isSavingGoal ? "Saving..." : "Set Target"}
@@ -174,9 +174,9 @@ export function MomentumBar({
                       ? `${appliedItem.company} — ${appliedItem.job_title}`
                       : "Application submitted today"
                   }
-                  className="inline-flex h-6 max-w-[96px] items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/20 px-1.5 text-[10px] font-semibold text-emerald-200"
+                  className="inline-flex h-6 max-w-[96px] items-center gap-1 rounded-md border border-success-border bg-success-soft px-1.5 text-[10px] font-semibold text-success-soft-foreground"
                 >
-                  <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-400" />
+                  <CheckCircle2 className="h-3 w-3 shrink-0 text-success" />
                   <span className="truncate">
                     {appliedItem?.company || `#${idx + 1}`}
                   </span>
@@ -185,12 +185,12 @@ export function MomentumBar({
                 <div
                   key={`slot-empty-${idx}`}
                   title={`Open slot ${idx + 1}`}
-                  className="h-6 w-5 rounded-md border border-dashed border-white/20 bg-white/[0.04]"
+                  className="h-6 w-5 rounded-md border border-dashed border-border-strong bg-card/50"
                 />
               );
             })}
             {overflowCount > 0 && (
-              <span className="text-[10px] font-semibold text-slate-400 pl-0.5">
+              <span className="text-[10px] font-semibold text-subtle-foreground pl-0.5">
                 +{overflowCount}
               </span>
             )}
@@ -210,22 +210,22 @@ export function MomentumBar({
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 habitState.current_streak > 0
-                  ? "border-amber-400/45 bg-gradient-to-r from-amber-500/20 to-orange-500/15 text-amber-100 hover:border-amber-300/70"
-                  : "border-white/15 bg-white/8 text-slate-200 hover:bg-white/15"
+                  ? "border-warning-border bg-linear-to-r from-warning-soft to-orange-soft text-warning-soft-foreground hover:border-warning/50"
+                  : "border-border bg-card/70 text-muted-foreground hover:bg-card"
               }`}
             >
               <Flame
                 className={`h-3.5 w-3.5 shrink-0 ${
                   habitState.current_streak > 0
-                    ? "text-amber-400 fill-amber-400/40"
-                    : "text-slate-400"
+                    ? "text-warning fill-warning/40"
+                    : "text-subtle-foreground"
                 }`}
               />
               <span className="tabular-nums">{habitState.current_streak}d Streak</span>
-              <span className="ml-0.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-rose-200/90">
+              <span className="ml-0.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-danger-soft-foreground/90">
                 <Heart
                   className={`h-2.5 w-2.5 ${
-                    habitState.lives > 0 ? "fill-rose-400 text-rose-300" : "text-slate-500"
+                    habitState.lives > 0 ? "fill-danger text-danger-soft-foreground" : "text-muted-foreground"
                   }`}
                 />
                 {habitState.lives}
@@ -236,17 +236,17 @@ export function MomentumBar({
               <div className="absolute left-0 top-full z-40 pt-2 w-72">
                 <div
                   style={{ animation: "var(--animate-pop-in)" }}
-                  className="overflow-hidden rounded-2xl border border-zinc-200 bg-white text-zinc-900 shadow-2xl"
+                  className="overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl"
                 >
-                  <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-amber-950 px-4 py-3 text-white">
+                  <div className="border-b border-hero-amber-border bg-linear-to-r from-hero-amber-start via-hero-amber-mid to-hero-amber-end px-4 py-3 text-foreground">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Flame className="h-4 w-4 text-amber-400 fill-amber-400/40" />
+                        <Flame className="h-4 w-4 text-warning fill-warning/40" />
                         <span className="text-sm font-extrabold tabular-nums">
                           {habitState.current_streak} Day Streak
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning-soft-foreground">
                         <Trophy className="h-2.5 w-2.5" />
                         Best {habitState.longest_streak}d
                       </span>
@@ -255,10 +255,10 @@ export function MomentumBar({
 
                   <div className="space-y-3 p-4 text-xs">
                     {/* Lives Row */}
-                    <div className="flex items-center justify-between rounded-xl border border-rose-100 bg-rose-50/60 px-3 py-2">
+                    <div className="flex items-center justify-between rounded-xl border border-danger-border bg-danger-soft/60 px-3 py-2">
                       <div>
-                        <p className="font-bold text-zinc-900">Streak Lives</p>
-                        <p className="text-[11px] text-zinc-500">
+                        <p className="font-bold text-foreground">Streak Lives</p>
+                        <p className="text-[11px] text-muted-foreground">
                           Review {GAMIFICATION_CONFIG.lives.reviewsRequiredForLife}+ jobs/day to earn +1
                         </p>
                       </div>
@@ -270,8 +270,8 @@ export function MomentumBar({
                               key={`life-${i}`}
                               className={`h-4 w-4 ${
                                 i < habitState.lives
-                                  ? "fill-rose-500 text-rose-500"
-                                  : "text-zinc-300"
+                                  ? "fill-danger text-danger"
+                                  : "text-subtle-foreground"
                               }`}
                             />
                           ),
@@ -280,17 +280,17 @@ export function MomentumBar({
                     </div>
 
                     {/* Locked Today Row */}
-                    <div className="flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2">
+                    <div className="flex items-center justify-between rounded-xl border border-primary-border bg-primary-soft/50 px-3 py-2">
                       <div className="flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5 text-indigo-600" />
-                        <span className="font-semibold text-zinc-800">Locked Today</span>
+                        <Target className="h-3.5 w-3.5 text-primary" />
+                        <span className="font-semibold text-foreground-secondary">Locked Today</span>
                       </div>
-                      <span className="font-extrabold text-indigo-700 tabular-nums">
+                      <span className="font-extrabold text-primary-soft-foreground tabular-nums">
                         {lockedCountToday}/{dailyApplyGoal}
                       </span>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-zinc-500">
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
                       Submit at least <strong>1 application</strong> daily to extend your streak. Lives automatically protect missed days.
                     </p>
                   </div>
@@ -303,20 +303,20 @@ export function MomentumBar({
           {dueFollowUpsCount > 0 && (
             <Link
               href="/jobs/applied?followUpOnly=true"
-              className="inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-100 hover:bg-rose-500/30"
+              className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger-soft-foreground hover:bg-danger/20"
               title="Follow-ups due"
             >
-              <Clock className="h-3 w-3 text-rose-300" />
+              <Clock className="h-3 w-3 text-danger-soft-foreground" />
               <span>{dueFollowUpsCount}</span>
             </Link>
           )}
           {upcomingInterviewsCount > 0 && (
             <Link
               href="/jobs/applied"
-              className="inline-flex items-center gap-1 rounded-full border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/30"
+              className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success-soft-foreground hover:bg-success/20"
               title="Upcoming interviews"
             >
-              <Calendar className="h-3 w-3 text-emerald-300" />
+              <Calendar className="h-3 w-3 text-success-soft-foreground" />
               <span>{upcomingInterviewsCount}</span>
             </Link>
           )}
@@ -325,7 +325,7 @@ export function MomentumBar({
         {/* Right: Feed Mix (in Sprint mode) + Mode Switcher */}
         <div className="flex flex-wrap items-center gap-2">
           {mode === "sprint" && (
-            <div className="inline-flex items-center rounded-xl border border-white/15 bg-black/25 p-0.5">
+            <div className="inline-flex items-center rounded-xl border border-border bg-surface-raised/70 p-0.5">
               {(
                 [
                   { id: "all", label: "Smart" },
@@ -339,8 +339,8 @@ export function MomentumBar({
                   onClick={() => onSprintFilterChange(pill.id)}
                   className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                     sprintFilter === pill.id
-                      ? "bg-indigo-500 text-white shadow-2xs"
-                      : "text-slate-300 hover:text-white"
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {pill.label}
@@ -349,23 +349,23 @@ export function MomentumBar({
             </div>
           )}
 
-          <div className="inline-flex rounded-xl border border-white/15 bg-black/25 p-0.5">
+          <div className="inline-flex rounded-xl border border-border bg-surface-raised/70 p-0.5">
             <button
               type="button"
               onClick={() => onModeChange("sprint")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                 mode === "sprint"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Rocket className="h-3.5 w-3.5 text-indigo-600" />
+              <Rocket className="h-3.5 w-3.5 text-primary" />
               <span>Sprint</span>
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
                   mode === "sprint"
-                    ? "bg-indigo-100 text-indigo-700"
-                    : "bg-white/10 text-slate-200"
+                    ? "bg-primary/12 text-primary-soft-foreground"
+                    : "bg-card/70 text-muted-foreground"
                 }`}
               >
                 {sprintCount}
@@ -376,17 +376,17 @@ export function MomentumBar({
               onClick={() => onModeChange("triage")}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
                 mode === "triage"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-300 hover:text-white"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <Zap className="h-3.5 w-3.5 text-purple-600" />
+              <Zap className="h-3.5 w-3.5 text-purple" />
               <span>Triage</span>
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
                   mode === "triage"
-                    ? "bg-purple-100 text-purple-700"
-                    : "bg-white/10 text-slate-200"
+                    ? "bg-purple/12 text-purple-soft-foreground"
+                    : "bg-card/70 text-muted-foreground"
                 }`}
               >
                 {triageCount}

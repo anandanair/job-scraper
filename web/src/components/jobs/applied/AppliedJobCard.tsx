@@ -108,7 +108,7 @@ export default function AppliedJobCard({
         <div className="flex items-start gap-4">
           {/* Company avatar */}
           <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-bold text-white shadow-sm ${getCompanyAvatarClass(
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-bold shadow-sm ${getCompanyAvatarClass(
               job.company
             )}`}
           >

@@ -187,16 +187,16 @@ export function ApplyKitPanel({
   ].filter((c) => Boolean(c.value && c.value.trim()));
 
   return (
-    <aside className="flex flex-col gap-2.5 rounded-2xl border border-zinc-200 bg-white p-3.5 sm:p-4 shadow-sm lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
+    <aside className="flex flex-col gap-2.5 rounded-2xl border border-border bg-card p-3.5 sm:p-4 shadow-sm lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
       {/* Cockpit Header */}
-      <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+      <div className="flex items-center justify-between border-b border-border pb-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-soft text-primary border border-primary-border">
             <ClipboardCheck className="h-3.5 w-3.5" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-zinc-900">Apply Kit</h3>
-            <p className="text-[10px] text-zinc-500">
+            <h3 className="text-xs font-bold text-foreground">Apply Kit</h3>
+            <p className="text-[10px] text-muted-foreground">
               1-tap fillers & AI answers for {job.company}
             </p>
           </div>
@@ -205,7 +205,7 @@ export function ApplyKitPanel({
 
       {/* 1. Profile & Links 2-Column Copy Grid */}
       <div>
-        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+        <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-subtle-foreground">
           Profile & Links
         </p>
         {profileChips.length > 0 ? (
@@ -220,31 +220,31 @@ export function ApplyKitPanel({
                   title={chip.value}
                   className={`group flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-all cursor-pointer ${
                     isCopied
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                      : "border-zinc-200 bg-zinc-50/70 text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50/40"
+                      ? "border-success/50 bg-success-soft text-success-soft-foreground"
+                      : "border-border bg-muted/70 text-foreground-secondary hover:border-primary/50 hover:bg-primary-soft/40"
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 group-hover:text-indigo-600">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-subtle-foreground group-hover:text-primary">
                       {chip.label}
                     </div>
-                    <div className="truncate text-xs font-medium text-zinc-800">
+                    <div className="truncate text-xs font-medium text-foreground-secondary">
                       {isCopied ? "Copied to clipboard!" : chip.value}
                     </div>
                   </div>
                   {isCopied ? (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-success" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:text-indigo-600" />
+                    <Copy className="h-3.5 w-3.5 shrink-0 text-subtle-foreground group-hover:text-primary" />
                   )}
                 </button>
               );
             })}
           </div>
         ) : (
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-subtle-foreground">
             Add contact details & links in{" "}
-            <Link href="/resume-studio" className="text-indigo-600 underline">
+            <Link href="/resume-studio" className="text-primary underline">
               Resume Studio
             </Link>
             .
@@ -253,15 +253,15 @@ export function ApplyKitPanel({
       </div>
 
       {/* 2. Screening Defaults Vault */}
-      <div className="border-t border-zinc-100 pt-2.5">
+      <div className="border-t border-border pt-2.5">
         <div className="mb-1.5 flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-subtle-foreground">
             Screening Defaults
           </p>
           <button
             type="button"
             onClick={() => setIsEditingVault((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary-soft cursor-pointer"
           >
             <SlidersHorizontal className="h-3 w-3" />
             {isEditingVault ? "Close" : "Edit Defaults"}
@@ -271,7 +271,7 @@ export function ApplyKitPanel({
         {isEditingVault ? (
           <form
             onSubmit={handleSaveVault}
-            className="space-y-2.5 rounded-xl border border-zinc-200 bg-zinc-50/80 p-3"
+            className="space-y-2.5 rounded-xl border border-border bg-muted/80 p-3"
           >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
@@ -281,7 +281,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, work_authorization: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
               <input
                 type="text"
@@ -290,7 +290,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, sponsorship_required: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
               <input
                 type="text"
@@ -299,7 +299,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, notice_period: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
               <input
                 type="text"
@@ -308,7 +308,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, salary_expectation: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
               <input
                 type="text"
@@ -317,7 +317,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, relocation_preference: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
               <input
                 type="text"
@@ -326,7 +326,7 @@ export function ApplyKitPanel({
                 onChange={(e) =>
                   setDraftVault((p) => ({ ...p, years_of_experience: e.target.value }))
                 }
-                className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                className="rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus:border-primary focus:outline-none"
               />
             </div>
 
@@ -344,7 +344,7 @@ export function ApplyKitPanel({
                       ),
                     }))
                   }
-                  className="w-28 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                  className="w-28 rounded-lg border border-border bg-card px-2 py-1.5 text-xs focus:border-primary focus:outline-none"
                 />
                 <input
                   type="text"
@@ -358,7 +358,7 @@ export function ApplyKitPanel({
                       ),
                     }))
                   }
-                  className="flex-1 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs focus:border-indigo-500 focus:outline-none"
+                  className="flex-1 rounded-lg border border-border bg-card px-2 py-1.5 text-xs focus:border-primary focus:outline-none"
                 />
                 <button
                   type="button"
@@ -370,7 +370,7 @@ export function ApplyKitPanel({
                       ),
                     }))
                   }
-                  className="p-1.5 text-zinc-400 hover:text-rose-600 cursor-pointer"
+                  className="p-1.5 text-subtle-foreground hover:text-danger cursor-pointer"
                   aria-label="Remove snippet"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -382,7 +382,7 @@ export function ApplyKitPanel({
               <button
                 type="button"
                 onClick={addSnippet}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-600 hover:text-zinc-900 cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
                 Add Snippet
@@ -390,7 +390,7 @@ export function ApplyKitPanel({
               <button
                 type="submit"
                 disabled={isSavingVault}
-                className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                className="rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
               >
                 {isSavingVault ? "Saving..." : "Save Defaults"}
               </button>
@@ -408,14 +408,14 @@ export function ApplyKitPanel({
                   title={chip.value}
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     isCopied
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-800"
-                      : "border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 hover:bg-indigo-50/40"
+                      ? "border-success/50 bg-success-soft text-success-soft-foreground"
+                      : "border-border bg-card text-foreground-secondary hover:border-primary/50 hover:bg-primary-soft/40"
                   }`}
                 >
                   {isCopied ? (
-                    <Check className="h-3 w-3 text-emerald-600" />
+                    <Check className="h-3 w-3 text-success" />
                   ) : (
-                    <Copy className="h-3 w-3 text-zinc-400" />
+                    <Copy className="h-3 w-3 text-subtle-foreground" />
                   )}
                   <span>
                     {isCopied
@@ -427,17 +427,17 @@ export function ApplyKitPanel({
             })}
           </div>
         ) : (
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-subtle-foreground">
             Save notice period, work auth, or salary framing once for 1-tap copying.
           </p>
         )}
       </div>
 
       {/* 3. AI Screening Question Assistant */}
-      <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-2.5">
+      <div className="rounded-xl border border-primary-border bg-primary-soft/40 p-2.5">
         <div className="mb-1.5 flex items-center gap-1.5">
-          <Wand2 className="h-3.5 w-3.5 text-indigo-600" />
-          <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+          <Wand2 className="h-3.5 w-3.5 text-primary" />
+          <p className="text-[10px] font-bold uppercase tracking-wider text-primary-soft-foreground">
             ATS Question Assistant
           </p>
         </div>
@@ -446,14 +446,14 @@ export function ApplyKitPanel({
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder={`Paste a form question (e.g. "Why ${job.company}?")`}
-          className="w-full rounded-xl border border-indigo-200/80 bg-white px-2.5 py-1.5 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-indigo-500 focus:outline-none"
+          className="w-full rounded-xl border border-primary-border/80 bg-card px-2.5 py-1.5 text-xs text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none"
         />
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             disabled={!question.trim() || isDraftingAnswer || !hasApiKey}
             onClick={handleDraftAnswer}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
           >
             {isDraftingAnswer ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -467,10 +467,10 @@ export function ApplyKitPanel({
             <button
               type="button"
               onClick={() => copyText("qa_answer", answer)}
-              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-primary-border bg-card px-2.5 py-1.5 text-xs font-semibold text-primary-soft-foreground hover:bg-primary-soft cursor-pointer"
             >
               {copiedId === "qa_answer" ? (
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                <Check className="h-3.5 w-3.5 text-success" />
               ) : (
                 <Copy className="h-3.5 w-3.5" />
               )}
@@ -479,21 +479,21 @@ export function ApplyKitPanel({
           )}
         </div>
         {answer && (
-          <div className="mt-2.5 rounded-xl border border-indigo-200/70 bg-white p-3 text-xs leading-relaxed text-zinc-800 whitespace-pre-wrap shadow-2xs">
+          <div className="mt-2.5 rounded-xl border border-primary-border/70 bg-card p-3 text-xs leading-relaxed text-foreground-secondary whitespace-pre-wrap shadow-2xs">
             {answer}
           </div>
         )}
       </div>
 
       {/* 4. Inline Cover Letter Strip */}
-      <div className="border-t border-zinc-100 pt-2.5">
+      <div className="border-t border-border pt-2.5">
         <div className="mb-1.5 flex items-center justify-between">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-subtle-foreground">
             Cover Letter
           </p>
           <Link
             href={`/jobs/${job.job_id}/cover-letter?source=${encodeURIComponent("/")}`}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-zinc-500 hover:text-zinc-900"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
           >
             <span>Open Studio</span>
             <ExternalLink className="h-3 w-3" />
@@ -502,23 +502,23 @@ export function ApplyKitPanel({
 
 
         {isLoadingCoverLetter ? (
-          <div className="flex items-center gap-1.5 text-xs text-zinc-400">
+          <div className="flex items-center gap-1.5 text-xs text-subtle-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             <span>Loading saved cover letter...</span>
           </div>
         ) : coverLetterContent ? (
           <div className="space-y-2">
-            <p className="line-clamp-2 rounded-lg border border-violet-100 bg-violet-50/40 px-3 py-2 text-[11px] leading-relaxed text-zinc-700">
+            <p className="line-clamp-2 rounded-lg border border-violet-border bg-violet-soft/40 px-3 py-2 text-[11px] leading-relaxed text-foreground-secondary">
               {coverLetterContent}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => copyText("cover_letter", coverLetterContent)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800 hover:bg-violet-100 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-violet-border bg-violet-soft px-3 py-1.5 text-xs font-semibold text-violet-soft-foreground hover:bg-violet/12 cursor-pointer"
               >
                 {copiedId === "cover_letter" ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -526,9 +526,9 @@ export function ApplyKitPanel({
               </button>
               <a
                 href={`/api/jobs/${job.job_id}/cover-letter/pdf?download=true`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 hover:bg-zinc-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground-secondary hover:bg-muted"
               >
-                <Download className="h-3.5 w-3.5 text-zinc-500" />
+                <Download className="h-3.5 w-3.5 text-muted-foreground" />
                 <span>Download PDF</span>
               </a>
             </div>
@@ -538,7 +538,7 @@ export function ApplyKitPanel({
             type="button"
             disabled={isGeneratingCoverLetter || !hasApiKey}
             onClick={handleGenerateCoverLetter}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50/70 px-3 py-2 text-xs font-semibold text-violet-700 transition-colors hover:bg-violet-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-violet-border bg-violet-soft/70 px-3 py-2 text-xs font-semibold text-violet-soft-foreground transition-colors hover:bg-violet/12 disabled:opacity-50 cursor-pointer"
           >
             {isGeneratingCoverLetter ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

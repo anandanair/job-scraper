@@ -739,16 +739,16 @@ export function DailyApplyHub({
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-xl rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-xs">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200">
+        <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-10 text-center shadow-xs">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-primary border border-primary-border">
             <Rocket className="h-6 w-6" />
           </div>
-          <h2 className="text-xl font-bold text-zinc-900">
+          <h2 className="text-xl font-bold text-foreground">
             {sprintFilter !== "all"
               ? "No matches for this deck filter"
               : "Your Apply Sprint queue is clear"}
           </h2>
-          <p className="mt-2 text-sm text-zinc-500">
+          <p className="mt-2 text-sm text-muted-foreground">
             {sprintFilter !== "all"
               ? "Switch back to Smart Mix to see all qualifying matches."
               : "Run the scraper or check New Jobs to add fresh opportunities."}
@@ -758,7 +758,7 @@ export function DailyApplyHub({
               <button
                 type="button"
                 onClick={() => setSprintFilter("all")}
-                className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
               >
                 Show Smart Mix ({sprintJobs.length})
               </button>
@@ -768,7 +768,7 @@ export function DailyApplyHub({
                   <button
                     type="button"
                     onClick={() => setMode("triage")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-purple-700 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple px-4 py-2.5 text-sm font-semibold text-purple-foreground hover:bg-purple/90 cursor-pointer"
                   >
                     <Zap className="h-4 w-4" />
                     Quick Triage ({triageJobs.length})
@@ -776,7 +776,7 @@ export function DailyApplyHub({
                 )}
                 <Link
                   href="/settings?tab=cloud"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
                   <Sparkles className="h-4 w-4" />
                   Run Scraper
@@ -801,14 +801,14 @@ export function DailyApplyHub({
           tone="neutral"
           title={previewModal ? `PDF Preview — ${previewModal.title}` : "PDF Preview"}
         />
-        <AppDialogBody className="bg-slate-100/80">
+        <AppDialogBody className="bg-surface-raised/80">
           {previewModal?.isLoading ? (
-            <div className="flex h-64 items-center justify-center gap-2 text-sm text-slate-600">
-              <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+            <div className="flex h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
               <span>Rendering ATS PDF...</span>
             </div>
           ) : previewModal?.error ? (
-            <p className="text-center text-sm text-rose-600">
+            <p className="text-center text-sm text-danger">
               {previewModal.error}
             </p>
           ) : previewModal ? (
@@ -819,7 +819,7 @@ export function DailyApplyHub({
           <button
             type="button"
             onClick={() => setPreviewModal(null)}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
           >
             Close
           </button>
