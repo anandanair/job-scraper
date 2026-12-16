@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
@@ -67,6 +67,9 @@ export default function Navbar() {
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [habit, setHabit] = useState<HabitSnapshot | null>(null);
+  // Bumped when today's goal flips from not-done to done, to replay the celebration.
+  const [celebrateKey, setCelebrateKey] = useState(0);
+  const lastHabitRef = useRef<HabitSnapshot | null>(null);
   const [searchMode, setSearchMode] = useState<SearchMode>("get_hired_fast");
 
   const loadHabit = useCallback(() => {
@@ -97,7 +100,17 @@ export default function Navbar() {
       if (document.visibilityState === "visible") loadHabit();
     };
     const onHabitChanged = (e: Event) => {
-      setHabit((e as CustomEvent<HabitSnapshot>).detail);
+      const next = (e as CustomEvent<HabitSnapshot>).detail;
+      const prev = lastHabitRef.current;
+      if (
+        prev &&
+        prev.appliedTodayCount < prev.dailyApplyGoal &&
+        next.appliedTodayCount >= next.dailyApplyGoal
+      ) {
+        setCelebrateKey((k) => k + 1);
+      }
+      lastHabitRef.current = next;
+      setHabit(next);
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(HABIT_CHANGED_EVENT, onHabitChanged);
@@ -150,7 +163,7 @@ export default function Navbar() {
 
           {/* Right side */}
           <div className="ml-auto flex items-center gap-1 md:ml-0">
-            <TodayWidget habit={habit} />
+            <TodayWidget habit={habit} celebrateKey={celebrateKey} />
             <ModeBadge mode={searchMode} />
             <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
             <ThemeToggle />
@@ -304,7 +317,13 @@ function DesktopNav({ pathname }: { pathname: string }) {
 }
 
 /** Today's apply progress ring + streak — a constant nudge back to the daily goal. */
-function TodayWidget({ habit }: { habit: HabitSnapshot | null }) {
+function TodayWidget({
+  habit,
+  celebrateKey,
+}: {
+  habit: HabitSnapshot | null;
+  celebrateKey: number;
+}) {
   if (!habit) {
     return <div className="h-9 w-[92px] animate-pulse rounded-full bg-muted" aria-hidden />;
   }
@@ -322,52 +341,70 @@ function TodayWidget({ habit }: { habit: HabitSnapshot | null }) {
     : `${done} of ${goal} applied today. ${streak} day streak. Click to keep going.`;
 
   return (
-    <Link
-      href="/"
-      title={label}
-      aria-label={label}
-      className={`group flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-3 text-xs font-bold tabular-nums transition-all hover:shadow-sm ${
-        isGoalHit
-          ? "border-success-border bg-success-soft text-success-soft-foreground"
-          : "border-border bg-card text-foreground hover:border-primary-border"
-      }`}
-    >
-      <span className="relative inline-flex size-6 items-center justify-center">
-        <svg viewBox="0 0 24 24" className="absolute inset-0 -rotate-90" aria-hidden>
-          <circle cx="12" cy="12" r={radius} fill="none" strokeWidth="3" className="stroke-border" />
-          <circle
-            cx="12"
-            cy="12"
-            r={radius}
-            fill="none"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference * (1 - progress)}
-            className={`transition-[stroke-dashoffset] duration-700 ease-out ${
-              isGoalHit ? "stroke-success" : "stroke-primary"
-            }`}
-          />
-        </svg>
-        {isGoalHit && <Check className="size-3 text-success" strokeWidth={3.5} />}
-      </span>
-      <span key={done} style={{ animation: "var(--animate-pop-in)" }}>
-        {done}/{goal}
-      </span>
-      <span className="h-3.5 w-px bg-border" aria-hidden />
-      <span
-        className={`flex items-center gap-0.5 ${
-          streak > 0 ? "text-streak-soft-foreground" : "text-muted-foreground"
+    <span className="relative inline-flex">
+      {celebrateKey > 0 && (
+        <span key={`sparks-${celebrateKey}`} className="pointer-events-none absolute left-4 top-1/2 z-10" aria-hidden>
+          {Array.from({ length: 8 }, (_, i) => (
+            <span
+              key={i}
+              className={`goal-spark absolute -left-1 -top-1 size-2 rounded-full ${
+                i % 2 ? "bg-success" : "bg-streak"
+              }`}
+              style={{ "--spark-angle": `${i * 45}deg` } as CSSProperties}
+            />
+          ))}
+        </span>
+      )}
+      <Link
+        key={celebrateKey}
+        href="/"
+        title={label}
+        aria-label={label}
+        className={`group flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-3 text-xs font-bold tabular-nums transition-all hover:shadow-sm ${
+          celebrateKey > 0 ? "goal-pulse" : ""
+        } ${
+          isGoalHit
+            ? "border-success-border bg-success-soft text-success-soft-foreground"
+            : "border-border bg-card text-foreground hover:border-primary-border"
         }`}
       >
-        <Flame
-          className={`size-3.5 transition-transform group-hover:scale-110 ${
-            streak > 0 ? "fill-streak/40 text-streak" : "text-subtle-foreground"
+        <span className="relative inline-flex size-6 items-center justify-center">
+          <svg viewBox="0 0 24 24" className="absolute inset-0 -rotate-90" aria-hidden>
+            <circle cx="12" cy="12" r={radius} fill="none" strokeWidth="3" className="stroke-border" />
+            <circle
+              cx="12"
+              cy="12"
+              r={radius}
+              fill="none"
+              strokeWidth="3"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - progress)}
+              className={`transition-[stroke-dashoffset] duration-700 ease-out ${
+                isGoalHit ? "stroke-success" : "stroke-primary"
+              }`}
+            />
+          </svg>
+          {isGoalHit && <Check className="size-3 text-success" strokeWidth={3.5} />}
+        </span>
+        <span key={done} style={{ animation: "var(--animate-pop-in)" }}>
+          {done}/{goal}
+        </span>
+        <span className="h-3.5 w-px bg-border" aria-hidden />
+        <span
+          className={`flex items-center gap-0.5 ${
+            streak > 0 ? "text-streak-soft-foreground" : "text-muted-foreground"
           }`}
-        />
-        {streak}
-      </span>
-    </Link>
+        >
+          <Flame
+            className={`size-3.5 transition-transform group-hover:scale-110 ${
+              streak > 0 ? "fill-streak/40 text-streak" : "text-subtle-foreground"
+            }`}
+          />
+          {streak}
+        </span>
+      </Link>
+    </span>
   );
 }
 

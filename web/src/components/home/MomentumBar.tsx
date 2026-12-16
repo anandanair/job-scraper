@@ -403,7 +403,7 @@ function StreakDetails({
                 {habitState.current_streak} day streak
               </p>
               <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                <Trophy className="size-3" /> Best: {habitState.longest_streak} days
+                <Trophy className="size-3" /> Best: {habitState.longest_streak} day{habitState.longest_streak === 1 ? "" : "s"}
               </p>
             </div>
           </div>

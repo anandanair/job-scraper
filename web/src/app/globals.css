@@ -48,6 +48,50 @@
 }
 
 
+/* Daily goal reached: the navbar "today" pill pulses and throws a few sparks. */
+@keyframes goal-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--success) 45%, transparent);
+  }
+  35% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 14px color-mix(in oklab, var(--success) 0%, transparent);
+  }
+}
+
+@keyframes goal-spark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--spark-angle)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(-26px) scale(0.4);
+  }
+}
+
+.goal-pulse {
+  animation: goal-pulse 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) 2;
+}
+
+.goal-spark {
+  animation: goal-spark 0.8s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goal-pulse,
+  .goal-spark {
+    animation: none;
+  }
+  .goal-spark {
+    display: none;
+  }
+}
+
 /* Custom Sleek Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

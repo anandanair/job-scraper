@@ -48,6 +48,7 @@ import { ApplySprintCard } from "./ApplySprintCard";
 import { ApplyKitPanel } from "./ApplyKitPanel";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
+import { homeCard } from "./home-ui";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
   ssr: false,
@@ -755,28 +756,26 @@ export function DailyApplyHub({
           </div>
         </div>
       ) : (
-        <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-10 text-center shadow-xs">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-soft text-primary border border-primary-border">
-            <Rocket className="h-6 w-6" />
-          </div>
+        <div className={`${homeCard} mx-auto max-w-xl p-10 text-center`}>
+          <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-primary-soft text-primary">
+            <Rocket className="size-6" />
+          </span>
           <h2 className="text-xl font-bold text-foreground">
-            {sprintFilter !== "all"
-              ? "No matches for this deck filter"
-              : "Your Apply Sprint queue is clear"}
+            {sprintFilter !== "all" ? "No jobs match this filter" : "No jobs waiting right now"}
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {sprintFilter !== "all"
-              ? "Switch back to Smart Mix to see all qualifying matches."
-              : "Run the scraper or check New Jobs to add fresh opportunities."}
+              ? "Switch back to Smart to see all your matches."
+              : "Find new jobs, or sort the new matches you already have."}
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             {sprintFilter !== "all" ? (
               <button
                 type="button"
                 onClick={() => setSprintFilter("all")}
-                className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                className="inline-flex h-10 items-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
               >
-                Show Smart Mix ({sprintJobs.length})
+                Show all ({sprintJobs.length})
               </button>
             ) : (
               <>
@@ -784,18 +783,18 @@ export function DailyApplyHub({
                   <button
                     type="button"
                     onClick={() => setMode("triage")}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-purple px-4 py-2.5 text-sm font-semibold text-purple-foreground hover:bg-purple/90 cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border/70 bg-card px-5 text-sm font-semibold text-foreground-secondary hover:bg-surface-raised cursor-pointer"
                   >
-                    <Zap className="h-4 w-4" />
-                    Quick Triage ({triageJobs.length})
+                    <Zap className="size-4 text-purple" />
+                    Sort new matches ({triageJobs.length})
                   </button>
                 )}
                 <Link
                   href="/settings?tab=cloud"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  Run Scraper
+                  <Sparkles className="size-4" />
+                  Find new jobs
                 </Link>
               </>
             )}
