@@ -53,6 +53,9 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Next.js 16 (App Router), React 19, Tailwind CSS v4.
    - Client components must start with `'use client';`.
    - Path alias: `@/*` maps to `web/src/*`.
+7. **Plain, Human UI Copy**:
+   - Across the entire app, write headings, labels, subtitles, buttons, and empty states in plain, everyday language that normal humans immediately understand.
+   - Never use AI-sounding buzzwords, inflated phrasing, or marketing jargon; keep UI copy direct, simple, and consistent with existing tab and page names.
 
 ---
 
