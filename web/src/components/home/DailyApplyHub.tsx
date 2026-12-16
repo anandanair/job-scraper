@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { emitHabitChanged } from "@/lib/habit-events";
 import {
   FileText,
   Loader2,
@@ -103,6 +104,16 @@ export function DailyApplyHub({
   const [screeningVault, setScreeningVault] = useState<ScreeningVault>(
     initialScreeningVault,
   );
+
+  // Keep the navbar's goal/streak widget in step with this page.
+  const { current_streak, longest_streak, lives } = habitState;
+  useEffect(() => {
+    emitHabitChanged({
+      dailyApplyGoal,
+      appliedTodayCount,
+      habitState: { current_streak, longest_streak, lives },
+    });
+  }, [dailyApplyGoal, appliedTodayCount, current_streak, longest_streak, lives]);
 
   const [mode, setMode] = useState<HomeMode>(() =>
     initialTriageJobs.length > 0 &&

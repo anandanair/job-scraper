@@ -2,315 +2,392 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
-  Briefcase,
-  Home,
-  Star,
-  Zap,
-  CheckSquare,
-  Menu,
-  X,
-  Sparkles,
-  Settings,
-  Flame,
   BarChart3,
+  Briefcase,
+  Check,
+  CheckSquare,
+  Flame,
+  Home,
+  Menu,
+  Settings,
+  Sparkles,
+  X,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { HABIT_CHANGED_EVENT, type HabitSnapshot } from "@/lib/habit-events";
 
-export default function Navbar() {
-  const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
-  const [isScrolled, setIsScrolled] = useState<boolean>(false);
-  const [searchMode, setSearchMode] = useState<"get_hired_fast" | "dream_hunter">("get_hired_fast");
-  const pathname = usePathname();
+type SearchMode = "get_hired_fast" | "dream_hunter";
 
-  const isSetup = pathname === "/setup" || pathname.startsWith("/setup/");
+interface NavLinkItem {
+  href: string;
+  icon: LucideIcon;
+  text: string;
+}
 
-  // Fetch active search mode
-  useEffect(() => {
-    if (isSetup) return;
-    let isMounted = true;
-    fetch("/api/settings")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (isMounted && data?.settings?.job_search_mode) {
-          setSearchMode(data.settings.job_search_mode);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
-  }, [isSetup, pathname]);
+const NAV_ITEMS: NavLinkItem[] = [
+  { href: "/", icon: Home, text: "Home" },
+  { href: "/jobs/new", icon: Briefcase, text: "Jobs" },
+  { href: "/jobs/applied", icon: CheckSquare, text: "Applied" },
+  { href: "/analytics", icon: BarChart3, text: "Analytics" },
+  { href: "/resume-studio", icon: Sparkles, text: "Resume Studio" },
+];
 
-  // Handle scroll effect for navbar backdrop
-  useEffect(() => {
-    if (isSetup) return;
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [isSetup]);
-
-  // Close mobile menu when clicking outside
-  useEffect(() => {
-    if (isSetup) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (isMenuOpen && !target.closest(".mobile-menu-container")) {
-        setIsMenuOpen(false);
-      }
-    };
-
-    if (isMenuOpen) {
-      document.addEventListener("click", handleClickOutside);
-    }
-    return () => document.removeEventListener("click", handleClickOutside);
-  }, [isMenuOpen, isSetup]);
-
-  // Hide Navbar completely during setup
-  if (isSetup) {
-    return null;
-  }
-
-  const navItems = [
-    { href: "/", icon: <Home size={18} />, text: "Home" },
-    { href: "/jobs/new", icon: <Briefcase size={18} />, text: "Jobs" },
-    { href: "/jobs/applied", icon: <CheckSquare size={18} />, text: "Applied" },
-    { href: "/analytics", icon: <BarChart3 size={18} />, text: "Analytics" },
-    { href: "/resume-studio", icon: <Sparkles size={18} />, text: "Resume Studio" },
-    { href: "/settings", icon: <Settings size={18} />, text: "Settings" },
-  ];
-
-  const isItemActive = (href: string) => {
-    if (href === "/jobs/new") {
-      return (
-        (pathname.startsWith("/jobs") && !pathname.startsWith("/jobs/applied")) ||
-        pathname === "/jobs"
-      );
-    }
-    if (href === "/jobs/applied") {
+function isItemActive(href: string, pathname: string) {
+  switch (href) {
+    case "/jobs/new":
+      return pathname.startsWith("/jobs") && !pathname.startsWith("/jobs/applied");
+    case "/jobs/applied":
       return pathname.startsWith("/jobs/applied");
-    }
-    if (href === "/analytics") {
+    case "/analytics":
       return pathname.startsWith("/analytics");
-    }
-    if (href === "/resume-studio") {
+    case "/resume-studio":
       return (
         pathname.startsWith("/resume-studio") ||
         pathname === "/profile" ||
         pathname === "/resume-style"
       );
-    }
-    if (href === "/settings") {
+    case "/settings":
       return pathname.startsWith("/settings");
-    }
-    return pathname === href;
-  };
+    default:
+      return pathname === href;
+  }
+}
+
+const iconButton =
+  "relative size-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+
+export default function Navbar() {
+  const pathname = usePathname();
+  const isSetup = pathname === "/setup" || pathname.startsWith("/setup/");
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [habit, setHabit] = useState<HabitSnapshot | null>(null);
+  const [searchMode, setSearchMode] = useState<SearchMode>("get_hired_fast");
+
+  const loadHabit = useCallback(() => {
+    fetch("/api/home/habit")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setHabit({
+          dailyApplyGoal: data.dailyApplyGoal,
+          appliedTodayCount: data.appliedTodayCount,
+          habitState: data.habitState,
+        });
+        if (data.jobSearchMode) setSearchMode(data.jobSearchMode);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Refresh today's progress on every page change and when the tab regains focus.
+  useEffect(() => {
+    if (isSetup) return;
+    loadHabit();
+  }, [isSetup, pathname, loadHabit]);
+
+  useEffect(() => {
+    if (isSetup) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadHabit();
+    };
+    const onHabitChanged = (e: Event) => {
+      setHabit((e as CustomEvent<HabitSnapshot>).detail);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(HABIT_CHANGED_EVENT, onHabitChanged);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(HABIT_CHANGED_EVENT, onHabitChanged);
+    };
+  }, [isSetup, loadHabit]);
+
+  // Close the mobile menu on navigation (state adjusted during render) and on Escape.
+  const [menuPathname, setMenuPathname] = useState(pathname);
+  if (menuPathname !== pathname) {
+    setMenuPathname(pathname);
+    setIsMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIsMenuOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [isMenuOpen]);
+
+  if (isSetup) return null;
+
+  const isSettingsActive = isItemActive("/settings", pathname);
 
   return (
     <>
-      <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled
-            ? "bg-card/95 backdrop-blur-md border-b border-border/80"
-            : "bg-card border-b border-border"
-        }`}
-      >
-        <div className="container mx-auto px-4 max-w-7xl">
-          <nav className="flex justify-between items-center h-16">
-            {/* Minimalist Logo */}
-            <Link
-              href="/"
-              className="flex items-center gap-2 group"
-              onClick={() => setIsMenuOpen(false)}
-            >
-              <Image
-                src="/web-app-manifest-192x192.png"
-                alt="JobTrack logo"
-                width={32}
-                height={32}
-                priority
-                unoptimized
-                className="h-8 w-8 transition-transform group-hover:scale-105"
-              />
-              <span className="text-lg font-semibold text-foreground">
-                JobTrack
-              </span>
-            </Link>
+      <header className="relative z-50 shrink-0 border-b border-border/70 bg-background/80 backdrop-blur-xl">
+        <nav className="container mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
+          {/* Logo */}
+          <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="JobTrack home">
+            <Image
+              src="/web-app-manifest-192x192.png"
+              alt=""
+              width={32}
+              height={32}
+              priority
+              unoptimized
+              className="size-8 rounded-lg transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
+            />
+            <span className="text-[17px] font-bold tracking-tight text-foreground">JobTrack</span>
+          </Link>
 
-            {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center space-x-2">
-              <div className="flex items-center space-x-1">
-                {navItems.map((item) => (
-                  <NavItem
-                    key={item.href}
-                    href={item.href}
-                    icon={item.icon}
-                    text={item.text}
-                    isActive={isItemActive(item.href)}
-                  />
-                ))}
-              </div>
+          {/* Desktop navigation */}
+          <div className="hidden flex-1 justify-center md:flex">
+            <DesktopNav pathname={pathname} />
+          </div>
 
-              {/* Strategy Mode Pill */}
-              <Link
-                href="/settings?tab=dream"
-                title={
-                  searchMode === "dream_hunter"
-                    ? "Operating in Dream Hunter Mode (Dual-Scoring ATS + Dream Checklist). Click to adjust."
-                    : "Operating in Get Hired Fast Mode (Pure ATS Qualification). Click to adjust."
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
-                  searchMode === "dream_hunter"
-                    ? "bg-warning-soft text-warning-soft-foreground border-warning-border hover:bg-warning/12"
-                    : "bg-success-soft text-success-soft-foreground border-success-border hover:bg-success/12"
-                }`}
-              >
-                {searchMode === "dream_hunter" ? (
-                  <>
-                    <Flame className="w-3 h-3 text-warning" />
-                    <span>Dream Hunter</span>
-                  </>
-                ) : (
-                  <>
-                    <Zap className="w-3 h-3 text-success" />
-                    <span>Fast Hire</span>
-                  </>
-                )}
-              </Link>
-
-              <ThemeToggle />
-            </div>
-
-            {/* Mobile: theme switcher + menu button */}
-            <div className="flex items-center gap-1 md:hidden">
+          {/* Right side */}
+          <div className="ml-auto flex items-center gap-1 md:ml-0">
+            <TodayWidget habit={habit} />
+            <ModeBadge mode={searchMode} />
+            <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
             <ThemeToggle />
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsMenuOpen(!isMenuOpen);
-              }}
-              className="md:hidden p-2 rounded-lg hover:bg-surface-raised transition-colors focus:outline-none focus:ring-2 focus:ring-border mobile-menu-container"
-              aria-label="Toggle menu"
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              title="Settings"
+              aria-current={isSettingsActive ? "page" : undefined}
+              className={`${iconButton} hidden md:inline-flex ${
+                isSettingsActive ? "bg-surface-raised text-foreground" : ""
+              }`}
             >
-              {isMenuOpen ? (
-                <X className="h-5 w-5 text-foreground-secondary" />
-              ) : (
-                <Menu className="h-5 w-5 text-foreground-secondary" />
-              )}
+              <Settings className="size-[18px] transition-transform duration-500 hover:rotate-90" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => setIsMenuOpen((v) => !v)}
+              className={`${iconButton} inline-flex md:hidden`}
+              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isMenuOpen}
+              aria-controls="mobile-nav"
+            >
+              {isMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
             </button>
-            </div>
-          </nav>
-        </div>
+          </div>
+        </nav>
       </header>
 
-      {/* Mobile Navigation Overlay */}
-      {isMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 md:hidden bg-black/10 backdrop-blur-sm"
-          onClick={() => setIsMenuOpen(false)}
-        />
-      )}
-
-      {/* Mobile Navigation Menu */}
+      {/* Mobile menu */}
       <div
-        className={`md:hidden fixed top-16 left-0 right-0 z-50 mobile-menu-container transform transition-all duration-200 ease-out ${
-          isMenuOpen
-            ? "translate-y-0 opacity-100"
-            : "-translate-y-2 opacity-0 pointer-events-none"
+        className={`fixed inset-0 top-16 z-40 bg-black/20 backdrop-blur-sm transition-opacity duration-200 md:hidden ${
+          isMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        }`}
+        onClick={() => setIsMenuOpen(false)}
+        aria-hidden
+      />
+      <div
+        id="mobile-nav"
+        className={`fixed inset-x-0 top-16 z-50 px-3 pt-2 transition-all duration-200 ease-out md:hidden ${
+          isMenuOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
         }`}
       >
-        <div className="mx-4 mt-2 bg-card rounded-xl shadow-lg border border-border">
-          <div className="py-2">
-            {navItems.map((item) => (
-              <MobileNavItem
-                key={item.href}
-                href={item.href}
-                icon={item.icon}
-                text={item.text}
-                isActive={isItemActive(item.href)}
-                onClick={() => setIsMenuOpen(false)}
-              />
-            ))}
-            <div className="pt-2 mt-2 border-t border-border px-4 pb-1">
-              <Link
-                href="/settings?tab=dream"
-                onClick={() => setIsMenuOpen(false)}
-                className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold ${
-                  searchMode === "dream_hunter"
-                    ? "bg-warning-soft text-warning-soft-foreground border border-warning-border"
-                    : "bg-success-soft text-success-soft-foreground border border-success-border"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  {searchMode === "dream_hunter" ? (
-                    <Flame className="w-4 h-4 text-warning" />
-                  ) : (
-                    <Zap className="w-4 h-4 text-success" />
-                  )}
-                  <span>Mode: {searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}</span>
-                </div>
-                <span className="text-[10px] text-muted-foreground font-normal">Change &rarr;</span>
-              </Link>
-            </div>
+        <div className="rounded-2xl border border-border bg-popover p-2 shadow-xl">
+          <div className="grid grid-cols-2 gap-1.5">
+            {[...NAV_ITEMS, { href: "/settings", icon: Settings, text: "Settings" }].map((item) => {
+              const active = isItemActive(item.href, pathname);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-primary-soft text-primary-soft-foreground"
+                      : "text-foreground-secondary hover:bg-muted"
+                  }`}
+                >
+                  <Icon className={`size-[18px] ${active ? "text-primary" : "text-muted-foreground"}`} />
+                  {item.text}
+                </Link>
+              );
+            })}
           </div>
+          <Link
+            href="/settings?tab=dream"
+            className="mt-2 flex items-center justify-between rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-xs font-semibold text-foreground-secondary"
+          >
+            <span className="flex items-center gap-2">
+              {searchMode === "dream_hunter" ? (
+                <Flame className="size-4 text-warning" />
+              ) : (
+                <Zap className="size-4 text-success" />
+              )}
+              Mode: {searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}
+            </span>
+            <span className="font-normal text-muted-foreground">Change &rarr;</span>
+          </Link>
         </div>
       </div>
-
-      {/* Spacer to prevent content from hiding behind fixed navbar */}
-      <div className="h-16 flex-shrink-0" />
     </>
   );
 }
 
-interface NavItemProps {
-  href: string;
-  icon: React.ReactNode;
-  text: string;
-  isActive?: boolean;
-  onClick?: () => void;
+/** Segmented pill nav with a sliding highlight under the active page. */
+function DesktopNav({ pathname }: { pathname: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
+  // `animate` is false on the first measurement so the pill doesn't fly in from the left.
+  const [indicator, setIndicator] = useState<{
+    left: number;
+    width: number;
+    animate: boolean;
+  } | null>(null);
+
+  const activeHref = NAV_ITEMS.find((item) => isItemActive(item.href, pathname))?.href ?? null;
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = activeHref ? itemRefs.current.get(activeHref) : null;
+      setIndicator((prev) =>
+        el ? { left: el.offsetLeft, width: el.offsetWidth, animate: prev !== null } : null,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (containerRef.current) observer.observe(containerRef.current);
+    return () => observer.disconnect();
+  }, [activeHref]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative flex items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-1"
+    >
+      <span
+        aria-hidden
+        className={`absolute inset-y-1 rounded-full bg-card shadow-sm ring-1 ring-border/60 ${
+          indicator?.animate ? "transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" : ""
+        } ${indicator ? "opacity-100" : "opacity-0"}`}
+        style={{ left: indicator?.left ?? 0, width: indicator?.width ?? 0 }}
+      />
+      {NAV_ITEMS.map((item) => {
+        const active = item.href === activeHref;
+        const Icon = item.icon;
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            ref={(el) => {
+              if (el) itemRefs.current.set(item.href, el);
+              else itemRefs.current.delete(item.href);
+            }}
+            title={item.text}
+            aria-current={active ? "page" : undefined}
+            className={`group relative z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
+              active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon
+              className={`size-4 transition-colors ${
+                active ? "text-primary" : "text-subtle-foreground group-hover:text-foreground-secondary"
+              }`}
+            />
+            <span className="hidden lg:inline">{item.text}</span>
+          </Link>
+        );
+      })}
+    </div>
+  );
 }
 
-// Clean Desktop Navigation Item
-function NavItem({ href, icon, text, isActive }: NavItemProps) {
+/** Today's apply progress ring + streak — a constant nudge back to the daily goal. */
+function TodayWidget({ habit }: { habit: HabitSnapshot | null }) {
+  if (!habit) {
+    return <div className="h-9 w-[92px] animate-pulse rounded-full bg-muted" aria-hidden />;
+  }
+
+  const { appliedTodayCount: done, dailyApplyGoal: goal } = habit;
+  const streak = habit.habitState?.current_streak ?? 0;
+  const isGoalHit = done >= goal;
+  const progress = Math.min(1, goal > 0 ? done / goal : 0);
+
+  const radius = 9;
+  const circumference = 2 * Math.PI * radius;
+
+  const label = isGoalHit
+    ? `Daily goal done: ${done} of ${goal} applied today. ${streak} day streak.`
+    : `${done} of ${goal} applied today. ${streak} day streak. Click to keep going.`;
+
   return (
     <Link
-      href={href}
-      className={`relative px-3 py-2 rounded-lg flex items-center text-sm font-medium transition-all duration-200 ${
-        isActive
-          ? "text-foreground bg-surface-raised"
-          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+      href="/"
+      title={label}
+      aria-label={label}
+      className={`group flex h-9 items-center gap-2 rounded-full border pl-1.5 pr-3 text-xs font-bold tabular-nums transition-all hover:shadow-sm ${
+        isGoalHit
+          ? "border-success-border bg-success-soft text-success-soft-foreground"
+          : "border-border bg-card text-foreground hover:border-primary-border"
       }`}
     >
-      <span className="mr-2">{icon}</span>
-      <span>{text}</span>
-
-      {/* Subtle active indicator */}
-      {isActive && (
-        <span className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-inverse rounded-full" />
-      )}
+      <span className="relative inline-flex size-6 items-center justify-center">
+        <svg viewBox="0 0 24 24" className="absolute inset-0 -rotate-90" aria-hidden>
+          <circle cx="12" cy="12" r={radius} fill="none" strokeWidth="3" className="stroke-border" />
+          <circle
+            cx="12"
+            cy="12"
+            r={radius}
+            fill="none"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - progress)}
+            className={`transition-[stroke-dashoffset] duration-700 ease-out ${
+              isGoalHit ? "stroke-success" : "stroke-primary"
+            }`}
+          />
+        </svg>
+        {isGoalHit && <Check className="size-3 text-success" strokeWidth={3.5} />}
+      </span>
+      <span key={done} style={{ animation: "var(--animate-pop-in)" }}>
+        {done}/{goal}
+      </span>
+      <span className="h-3.5 w-px bg-border" aria-hidden />
+      <span
+        className={`flex items-center gap-0.5 ${
+          streak > 0 ? "text-streak-soft-foreground" : "text-muted-foreground"
+        }`}
+      >
+        <Flame
+          className={`size-3.5 transition-transform group-hover:scale-110 ${
+            streak > 0 ? "fill-streak/40 text-streak" : "text-subtle-foreground"
+          }`}
+        />
+        {streak}
+      </span>
     </Link>
   );
 }
 
-// Clean Mobile Navigation Item
-function MobileNavItem({ href, icon, text, isActive, onClick }: NavItemProps) {
+function ModeBadge({ mode }: { mode: SearchMode }) {
+  const isDream = mode === "dream_hunter";
+  const title = isDream
+    ? "Dream Hunter mode: jobs are scored on fit and your dream-job checklist. Click to change."
+    : "Get Hired Fast mode: jobs are scored on how well you qualify. Click to change.";
   return (
     <Link
-      href={href}
-      className={`flex items-center px-4 py-3 mx-2 rounded-lg transition-colors ${
-        isActive
-          ? "text-foreground bg-muted"
-          : "text-foreground-secondary hover:bg-muted"
+      href="/settings?tab=dream"
+      title={title}
+      aria-label={title}
+      className={`hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors md:inline-flex ${
+        isDream
+          ? "text-warning-soft-foreground hover:bg-warning-soft"
+          : "text-success-soft-foreground hover:bg-success-soft"
       }`}
-      onClick={onClick}
     >
-      <span className="mr-3">{icon}</span>
-      <span className="font-medium">{text}</span>
+      {isDream ? <Flame className="size-4 text-warning" /> : <Zap className="size-4 text-success" />}
+      <span className="hidden xl:inline">{isDream ? "Dream Hunter" : "Fast Hire"}</span>
     </Link>
   );
 }

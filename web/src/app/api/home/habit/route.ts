@@ -19,6 +19,41 @@ type HabitActionBody =
   | { action: "record_triage"; count?: number; locked?: boolean }
   | { action: "dismiss_lock_prompt" };
 
+/**
+ * Read-only habit snapshot for the navbar "today" widget: daily goal progress,
+ * streak and search mode. Computes the synced state without saving it.
+ */
+export async function GET() {
+  try {
+    const settings = await getAppSettings();
+    const appliedToday = await getAppliedTodaySummary(settings?.schedule_timezone);
+    const dailyApplyGoal = clampDailyApplyGoal(settings?.daily_apply_goal);
+    const { state: habitState } = reduceGameState({
+      rawState: settings?.habit_state,
+      appliedTodayCount: appliedToday.count,
+      dailyGoal: dailyApplyGoal,
+      todayKey: appliedToday.todayKey,
+      event: { type: "sync" },
+    });
+
+    return NextResponse.json({
+      dailyApplyGoal,
+      appliedTodayCount: appliedToday.count,
+      habitState,
+      jobSearchMode: settings?.job_search_mode ?? "get_hired_fast",
+    });
+  } catch (err) {
+    console.error("GET /api/home/habit error:", err);
+    return NextResponse.json(
+      {
+        error: "Failed to load habit progress",
+        details: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => null)) as HabitActionBody | null;
