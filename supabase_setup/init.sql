@@ -223,7 +223,7 @@ BEGIN
     j.job_state = 'new' AND
     -- Conditionally apply application status filter
     (
-      p_application_status IS NULL AND j.status IN ('applied', 'interviewing', 'offer', 'rejected') OR
+      p_application_status IS NULL AND j.status IN ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'withdrawn', 'no_response') OR
       j.status = p_application_status
     )
     -- Conditionally apply provider filter
@@ -265,7 +265,7 @@ BEGIN
       WHEN 'offer' THEN 1
       WHEN 'interviewing' THEN 2
       WHEN 'applied' THEN 3
-      WHEN 'rejected' THEN 4
+      WHEN 'accepted' THEN 4
       ELSE 5
     END ASC,
     j.application_date DESC
@@ -1150,6 +1150,30 @@ CREATE INDEX IF NOT EXISTS "idx_jobs_sprint_snooze"
     WHERE "is_active" = true AND "job_state" = 'new';
 
 -- ============================================================================
+-- Application Journey Tracking (mirrors migration 20261217_02_application_journey)
+-- ============================================================================
+-- 1. Steps (interviews, follow-ups) and closing outcome per application
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "application_steps" jsonb DEFAULT '[]'::jsonb;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "application_outcome" jsonb;
+
+COMMENT ON COLUMN "public"."jobs"."application_steps" IS 'Application journey steps: [{id, type, at, done, feeling, note, contact, created_at}]';
+COMMENT ON COLUMN "public"."jobs"."application_outcome" IS 'How a closed application ended: {reasons, note, reached_step, closed_at}';
+
+-- 2. Turn existing scheduled events into steps (past events count as done)
+UPDATE "public"."jobs"
+SET "application_steps" = jsonb_build_array(jsonb_build_object(
+      'id', 'migrated_' || "job_id",
+      'type', 'other',
+      'at', to_jsonb("next_event_at"),
+      'done', "next_event_at" < now(),
+      'note', "next_event_label",
+      'created_at', to_jsonb(now())
+    ))
+WHERE "next_event_at" IS NOT NULL
+  AND ("application_steps" IS NULL OR "application_steps" = '[]'::jsonb)
+  AND "status" IN ('applied', 'interviewing', 'offer', 'rejected');
+
+-- ============================================================================
 -- Browser (anon) access lockdown (mirrors migration 20261212_01_lockdown_anon_access)
 -- ============================================================================
 -- 1. Replace the permissive "public all access" policies. The browser (anon key) only needs
@@ -1220,5 +1244,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261212_01_lockdown_anon_access'),
        ('20261212_02_job_score_attempts'),
        ('20261216_01_retire_deepseek_v4p1_flash'),
-       ('20261217_01_daily_apply_sprint_and_habits')
+       ('20261217_01_daily_apply_sprint_and_habits'),
+       ('20261217_02_application_journey')
 ON CONFLICT ("version") DO NOTHING;

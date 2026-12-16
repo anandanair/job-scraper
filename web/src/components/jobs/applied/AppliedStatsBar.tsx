@@ -18,7 +18,7 @@ export default function AppliedStatsBar({ counts, activeFilter, onSelectFilter }
     ...(Object.keys(APPLIED_STATUS_META) as AppliedStatus[]).map((key) => ({
       key,
       label: APPLIED_STATUS_META[key].label,
-      value: counts[key],
+      value: (counts as unknown as Record<string, number>)[key] ?? 0,
       dotClass: APPLIED_STATUS_META[key].dotClass,
     })),
   ];

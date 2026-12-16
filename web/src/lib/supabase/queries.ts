@@ -579,6 +579,39 @@ export async function getAppliedJobsCount(
   return count ?? 0; // Return the count or 0 if null
 }
 
+/** Columns the Applied tracker needs (no job description, to keep the list light). */
+const APPLIED_TRACKER_COLUMNS =
+  "job_id, company, job_title, location, status, provider, application_date, resume_score, total_score, notes, follow_up_at, next_event_at, next_event_label, status_history, customized_resume_id, application_url, scraped_at, is_active, job_state";
+
+/**
+ * Every application in the tracker (all stages), newest first. Filtering, counts and
+ * "needs action" are worked out in the browser (see lib/applied-status.ts).
+ * Falls back to the pre-journey columns if the database update hasn't been applied yet.
+ */
+export async function getAppliedTrackerJobs(): Promise<{ jobs: Job[]; needsDbUpdate: boolean }> {
+  const supabase = await createSupabaseServerClient();
+  const statuses = ["applied", "interviewing", "offer", "accepted", "rejected", "withdrawn", "no_response"];
+  const run = (columns: string) =>
+    supabase
+      .from("jobs")
+      .select(columns)
+      .eq("is_active", true)
+      .eq("job_state", "new")
+      .in("status", statuses)
+      .order("application_date", { ascending: false, nullsFirst: false })
+      .limit(1000);
+
+  const full = await run(`${APPLIED_TRACKER_COLUMNS}, application_steps, application_outcome`);
+  if (!full.error) return { jobs: (full.data ?? []) as unknown as Job[], needsDbUpdate: false };
+
+  if (full.error.code === "42703") {
+    const legacy = await run(APPLIED_TRACKER_COLUMNS);
+    if (legacy.error) throw new Error(legacy.error.message);
+    return { jobs: (legacy.data ?? []) as unknown as Job[], needsDbUpdate: true };
+  }
+  throw new Error(full.error.message);
+}
+
 export interface AppliedStatusCounts {
   total: number;
   applied: number;

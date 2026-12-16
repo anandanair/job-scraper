@@ -24,6 +24,10 @@ export interface Job {
   next_event_at?: string | null;
   next_event_label?: string | null;
   status_history?: StatusHistoryEntry[] | null;
+  /** Interview/contact steps for an application (see lib/applied-status.ts) */
+  application_steps?: ApplicationStep[] | null;
+  /** How a closed application ended (reason chips, note, furthest step reached) */
+  application_outcome?: ApplicationOutcome | null;
   cover_letters?: CoverLetter | { id: string; updated_at?: string } | null;
   salary_min?: number | null;
   salary_max?: number | null;
@@ -172,6 +176,48 @@ export interface StatusHistoryEntry {
   to: string;
   at: string;
   note?: string;
+}
+
+export type ApplicationStepType =
+  | "recruiter_call"
+  | "hiring_manager"
+  | "technical"
+  | "take_home"
+  | "panel"
+  | "final_round"
+  | "reference_check"
+  | "offer_call"
+  | "follow_up"
+  | "other";
+
+export type StepFeeling = "good" | "unsure" | "bad";
+
+export interface StepContact {
+  name?: string;
+  email?: string;
+  url?: string;
+}
+
+/** One thing that happened (or is planned) in an application's journey. */
+export interface ApplicationStep {
+  id: string;
+  type: ApplicationStepType;
+  /** When it happens / happened (ISO). Future + not done = upcoming. */
+  at: string;
+  /** True once it has happened (or the user confirmed how it went). */
+  done: boolean;
+  feeling?: StepFeeling | null;
+  note?: string | null;
+  contact?: StepContact | null;
+  created_at: string;
+}
+
+export interface ApplicationOutcome {
+  reasons?: string[];
+  note?: string | null;
+  /** Furthest step type reached before closing (for "Rejected after Technical round"). */
+  reached_step?: ApplicationStepType | null;
+  closed_at?: string;
 }
 
 // --- Resume Related Interfaces ---
