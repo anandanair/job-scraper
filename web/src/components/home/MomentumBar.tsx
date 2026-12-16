@@ -194,7 +194,7 @@ export function MomentumBar({
       )}
 
       {/* Filters + mode switch */}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2 max-sm:w-full max-sm:justify-between sm:ml-auto">
         {mode === "sprint" && (
           <div className={segmentTrack} role="group" aria-label="Filter jobs">
             {(
@@ -222,7 +222,7 @@ export function MomentumBar({
                   }
                 >
                   <Icon className={`size-3.5 ${active ? "text-primary" : ""}`} />
-                  {pill.label}
+                  <span className="max-sm:sr-only">{pill.label}</span>
                 </button>
               );
             })}

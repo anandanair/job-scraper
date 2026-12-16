@@ -13,6 +13,7 @@ import {
   Target,
   ArrowRight,
   CheckCircle2,
+  ClipboardList,
 } from "lucide-react";
 import {
   AppDialog,
@@ -134,6 +135,7 @@ export function DailyApplyHub({
   const [bonusMode, setBonusMode] = useState(false);
 
   const [isSavingGoal, setIsSavingGoal] = useState(false);
+  const [isKitOpen, setIsKitOpen] = useState(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [isRescoringIntel, setIsRescoringIntel] = useState(false);
@@ -723,14 +725,13 @@ export function DailyApplyHub({
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-full lg:min-h-0">
           <div className="lg:col-span-7 lg:h-full lg:min-h-0 lg:flex lg:flex-col">
             <ApplySprintCard
+              key={activeSprintJob.job_id}
               job={activeSprintJob}
-              upNextJobs={upNextJobs}
               cardIndex={activeSprintIndex}
               totalInDeck={filteredSprintJobs.length}
               candidateName={candidateProfile.name}
               referenceTimeMs={referenceTimeMs}
               hasApiKey={hasApiKey}
-              onSelectSprintJob={(jobId) => setSelectedSprintJobId(jobId)}
               onTailorNow={handleTailorNow}
               isTailoring={tailoringJobId === activeSprintJob.job_id}
               onPreviewPdf={handlePreviewPdf}
@@ -739,10 +740,12 @@ export function DailyApplyHub({
               onSnooze={(j) => handleSnooze(j, false)}
               onPass={(j) => handlePass(j, false)}
               onOpenIntel={() => setIntelJob(activeSprintJob)}
+              onOpenKit={() => setIsKitOpen(true)}
             />
           </div>
-          <div className="lg:col-span-5 lg:h-full lg:min-h-0">
+          <div className="hidden lg:col-span-5 lg:block lg:h-full lg:min-h-0">
             <ApplyKitPanel
+              key={activeSprintJob.job_id}
               job={activeSprintJob}
               candidateProfile={candidateProfile}
               screeningVault={screeningVault}
@@ -800,6 +803,29 @@ export function DailyApplyHub({
         </div>
       )}
       </div>
+
+      {/* Phones: Apply Kit as a bottom sheet (desktop shows it beside the job) */}
+      {activeSprintJob && (
+        <AppDialog open={isKitOpen} onOpenChange={setIsKitOpen} size="lg" className="lg:hidden">
+          <AppDialogHeader
+            icon={<ClipboardList className="size-5" />}
+            tone="brand"
+            title="Apply Kit"
+            description={`Copy your details and answers for ${activeSprintJob.company}`}
+          />
+          <AppDialogBody className="p-0">
+            <ApplyKitPanel
+              key={activeSprintJob.job_id}
+              variant="sheet"
+              job={activeSprintJob}
+              candidateProfile={candidateProfile}
+              screeningVault={screeningVault}
+              onSaveVault={handleSaveVault}
+              hasApiKey={hasApiKey}
+            />
+          </AppDialogBody>
+        </AppDialog>
+      )}
 
       {/* Quick Inline PDF Preview Modal */}
       <AppDialog
