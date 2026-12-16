@@ -2,6 +2,14 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [2.3.1](https://github.com/anandanair/job-scraper/compare/v2.3.0...v2.3.1) (2026-12-16)
+
+
+### Fixed
+
+* **models:** retire old DeepSeek V4.1 Flash and route it to 1214 ([a03e8d6](https://github.com/anandanair/job-scraper/commit/a03e8d6ea9d26d2dfe1852994e504d08ccf36876))
+* **models:** retire old DeepSeek V4.1 Flash and route it to 1214 ([31eec77](https://github.com/anandanair/job-scraper/commit/31eec77a78d462d28766d4fda285be193f63ee91))
+
 ## [2.3.0](https://github.com/anandanair/job-scraper/compare/v2.2.0...v2.3.0) (2026-12-15)
 
 
