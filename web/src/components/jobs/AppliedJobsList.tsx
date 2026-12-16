@@ -1,22 +1,17 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import PaginationControls from "./PaginationControls";
-import {
-  Briefcase,
-  Star,
-  ArrowUpDown,
-  AlertTriangle,
-} from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Briefcase, Star } from "lucide-react";
+import { homeCard, segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { Job } from "@/types";
 import {
   APPLIED_STATUS_META,
   APPLIED_STATUSES,
   AppliedStatus,
   formatDateTimeForInput,
-  needsFollowUp,
 } from "@/lib/applied-status";
 import AppliedJobCard from "./applied/AppliedJobCard";
 import AppliedStatsBar, { FollowUpBanner } from "./applied/AppliedStatsBar";
@@ -247,44 +242,41 @@ export default function AppliedJobsList({
   }, []);
 
   const sortOptions: { field: SortField; label: string }[] = [
-    { field: "application_date", label: "Date applied" },
-    { field: "resume_score", label: "Match score" },
+    { field: "application_date", label: "Date" },
+    { field: "resume_score", label: "Match" },
     { field: "follow_up_at", label: "Follow-up" },
   ];
 
   const EmptyState = () => {
     const isFiltered = activeStatusFilter !== "all" || followUpOnly;
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
-        <div className="mb-4 rounded-full bg-surface-raised p-5">
-          {isFiltered ? (
-            <AlertTriangle className="h-8 w-8 text-subtle-foreground" />
-          ) : (
-            <Briefcase className="h-8 w-8 text-subtle-foreground" />
-          )}
-        </div>
-        <h3 className="text-base font-semibold text-foreground">
-          {isFiltered ? "No applications match this filter" : "No applications yet"}
+      <div className={`${homeCard} flex flex-col items-center px-6 py-14 text-center`}>
+        <span className="mb-4 flex size-12 items-center justify-center rounded-full bg-muted text-subtle-foreground">
+          {isFiltered ? <AlertTriangle className="size-6" /> : <Briefcase className="size-6" />}
+        </span>
+        <h3 className="text-base font-bold text-foreground">
+          {isFiltered ? "Nothing matches this filter" : "No applications yet"}
         </h3>
         <p className="mt-1 max-w-sm text-sm text-muted-foreground">
           {isFiltered
-            ? "Try a different status filter or clear your search."
-            : "Mark jobs as applied from the Top Matches or Tailored lists and they will show up here for tracking."}
+            ? "Try another status or clear your search."
+            : "When you mark a job as applied, it shows up here so you can follow up on time."}
         </p>
         {isFiltered ? (
           <button
+            type="button"
             onClick={() => updateSearchParams({ applicationStatus: null, followUpOnly: null, query: null })}
-            className="mt-5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
+            className="mt-5 inline-flex h-9 items-center rounded-full border border-border/70 bg-card px-4 text-sm font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
           >
             Clear filters
           </button>
         ) : (
           <Link
-            href="/jobs/top-matches"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+            href="/"
+            className="mt-5 inline-flex h-9 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            <Star className="h-4 w-4" />
-            Browse Top Matches
+            <Star className="size-4" />
+            Start applying
           </Link>
         )}
       </div>
@@ -293,98 +285,95 @@ export default function AppliedJobsList({
 
   return (
     <div className="space-y-4">
-      {/* Stats strip */}
-      <AppliedStatsBar
-        counts={statusCounts}
-        activeFilter={activeStatusFilter}
-        onSelectFilter={(key) =>
-          updateSearchParams({
-            applicationStatus: key === "all" ? null : key,
-            followUpOnly: null,
-          })
-        }
-      />
+      {/* Status filter + follow-up toggle */}
+      <div className="flex flex-wrap items-center gap-2">
+        <AppliedStatsBar
+          counts={statusCounts}
+          activeFilter={followUpOnly ? "" : activeStatusFilter}
+          onSelectFilter={(key) =>
+            updateSearchParams({
+              applicationStatus: key === "all" ? null : key,
+              followUpOnly: null,
+            })
+          }
+        />
+        <FollowUpBanner
+          count={statusCounts.needsFollowUp}
+          active={followUpOnly}
+          onClick={() =>
+            updateSearchParams({
+              followUpOnly: followUpOnly ? null : "true",
+              applicationStatus: null,
+            })
+          }
+        />
+      </div>
 
-      {/* Follow-up banner */}
-      <FollowUpBanner
-        count={statusCounts.needsFollowUp}
-        active={followUpOnly}
-        onClick={() =>
-          updateSearchParams({
-            followUpOnly: followUpOnly ? null : "true",
-            applicationStatus: null,
-          })
-        }
-      />
-
-      {/* Toolbar: sort + result count */}
-      {totalCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {totalCount} application{totalCount === 1 ? "" : "s"}
-            {activeStatusFilter !== "all" &&
-              ` · ${
-                APPLIED_STATUS_META[activeStatusFilter as AppliedStatus]?.label ??
-                activeStatusFilter
-              }`}
-            {followUpOnly && " · needs attention"}
-          </p>
-          <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="h-3.5 w-3.5 text-subtle-foreground" />
-            {sortOptions.map((opt) => (
-              <button
-                key={opt.field}
-                onClick={() => {
-                  const newOrder =
-                    sortBy === opt.field &&
-                    searchParams.get("sortOrder") === "asc"
-                      ? "desc"
-                      : "asc";
-                  updateSearchParams({
-                    sortBy: opt.field,
-                    sortOrder: newOrder,
-                    page: null,
-                  });
-                }}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                  sortBy === opt.field
-                    ? "bg-inverse text-inverse-foreground"
-                    : "text-muted-foreground hover:bg-surface-raised hover:text-foreground-secondary"
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Job cards */}
       {jobs.length > 0 ? (
-        <div className="space-y-3">
-          {jobs.map((job) => (
-            <AppliedJobCard
-              key={job.job_id}
-              job={job}
-              isUpdating={updatingJobId === job.job_id}
-              followUpThresholdDays={followUpThresholdDays}
-              onStatusChange={handleStatusChange}
-              onQuickFollowUp={handleQuickFollowUp}
-              onSaveNotes={handleSaveNotes}
-              onOpenStatusModal={openStatusModal}
-              onUndo={handleUndoStatus}
-            />
-          ))}
-        </div>
+        <section className={`${homeCard} overflow-clip`}>
+          {/* Count + sort */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 sm:px-5">
+            <p className="text-xs font-semibold text-muted-foreground">
+              {totalCount} application{totalCount === 1 ? "" : "s"}
+              {activeStatusFilter !== "all" &&
+                ` · ${
+                  APPLIED_STATUS_META[activeStatusFilter as AppliedStatus]?.label ??
+                  activeStatusFilter
+                }`}
+              {followUpOnly && " · to follow up"}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-subtle-foreground max-sm:hidden">Sort</span>
+              <div className={segmentTrack} role="group" aria-label="Sort applications">
+                {sortOptions.map((opt) => {
+                  const active = sortBy === opt.field;
+                  const asc = searchParams.get("sortOrder") === "asc";
+                  return (
+                    <button
+                      key={opt.field}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        updateSearchParams({
+                          sortBy: opt.field,
+                          sortOrder: active && asc ? "desc" : "asc",
+                          page: null,
+                        })
+                      }
+                      className={`${segmentItem(active)} px-2.5`}
+                    >
+                      {opt.label}
+                      {active &&
+                        (asc ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <ul>
+            {jobs.map((job) => (
+              <AppliedJobCard
+                key={job.job_id}
+                job={job}
+                isUpdating={updatingJobId === job.job_id}
+                followUpThresholdDays={followUpThresholdDays}
+                onStatusChange={handleStatusChange}
+                onQuickFollowUp={handleQuickFollowUp}
+                onSaveNotes={handleSaveNotes}
+                onOpenStatusModal={openStatusModal}
+                onUndo={handleUndoStatus}
+              />
+            ))}
+          </ul>
+        </section>
       ) : (
         <EmptyState />
       )}
 
-      {/* Pagination */}
       {totalPages > 1 && (
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <PaginationControls currentPage={currentPage} totalPages={totalPages} />
-        </div>
+        <PaginationControls currentPage={currentPage} totalPages={totalPages} />
       )}
 
       {/* Status change modal */}

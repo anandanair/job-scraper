@@ -28,7 +28,7 @@ import {
   segmentItem,
   segmentTrack,
   useDismiss,
-} from "./home-ui";
+} from "@/components/shared/surfaces";
 
 export type HomeMode = "sprint" | "triage";
 export type SprintFilter = "all" | "fresh" | "fast";

@@ -1,8 +1,9 @@
 "use client";
 
-import { AlertTriangle, CheckSquare, CalendarClock, Trophy, XCircle } from "lucide-react";
+import { Bell } from "lucide-react";
 import { AppliedStatusCounts } from "@/lib/supabase/queries";
 import { APPLIED_STATUS_META, AppliedStatus } from "@/lib/applied-status";
+import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 
 interface AppliedStatsBarProps {
   counts: AppliedStatusCounts;
@@ -10,76 +11,49 @@ interface AppliedStatsBarProps {
   onSelectFilter: (value: string) => void;
 }
 
-export default function AppliedStatsBar({
-  counts,
-  activeFilter,
-  onSelectFilter,
-}: AppliedStatsBarProps) {
-  const cards: {
-    key: string;
-    label: string;
-    value: number;
-    icon: React.ReactNode;
-    iconClasses: string;
-    activeClasses: string;
-  }[] = [
-    {
-      key: "all",
-      label: "Total",
-      value: counts.total,
-      icon: <CheckSquare className="h-4 w-4" />,
-      iconClasses: "bg-surface-raised text-muted-foreground",
-      activeClasses: "border-inverse ring-1 ring-inverse",
-    },
-    ...(Object.keys(APPLIED_STATUS_META) as AppliedStatus[]).map((key) => {
-      const meta = APPLIED_STATUS_META[key];
-      const icons: Record<AppliedStatus, React.ReactNode> = {
-        applied: <CheckSquare className="h-4 w-4" />,
-        interviewing: <CalendarClock className="h-4 w-4" />,
-        offer: <Trophy className="h-4 w-4" />,
-        rejected: <XCircle className="h-4 w-4" />,
-      };
-      return {
-        key,
-        label: meta.label,
-        value: counts[key],
-        icon: icons[key],
-        iconClasses: meta.pillActiveClass,
-        activeClasses: meta.pillActiveClass,
-      };
-    }),
+/** Status filter pills with counts: All · Applied · Interviewing · Offer · Rejected. */
+export default function AppliedStatsBar({ counts, activeFilter, onSelectFilter }: AppliedStatsBarProps) {
+  const pills: { key: string; label: string; value: number; dotClass?: string }[] = [
+    { key: "all", label: "All", value: counts.total },
+    ...(Object.keys(APPLIED_STATUS_META) as AppliedStatus[]).map((key) => ({
+      key,
+      label: APPLIED_STATUS_META[key].label,
+      value: counts[key],
+      dotClass: APPLIED_STATUS_META[key].dotClass,
+    })),
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-      {cards.map((card) => {
-        const isActive = activeFilter === card.key;
-        return (
-          <button
-            key={card.key}
-            onClick={() => onSelectFilter(card.key)}
-            className={`group flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-              isActive ? card.activeClasses : "border-border"
-            }`}
-          >
-            <span
-              className={`inline-flex shrink-0 items-center justify-center rounded-xl p-2 ${card.iconClasses}`}
+    <div className="custom-scrollbar -mx-1 overflow-x-auto px-1 pb-0.5">
+      <div className={segmentTrack} role="group" aria-label="Filter by status">
+        {pills.map((pill) => {
+          const active = activeFilter === pill.key;
+          return (
+            <button
+              key={pill.key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSelectFilter(pill.key)}
+              className={`${segmentItem(active)} whitespace-nowrap`}
             >
-              {card.icon}
-            </span>
-            <div className="min-w-0">
-              <p className="text-xl font-bold tabular-nums text-foreground">
-                {card.value}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">{card.label}</p>
-            </div>
-          </button>
-        );
-      })}
+              {pill.dotClass && <span className={`size-2 rounded-full ${pill.dotClass}`} />}
+              {pill.label}
+              <span
+                className={`rounded-full px-1.5 text-[10px] font-bold tabular-nums ${
+                  active ? "bg-muted text-foreground-secondary" : "text-subtle-foreground"
+                }`}
+              >
+                {pill.value}
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
+/** Toggle to show only applications that need a follow-up. Hidden when none do. */
 export function FollowUpBanner({
   count,
   active,
@@ -92,21 +66,19 @@ export function FollowUpBanner({
   if (count === 0) return null;
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`inline-flex w-full items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-sm transition-all hover:shadow-md ${
+      aria-pressed={active}
+      title={active ? "Show all applications" : "Show only applications to follow up on"}
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition-colors cursor-pointer ${
         active
           ? "border-warning bg-warning text-warning-foreground"
-          : "border-warning-border bg-warning-soft text-warning-soft-foreground hover:bg-warning/12"
+          : "border-warning-border bg-warning-soft text-warning-soft-foreground hover:bg-warning/15"
       }`}
     >
-      <AlertTriangle className="h-4 w-4 shrink-0" />
-      <span>
-        {count} {count === 1 ? "application needs" : "applications need"} your
-        attention
-      </span>
-      <span className="ml-auto text-xs opacity-75">
-        {active ? "Showing" : "View"} →
-      </span>
+      <Bell className="size-3.5" />
+      Follow up
+      <span className="tabular-nums">{count}</span>
     </button>
   );
 }

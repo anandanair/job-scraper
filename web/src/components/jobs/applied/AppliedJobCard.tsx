@@ -1,37 +1,34 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Building,
-  MapPin,
+  AlertTriangle,
+  Bell,
+  CalendarClock,
+  ChevronDown,
   ExternalLink,
   FileText,
   Info,
-  Bell,
-  CalendarClock,
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
-  MoreHorizontal,
-  Gauge,
-  Undo2,
   Mail,
+  MapPin,
+  Undo2,
 } from "lucide-react";
 import { Job } from "@/types";
 import {
   APPLIED_STATUS_META,
   AppliedStatus,
+  formatAppliedAgo,
+  formatDateTime,
   getCompanyAvatarClass,
   getCompanyInitials,
   getEventUrgency,
   getFollowUpState,
   getStatusMeta,
-  formatAppliedAgo,
-  formatDateTime,
   jobPostingUrl,
   needsFollowUp,
 } from "@/lib/applied-status";
+import { iconPill, popoverPanel, useDismiss } from "@/components/shared/surfaces";
 import StatusTimeline from "./StatusTimeline";
 import NotesEditor from "./NotesEditor";
 
@@ -60,299 +57,256 @@ interface AppliedJobCardProps {
   onUndo: (job: Job, toStatus?: string) => void;
 }
 
-const EVENT_URGENCY_STYLES: Record<string, string> = {
-  past: "bg-surface-raised text-muted-foreground border-border",
-  today: "bg-danger-soft text-danger-soft-foreground border-danger-border",
-  soon: "bg-warning-soft text-warning-soft-foreground border-warning-border",
-  later: "bg-violet-soft text-violet-soft-foreground border-violet-border",
+const EVENT_URGENCY_TEXT: Record<string, string> = {
+  past: "text-muted-foreground",
+  today: "text-danger",
+  soon: "text-warning-soft-foreground",
+  later: "text-violet-soft-foreground",
 };
 
+const linkPill =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer";
+
+/** One application in the Applied list: a calm row that expands for notes, timeline and links. */
 export default function AppliedJobCard({
   job,
   isUpdating,
   followUpThresholdDays,
-  onStatusChange,
   onQuickFollowUp,
   onSaveNotes,
   onOpenStatusModal,
   onUndo,
 }: AppliedJobCardProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const openStatusModal = (status: AppliedStatus) => {
-    setIsMenuOpen(false);
-    onOpenStatusModal(job, status);
-  };
 
   const meta = getStatusMeta(job.status);
   const followUpState = getFollowUpState(job);
   const showFollowUpHint = needsFollowUp(job, followUpThresholdDays);
   const eventUrgency = getEventUrgency(job.next_event_at);
   const hasHistory = (job.status_history?.length ?? 0) > 0;
-  const hasNotes = Boolean(job.notes && job.notes.trim());
   const score = job.resume_score;
 
+  const followUpText =
+    followUpState === "overdue"
+      ? "Follow-up overdue"
+      : followUpState === "due"
+        ? "Follow up today"
+        : followUpState === "upcoming" && job.follow_up_at
+          ? `Follow up ${formatDateTime(job.follow_up_at)}`
+          : showFollowUpHint
+            ? "Time to follow up"
+            : null;
+  const followUpUrgent = showFollowUpHint || followUpState === "overdue" || followUpState === "due";
+
   return (
-    <div
-      className={`group relative rounded-2xl border bg-card shadow-sm transition-all duration-200 hover:shadow-md ${
-        showFollowUpHint ? "border-warning-border" : "border-border"
-      }`}
-    >
-      {/* Left status accent bar */}
-      <span
-        aria-hidden
-        className={`absolute left-0 top-6 h-[calc(100%-3rem)] w-1 rounded-r-full ${meta.barClass} opacity-60`}
-      />
+    <li className="border-b border-border/60 last:border-b-0">
+      <div className="flex items-start gap-3 px-4 py-3.5 sm:items-center sm:gap-4 sm:px-5">
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-xs font-bold ${getCompanyAvatarClass(
+            job.company
+          )}`}
+        >
+          {getCompanyInitials(job.company)}
+        </span>
 
-      <div className="p-5 pl-6">
-        <div className="flex items-start gap-4">
-          {/* Company avatar */}
-          <div
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-bold shadow-sm ${getCompanyAvatarClass(
-              job.company
-            )}`}
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setIsExpanded((v) => !v)}
+            className="block max-w-full text-left cursor-pointer"
+            aria-expanded={isExpanded}
           >
-            {getCompanyInitials(job.company)}
-          </div>
+            <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-foreground hover:text-primary sm:truncate sm:text-[15px]">
+              {job.job_title}
+            </h3>
+          </button>
 
-          {/* Main info */}
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-base font-semibold text-foreground">
-                {job.job_title}
-              </h3>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-semibold text-foreground-secondary">{job.company}</span>
+            <span className="inline-flex items-center gap-1 font-semibold text-foreground-secondary sm:hidden">
+              <span className={`size-1.5 rounded-full ${meta.dotClass}`} />
+              {meta.label}
+            </span>
+            {job.location && (
+              <span className="hidden items-center gap-1 sm:inline-flex">
+                <MapPin className="size-3.5 text-subtle-foreground" />
+                {job.location}
+              </span>
+            )}
+            <span>{formatAppliedAgo(job)}</span>
+            {typeof score === "number" && (
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${meta.pillClass}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${meta.dotClass}`} />
-                {meta.label}
-              </span>
-              {showFollowUpHint && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground">
-                  <AlertTriangle className="h-3 w-3" />
-                  {followUpState === "overdue"
-                    ? "Follow-up overdue"
-                    : followUpState === "due"
-                      ? "Follow up now"
-                      : "Consider following up"}
-                </span>
-              )}
-            </div>
-
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1.5">
-                <Building className="h-3.5 w-3.5" />
-                {job.company}
-              </span>
-              {job.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {job.location}
-                </span>
-              )}
-              <span>{formatAppliedAgo(job)}</span>
-              {typeof score === "number" && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Gauge className="h-3.5 w-3.5" />
-                  <span
-                    className={`font-semibold tabular-nums ${
-                      score >= 70
-                        ? "text-success"
-                        : score >= 50
-                          ? "text-primary"
-                          : "text-muted-foreground"
-                    }`}
-                  >
-                    {score}
-                  </span>
-                  match
-                </span>
-              )}
-            </div>
-
-            {/* Next event banner */}
-            {job.next_event_at && (
-              <div
-                className={`mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
-                  EVENT_URGENCY_STYLES[eventUrgency ?? "later"]
+                className={`font-semibold tabular-nums ${
+                  score >= 70 ? "text-success" : score >= 50 ? "text-primary" : "text-muted-foreground"
                 }`}
               >
-                <CalendarClock className="h-4 w-4 shrink-0" />
-                <span className="truncate font-medium">
-                  {job.next_event_label || "Interview"}
-                </span>
-                <span className="shrink-0 text-xs opacity-75">
-                  {formatDateTime(job.next_event_at)}
-                </span>
-              </div>
-            )}
-
-            {/* Follow-up reminder banner */}
-            {!job.next_event_at && job.follow_up_at && followUpState && (
-              <div
-                className={`mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
-                  followUpState === "upcoming"
-                    ? "border-info-border bg-info-soft text-info-soft-foreground"
-                    : "border-warning-border bg-warning-soft text-warning-soft-foreground"
-                }`}
-              >
-                <Bell className="h-4 w-4 shrink-0" />
-                <span>
-                  {followUpState === "overdue"
-                    ? `Follow-up overdue — due ${formatDateTime(job.follow_up_at)}`
-                    : followUpState === "due"
-                      ? "Follow up today"
-                      : `Follow up on ${formatDateTime(job.follow_up_at)}`}
-                </span>
-              </div>
+                {score}% match
+              </span>
             )}
           </div>
 
-          {/* Actions */}
-          <div className="flex shrink-0 items-center gap-2">
-            {/* Status quick-change menu */}
-            <div className="relative">
-              <button
-                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                disabled={isUpdating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-muted disabled:opacity-50"
-                aria-label="Change application status"
-              >
-                {isUpdating ? (
-                  "Saving..."
-                ) : (
-                  <>
-                    <span className={`h-2 w-2 rounded-full ${meta.dotClass}`} />
-                    <MoreHorizontal className="h-4 w-4" />
-                  </>
-                )}
-              </button>
-              {isMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setIsMenuOpen(false)}
-                  />
-                  <div className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-                    <div className="border-b border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">
-                      Move to
-                    </div>
-                    {(Object.keys(APPLIED_STATUS_META) as AppliedStatus[])
-                      .filter((key) => key !== job.status)
-                      .map((key) => {
-                        const optionMeta = APPLIED_STATUS_META[key];
-                        return (
-                          <button
-                            key={key}
-                            onClick={() => openStatusModal(key)}
-                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground-secondary transition-colors hover:bg-muted"
-                          >
-                            <span
-                              className={`h-2 w-2 rounded-full ${optionMeta.dotClass}`}
-                            />
-                            {optionMeta.label}
-                          </button>
-                        );
-                      })}
-                  </div>
-                </>
+          {(job.next_event_at || followUpText) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
+              {job.next_event_at && (
+                <span className={`inline-flex items-center gap-1.5 ${EVENT_URGENCY_TEXT[eventUrgency ?? "later"]}`}>
+                  <CalendarClock className="size-3.5" />
+                  {job.next_event_label || "Interview"} · {formatDateTime(job.next_event_at)}
+                </span>
+              )}
+              {followUpText && (
+                <span
+                  className={`inline-flex items-center gap-1.5 ${
+                    followUpUrgent ? "text-warning-soft-foreground" : "text-info-soft-foreground"
+                  }`}
+                >
+                  {followUpUrgent ? <AlertTriangle className="size-3.5" /> : <Bell className="size-3.5" />}
+                  {followUpText}
+                </span>
               )}
             </div>
+          )}
+        </div>
 
-            {/* Expand toggle */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <StatusMenu
+            job={job}
+            isUpdating={isUpdating}
+            onSelect={(status) => onOpenStatusModal(job, status)}
+          />
+          <button
+            type="button"
+            onClick={() => setIsExpanded((v) => !v)}
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? "Hide details" : "Show details"}
+            title={isExpanded ? "Hide details" : "Notes, timeline and links"}
+            className={`${iconPill} size-8`}
+          >
+            <ChevronDown
+              className={`size-4 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`}
+            />
+          </button>
+        </div>
+      </div>
+
+      {isExpanded && (
+        <div
+          style={{ animation: "var(--animate-card-enter)" }}
+          className="space-y-3 border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-[4.75rem] sm:pr-5"
+        >
+          <NotesEditor jobId={job.job_id} initialNotes={job.notes || ""} onSave={onSaveNotes} />
+          {hasHistory ? (
+            <StatusTimeline history={job.status_history || []} />
+          ) : (
+            <p className="text-xs text-subtle-foreground">Status changes will show up here as a timeline.</p>
+          )}
+
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Link href={`/jobs/${job.job_id}?source=/jobs/applied`} className={linkPill}>
+              <Info className="size-3.5" />
+              Job details
+            </Link>
+            <a href={jobPostingUrl(job)} target="_blank" rel="noopener noreferrer" className={linkPill}>
+              <ExternalLink className="size-3.5" />
+              Original posting
+            </a>
+            {job.customized_resume_id && (
+              <Link
+                href={`/jobs/${job.job_id}/resumes/${job.customized_resume_id}?source=/jobs/applied`}
+                className={linkPill}
+              >
+                <FileText className="size-3.5 text-success" />
+                Resume
+              </Link>
+            )}
+            <Link href={`/jobs/${job.job_id}/cover-letter?source=/jobs/applied`} className={linkPill}>
+              <Mail className="size-3.5 text-purple" />
+              Cover letter
+            </Link>
+            {job.status === "applied" && !job.follow_up_at && (
+              <button
+                type="button"
+                onClick={() => onQuickFollowUp(job, 7)}
+                disabled={isUpdating}
+                className={linkPill}
+              >
+                <Bell className="size-3.5 text-warning" />
+                Remind me in 7 days
+              </button>
+            )}
             <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-muted"
-              aria-expanded={isExpanded}
+              type="button"
+              onClick={() => onUndo(job, job.status_history?.length ? undefined : "new")}
+              disabled={isUpdating}
+              title="Undo this application. The job goes back to where it was."
+              className={`${linkPill} hover:border-danger-border hover:bg-danger-soft hover:text-danger-soft-foreground`}
             >
-              {isExpanded ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-              {isExpanded ? "Hide" : "Details"}
+              <Undo2 className="size-3.5" />
+              Undo application
             </button>
           </div>
         </div>
+      )}
+    </li>
+  );
+}
 
-        {/* Expanded section */}
-        {isExpanded && (
-          <div className="mt-4 space-y-3 border-t border-border pt-4">
-            <NotesEditor
-              jobId={job.job_id}
-              initialNotes={job.notes || ""}
-              onSave={onSaveNotes}
-            />
-            {hasHistory && <StatusTimeline history={job.status_history || []} />}
-            {!hasHistory && (
-              <p className="rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-xs text-subtle-foreground">
-                Status changes will appear here as a timeline.
-              </p>
-            )}
+/** Status pill that opens a "Move to" menu. */
+function StatusMenu({
+  job,
+  isUpdating,
+  onSelect,
+}: {
+  job: Job;
+  isUpdating: boolean;
+  onSelect: (status: AppliedStatus) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
+  const meta = getStatusMeta(job.status);
 
-            {/* Action links */}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                href={`/jobs/${job.job_id}?source=/jobs/applied`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
-              >
-                <Info className="h-3.5 w-3.5" />
-                Job details
-              </Link>
-              <a
-                href={jobPostingUrl(job)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Original posting
-              </a>
-              {job.customized_resume_id && (
-                <Link
-                  href={`/jobs/${job.job_id}/resumes/${job.customized_resume_id}?source=/jobs/applied`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-success-border bg-success-soft px-3 py-1.5 text-xs font-medium text-success-soft-foreground transition-colors hover:bg-success/12"
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Tailored resume
-                </Link>
-              )}
-              <Link
-                href={`/jobs/${job.job_id}/cover-letter?source=/jobs/applied`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-border bg-purple-soft px-3 py-1.5 text-xs font-medium text-purple-soft-foreground transition-colors hover:bg-purple/12"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                Cover letter
-              </Link>
-              {job.status === "applied" && !job.follow_up_at && (
-                <button
-                  onClick={() => onQuickFollowUp(job, 7)}
-                  disabled={isUpdating}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-warning-soft px-3 py-1.5 text-xs font-medium text-warning-soft-foreground transition-colors hover:bg-warning/12 disabled:opacity-50"
-                >
-                  <Bell className="h-3.5 w-3.5" />
-                  Remind me in 7 days
-                </button>
-              )}
-              {/* Undo: revert an accidental application back to the pipeline */}
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        disabled={isUpdating}
+        aria-expanded={open}
+        aria-label={`Status: ${meta.label}. Change status`}
+        title="Change status"
+        className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer ${meta.pillClass} hover:brightness-95`}
+      >
+        <span className={`size-2 rounded-full ${meta.dotClass}`} />
+        <span className="max-sm:hidden">{isUpdating ? "Saving..." : meta.label}</span>
+        <ChevronDown className="size-3 opacity-70" />
+      </button>
+      {open && (
+        <div
+          style={{ animation: "var(--animate-pop-in)" }}
+          className={`${popoverPanel} absolute right-0 z-40 mt-2 w-48 overflow-hidden py-1`}
+        >
+          <p className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+            Move to
+          </p>
+          {(Object.keys(APPLIED_STATUS_META) as AppliedStatus[])
+            .filter((key) => key !== job.status)
+            .map((key) => (
               <button
-                onClick={() =>
-                  onUndo(
-                    job,
-                    job.status_history?.length ? undefined : "new"
-                  )
-                }
-                disabled={isUpdating}
-                title="Revert this application — the job goes back to its previous state"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger disabled:opacity-50"
+                key={key}
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  onSelect(key);
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground-secondary transition-colors hover:bg-muted cursor-pointer"
               >
-                <Undo2 className="h-3.5 w-3.5" />
-                Undo application
+                <span className={`size-2 rounded-full ${APPLIED_STATUS_META[key].dotClass}`} />
+                {APPLIED_STATUS_META[key].label}
               </button>
-            </div>
-          </div>
-        )}
-      </div>
+            ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, type RefObject } from "react";
 
 /**
- * Shared Home surface styles so the page matches the navbar/footer:
+ * Shared surface styles (Home, Applied, ...) so pages match the navbar/footer:
  * calm neutral cards, pill-shaped segmented controls, color only as accents.
  */
 export const homeCard = "rounded-2xl border border-border/70 bg-card shadow-xs";

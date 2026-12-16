@@ -39,10 +39,10 @@ export default function SearchComponent() {
     <div className="w-full sm:w-60 lg:w-72">
       <form onSubmit={handleSearch} className="relative">
         <div
-          className={`relative flex items-center bg-card border rounded-lg transition-all shadow-2xs ${
+          className={`relative flex h-9 items-center bg-card border rounded-full transition-all ${
             isFocused
-              ? "border-primary ring-1 ring-primary/20"
-              : "border-border/90 hover:border-border-strong"
+              ? "border-primary ring-2 ring-ring/30"
+              : "border-border/70 hover:border-border-strong"
           }`}
         >
           {/* Search Icon */}
@@ -60,7 +60,7 @@ export default function SearchComponent() {
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             placeholder="Search title, company, skills..."
-            className="w-full pl-9 pr-8 py-2 bg-transparent text-foreground placeholder-subtle-foreground text-xs sm:text-sm font-normal border-none outline-none"
+            className="w-full pl-9 pr-8 py-1.5 bg-transparent text-foreground placeholder-subtle-foreground text-xs sm:text-sm font-normal border-none outline-none"
           />
 
           {/* Clear Button */}
@@ -68,7 +68,7 @@ export default function SearchComponent() {
             <button
               type="button"
               onClick={handleClear}
-              className="absolute right-2.5 p-1 text-subtle-foreground hover:text-primary rounded-md transition-colors cursor-pointer"
+              className="absolute right-2.5 p-1 text-subtle-foreground hover:text-primary rounded-full transition-colors cursor-pointer"
               title="Clear search"
             >
               <X size={14} />

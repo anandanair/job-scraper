@@ -17,7 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { ApplyProfileChips, Job, ScreeningSnippet, ScreeningVault } from "@/types";
-import { homeCard, sectionLabel, segmentItem, segmentTrack } from "./home-ui";
+import { homeCard, sectionLabel, segmentItem, segmentTrack } from "@/components/shared/surfaces";
 
 type KitTab = "details" | "questions" | "letter";
 

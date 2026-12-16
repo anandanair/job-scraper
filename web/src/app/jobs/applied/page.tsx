@@ -48,25 +48,24 @@ export default async function AppliedJobsPage({
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div className="mx-auto max-w-5xl px-1 py-3 sm:px-4 sm:py-5">
       {/* Page header with actions */}
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Application Tracker
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track every application, follow up on time, and never miss an
-            interview
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Applied</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Keep track of every application and follow up on time.
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          <SearchComponent />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <SearchComponent />
+          </div>
           <FilterButton
             interestOptions={false}
             scoreOptions={false}
-            applicationStatusOptions={true}
+            applicationStatusOptions={false}
           />
           <RefreshButton currentPage={currentPage} />
         </div>

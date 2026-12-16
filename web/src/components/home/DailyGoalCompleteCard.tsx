@@ -7,7 +7,7 @@ import type { HabitState } from "@/types";
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
 import { GAMIFICATION_CONFIG } from "@/lib/gamification";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
-import { homeCard, sectionLabel } from "./home-ui";
+import { homeCard, sectionLabel } from "@/components/shared/surfaces";
 
 interface DailyGoalCompleteCardProps {
   dailyApplyGoal: number;

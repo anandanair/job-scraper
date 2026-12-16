@@ -27,7 +27,7 @@ import type { Job } from "@/types";
 import { buildResumePdfFilename, classifyAtsEffort } from "@/lib/daily-sprint";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
-import { homeCard, iconPill, sectionLabel, segmentItem, segmentTrack } from "./home-ui";
+import { homeCard, iconPill, sectionLabel, segmentItem, segmentTrack } from "@/components/shared/surfaces";
 
 type CardTab = "highlights" | "description" | "intel";
 

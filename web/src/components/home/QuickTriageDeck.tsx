@@ -23,7 +23,7 @@ import type { Job } from "@/types";
 import { classifyAtsEffort } from "@/lib/daily-sprint";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
-import { homeCard, sectionLabel } from "./home-ui";
+import { homeCard, sectionLabel } from "@/components/shared/surfaces";
 
 interface QuickTriageDeckProps {
   jobs: Job[];

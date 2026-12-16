@@ -309,10 +309,10 @@ export default function FilterButton({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={disabled}
-        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`inline-flex h-9 items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold rounded-full border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 disabled:cursor-not-allowed ${
           isActive
             ? "bg-primary-soft border-primary/50 text-primary-soft-foreground shadow-xs"
-            : "bg-card border-border/90 text-foreground-secondary hover:bg-muted hover:border-border-strong"
+            : "bg-card border-border/70 text-foreground-secondary hover:bg-surface-raised"
         } ${className}`}
       >
         <Filter className={`h-3.5 w-3.5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />

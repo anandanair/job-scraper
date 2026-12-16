@@ -48,7 +48,7 @@ import { ApplySprintCard } from "./ApplySprintCard";
 import { ApplyKitPanel } from "./ApplyKitPanel";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
-import { homeCard } from "./home-ui";
+import { homeCard } from "@/components/shared/surfaces";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
   ssr: false,
