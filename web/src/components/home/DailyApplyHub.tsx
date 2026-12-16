@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
-  X,
+  FileText,
   Loader2,
   Rocket,
   Zap,
@@ -13,6 +13,13 @@ import {
   ArrowRight,
   CheckCircle2,
 } from "lucide-react";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+} from "@/components/ui/app-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type {
   ApplyProfileChips,
   HabitState,
@@ -782,45 +789,42 @@ export function DailyApplyHub({
       </div>
 
       {/* Quick Inline PDF Preview Modal */}
-      {previewModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={() => setPreviewModal(null)}
-        >
-          <div
-            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-zinc-100 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      <AppDialog
+        open={Boolean(previewModal)}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setPreviewModal(null);
+        }}
+        size="xl"
+      >
+        <AppDialogHeader
+          icon={<FileText className="size-5" />}
+          tone="neutral"
+          title={previewModal ? `PDF Preview — ${previewModal.title}` : "PDF Preview"}
+        />
+        <AppDialogBody className="bg-slate-100/80">
+          {previewModal?.isLoading ? (
+            <div className="flex h-64 items-center justify-center gap-2 text-sm text-slate-600">
+              <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+              <span>Rendering ATS PDF...</span>
+            </div>
+          ) : previewModal?.error ? (
+            <p className="text-center text-sm text-rose-600">
+              {previewModal.error}
+            </p>
+          ) : previewModal ? (
+            <PdfViewer pdfData={previewModal.pdfData} scale={0.95} />
+          ) : null}
+        </AppDialogBody>
+        <AppDialogFooter>
+          <button
+            type="button"
+            onClick={() => setPreviewModal(null)}
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
           >
-            <div className="flex items-center justify-between border-b border-zinc-200 bg-white px-5 py-3.5">
-              <h3 className="text-sm font-bold text-zinc-900 truncate">
-                PDF Preview — {previewModal.title}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPreviewModal(null)}
-                className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 cursor-pointer"
-                aria-label="Close preview"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-6">
-              {previewModal.isLoading ? (
-                <div className="flex h-64 items-center justify-center gap-2 text-sm text-zinc-600">
-                  <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
-                  <span>Rendering ATS PDF...</span>
-                </div>
-              ) : previewModal.error ? (
-                <p className="text-center text-sm text-rose-600">
-                  {previewModal.error}
-                </p>
-              ) : (
-                <PdfViewer pdfData={previewModal.pdfData} scale={0.95} />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+            Close
+          </button>
+        </AppDialogFooter>
+      </AppDialog>
 
       {/* Company Intel & Score Breakdown Modal */}
       <CompanyIntelModal
@@ -842,77 +846,42 @@ export function DailyApplyHub({
 
       {/* Triage Target Hit Confirmation Dialog */}
       {targetHitDialog && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={handleDismissLockPrompt}
-        >
-          <div
-            style={{ animation: "var(--animate-pop-in)" }}
-            className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-purple-950 px-6 py-5 text-white">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/20 text-emerald-300">
-                  {targetHitDialog.reason === "completed" ? (
-                    <CheckCircle2 className="h-6 w-6" />
-                  ) : (
-                    <Target className="h-6 w-6" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                    {targetHitDialog.reason === "completed"
-                      ? "Quick Triage Complete"
-                      : "Daily Target Hit"}
-                  </p>
-                  <h3 className="text-lg font-bold">
-                    {targetHitDialog.reason === "completed"
-                      ? "All unreviewed matches triaged"
-                      : `${targetHitDialog.lockedCount} of ${dailyApplyGoal} roles locked in today`}
-                  </h3>
-                </div>
-              </div>
-            </div>
-
-            <div className="p-6">
-              <p className="text-sm leading-relaxed text-zinc-600">
-                {targetHitDialog.reason === "completed"
-                  ? "You’ve cleared your triage queue. Ready to move into your Apply Sprint and submit applications?"
-                  : "You’ve hit today’s lock-in target. Shall we move straight into your Apply Sprint to submit them now, or keep triaging?"}
-              </p>
-
-              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row-reverse">
-                <button
-                  type="button"
-                  onClick={handleMoveToSprintFromDialog}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-indigo-700 cursor-pointer"
-                >
-                  <span>Move to Apply Sprint</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-
-                {targetHitDialog.remainingTriage > 0 ? (
-                  <button
-                    type="button"
-                    onClick={handleDismissLockPrompt}
-                    className="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 cursor-pointer"
-                  >
-                    Keep Triaging
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleDismissLockPrompt}
-                    className="inline-flex items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 cursor-pointer"
-                  >
-                    Stay Here
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          open={Boolean(targetHitDialog)}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) handleDismissLockPrompt();
+          }}
+          tone="success"
+          eyebrow={
+            targetHitDialog.reason === "completed"
+              ? "Quick Triage Complete"
+              : "Daily Target Hit"
+          }
+          icon={
+            targetHitDialog.reason === "completed" ? (
+              <CheckCircle2 className="size-5" />
+            ) : (
+              <Target className="size-5" />
+            )
+          }
+          title={
+            targetHitDialog.reason === "completed"
+              ? "All unreviewed matches triaged"
+              : `${targetHitDialog.lockedCount} of ${dailyApplyGoal} roles locked in today`
+          }
+          description={
+            targetHitDialog.reason === "completed"
+              ? "You’ve cleared your triage queue. Ready to move into your Apply Sprint and submit applications?"
+              : "You’ve hit today’s lock-in target. Shall we move straight into your Apply Sprint to submit them now, or keep triaging?"
+          }
+          confirmLabel="Move to Apply Sprint"
+          confirmIcon={<ArrowRight className="size-4" />}
+          cancelLabel={
+            targetHitDialog.remainingTriage > 0 ? "Keep Triaging" : "Stay Here"
+          }
+          onConfirm={handleMoveToSprintFromDialog}
+          onCancel={handleDismissLockPrompt}
+        />
       )}
     </div>
   );

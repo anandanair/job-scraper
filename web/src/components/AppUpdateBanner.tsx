@@ -16,6 +16,12 @@ import {
   Loader2,
   Wrench,
 } from "lucide-react";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+} from "@/components/ui/app-dialog";
 
 export interface AppUpdateStatusResponse {
   currentVersion: string;
@@ -286,282 +292,269 @@ export default function AppUpdateBanner() {
       )}
 
       {/* What's New & Update Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            {/* Header */}
-            <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-white/10">
-                  <Sparkles className="w-5 h-5 text-indigo-300" />
-                </div>
-                <div>
-                  <h2 className="text-base font-extrabold">
-                    {release
-                      ? status?.updateAvailable
-                        ? `Update Available: ${release.name}`
-                        : `JobTrack ${release.name}`
-                      : "JobTrack Version & Updates"}
-                  </h2>
-                  <p className="text-xs text-indigo-200">
-                    Installed: <span className="font-mono font-bold">v{status?.currentVersion || "..."}</span>
-                    {release && (
-                      <>
-                        {" "}
-                        • Latest:{" "}
-                        <span className="font-mono font-bold">v{release.version}</span>
-                      </>
-                    )}
-                  </p>
-                </div>
-              </div>
-              {!isUpdating && (
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+      <AppDialog
+        open={isModalOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setIsModalOpen(false);
+        }}
+        size="lg"
+        dismissible={!isUpdating}
+      >
+        <AppDialogHeader
+          icon={<Sparkles className="size-5" />}
+          tone="brand"
+          title={
+            release
+              ? status?.updateAvailable
+                ? `Update Available: ${release.name}`
+                : `JobTrack ${release.name}`
+              : "JobTrack Version & Updates"
+          }
+          description={
+            <span>
+              Installed:{" "}
+              <span className="font-mono font-semibold text-slate-700">
+                v{status?.currentVersion || "..."}
+              </span>
+              {release && (
+                <>
+                  {" · Latest: "}
+                  <span className="font-mono font-semibold text-slate-700">
+                    v{release.version}
+                  </span>
+                </>
               )}
-            </div>
+            </span>
+          }
+        />
 
-            {/* Body */}
-            <div className="p-6 overflow-y-auto space-y-5 text-sm">
-              {isUpdating ? (
-                <div className="py-10 text-center space-y-4">
-                  <Loader2 className="w-10 h-10 text-indigo-600 animate-spin mx-auto" />
-                  <h3 className="text-base font-bold text-slate-900">
-                    Updating JobTrack...
-                  </h3>
-                  <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-                    {updatePhase}
+        <AppDialogBody className="space-y-5 text-sm">
+          {isUpdating ? (
+            <div className="space-y-4 py-10 text-center">
+              <Loader2 className="mx-auto h-10 w-10 animate-spin text-indigo-600" />
+              <h3 className="text-base font-bold text-slate-900">
+                Updating JobTrack...
+              </h3>
+              <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-600">
+                {updatePhase}
+              </p>
+            </div>
+          ) : (
+            <>
+              {!release ? (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
+                  <p className="font-semibold text-slate-800">
+                    {status?.releaseError
+                      ? "Could not check GitHub Releases right now."
+                      : "No published GitHub Releases found yet."}
+                  </p>
+                  <p>
+                    {status?.releaseError ||
+                      "You are running the current codebase. Future tagged releases on GitHub will appear here with What's New notes."}
                   </p>
                 </div>
               ) : (
                 <>
-                  {!release ? (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-2">
-                      <p className="font-semibold text-slate-800">
-                        {status?.releaseError
-                          ? "Could not check GitHub Releases right now."
-                          : "No published GitHub Releases found yet."}
-                      </p>
-                      <p>
-                        {status?.releaseError ||
-                          "You are running the current codebase. Future tagged releases on GitHub will appear here with What's New notes."}
-                      </p>
+                  {!status?.updateAvailable && (
+                    <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <span>
+                        You&apos;re up to date on <strong>v{status?.currentVersion}</strong>!
+                      </span>
                     </div>
-                  ) : (
-                    <>
-                      {!status?.updateAvailable && (
-                        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2.5">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>
-                            You&apos;re up to date on <strong>v{status?.currentVersion}</strong>!
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Highlights */}
-                      {release.parsed.highlights.length > 0 && (
-                        <div className="space-y-2">
-                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5" />
-                            What&apos;s New
-                          </h3>
-                          <ul className="space-y-1.5 text-xs text-slate-700 bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 list-disc pl-8">
-                            {release.parsed.highlights.map((item, idx) => (
-                              <li key={idx} className="leading-relaxed">
-                                {item}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Fixed */}
-                      {release.parsed.fixes.length > 0 && (
-                        <div className="space-y-2">
-                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
-                            <Wrench className="w-3.5 h-3.5" />
-                            What&apos;s Fixed
-                          </h3>
-                          <ul className="space-y-1.5 text-xs text-slate-700 bg-emerald-50/50 border border-emerald-100 rounded-xl p-4 list-disc pl-8">
-                            {release.parsed.fixes.map((item, idx) => (
-                              <li key={idx} className="leading-relaxed">
-                                {item}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* Fallback raw notes if release used custom headings */}
-                      {release.parsed.highlights.length === 0 &&
-                        release.parsed.fixes.length === 0 &&
-                        release.body && (
-                          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
-                            {release.body}
-                          </div>
-                        )}
-                    </>
                   )}
 
-                  {/* Dirty git working tree warning */}
-                  {status?.installMode === "git" && status?.gitDirty && status?.updateAvailable && (
-                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
-                      <div className="flex items-start gap-2">
-                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="font-bold">Uncommitted local changes detected</p>
-                          <p className="text-amber-800 mt-0.5">
-                            To avoid losing your local edits, JobTrack pauses Git updates unless you stash them first.
-                          </p>
-                        </div>
+                  {/* Highlights */}
+                  {release.parsed.highlights.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        What&apos;s New
+                      </h3>
+                      <ul className="list-disc space-y-1.5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 pl-8 text-xs text-slate-700">
+                        {release.parsed.highlights.map((item, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Fixed */}
+                  {release.parsed.fixes.length > 0 && (
+                    <div className="space-y-2">
+                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                        <Wrench className="h-3.5 w-3.5" />
+                        What&apos;s Fixed
+                      </h3>
+                      <ul className="list-disc space-y-1.5 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 pl-8 text-xs text-slate-700">
+                        {release.parsed.fixes.map((item, idx) => (
+                          <li key={idx} className="leading-relaxed">
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Fallback raw notes if release used custom headings */}
+                  {release.parsed.highlights.length === 0 &&
+                    release.parsed.fixes.length === 0 &&
+                    release.body && (
+                      <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
+                        {release.body}
                       </div>
-                      <label className="flex items-center gap-2 font-semibold cursor-pointer pl-6">
-                        <input
-                          type="checkbox"
-                          checked={stashLocalChanges}
-                          onChange={(e) => setStashLocalChanges(e.target.checked)}
-                          className="rounded text-indigo-600 border-amber-300"
-                        />
-                        <span>Automatically stash my local edits before updating</span>
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Fork Sync Status */}
-                  {status?.forkStatus?.isBehind && (
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2">
-                          <GitFork className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                          <div>
-                            <p className="font-bold text-slate-900">
-                              Your GitHub Fork ({status.forkStatus.owner}/{status.forkStatus.repo}) is{" "}
-                              {status.forkStatus.behindBy} commit(s) behind
-                            </p>
-                            <p className="text-slate-600 mt-0.5">
-                              If you use GitHub Actions or Vercel, sync your fork so cloud runs use the same code.
-                            </p>
-                          </div>
-                        </div>
-                        <a
-                          href={status.forkStatus.forkUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-indigo-600 hover:underline font-semibold inline-flex items-center gap-1 shrink-0"
-                        >
-                          <span>Open Fork</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </div>
-
-                      <div className="flex gap-2">
-                        <input
-                          type="password"
-                          value={forkToken}
-                          onChange={(e) => setForkToken(e.target.value)}
-                          placeholder="GitHub PAT (repo + workflow scope) to sync now..."
-                          className="flex-1 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono bg-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleSyncFork}
-                          disabled={isSyncingFork || !forkToken.trim()}
-                          className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 disabled:bg-slate-300 text-white rounded-lg font-bold text-xs flex items-center gap-1.5"
-                        >
-                          {isSyncingFork ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="w-3.5 h-3.5" />
-                          )}
-                          <span>Sync Fork</span>
-                        </button>
-                      </div>
-
-                    </div>
-                  )}
-
-                  {/* Vercel notice */}
-                  {status?.installMode === "vercel" && status?.updateAvailable && (
-                    <div className="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900">
-                      <p className="font-bold">Running on Vercel Cloud</p>
-                      <p className="mt-0.5 text-indigo-800">
-                        Sync your GitHub fork above (or click &ldquo;Sync fork&rdquo; on GitHub) and Vercel will automatically build &amp; deploy v{release?.version}.
-                      </p>
-                    </div>
-                  )}
-
+                    )}
                 </>
               )}
-            </div>
 
-            {/* Footer */}
-            {!isUpdating && (
-              <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  {release && (
+              {/* Dirty git working tree warning */}
+              {status?.installMode === "git" && status?.gitDirty && status?.updateAvailable && (
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <div>
+                      <p className="font-bold">Uncommitted local changes detected</p>
+                      <p className="mt-0.5 text-amber-800">
+                        To avoid losing your local edits, JobTrack pauses Git updates unless you stash them first.
+                      </p>
+                    </div>
+                  </div>
+                  <label className="flex cursor-pointer items-center gap-2 pl-6 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={stashLocalChanges}
+                      onChange={(e) => setStashLocalChanges(e.target.checked)}
+                      className="rounded border-amber-300 text-indigo-600"
+                    />
+                    <span>Automatically stash my local edits before updating</span>
+                  </label>
+                </div>
+              )}
+
+              {/* Fork Sync Status */}
+              {status?.forkStatus?.isBehind && (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <GitFork className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          Your GitHub Fork ({status.forkStatus.owner}/{status.forkStatus.repo}) is{" "}
+                          {status.forkStatus.behindBy} commit(s) behind
+                        </p>
+                        <p className="mt-0.5 text-slate-600">
+                          If you use GitHub Actions or Vercel, sync your fork so cloud runs use the same code.
+                        </p>
+                      </div>
+                    </div>
                     <a
-                      href={release.url}
+                      href={status.forkStatus.forkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-semibold text-slate-600 hover:text-indigo-700 inline-flex items-center gap-1"
+                      className="inline-flex shrink-0 items-center gap-1 font-semibold text-indigo-600 hover:underline"
                     >
-                      <span>View on GitHub</span>
-                      <ExternalLink className="w-3 h-3" />
+                      <span>Open Fork</span>
+                      <ExternalLink className="h-3 w-3" />
                     </a>
-                  )}
-                </div>
+                  </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {status?.updateAvailable && release && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleSkipVersion}
-                        className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 rounded-xl hover:bg-slate-200/60 transition"
-                      >
-                        Skip v{release.version}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleSnooze}
-                        className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl inline-flex items-center gap-1.5 transition"
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>Remind Later</span>
-                      </button>
-                      {status.installMode !== "vercel" && (
-                        <button
-                          type="button"
-                          onClick={handleStartUpdate}
-                          disabled={status.gitDirty && !stashLocalChanges}
-                          className="px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 rounded-xl shadow-sm inline-flex items-center gap-1.5 transition cursor-pointer"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Update Now &amp; Restart</span>
-                        </button>
-                      )}
-                    </>
-                  )}
-                  {!status?.updateAvailable && (
+                  <div className="flex gap-2">
+                    <input
+                      type="password"
+                      value={forkToken}
+                      onChange={(e) => setForkToken(e.target.value)}
+                      placeholder="GitHub PAT (repo + workflow scope) to sync now..."
+                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                    />
                     <button
                       type="button"
-                      onClick={() => setIsModalOpen(false)}
-                      className="px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition"
+                      onClick={handleSyncFork}
+                      disabled={isSyncingFork || !forkToken.trim()}
+                      className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:bg-slate-300 cursor-pointer"
                     >
-                      Close
+                      {isSyncingFork ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      )}
+                      <span>Sync Fork</span>
                     </button>
-                  )}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {/* Vercel notice */}
+              {status?.installMode === "vercel" && status?.updateAvailable && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900">
+                  <p className="font-bold">Running on Vercel Cloud</p>
+                  <p className="mt-0.5 text-indigo-800">
+                    Sync your GitHub fork above (or click &ldquo;Sync fork&rdquo; on GitHub) and Vercel will automatically build &amp; deploy v{release?.version}.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </AppDialogBody>
+
+        {!isUpdating && (
+          <AppDialogFooter
+            meta={
+              release ? (
+                <a
+                  href={release.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-indigo-700"
+                >
+                  <span>View on GitHub</span>
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              ) : undefined
+            }
+          >
+            {status?.updateAvailable && release ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleSkipVersion}
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 cursor-pointer"
+                >
+                  Skip v{release.version}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSnooze}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>Remind Later</span>
+                </button>
+                {status.installMode !== "vercel" && (
+                  <button
+                    type="button"
+                    onClick={handleStartUpdate}
+                    disabled={status.gitDirty && !stashLocalChanges}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:bg-slate-300 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Update Now &amp; Restart</span>
+                  </button>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+              >
+                Close
+              </button>
             )}
-          </div>
-        </div>
-      )}
+          </AppDialogFooter>
+        )}
+      </AppDialog>
     </>
   );
 }

@@ -7,6 +7,7 @@ import AppUpdateBanner from "@/components/AppUpdateBanner";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
+import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { Toaster } from "@/components/ui/sonner";
 
 const geistSans = Geist({
@@ -34,18 +35,20 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-gray-50 overflow-hidden`} // Added h-screen and overflow-hidden
       >
-        <Navbar /> {/* Fixed at top */}
-        <AppUpdateBanner />
-        <SchemaUpdateBanner />
-        <RealtimeJobsProvider>
-          <RealtimeUpdateToast />
-          {/* Main content area with overflow scrolling */}
-          <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
-            {children}
-          </main>
-        </RealtimeJobsProvider>
-        <Footer />
-        <Toaster />
+        <ConfirmDialogProvider>
+          <Navbar /> {/* Fixed at top */}
+          <AppUpdateBanner />
+          <SchemaUpdateBanner />
+          <RealtimeJobsProvider>
+            <RealtimeUpdateToast />
+            {/* Main content area with overflow scrolling */}
+            <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
+              {children}
+            </main>
+          </RealtimeJobsProvider>
+          <Footer />
+          <Toaster />
+        </ConfirmDialogProvider>
       </body>
     </html>
   );

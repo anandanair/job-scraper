@@ -37,8 +37,14 @@ import {
   Minimize2,
   SlidersHorizontal,
   Sparkles,
-  X,
 } from "lucide-react";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+} from "@/components/ui/app-dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface ResumeStudioClientProps {
   initialBaseResume: Resume | null;
@@ -132,6 +138,8 @@ export default function ResumeStudioClient({
 }: ResumeStudioClientProps) {
   // Tab Mode: Content editing vs Design & Style
   const [activeTab, setActiveTab] = useState<"content" | "style">(defaultTab);
+
+  const confirm = useConfirm();
 
   // Content state (Base Resume)
   const initialHydratedResume = hydrateResumeSectionFields(
@@ -329,6 +337,16 @@ export default function ResumeStudioClient({
   };
 
   const handleDeleteSavedPreset = async (id: string, name: string) => {
+    const confirmed = await confirm({
+      title: `Delete "${name}" persona?`,
+      description:
+        "This removes the saved style persona from your studio. Existing tailored resumes keep their snapshots.",
+      tone: "danger",
+      confirmLabel: "Delete persona",
+      cancelLabel: "Keep persona",
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetch("/api/resume-style", {
         method: "POST",
@@ -919,135 +937,114 @@ export default function ResumeStudioClient({
       </div>
 
       {/* Default AI Tailoring Preferences Modal */}
-      {showAiDefaultsModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ai-defaults-modal-title"
-        >
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-purple-50/80 to-indigo-50/50">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3
-                    id="ai-defaults-modal-title"
-                    className="text-sm font-bold text-gray-900"
-                  >
-                    Default AI Tailoring Preferences
-                  </h3>
-                  <p className="text-[11px] text-gray-500">
-                    Guides automated &amp; 1-click resume generation from your Master Resume
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAiDefaultsModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-                aria-label="Close AI tailoring defaults dialog"
+      <AppDialog
+        open={showAiDefaultsModal}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setShowAiDefaultsModal(false);
+        }}
+        size="md"
+        dismissible={!isSavingAiDefaults}
+      >
+        <AppDialogHeader
+          icon={<Sparkles className="size-4.5" />}
+          tone="brand"
+          title="Default AI Tailoring Preferences"
+          description="Guides automated & 1-click resume generation from your Master Resume"
+        />
+
+        <AppDialogBody className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block font-semibold text-slate-700">
+                Target Page Length
+              </label>
+              <select
+                value={draftAiPrefs.target_length}
+                onChange={(e) =>
+                  setDraftAiPrefs((prev) => ({
+                    ...prev,
+                    target_length: e.target
+                      .value as TailoringPreferences["target_length"],
+                  }))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <option value="1_page">Strict 1-Page (High Impact)</option>
+                <option value="2_page">Balanced 2-Page (Default)</option>
+                <option value="auto">Auto (1–2 Pages)</option>
+              </select>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1.5">
-                    Target Page Length
-                  </label>
-                  <select
-                    value={draftAiPrefs.target_length}
-                    onChange={(e) =>
-                      setDraftAiPrefs((prev) => ({
-                        ...prev,
-                        target_length: e.target
-                          .value as TailoringPreferences["target_length"],
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                  >
-                    <option value="1_page">Strict 1-Page (High Impact)</option>
-                    <option value="2_page">Balanced 2-Page (Default)</option>
-                    <option value="auto">Auto (1–2 Pages)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1.5">
-                    Emphasis &amp; Tone
-                  </label>
-                  <select
-                    value={draftAiPrefs.focus_tone}
-                    onChange={(e) =>
-                      setDraftAiPrefs((prev) => ({
-                        ...prev,
-                        focus_tone: e.target
-                          .value as TailoringPreferences["focus_tone"],
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                  >
-                    {TAILORING_TONE_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1.5">
-                  Default Custom AI Guidance (optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={draftAiPrefs.custom_guidance || ""}
-                  onChange={(e) =>
-                    setDraftAiPrefs((prev) => ({
-                      ...prev,
-                      custom_guidance: e.target.value,
-                    }))
-                  }
-                  placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                />
-                <p className="mt-1.5 text-[11px] text-gray-500">
-                  You can always override length, tone, and instructions per job in any Tailored Resume.
-                </p>
-              </div>
-            </div>
-
-            <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAiDefaultsModal(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200/70 rounded-xl transition-colors cursor-pointer"
+            <div>
+              <label className="mb-1.5 block font-semibold text-slate-700">
+                Emphasis &amp; Tone
+              </label>
+              <select
+                value={draftAiPrefs.focus_tone}
+                onChange={(e) =>
+                  setDraftAiPrefs((prev) => ({
+                    ...prev,
+                    focus_tone: e.target
+                      .value as TailoringPreferences["focus_tone"],
+                  }))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAiDefaults}
-                disabled={isSavingAiDefaults}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60 rounded-xl shadow-xs transition-all cursor-pointer"
-              >
-                {isSavingAiDefaults ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Save className="w-3.5 h-3.5" />
-                )}
-                <span>Save Defaults</span>
-              </button>
+                {TAILORING_TONE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="mb-1.5 block font-semibold text-slate-700">
+              Default Custom AI Guidance (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={draftAiPrefs.custom_guidance || ""}
+              onChange={(e) =>
+                setDraftAiPrefs((prev) => ({
+                  ...prev,
+                  custom_guidance: e.target.value,
+                }))
+              }
+              placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+            <p className="mt-1.5 text-[11px] text-slate-500">
+              You can always override length, tone, and instructions per job in any Tailored Resume.
+            </p>
+          </div>
+        </AppDialogBody>
+
+        <AppDialogFooter>
+          <button
+            type="button"
+            disabled={isSavingAiDefaults}
+            onClick={() => setShowAiDefaultsModal(false)}
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveAiDefaults}
+            disabled={isSavingAiDefaults}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+          >
+            {isSavingAiDefaults ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            <span>Save Defaults</span>
+          </button>
+        </AppDialogFooter>
+      </AppDialog>
     </div>
   );
 }

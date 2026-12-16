@@ -55,6 +55,13 @@ import {
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+} from "@/components/ui/app-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -260,8 +267,10 @@ export default function TailoredResumeStudio({
       setPdfTimestamp(Date.now());
 
       toast.success("Saved! This tailored resume has been updated.");
+      return true;
     } catch (err: any) {
       toast.error(err.message || "Failed to save changes");
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -546,13 +555,12 @@ export default function TailoredResumeStudio({
     router.push(getSourcePath());
   };
 
-  // Escape closes the sidebar first (if open), then the viewer
+  // Escape closes the sidebar first (if open), then the viewer (when no modal is open)
   useEffect(() => {
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (showUnsavedDialog) {
-        setShowUnsavedDialog(false);
-      } else if (isSidebarOpen) {
+      if (showUnsavedDialog || showRegenerateModal) return;
+      if (isSidebarOpen) {
         setIsSidebarOpen(false);
       } else {
         requestClose();
@@ -561,7 +569,7 @@ export default function TailoredResumeStudio({
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSidebarOpen, showUnsavedDialog, requestClose]);
+  }, [isSidebarOpen, showUnsavedDialog, showRegenerateModal, requestClose]);
 
   const onDocumentLoadSuccess = ({ numPages: next }: { numPages: number }) => {
     setNumPages(next);
@@ -1251,165 +1259,138 @@ export default function TailoredResumeStudio({
       </div>
 
       {/* Regenerate with AI Modal */}
-      {showRegenerateModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6 max-w-lg w-full space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  <span>Regenerate Tailored Resume with AI</span>
-                </h2>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  Rebuild this resume fresh from your Master Career Vault using your chosen length, tone, and guidance.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => !isRegenerating && setShowRegenerateModal(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <AppDialog
+        open={showRegenerateModal}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setShowRegenerateModal(false);
+        }}
+        size="md"
+        dismissible={!isRegenerating}
+      >
+        <AppDialogHeader
+          icon={<Sparkles className="size-4.5" />}
+          tone="brand"
+          title="Regenerate Tailored Resume with AI"
+          description="Rebuild this resume fresh from your Master Career Vault using your chosen length, tone, and guidance."
+        />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Target Length
-                </label>
-                <select
-                  value={regenPrefs.target_length}
-                  onChange={(e) =>
-                    setRegenPrefs((prev) => ({
-                      ...prev,
-                      target_length: e.target
-                        .value as TailoringPreferences["target_length"],
-                    }))
-                  }
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                >
-                  <option value="1_page">Strict 1-Page (High Impact)</option>
-                  <option value="2_page">Balanced 2-Page (Standard)</option>
-                  <option value="auto">Auto (1–2 Pages)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  Focus &amp; Tone
-                </label>
-                <select
-                  value={regenPrefs.focus_tone}
-                  onChange={(e) =>
-                    setRegenPrefs((prev) => ({
-                      ...prev,
-                      focus_tone: e.target
-                        .value as TailoringPreferences["focus_tone"],
-                    }))
-                  }
-                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-                >
-                  {TAILORING_TONE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="text-xs">
-              <label className="block font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                Custom Tailoring Guidance (optional)
+        <AppDialogBody className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">
+                Target Length
               </label>
-              <textarea
-                rows={3}
-                value={regenPrefs.custom_guidance || ""}
+              <select
+                value={regenPrefs.target_length}
                 onChange={(e) =>
                   setRegenPrefs((prev) => ({
                     ...prev,
-                    custom_guidance: e.target.value,
+                    target_length: e.target
+                      .value as TailoringPreferences["target_length"],
                   }))
                 }
-                placeholder="e.g. Emphasize distributed systems & leadership; condense 2019 role to 1 bullet..."
-                className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
-              />
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              >
+                <option value="1_page">Strict 1-Page (High Impact)</option>
+                <option value="2_page">Balanced 2-Page (Standard)</option>
+                <option value="auto">Auto (1–2 Pages)</option>
+              </select>
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isRegenerating}
-                onClick={() => setShowRegenerateModal(false)}
-                className="px-4 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl"
+            <div>
+              <label className="mb-1 block font-semibold text-slate-700">
+                Focus &amp; Tone
+              </label>
+              <select
+                value={regenPrefs.focus_tone}
+                onChange={(e) =>
+                  setRegenPrefs((prev) => ({
+                    ...prev,
+                    focus_tone: e.target
+                      .value as TailoringPreferences["focus_tone"],
+                  }))
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isRegenerating}
-                onClick={handleRegenerateWithAi}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shadow-xs cursor-pointer"
-              >
-                {isRegenerating ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    <span>Regenerating...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Regenerate Resume</span>
-                  </>
-                )}
-              </button>
+                {TAILORING_TONE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="mb-1 block font-semibold text-slate-700">
+              Custom Tailoring Guidance (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={regenPrefs.custom_guidance || ""}
+              onChange={(e) =>
+                setRegenPrefs((prev) => ({
+                  ...prev,
+                  custom_guidance: e.target.value,
+                }))
+              }
+              placeholder="e.g. Emphasize distributed systems & leadership; condense 2019 role to 1 bullet..."
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            />
+          </div>
+        </AppDialogBody>
+
+        <AppDialogFooter>
+          <button
+            type="button"
+            disabled={isRegenerating}
+            onClick={() => setShowRegenerateModal(false)}
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isRegenerating}
+            onClick={handleRegenerateWithAi}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+          >
+            {isRegenerating ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Regenerating...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Regenerate Resume</span>
+              </>
+            )}
+          </button>
+        </AppDialogFooter>
+      </AppDialog>
 
       {/* Unsaved changes dialog */}
-      {showUnsavedDialog && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6 max-w-md w-full">
-            <div className="flex items-start gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5 text-amber-600" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">
-                  Unsaved changes
-                </h2>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  You have unsaved edits to this tailored resume. Closing now
-                  will discard them.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 mt-5">
-              <button
-                onClick={() => setShowUnsavedDialog(false)}
-                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 rounded-xl transition-colors"
-              >
-                Keep editing
-              </button>
-              <button
-                onClick={handleSave}
-                className="px-4 py-2 text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors flex items-center gap-1.5"
-              >
-                <Check className="w-4 h-4" />
-                Save &amp; close
-              </button>
-              <button
-                onClick={confirmClose}
-                className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl transition-colors"
-              >
-                Discard
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={showUnsavedDialog}
+        onOpenChange={setShowUnsavedDialog}
+        tone="danger"
+        icon={<AlertTriangle className="size-5 text-amber-600" />}
+        title="Unsaved changes"
+        description="You have unsaved edits to this tailored resume. Closing now will discard them."
+        cancelLabel="Keep editing"
+        isConfirming={isSaving}
+        secondaryAction={{
+          label: "Save & close",
+          variant: "default",
+          icon: <Check className="size-4" />,
+          onClick: async () => {
+            const saved = await handleSave();
+            if (saved) confirmClose();
+          },
+        }}
+        confirmLabel="Discard"
+        onConfirm={confirmClose}
+      />
 
     </div>
   );

@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Job, Resume, CoverLetter, CoverLetterTone } from "@/types";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface CoverLetterStudioClientProps {
   job: Job;
@@ -59,6 +60,7 @@ export default function CoverLetterStudioClient({
   initialCoverLetter,
 }: CoverLetterStudioClientProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const source = searchParams.get("source");
   const backHref = source || `/jobs/${job.job_id}`;
@@ -189,7 +191,15 @@ export default function CoverLetterStudioClient({
 
   // 3. Delete draft
   const handleDelete = async () => {
-    if (!confirm("Are you sure you want to delete this cover letter draft?")) {
+    const confirmed = await confirm({
+      title: "Delete cover letter draft?",
+      description:
+        "This permanently deletes your saved cover letter for this role. You can always generate a new one later.",
+      tone: "danger",
+      confirmLabel: "Delete draft",
+      cancelLabel: "Keep draft",
+    });
+    if (!confirmed) {
       return;
     }
     setIsDeleting(true);

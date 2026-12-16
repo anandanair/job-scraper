@@ -14,6 +14,7 @@ import { AutomationBudgetSettings } from "./AutomationBudgetSettings";
 import { CloudWorkflowsSettings } from "./CloudWorkflowsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { SettingsStickyBar } from "./SettingsStickyBar";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface SettingsClientProps {
   initialSettings: AppSettings | null;
@@ -69,6 +70,7 @@ export default function SettingsClient({
   initialTab,
 }: SettingsClientProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const tabFromUrl = searchParams.get("tab");
   const mergedSettings = useMemo<AppSettings>(() => {
@@ -265,8 +267,16 @@ export default function SettingsClient({
   };
 
   // Reset Changes
-  const handleReset = () => {
-    if (confirm("Discard all unsaved changes and revert to the saved settings?")) {
+  const handleReset = async () => {
+    const confirmed = await confirm({
+      title: "Discard unsaved changes?",
+      description:
+        "All edits across your settings tabs will revert to the last saved configuration.",
+      tone: "warning",
+      confirmLabel: "Discard changes",
+      cancelLabel: "Keep editing",
+    });
+    if (confirmed) {
       setSettings(initialSnapshot);
     }
   };
