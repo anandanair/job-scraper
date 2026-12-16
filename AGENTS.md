@@ -62,6 +62,14 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Do **not** build custom toast or notification components, `useState` message banners (`saveStatus`, `feedback`, `xxxError` text that only reports an action result), `setTimeout` auto-hide banners, or `window.alert`.
    - Use `toast.success` / `toast.error` / `toast.info` / `toast.warning`; add detail with `description`. For Undo or a follow-up step, use `action: { label, onClick }` (Undo toasts use `duration: 8000`). For long work, use `toast.loading(msg, { id })`, then `toast.success` / `toast.error` with the same `id`. Give a fixed `id` to toasts that must update in place (e.g. realtime updates).
    - Inline messages are allowed **only** for: form field validation next to the input, error screens that replace page content (e.g. "Job not found", "Failed to load PDF" with retry), and lasting page state (the app/schema update bars, sticky unsaved-changes bars, empty states).
+9. **Theming: Semantic Color Tokens Only (Light / Dark / System)**:
+   - The app supports light, dark and system themes via `next-themes` (`web/src/components/providers/ThemeProvider.tsx`, class `dark` on `<html>`). Every color is a CSS variable token defined in `web/src/app/globals.css` (`:root`/`.light` and `.dark`), so components never need `dark:` variants.
+   - **Never** use raw Tailwind palette colors (`bg-white`, `text-slate-700`, `border-emerald-200`, `from-indigo-500`, `bg-[#fff]`). `npm run lint` runs `lint:colors` (`web/scripts/check-theme-colors.ts`), which fails on them. Only `bg-black/NN` scrims and lines marked `theme-exempt` (with a reason) are allowed.
+   - Neutrals: `bg-background` (page), `bg-card` / `bg-popover` (surfaces), `bg-muted` (subtle fills, hover rows), `bg-surface-raised` (chips, nested panels); text `text-foreground` > `text-foreground-secondary` > `text-muted-foreground` > `text-subtle-foreground`; borders `border-border`, `border-border-strong`, inputs `border-input`.
+   - Brand/emphasis: `primary` (indigo: `bg-primary text-primary-foreground`, `bg-primary-soft text-primary-soft-foreground border-primary-border`, `text-primary`, `ring-ring`). Bold neutral buttons/badges: `bg-inverse text-inverse-foreground hover:bg-inverse-hover` (dark in light mode, light in dark mode).
+   - Status and tag hues — `success`, `warning`, `danger` (`destructive` alias), `info`, `purple`, `violet`, `blue`, `teal`, `orange` — each have `{hue}` (solid fill and colored text/icons), `{hue}-foreground` (text on the solid fill), `{hue}-soft` (tinted background), `{hue}-soft-foreground` (text on the tint) and `{hue}-border`. Use opacity modifiers for variations (`hover:bg-primary/90`, `bg-success/12`); never put `text-white` on a colored fill — use its `-foreground`.
+   - Hero banners use soft tinted gradients that flip in dark mode: `bg-linear-to-r from-hero-{indigo|emerald|amber|rose|sky}-start via-hero-…-mid to-hero-…-end border-hero-…-border text-foreground`. Charts use `chart-1`…`chart-5`.
+   - To force one theme on a subtree, add the `light` or `dark` class: resume paper previews use `light` (always white paper); terminals/code blocks use `dark` (always dark). The theme switcher lives in the navbar (`components/ThemeToggle.tsx`) and Settings → Appearance.
 
 ---
 
@@ -83,7 +91,7 @@ Always run commands from the project root:
 | `npm run migrate` | Applies pending database schema migrations | `npm --prefix web run migrate` |
 | `npm run parse-resume` | Parses `resume.pdf` into structured JSON | `npm --prefix web run parse-resume` |
 | `npm run typecheck` | TypeScript check (`tsc --noEmit`) | `npm --prefix web run typecheck` |
-| `npm run lint` | ESLint flat config (`web/eslint.config.mjs`; `next lint` was removed in Next 16) | `npm --prefix web run lint` |
+| `npm run lint` | ESLint flat config (`web/eslint.config.mjs`; `next lint` was removed in Next 16) + `lint:colors` theme-token guard | `npm --prefix web run lint` |
 | `npm test` | Vitest unit tests (`web/src/**/*.test.ts`) | `npm --prefix web run test` |
 
 ---
