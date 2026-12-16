@@ -3,9 +3,9 @@
 import React, { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   Calendar,
   Check,
-  Clock,
   Flame,
   Heart,
   Rocket,
@@ -44,7 +44,7 @@ interface MomentumBarProps {
   habitState: HabitState;
   sprintCount: number;
   triageCount: number;
-  dueFollowUpsCount: number;
+  needsActionCount: number;
   upcomingInterviewsCount: number;
   onSaveDailyGoal: (goal: number) => Promise<void>;
   isSavingGoal: boolean;
@@ -73,7 +73,7 @@ export function MomentumBar({
   habitState,
   sprintCount,
   triageCount,
-  dueFollowUpsCount,
+  needsActionCount,
   upcomingInterviewsCount,
   onSaveDailyGoal,
   isSavingGoal,
@@ -82,7 +82,9 @@ export function MomentumBar({
 }: MomentumBarProps) {
   const visibleSlots = Math.min(dailyApplyGoal, MAX_SLOTS);
   const overflowCount = Math.max(0, dailyApplyGoal - visibleSlots);
-  const extraUpNext = Math.max(0, upNextJobs.length - UP_NEXT_CHIPS);
+  // Fewer chips when the needs-you pill takes space, so the row never overflows.
+  const chipCount = needsActionCount > 0 || upcomingInterviewsCount > 0 ? UP_NEXT_CHIPS - 1 : UP_NEXT_CHIPS;
+  const extraUpNext = Math.max(0, upNextJobs.length - chipCount);
 
   return (
     <section className="mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
@@ -132,14 +134,14 @@ export function MomentumBar({
         />
         <StreakDetails habitState={habitState} dailyApplyGoal={dailyApplyGoal} />
 
-        {dueFollowUpsCount > 0 && (
+        {needsActionCount > 0 && (
           <Link
-            href="/jobs/applied?followUpOnly=true"
-            title={`${dueFollowUpsCount} follow-up${dueFollowUpsCount === 1 ? "" : "s"} due`}
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-danger-border bg-danger-soft px-3 text-xs font-semibold text-danger-soft-foreground transition-colors hover:bg-danger/15"
+            href="/jobs/applied?view=needs_action"
+            title={`${needsActionCount} application${needsActionCount === 1 ? "" : "s"} need you: follow-ups due, interviews today, or steps to update`}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-3 text-xs font-semibold text-warning-soft-foreground transition-colors hover:bg-warning/15"
           >
-            <Clock className="size-3.5" />
-            {dueFollowUpsCount}
+            <Bell className="size-3.5" />
+            {needsActionCount} need{needsActionCount === 1 ? "s" : ""} you
           </Link>
         )}
         {upcomingInterviewsCount > 0 && (
@@ -156,10 +158,10 @@ export function MomentumBar({
 
       {/* Up next (Sprint only, wide screens) */}
       {mode === "sprint" && upNextJobs.length > 0 && (
-        <div className="hidden min-w-0 flex-1 items-center gap-1.5 xl:flex">
+        <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-hidden xl:flex">
           <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
           <span className={`${sectionLabel} shrink-0 pl-1.5`}>Up next</span>
-          {upNextJobs.slice(0, UP_NEXT_CHIPS).map((job) => {
+          {upNextJobs.slice(0, chipCount).map((job) => {
             const score = job.total_score ?? job.resume_score ?? 0;
             return (
               <button
@@ -167,7 +169,7 @@ export function MomentumBar({
                 type="button"
                 onClick={() => onSelectSprintJob(job.job_id)}
                 title={`${job.job_title} at ${job.company}`}
-                className="group flex h-9 min-w-0 max-w-[180px] items-center gap-2 rounded-full border border-border/70 bg-card py-1 pl-1 pr-3 text-left transition-all hover:border-primary-border hover:shadow-xs cursor-pointer"
+                className="group flex h-9 min-w-0 max-w-[180px] shrink-0 items-center gap-2 rounded-full border border-border/70 bg-card py-1 pl-1 pr-3 text-left transition-all hover:border-primary-border hover:shadow-xs cursor-pointer"
               >
                 <span
                   className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-[10px] font-bold ${getCompanyAvatarClass(

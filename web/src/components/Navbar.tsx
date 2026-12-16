@@ -19,7 +19,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { HABIT_CHANGED_EVENT, emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
+import {
+  HABIT_CHANGED_EVENT,
+  NEEDS_ACTION_EVENT,
+  emitHabitChanged,
+  type HabitSnapshot,
+} from "@/lib/habit-events";
 
 type SearchMode = "get_hired_fast" | "dream_hunter";
 
@@ -71,6 +76,7 @@ export default function Navbar() {
   const [celebrateKey, setCelebrateKey] = useState(0);
   const lastHabitRef = useRef<HabitSnapshot | null>(null);
   const [searchMode, setSearchMode] = useState<SearchMode>("get_hired_fast");
+  const [needsActionCount, setNeedsActionCount] = useState(0);
 
   const loadHabit = useCallback(() => {
     fetch("/api/home/habit")
@@ -84,6 +90,7 @@ export default function Navbar() {
           habitState: data.habitState,
         });
         if (data.jobSearchMode) setSearchMode(data.jobSearchMode);
+        if (typeof data.needsActionCount === "number") setNeedsActionCount(data.needsActionCount);
       })
       .catch(() => {});
   }, []);
@@ -112,11 +119,14 @@ export default function Navbar() {
       lastHabitRef.current = next;
       setHabit(next);
     };
+    const onNeedsAction = (e: Event) => setNeedsActionCount((e as CustomEvent<number>).detail);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener(HABIT_CHANGED_EVENT, onHabitChanged);
+    window.addEventListener(NEEDS_ACTION_EVENT, onNeedsAction);
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener(HABIT_CHANGED_EVENT, onHabitChanged);
+      window.removeEventListener(NEEDS_ACTION_EVENT, onNeedsAction);
     };
   }, [isSetup, loadHabit]);
 
@@ -158,7 +168,7 @@ export default function Navbar() {
 
           {/* Desktop navigation */}
           <div className="hidden flex-1 justify-center md:flex">
-            <DesktopNav pathname={pathname} />
+            <DesktopNav pathname={pathname} badges={{ "/jobs/applied": needsActionCount }} />
           </div>
 
           {/* Right side */}
@@ -224,6 +234,11 @@ export default function Navbar() {
                 >
                   <Icon className={`size-[18px] ${active ? "text-primary" : "text-muted-foreground"}`} />
                   {item.text}
+                  {item.href === "/jobs/applied" && needsActionCount > 0 && (
+                    <span className="ml-auto">
+                      <NavBadge count={needsActionCount} />
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -249,7 +264,14 @@ export default function Navbar() {
 }
 
 /** Segmented pill nav with a sliding highlight under the active page. */
-function DesktopNav({ pathname }: { pathname: string }) {
+function DesktopNav({
+  pathname,
+  badges,
+}: {
+  pathname: string;
+  /** Small counts shown on nav items, e.g. applications needing action. */
+  badges: Record<string, number>;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLAnchorElement>>(new Map());
   // `animate` is false on the first measurement so the pill doesn't fly in from the left.
@@ -297,7 +319,7 @@ function DesktopNav({ pathname }: { pathname: string }) {
               if (el) itemRefs.current.set(item.href, el);
               else itemRefs.current.delete(item.href);
             }}
-            title={item.text}
+            title={badges[item.href] ? `${item.text} · ${badges[item.href]} need you` : item.text}
             aria-current={active ? "page" : undefined}
             className={`group relative z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
@@ -309,10 +331,25 @@ function DesktopNav({ pathname }: { pathname: string }) {
               }`}
             />
             <span className="hidden lg:inline">{item.text}</span>
+            {badges[item.href] > 0 && <NavBadge count={badges[item.href]} floating />}
           </Link>
         );
       })}
     </div>
+  );
+}
+
+/** Count badge. `floating` pins it to the icon corner when the desktop nav shows icons only. */
+function NavBadge({ count, floating = false }: { count: number; floating?: boolean }) {
+  return (
+    <span
+      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-bold tabular-nums text-warning-foreground ${
+        floating ? "max-lg:absolute max-lg:-right-0.5 max-lg:-top-0.5" : ""
+      }`}
+      aria-label={`${count} need you`}
+    >
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }
 

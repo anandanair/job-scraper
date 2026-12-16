@@ -24,6 +24,7 @@ import {
 import { homeCard, iconPill, segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { AppDialog, AppDialogBody, AppDialogHeader } from "@/components/ui/app-dialog";
 import { useHydrated } from "@/components/ThemeToggle";
+import { emitNeedsAction } from "@/lib/habit-events";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import TrackerRow from "./TrackerRow";
 import ApplicationDetail from "./ApplicationDetail";
@@ -109,6 +110,11 @@ export default function ApplicationTracker({
   }, [view]);
 
   const counts = useMemo(() => countApplications(jobs, now), [jobs, now]);
+
+  // Keep the navbar's Applied badge in step with this page.
+  useEffect(() => {
+    emitNeedsAction(counts.needsAction);
+  }, [counts.needsAction]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import {
   getAppSettings,
   getAppliedTodaySummary,
+  getAppliedTrackerJobs,
   updateAppSettings,
 } from "@/lib/supabase/queries";
 import {
@@ -9,6 +10,7 @@ import {
   sanitizeScreeningVault,
 } from "@/lib/daily-sprint";
 import { reduceGameState } from "@/lib/gamification";
+import { countApplications } from "@/lib/applied-status";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +28,10 @@ type HabitActionBody =
 export async function GET() {
   try {
     const settings = await getAppSettings();
-    const appliedToday = await getAppliedTodaySummary(settings?.schedule_timezone);
+    const [appliedToday, tracker] = await Promise.all([
+      getAppliedTodaySummary(settings?.schedule_timezone),
+      getAppliedTrackerJobs().catch(() => ({ jobs: [] })),
+    ]);
     const dailyApplyGoal = clampDailyApplyGoal(settings?.daily_apply_goal);
     const { state: habitState } = reduceGameState({
       rawState: settings?.habit_state,
@@ -41,6 +46,7 @@ export async function GET() {
       appliedTodayCount: appliedToday.count,
       habitState,
       jobSearchMode: settings?.job_search_mode ?? "get_hired_fast",
+      needsActionCount: countApplications(tracker.jobs).needsAction,
     });
   } catch (err) {
     console.error("GET /api/home/habit error:", err);
