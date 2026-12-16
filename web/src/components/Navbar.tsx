@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
@@ -127,9 +128,15 @@ export default function Navbar() {
               className="flex items-center gap-2 group"
               onClick={() => setIsMenuOpen(false)}
             >
-              <div className="p-1.5 rounded-lg bg-inverse group-hover:bg-inverse-hover transition-colors">
-                <Briefcase className="h-4 w-4 text-inverse-foreground" />
-              </div>
+              <Image
+                src="/web-app-manifest-192x192.png"
+                alt="JobTrack logo"
+                width={32}
+                height={32}
+                priority
+                unoptimized
+                className="h-8 w-8 transition-transform group-hover:scale-105"
+              />
               <span className="text-lg font-semibold text-foreground">
                 JobTrack
               </span>

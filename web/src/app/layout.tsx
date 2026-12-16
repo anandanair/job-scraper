@@ -24,8 +24,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Job Application Tracker", // Updated title
-  description: "Track and manage job applications scraped from LinkedIn.", // Updated description
+  title: "JobTrack",
+  applicationName: "JobTrack",
+  description: "Track and manage job applications scraped from LinkedIn.",
+  appleWebApp: { title: "JobTrack" },
 };
 
 export default function RootLayout({
