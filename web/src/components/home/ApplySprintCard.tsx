@@ -147,62 +147,6 @@ export function ApplySprintCard({
 
   return (
     <div className="flex flex-col gap-2.5 lg:h-full lg:min-h-0">
-      {/* Desktop Up Next Queue Strip */}
-      {upNextJobs.length > 0 && (
-        <div className="hidden lg:flex shrink-0 items-center gap-2 overflow-x-auto pb-0.5">
-          <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-subtle-foreground">
-            Up Next:
-          </span>
-          {upNextJobs.slice(0, 3).map((nextJob) => {
-            const nextScore = nextJob.total_score ?? nextJob.resume_score ?? 0;
-            const nextHasPdf = Boolean(
-              nextJob.customized_resume_id ||
-                (nextJob.customized_resumes as { id?: string } | null)?.id,
-            );
-            return (
-              <button
-                key={nextJob.job_id}
-                type="button"
-                onClick={() => onSelectSprintJob(nextJob.job_id)}
-                className="group flex min-w-0 max-w-[235px] items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-left shadow-2xs transition-all hover:border-primary/50 hover:-translate-y-0.5 cursor-pointer"
-                title={`Jump to ${nextJob.job_title} at ${nextJob.company}`}
-              >
-                <div
-                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-gradient-to-br text-[10px] font-bold ${getCompanyAvatarClass(
-                    nextJob.company,
-                  )}`}
-                >
-                  {getCompanyInitials(nextJob.company)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11px] font-semibold text-foreground-secondary group-hover:text-primary-soft-foreground">
-                    {nextJob.company}
-                  </p>
-                  <p className="truncate text-[10px] text-muted-foreground">
-                    {nextJob.job_title}
-                  </p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end">
-                  <span className="text-[10px] font-bold text-primary-soft-foreground tabular-nums">
-                    {nextScore}%
-                  </span>
-                  {nextHasPdf && (
-                    <span className="text-[9px] font-semibold text-success">
-                      PDF
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-          {totalInDeck > 4 && (
-            <span className="shrink-0 text-[11px] font-medium text-subtle-foreground pl-1">
-              +{totalInDeck - 4} queued
-            </span>
-          )}
-        </div>
-      )}
-
       {/* Main Spotlight Card */}
       <div
         key={job.job_id}

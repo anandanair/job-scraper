@@ -684,6 +684,8 @@ export function DailyApplyHub({
         upcomingInterviewsCount={upcomingInterviewsCount}
         onSaveDailyGoal={handleSaveDailyGoal}
         isSavingGoal={isSavingGoal}
+        upNextJobs={isGoalReached && !bonusMode ? [] : upNextJobs}
+        onSelectSprintJob={(jobId) => setSelectedSprintJobId(jobId)}
       />
 
 

@@ -1,24 +1,34 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Flame,
-  Zap,
-  Rocket,
-  Clock,
   Calendar,
-  SlidersHorizontal,
-  Heart,
   Check,
-  CheckCircle2,
+  Clock,
+  Flame,
+  Heart,
+  Rocket,
+  Shield,
+  SlidersHorizontal,
+  Sparkles,
   Target,
   Trophy,
+  Zap,
 } from "lucide-react";
-import type { HabitState } from "@/types";
+import type { HabitState, Job } from "@/types";
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
 import { clampDailyApplyGoal } from "@/lib/daily-sprint";
 import { GAMIFICATION_CONFIG } from "@/lib/gamification";
+import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
+import {
+  iconPill,
+  popoverPanel,
+  sectionLabel,
+  segmentItem,
+  segmentTrack,
+  useDismiss,
+} from "./home-ui";
 
 export type HomeMode = "sprint" | "triage";
 export type SprintFilter = "all" | "fresh" | "fast";
@@ -38,10 +48,20 @@ interface MomentumBarProps {
   upcomingInterviewsCount: number;
   onSaveDailyGoal: (goal: number) => Promise<void>;
   isSavingGoal: boolean;
+  /** Next jobs in the sprint deck (shown as chips in Sprint mode). */
+  upNextJobs: Job[];
+  onSelectSprintJob: (jobId: string) => void;
 }
 
 const GOAL_PRESETS = [1, 3, 5, 10];
+const MAX_SLOTS = 8;
+const UP_NEXT_CHIPS = 3;
 
+/**
+ * Home header: one calm row with today's applied slots, goal editor, streak details,
+ * the up-next queue and the Sprint/Triage switch. The navbar already shows the
+ * goal count and streak number, so this row only holds what is unique to Home.
+ */
 export function MomentumBar({
   mode,
   onModeChange,
@@ -57,344 +77,370 @@ export function MomentumBar({
   upcomingInterviewsCount,
   onSaveDailyGoal,
   isSavingGoal,
+  upNextJobs,
+  onSelectSprintJob,
 }: MomentumBarProps) {
-  const [isGoalMenuOpen, setIsGoalMenuOpen] = useState(false);
-  const [isStreakOpen, setIsStreakOpen] = useState(false);
-  const [customGoalInput, setCustomGoalInput] = useState(String(dailyApplyGoal));
-
-  const isGoalHit = appliedTodayCount >= dailyApplyGoal;
-  const visibleSlots = Math.min(dailyApplyGoal, 8);
+  const visibleSlots = Math.min(dailyApplyGoal, MAX_SLOTS);
   const overflowCount = Math.max(0, dailyApplyGoal - visibleSlots);
-  const lockedCountToday = habitState.locked_count_today ?? 0;
-
-  const handleSelectGoal = async (nextGoal: number) => {
-    const clamped = clampDailyApplyGoal(nextGoal);
-    setCustomGoalInput(String(clamped));
-    await onSaveDailyGoal(clamped);
-    setIsGoalMenuOpen(false);
-  };
+  const extraUpNext = Math.max(0, upNextJobs.length - UP_NEXT_CHIPS);
 
   return (
-    <section className="mb-2.5 shrink-0 overflow-visible rounded-2xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end px-3.5 py-2 text-foreground shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        {/* Left: Compact Mission Button + Visual Slots + Streak Hover Pill */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Today's Apply Mission + Inline Target Picker */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                setCustomGoalInput(String(dailyApplyGoal));
-                setIsGoalMenuOpen((v) => !v);
-                setIsStreakOpen(false);
-              }}
-              className="group flex items-center gap-2 rounded-xl border border-border bg-card/70 px-2.5 py-1.5 text-left transition-all hover:border-primary-border hover:bg-card cursor-pointer"
-              title="Click to adjust your daily application target"
-            >
+    <section className="mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
+      {/* Today: applied slots + goal + streak */}
+      <div className="flex items-center gap-1.5">
+        <span className={`${sectionLabel} pr-0.5`}>Today</span>
+        <div
+          className="flex items-center gap-1"
+          aria-label={`${appliedTodayCount} of ${dailyApplyGoal} applied today`}
+        >
+          {Array.from({ length: visibleSlots }, (_, idx) => {
+            const item = appliedTodayJobs[idx];
+            const filled = idx < appliedTodayCount;
+            return filled ? (
               <span
-                className={`flex h-6 min-w-[2.25rem] items-center justify-center rounded-md px-1.5 text-xs font-extrabold tabular-nums ${
-                  isGoalHit
-                    ? "bg-success text-success-foreground"
-                    : "bg-primary-soft text-primary-soft-foreground border border-primary-border"
-                }`}
+                key={`filled-${idx}`}
+                title={item ? `${item.company} — ${item.job_title}` : "Applied today"}
+                style={{ animation: "var(--animate-pop-in)" }}
+                className={`relative flex size-7 items-center justify-center rounded-full bg-linear-to-br text-[10px] font-bold ring-2 ring-background ${getCompanyAvatarClass(
+                  item?.company,
+                )}`}
               >
-                {appliedTodayCount}/{dailyApplyGoal}
+                {item ? getCompanyInitials(item.company) : <Check className="size-3.5" />}
+                <span className="absolute -right-0.5 -bottom-0.5 flex size-3 items-center justify-center rounded-full bg-success ring-2 ring-background">
+                  <Check className="size-2 text-success-foreground" strokeWidth={4} />
+                </span>
               </span>
-              <span className="text-xs font-bold text-foreground whitespace-nowrap">
-                {isGoalHit ? "Mission Done" : "Daily Goal"}
-              </span>
-              <SlidersHorizontal className="h-3 w-3 text-subtle-foreground group-hover:text-primary-soft-foreground" />
-            </button>
-
-            {isGoalMenuOpen && (
-              <div className="absolute left-0 top-full z-40 mt-2 w-72 rounded-xl border border-border bg-card p-4 text-foreground shadow-2xl">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-bold text-foreground">
-                    Daily Apply Commitment
-                  </span>
-                  <span className="text-[11px] text-subtle-foreground">1–20 / day</span>
-                </div>
-                <div className="mb-3 grid grid-cols-4 gap-1.5">
-                  {GOAL_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      disabled={isSavingGoal}
-                      onClick={() => handleSelectGoal(preset)}
-                      className={`rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        dailyApplyGoal === preset
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-muted text-foreground-secondary hover:bg-surface-raised"
-                      }`}
-                    >
-                      {preset}/day
-                    </button>
-                  ))}
-                </div>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleSelectGoal(Number.parseInt(customGoalInput, 10));
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <input
-                    type="number"
-                    min={1}
-                    max={20}
-                    value={customGoalInput}
-                    onChange={(e) => setCustomGoalInput(e.target.value)}
-                    className="w-20 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground focus:border-primary focus:outline-none"
-                    aria-label="Custom daily application goal"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSavingGoal}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    {isSavingGoal ? "Saving..." : "Set Target"}
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
-
-          {/* Compact Visual Mission Slots */}
-          <div className="hidden xl:flex items-center gap-1">
-            {Array.from({ length: visibleSlots }, (_, idx) => {
-              const appliedItem = appliedTodayJobs[idx];
-              const isFilled = idx < appliedTodayCount;
-              return isFilled ? (
-                <div
-                  key={`slot-filled-${idx}`}
-                  style={{ animation: "var(--animate-pop-in)" }}
-                  title={
-                    appliedItem
-                      ? `${appliedItem.company} — ${appliedItem.job_title}`
-                      : "Application submitted today"
-                  }
-                  className="inline-flex h-6 max-w-[96px] items-center gap-1 rounded-md border border-success-border bg-success-soft px-1.5 text-[10px] font-semibold text-success-soft-foreground"
-                >
-                  <CheckCircle2 className="h-3 w-3 shrink-0 text-success" />
-                  <span className="truncate">
-                    {appliedItem?.company || `#${idx + 1}`}
-                  </span>
-                </div>
-              ) : (
-                <div
-                  key={`slot-empty-${idx}`}
-                  title={`Open slot ${idx + 1}`}
-                  className="h-6 w-5 rounded-md border border-dashed border-border-strong bg-card/50"
-                />
-              );
-            })}
-            {overflowCount > 0 && (
-              <span className="text-[10px] font-semibold text-subtle-foreground pl-0.5">
-                +{overflowCount}
-              </span>
-            )}
-          </div>
-
-          {/* Sleek Streak Pill with Rich Hover Card */}
-          <div
-            className="relative"
-            onMouseEnter={() => setIsStreakOpen(true)}
-            onMouseLeave={() => setIsStreakOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setIsStreakOpen((v) => !v);
-                setIsGoalMenuOpen(false);
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                habitState.current_streak > 0
-                  ? "border-streak-border bg-streak-soft text-streak-soft-foreground hover:border-streak/60"
-                  : "border-border bg-card/70 text-muted-foreground hover:bg-card"
-              }`}
-            >
-              <Flame
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  habitState.current_streak > 0
-                    ? "text-streak fill-streak/40"
-                    : "text-subtle-foreground"
-                }`}
+            ) : (
+              <span
+                key={`empty-${idx}`}
+                title={`Application ${idx + 1} of ${dailyApplyGoal}`}
+                className="size-7 rounded-full border-2 border-dashed border-border-strong/70"
               />
-              <span className="tabular-nums">{habitState.current_streak}d Streak</span>
-              <span className="ml-0.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-danger-soft-foreground/90">
-                <Heart
-                  className={`h-2.5 w-2.5 ${
-                    habitState.lives > 0 ? "fill-danger text-danger-soft-foreground" : "text-muted-foreground"
-                  }`}
-                />
-                {habitState.lives}
-              </span>
-            </button>
-
-            {isStreakOpen && (
-              <div className="absolute left-0 top-full z-40 pt-2 w-72">
-                <div
-                  style={{ animation: "var(--animate-pop-in)" }}
-                  className="overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl"
-                >
-                  <div className="border-b border-hero-streak-border bg-linear-to-r from-hero-streak-start via-hero-streak-mid to-hero-streak-end px-4 py-3 text-foreground">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Flame className="h-4 w-4 text-streak fill-streak/40" />
-                        <span className="text-sm font-extrabold tabular-nums">
-                          {habitState.current_streak} Day Streak
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-streak-border bg-streak-soft px-2 py-0.5 text-[10px] font-semibold text-streak-soft-foreground">
-                        <Trophy className="h-2.5 w-2.5" />
-                        Best {habitState.longest_streak}d
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-3 p-4 text-xs">
-                    {/* Lives Row */}
-                    <div className="flex items-center justify-between rounded-xl border border-danger-border bg-danger-soft/60 px-3 py-2">
-                      <div>
-                        <p className="font-bold text-foreground">Streak Lives</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          Review {GAMIFICATION_CONFIG.lives.reviewsRequiredForLife}+ jobs/day to earn +1
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {Array.from(
-                          { length: GAMIFICATION_CONFIG.lives.maxLives },
-                          (_, i) => (
-                            <Heart
-                              key={`life-${i}`}
-                              className={`h-4 w-4 ${
-                                i < habitState.lives
-                                  ? "fill-danger text-danger"
-                                  : "text-subtle-foreground"
-                              }`}
-                            />
-                          ),
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Locked Today Row */}
-                    <div className="flex items-center justify-between rounded-xl border border-primary-border bg-primary-soft/50 px-3 py-2">
-                      <div className="flex items-center gap-1.5">
-                        <Target className="h-3.5 w-3.5 text-primary" />
-                        <span className="font-semibold text-foreground-secondary">Locked Today</span>
-                      </div>
-                      <span className="font-extrabold text-primary-soft-foreground tabular-nums">
-                        {lockedCountToday}/{dailyApplyGoal}
-                      </span>
-                    </div>
-
-                    <p className="text-[11px] leading-relaxed text-muted-foreground">
-                      Submit at least <strong>1 application</strong> daily to extend your streak. Lives automatically protect missed days.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Urgent Notification Badges (Only shown when > 0) */}
-          {dueFollowUpsCount > 0 && (
-            <Link
-              href="/jobs/applied?followUpOnly=true"
-              className="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger-soft-foreground hover:bg-danger/20"
-              title="Follow-ups due"
-            >
-              <Clock className="h-3 w-3 text-danger-soft-foreground" />
-              <span>{dueFollowUpsCount}</span>
-            </Link>
-          )}
-          {upcomingInterviewsCount > 0 && (
-            <Link
-              href="/jobs/applied"
-              className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success-soft-foreground hover:bg-success/20"
-              title="Upcoming interviews"
-            >
-              <Calendar className="h-3 w-3 text-success-soft-foreground" />
-              <span>{upcomingInterviewsCount}</span>
-            </Link>
+            );
+          })}
+          {overflowCount > 0 && (
+            <span className="pl-0.5 text-[11px] font-semibold text-subtle-foreground">
+              +{overflowCount}
+            </span>
           )}
         </div>
 
-        {/* Right: Feed Mix (in Sprint mode) + Mode Switcher */}
-        <div className="flex flex-wrap items-center gap-2">
-          {mode === "sprint" && (
-            <div className="inline-flex items-center rounded-xl border border-border bg-surface-raised/70 p-0.5">
-              {(
-                [
-                  { id: "all", label: "Smart" },
-                  { id: "fresh", label: "🔥 Fresh" },
-                  { id: "fast", label: "⚡ Fast" },
-                ] as const
-              ).map((pill) => (
+        <GoalEditor
+          dailyApplyGoal={dailyApplyGoal}
+          onSaveDailyGoal={onSaveDailyGoal}
+          isSavingGoal={isSavingGoal}
+        />
+        <StreakDetails habitState={habitState} dailyApplyGoal={dailyApplyGoal} />
+
+        {dueFollowUpsCount > 0 && (
+          <Link
+            href="/jobs/applied?followUpOnly=true"
+            title={`${dueFollowUpsCount} follow-up${dueFollowUpsCount === 1 ? "" : "s"} due`}
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-danger-border bg-danger-soft px-3 text-xs font-semibold text-danger-soft-foreground transition-colors hover:bg-danger/15"
+          >
+            <Clock className="size-3.5" />
+            {dueFollowUpsCount}
+          </Link>
+        )}
+        {upcomingInterviewsCount > 0 && (
+          <Link
+            href="/jobs/applied"
+            title={`${upcomingInterviewsCount} interview${upcomingInterviewsCount === 1 ? "" : "s"} this week`}
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-success-border bg-success-soft px-3 text-xs font-semibold text-success-soft-foreground transition-colors hover:bg-success/15"
+          >
+            <Calendar className="size-3.5" />
+            {upcomingInterviewsCount}
+          </Link>
+        )}
+      </div>
+
+      {/* Up next (Sprint only, wide screens) */}
+      {mode === "sprint" && upNextJobs.length > 0 && (
+        <div className="hidden min-w-0 flex-1 items-center gap-1.5 xl:flex">
+          <span className="h-5 w-px shrink-0 bg-border" aria-hidden />
+          <span className={`${sectionLabel} shrink-0 pl-1.5`}>Up next</span>
+          {upNextJobs.slice(0, UP_NEXT_CHIPS).map((job) => {
+            const score = job.total_score ?? job.resume_score ?? 0;
+            return (
+              <button
+                key={job.job_id}
+                type="button"
+                onClick={() => onSelectSprintJob(job.job_id)}
+                title={`${job.job_title} at ${job.company}`}
+                className="group flex h-9 min-w-0 max-w-[180px] items-center gap-2 rounded-full border border-border/70 bg-card py-1 pl-1 pr-3 text-left transition-all hover:border-primary-border hover:shadow-xs cursor-pointer"
+              >
+                <span
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-[10px] font-bold ${getCompanyAvatarClass(
+                    job.company,
+                  )}`}
+                >
+                  {getCompanyInitials(job.company)}
+                </span>
+                <span className="min-w-0 truncate text-xs font-semibold text-foreground-secondary group-hover:text-foreground">
+                  {job.company}
+                </span>
+                <span className="shrink-0 text-[11px] font-bold tabular-nums text-primary">
+                  {score}%
+                </span>
+              </button>
+            );
+          })}
+          {extraUpNext > 0 && (
+            <span className="shrink-0 text-xs font-medium text-subtle-foreground">
+              +{extraUpNext}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Filters + mode switch */}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {mode === "sprint" && (
+          <div className={segmentTrack} role="group" aria-label="Filter jobs">
+            {(
+              [
+                { id: "all", label: "Smart", icon: Sparkles },
+                { id: "fresh", label: "Fresh", icon: Flame },
+                { id: "fast", label: "Fast", icon: Zap },
+              ] as const
+            ).map((pill) => {
+              const Icon = pill.icon;
+              const active = sprintFilter === pill.id;
+              return (
                 <button
                   key={pill.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onSprintFilterChange(pill.id)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
-                    sprintFilter === pill.id
-                      ? "bg-primary text-primary-foreground shadow-2xs"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  className={segmentItem(active)}
+                  title={
+                    pill.id === "all"
+                      ? "Best matches first"
+                      : pill.id === "fresh"
+                        ? "Posted in the last 48 hours"
+                        : "Quick application forms"
+                  }
                 >
+                  <Icon className={`size-3.5 ${active ? "text-primary" : ""}`} />
                   {pill.label}
                 </button>
-              ))}
-            </div>
-          )}
-
-          <div className="inline-flex rounded-xl border border-border bg-surface-raised/70 p-0.5">
-            <button
-              type="button"
-              onClick={() => onModeChange("sprint")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
-                mode === "sprint"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Rocket className="h-3.5 w-3.5 text-primary" />
-              <span>Sprint</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                  mode === "sprint"
-                    ? "bg-primary/12 text-primary-soft-foreground"
-                    : "bg-card/70 text-muted-foreground"
-                }`}
-              >
-                {sprintCount}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange("triage")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
-                mode === "triage"
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Zap className="h-3.5 w-3.5 text-purple" />
-              <span>Triage</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
-                  mode === "triage"
-                    ? "bg-purple/12 text-purple-soft-foreground"
-                    : "bg-card/70 text-muted-foreground"
-                }`}
-              >
-                {triageCount}
-              </span>
-            </button>
+              );
+            })}
           </div>
+        )}
+
+        <div className={segmentTrack} role="group" aria-label="Home mode">
+          <button
+            type="button"
+            aria-pressed={mode === "sprint"}
+            onClick={() => onModeChange("sprint")}
+            className={segmentItem(mode === "sprint")}
+            title="Apply to your best matches"
+          >
+            <Rocket className={`size-3.5 ${mode === "sprint" ? "text-primary" : ""}`} />
+            Sprint
+            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+              {sprintCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "triage"}
+            onClick={() => onModeChange("triage")}
+            className={segmentItem(mode === "triage")}
+            title="Quickly sort new matches"
+          >
+            <Zap className={`size-3.5 ${mode === "triage" ? "text-purple" : ""}`} />
+            Triage
+            <span className="rounded-full bg-muted px-1.5 text-[10px] font-bold tabular-nums text-muted-foreground">
+              {triageCount}
+            </span>
+          </button>
         </div>
       </div>
     </section>
+  );
+}
+
+function GoalEditor({
+  dailyApplyGoal,
+  onSaveDailyGoal,
+  isSavingGoal,
+}: {
+  dailyApplyGoal: number;
+  onSaveDailyGoal: (goal: number) => Promise<void>;
+  isSavingGoal: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [customGoal, setCustomGoal] = useState(String(dailyApplyGoal));
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
+
+  const save = async (next: number) => {
+    const clamped = clampDailyApplyGoal(next);
+    setCustomGoal(String(clamped));
+    await onSaveDailyGoal(clamped);
+    setOpen(false);
+  };
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setCustomGoal(String(dailyApplyGoal));
+          setOpen((v) => !v);
+        }}
+        aria-expanded={open}
+        title="Change daily goal"
+        aria-label="Change daily goal"
+        className={iconPill}
+      >
+        <SlidersHorizontal className="size-4" />
+      </button>
+
+      {open && (
+        <div
+          style={{ animation: "var(--animate-pop-in)" }}
+          className={`${popoverPanel} absolute left-0 top-full z-40 mt-2 w-72 p-4`}
+        >
+          <div className="mb-3 flex items-center gap-2">
+            <Target className="size-4 text-primary" />
+            <span className="text-sm font-semibold">Daily goal</span>
+            <span className="ml-auto text-[11px] text-subtle-foreground">1–20 a day</span>
+          </div>
+          <div className={`${segmentTrack} mb-3 w-full justify-between`}>
+            {GOAL_PRESETS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                disabled={isSavingGoal}
+                onClick={() => save(preset)}
+                className={`${segmentItem(dailyApplyGoal === preset)} flex-1 justify-center`}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save(Number.parseInt(customGoal, 10));
+            }}
+            className="flex items-center gap-2"
+          >
+            <input
+              type="number"
+              min={1}
+              max={20}
+              value={customGoal}
+              onChange={(e) => setCustomGoal(e.target.value)}
+              className="h-9 w-20 rounded-full border border-input bg-card px-3 text-sm font-semibold text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              aria-label="Custom daily goal"
+            />
+            <button
+              type="submit"
+              disabled={isSavingGoal}
+              className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+            >
+              <Check className="size-3.5" />
+              {isSavingGoal ? "Saving..." : "Save goal"}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StreakDetails({
+  habitState,
+  dailyApplyGoal,
+}: {
+  habitState: HabitState;
+  dailyApplyGoal: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, open, close);
+
+  const { maxLives, reviewsRequiredForLife } = GAMIFICATION_CONFIG.lives;
+  const lockedToday = habitState.locked_count_today ?? 0;
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        title="Streak lives and details"
+        className="inline-flex h-9 items-center gap-1 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+      >
+        {Array.from({ length: maxLives }, (_, i) => (
+          <Heart
+            key={i}
+            className={`size-3.5 ${i < habitState.lives ? "fill-danger text-danger" : "text-subtle-foreground"}`}
+          />
+        ))}
+        <span className="sr-only">
+          {habitState.lives} of {maxLives} streak lives
+        </span>
+      </button>
+
+      {open && (
+        <div
+          style={{ animation: "var(--animate-pop-in)" }}
+          className={`${popoverPanel} absolute left-0 top-full z-40 mt-2 w-72 overflow-hidden`}
+        >
+          <div className="flex items-center gap-3 border-b border-border/70 px-4 py-3">
+            <span className="flex size-9 items-center justify-center rounded-full bg-streak-soft">
+              <Flame className="size-5 fill-streak/40 text-streak" />
+            </span>
+            <div>
+              <p className="text-sm font-bold tabular-nums">
+                {habitState.current_streak} day streak
+              </p>
+              <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Trophy className="size-3" /> Best: {habitState.longest_streak} days
+              </p>
+            </div>
+          </div>
+          <div className="space-y-3 px-4 py-3 text-xs">
+            <div className="flex items-start gap-2.5">
+              <Shield className="mt-0.5 size-4 shrink-0 text-danger" />
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold">Streak lives</p>
+                  <span className="flex gap-0.5">
+                    {Array.from({ length: maxLives }, (_, i) => (
+                      <Heart
+                        key={i}
+                        className={`size-3.5 ${i < habitState.lives ? "fill-danger text-danger" : "text-subtle-foreground"}`}
+                      />
+                    ))}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-muted-foreground">
+                  A life saves your streak on a day you miss. Review {reviewsRequiredForLife}+ jobs in
+                  a day to earn one.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Target className="size-4 shrink-0 text-primary" />
+              <p className="flex-1 font-semibold">Picked for today</p>
+              <span className="font-bold tabular-nums text-foreground-secondary">
+                {lockedToday}/{dailyApplyGoal}
+              </span>
+            </div>
+            <p className="border-t border-border/70 pt-2.5 text-muted-foreground">
+              Apply to at least 1 job a day to keep your streak going.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
