@@ -63,13 +63,13 @@ export function DailyGoalCompleteCard({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-warning-border bg-warning-soft px-4 py-3 text-warning-soft-foreground">
-            <Flame className="h-6 w-6 text-warning fill-warning/30" />
+          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-streak-border bg-streak-soft px-4 py-3 text-streak-soft-foreground">
+            <Flame className="h-6 w-6 text-streak fill-streak/30" />
             <div>
               <div className="text-base font-extrabold tabular-nums">
                 {habitState.current_streak} Day Streak
               </div>
-              <div className="flex items-center gap-2 text-[11px] text-warning-soft-foreground/80">
+              <div className="flex items-center gap-2 text-[11px] text-streak-soft-foreground/80">
                 <span>Best: {habitState.longest_streak}d</span>
                 <span className="inline-flex items-center gap-1 text-danger-soft-foreground">
                   <Heart

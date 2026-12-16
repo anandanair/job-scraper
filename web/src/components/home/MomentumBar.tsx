@@ -75,7 +75,7 @@ export function MomentumBar({
   };
 
   return (
-    <section className="mb-2.5 shrink-0 overflow-visible rounded-2xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end px-3.5 py-2 text-foreground shadow-xs">
+    <section className="mb-2.5 shrink-0 overflow-visible rounded-2xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end px-3.5 py-2 text-foreground shadow-xs">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         {/* Left: Compact Mission Button + Visual Slots + Streak Hover Pill */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -210,14 +210,14 @@ export function MomentumBar({
               }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 habitState.current_streak > 0
-                  ? "border-warning-border bg-linear-to-r from-warning-soft to-orange-soft text-warning-soft-foreground hover:border-warning/50"
+                  ? "border-streak-border bg-streak-soft text-streak-soft-foreground hover:border-streak/60"
                   : "border-border bg-card/70 text-muted-foreground hover:bg-card"
               }`}
             >
               <Flame
                 className={`h-3.5 w-3.5 shrink-0 ${
                   habitState.current_streak > 0
-                    ? "text-warning fill-warning/40"
+                    ? "text-streak fill-streak/40"
                     : "text-subtle-foreground"
                 }`}
               />
@@ -238,15 +238,15 @@ export function MomentumBar({
                   style={{ animation: "var(--animate-pop-in)" }}
                   className="overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-2xl"
                 >
-                  <div className="border-b border-hero-amber-border bg-linear-to-r from-hero-amber-start via-hero-amber-mid to-hero-amber-end px-4 py-3 text-foreground">
+                  <div className="border-b border-hero-streak-border bg-linear-to-r from-hero-streak-start via-hero-streak-mid to-hero-streak-end px-4 py-3 text-foreground">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Flame className="h-4 w-4 text-warning fill-warning/40" />
+                        <Flame className="h-4 w-4 text-streak fill-streak/40" />
                         <span className="text-sm font-extrabold tabular-nums">
                           {habitState.current_streak} Day Streak
                         </span>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning-soft-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-streak-border bg-streak-soft px-2 py-0.5 text-[10px] font-semibold text-streak-soft-foreground">
                         <Trophy className="h-2.5 w-2.5" />
                         Best {habitState.longest_streak}d
                       </span>

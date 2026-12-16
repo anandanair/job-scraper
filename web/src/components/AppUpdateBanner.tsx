@@ -256,7 +256,7 @@ export default function AppUpdateBanner() {
   return (
     <>
       {showBanner && release && (
-        <div className="bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end border-b border-hero-indigo-border text-foreground">
+        <div className="bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end border-b border-hero-primary-border text-foreground">
           <div className="max-w-7xl mx-auto py-2 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-2.5">
               <div className="bg-primary-soft p-1 rounded-md">

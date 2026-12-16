@@ -100,7 +100,7 @@ export default function SchemaUpdateBanner() {
   return (
     <>
       {/* Top Notification Banner */}
-      <div className="bg-linear-to-r from-hero-amber-start via-hero-amber-mid to-hero-amber-end border-b border-hero-amber-border text-foreground">
+      <div className="bg-linear-to-r from-hero-streak-start via-hero-streak-mid to-hero-streak-end border-b border-hero-streak-border text-foreground">
         <div className="max-w-7xl mx-auto py-2.5 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex items-center space-x-2.5">
             <div className="bg-warning-soft p-1 rounded-md">

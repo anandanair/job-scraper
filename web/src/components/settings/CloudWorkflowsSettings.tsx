@@ -737,7 +737,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
       </div>
 
       {/* 2. GitHub Fork & Sync Status Banner */}
-      <div className="p-5 rounded-2xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end text-foreground shadow-xs space-y-4">
+      <div className="p-5 rounded-2xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end text-foreground shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-primary-soft border border-primary-border shadow-xs">
@@ -782,7 +782,7 @@ export function CloudWorkflowsSettings({ settings, onChange, onNavigateToLogs }:
         </div>
 
         {!repoInfo.isUpstream && appUpdateInfo?.forkStatus?.isBehind && (
-          <div className="pt-3 border-t border-hero-indigo-border flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
+          <div className="pt-3 border-t border-hero-primary-border flex flex-col sm:flex-row sm:items-center gap-2.5 text-xs">
             <span className="text-muted-foreground shrink-0">
               Sync your fork so cloud workflows match upstream:
             </span>

@@ -251,7 +251,7 @@ export function ExecutionLogsTab() {
   return (
     <div className="space-y-6">
       {/* Top Banner / Explainer */}
-      <div className="p-4 rounded-xl border border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end text-muted-foreground flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="p-4 rounded-xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end text-muted-foreground flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-primary-soft border border-primary-border text-primary">
             <Terminal className="w-5 h-5" />

@@ -199,7 +199,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
 
         {/* Hero Header */}
         <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
-          <div className="h-16 border-b border-hero-indigo-border bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end mb-4" />
+          <div className="h-16 border-b border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end mb-4" />
           <div className="px-6 pb-6 -mt-8">
             <div className="flex items-end justify-between">
               <div className="flex items-end gap-4">
