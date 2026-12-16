@@ -30,6 +30,16 @@ import { PostgrestError } from "@supabase/supabase-js";
 
 /** Active, unapplied job status values accepted across intake, top matches, and tailored views */
 export const ACTIVE_UNAPPLIED_STATUSES = ["new", "tailored", "resume_generated"];
+/** Every stage a job can be in once you've applied (active and closed). */
+export const ALL_APPLIED_STATUSES = [
+  "applied",
+  "interviewing",
+  "offer",
+  "accepted",
+  "rejected",
+  "withdrawn",
+  "no_response",
+];
 
 // Helper function to handle Supabase response errors
 async function handleResponse({
@@ -506,80 +516,6 @@ export async function getJobsTabCounts(): Promise<JobsTabCounts> {
   };
 }
 
-export async function getAppliedJobs(
-  page: number = 1,
-  pageSize: number = 10,
-  provider?: string,
-  searchQuery?: string,
-  applicationStatus?: string,
-  sortBy?: string, // New: sortBy parameter
-  sortOrder?: string, // New: sortOrder parameter (e.g., 'asc' or 'desc')
-): Promise<Job[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const rpcParams: any = {
-    p_page_number: page,
-    p_page_size: pageSize,
-    p_provider: provider || null,
-    p_search_query: searchQuery || null,
-    p_application_status: applicationStatus || null,
-    p_sort_by: sortBy || null, // New: Pass sortBy to RPC params
-    p_sort_order: sortOrder || "desc", // New: Pass sortOrder, default to 'desc'
-  };
-
-  const response = await supabase.rpc("get_applied_jobs_sorted", rpcParams);
-
-  const data = await handleResponse(response);
-  return data ?? [];
-}
-
-// Function to get the count of applied jobs
-export async function getAppliedJobsCount(
-  provider?: string,
-  searchQuery?: string,
-  applicationStatus?: string, // Add new applicationStatus parameter
-): Promise<number> {
-  const supabase = await createSupabaseServerClient();
-  // IMPORTANT: Keep in sync with get_applied_jobs_sorted (includes rejected)
-  const appliedStatuses = ["applied", "interviewing", "offer", "rejected"];
-
-  let query = supabase
-    .from("jobs")
-    .select("*", { count: "exact", head: true }) // Select count only
-    .eq("is_active", true)
-    // .in("status", appliedStatuses) // Filter by relevant statuses - replaced by specific status or all applied
-    .eq("job_state", "new");
-
-  // Add application status filter if specified
-  if (applicationStatus) {
-    query = query.eq("status", applicationStatus);
-  } else {
-    // If no specific status, filter by all relevant applied statuses
-    query = query.in("status", appliedStatuses);
-  }
-
-  // Add provider filter if specified
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  // Add search query filter if specified
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  const { count, error } = await query;
-
-  if (error) {
-    console.error("Supabase count error (applied jobs):", error);
-    throw new Error(error.message); // Or return 0, depending on desired behavior
-  }
-
-  return count ?? 0; // Return the count or 0 if null
-}
-
 /** Columns the Applied tracker needs (no job description, to keep the list light). */
 const APPLIED_TRACKER_COLUMNS =
   "job_id, company, job_title, location, status, provider, application_date, resume_score, total_score, notes, follow_up_at, next_event_at, next_event_label, status_history, customized_resume_id, application_url, scraped_at, is_active, job_state";
@@ -611,118 +547,6 @@ export async function getAppliedTrackerJobs(): Promise<{ jobs: Job[]; needsDbUpd
     return { jobs: (legacy.data ?? []) as unknown as Job[], needsDbUpdate: true };
   }
   throw new Error(full.error.message);
-}
-
-export interface AppliedStatusCounts {
-  total: number;
-  applied: number;
-  interviewing: number;
-  offer: number;
-  rejected: number;
-  needsFollowUp: number;
-}
-
-/**
- * Counts applied jobs grouped by status, plus how many need follow-up
- * (a due/overdue follow_up_at reminder, or stuck in "applied" for 14+ days).
- */
-export async function getAppliedStatusCounts(): Promise<AppliedStatusCounts> {
-  const supabase = await createSupabaseServerClient();
-  const appliedStatuses = ["applied", "interviewing", "offer", "rejected"];
-
-  const { data, error } = await supabase
-    .from("jobs")
-    .select("status, application_date, follow_up_at")
-    .eq("is_active", true)
-    .eq("job_state", "new")
-    .in("status", appliedStatuses);
-
-  const counts: AppliedStatusCounts = {
-    total: 0,
-    applied: 0,
-    interviewing: 0,
-    offer: 0,
-    rejected: 0,
-    needsFollowUp: 0,
-  };
-
-  if (error) {
-    console.error("Supabase error fetching applied status counts:", error.message);
-    return counts;
-  }
-
-  const now = Date.now();
-  const followUpThresholdMs = 14 * 86_400_000;
-
-  for (const row of data ?? []) {
-    const status = row.status as string;
-    if (!appliedStatuses.includes(status)) continue;
-    counts.total++;
-    if (status === "applied") counts.applied++;
-    else if (status === "interviewing") counts.interviewing++;
-    else if (status === "offer") counts.offer++;
-    else if (status === "rejected") counts.rejected++;
-
-    const followUpAt = row.follow_up_at ? new Date(row.follow_up_at).getTime() : null;
-    const appliedAt = row.application_date ? new Date(row.application_date).getTime() : null;
-    const reminderDue = followUpAt !== null && followUpAt <= now;
-    const staleApplied = status === "applied" && appliedAt !== null && now - appliedAt >= followUpThresholdMs;
-    if (reminderDue || staleApplied) counts.needsFollowUp++;
-  }
-
-  return counts;
-}
-
-/**
- * Gets the count of applied jobs on a specific date.
- * @param dateThe date string in 'YYYY-MM-DD' format.
- * @returns A promise that resolves to the number of jobs applied on that date.
- */
-export async function getAppliedJobsCountByDate(
-  localDateString: string,
-): Promise<number> {
-  // localDateString is "YYYY-MM-DD", e.g., "2025-05-21" from server's local TZ
-  const supabase = await createSupabaseServerClient();
-  const appliedStatuses = ["applied", "interviewing", "offer"];
-
-  // Create a Date object representing the start of the local day (00:00:00 local time)
-  // For "2025-05-21", this will be 2025-05-21T00:00:00 in the server's local timezone.
-  const startOfLocalDay = new Date(localDateString);
-
-  // Convert the start of the local day to a UTC ISO string for the query
-  const startOfDayUTCForQuery = startOfLocalDay.toISOString();
-
-  // Create a Date object for the end of the local day
-  // Start with the beginning of the local day again
-  const endOfLocalDay = new Date(localDateString);
-  // Advance it by one full day to get the start of the *next* local day
-  endOfLocalDay.setDate(startOfLocalDay.getDate() + 1);
-
-  // Convert the start of the next local day to a UTC ISO string for the query boundary
-  const startOfNextDayUTCForQuery = endOfLocalDay.toISOString();
-
-  // For debugging:
-  // console.log(`Querying for applications on local date: ${localDateString}`);
-  // console.log(`UTC Range: >= ${startOfDayUTCForQuery} and < ${startOfNextDayUTCForQuery}`);
-
-  const { count, error } = await supabase
-    .from("jobs")
-    .select("*", { count: "exact", head: true })
-    .eq("is_active", true)
-    .in("status", appliedStatuses)
-    .eq("job_state", "new") // Retained this filter if it's still relevant
-    .gte("application_date", startOfDayUTCForQuery) // Greater than or equal to the start of the local day (in UTC)
-    .lt("application_date", startOfNextDayUTCForQuery); // Less than the start of the next local day (in UTC)
-
-  if (error) {
-    console.error(
-      `Supabase count error (applied jobs on local date ${localDateString}):`,
-      error,
-    );
-    throw new Error(error.message);
-  }
-
-  return count ?? 0;
 }
 
 export async function getJobById(job_id: string): Promise<Job | null> {
@@ -1327,7 +1151,7 @@ export async function getAppliedJobsCountsLastNDays(
   days: number,
 ): Promise<{ date: string; count: number }[]> {
   const supabase = createSupabaseStaticClient();
-  const appliedStatuses = ["applied", "interviewing", "offer"];
+  const appliedStatuses = ALL_APPLIED_STATUSES; // count applications made, even if closed since
 
   // Build local-day boundaries (server local timezone, same pattern as getDashboardStats)
   const today = new Date();
@@ -1447,7 +1271,7 @@ export async function getAppliedTodaySummary(timezone?: string | null): Promise<
     .from("jobs")
     .select("job_id, company, job_title")
     .eq("is_active", true)
-    .in("status", ["applied", "interviewing", "offer"])
+    .in("status", ALL_APPLIED_STATUSES)
     .eq("job_state", "new")
     .gte("application_date", startIso)
     .lt("application_date", endIso)

@@ -5,7 +5,9 @@ import {
   getTopScoredJobs,
   getAppliedJobsCountsLastNDays,
   getLastScrapedAt,
+  getAppliedTrackerJobs,
 } from "@/lib/supabase/queries";
+import { countApplications } from "@/lib/applied-status";
 import { ensureSetupCompleted } from "@/lib/setup/page-guard";
 import DashboardHero from "@/components/dashboard/DashboardHero";
 import KpiCards from "@/components/dashboard/KpiCards";
@@ -24,7 +26,7 @@ export default async function AnalyticsPage() {
 
   // Fetch all dashboard data in parallel; each call fails soft so the page
   // still renders (with zeros) when a dependency is unavailable.
-  const [statsData, appSettings, tabCounts, topMatches, activity, lastScrapedAt] =
+  const [statsData, appSettings, tabCounts, topMatches, activity, lastScrapedAt, tracker] =
     await Promise.all([
       getCachedDashboardStats(localToday).catch(() => null),
       getAppSettings().catch(() => null),
@@ -34,11 +36,12 @@ export default async function AnalyticsPage() {
         () => [] as { date: string; count: number }[],
       ),
       getLastScrapedAt().catch(() => null),
+      getAppliedTrackerJobs().catch(() => null),
     ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
 
-  const stats = statsData ?? {
+  const baseStats = statsData ?? {
     totalNewJobs: 0,
     totalAppliedJobs: 0,
     totalTopMatches: 0,
@@ -56,6 +59,13 @@ export default async function AnalyticsPage() {
     appliedTodayCount: 0,
   };
 
+  // "Applied" counts every application ever made (closed ones included); the stats RPC
+  // only counts active stages, so prefer the tracker's own numbers when available.
+  const appliedCounts = tracker ? countApplications(tracker.jobs) : null;
+  const stats = appliedCounts
+    ? { ...baseStats, totalAppliedJobs: appliedCounts.active + appliedCounts.closed }
+    : baseStats;
+
   // KPI numbers mirror the jobs page tab pills so both views always agree
   const newCount = tabCounts?.newCount ?? stats.totalNewJobs;
   const matchesCount = tabCounts?.matchesCount ?? stats.totalTopMatches;
@@ -70,6 +80,7 @@ export default async function AnalyticsPage() {
         matchesCount={matchesCount}
         tailoredCount={tailoredCount}
         appliedCount={stats.totalAppliedJobs}
+        appliedActiveCount={appliedCounts?.active}
       />
 
       <PipelineFunnel stats={stats} />

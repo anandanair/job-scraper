@@ -6,6 +6,8 @@ interface KpiCardsProps {
   matchesCount: number;
   tailoredCount: number;
   appliedCount: number;
+  /** Applications still in progress (shown in the Applied card's description). */
+  appliedActiveCount?: number;
 }
 
 interface Kpi {
@@ -23,6 +25,7 @@ export default function KpiCards({
   matchesCount,
   tailoredCount,
   appliedCount,
+  appliedActiveCount,
 }: KpiCardsProps) {
   const kpis: Kpi[] = [
     {
@@ -56,7 +59,10 @@ export default function KpiCards({
       title: "Applied",
       value: appliedCount,
       href: "/jobs/applied",
-      description: "Total applications submitted",
+      description:
+        appliedActiveCount !== undefined
+          ? `${appliedActiveCount} still in progress`
+          : "Total applications submitted",
       icon: <CheckSquare className="h-5 w-5" />,
       iconClasses: "bg-info-soft text-info",
       accentClasses: "group-hover:border-info-border",
