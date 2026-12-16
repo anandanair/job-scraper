@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
-import { HABIT_CHANGED_EVENT, type HabitSnapshot } from "@/lib/habit-events";
+import { HABIT_CHANGED_EVENT, emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
 
 type SearchMode = "get_hired_fast" | "dream_hunter";
 
@@ -74,7 +74,8 @@ export default function Navbar() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data) return;
-        setHabit({
+        // Broadcast so the footer (and this navbar's listener) share one fetch.
+        emitHabitChanged({
           dailyApplyGoal: data.dailyApplyGoal,
           appliedTodayCount: data.appliedTodayCount,
           habitState: data.habitState,
