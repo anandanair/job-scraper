@@ -130,10 +130,10 @@ function InlineAiPolishBar({
   const [customPrompt, setCustomPrompt] = useState("");
 
   return (
-    <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-2.5 space-y-2">
+    <div className="rounded-xl border border-primary-border/80 bg-primary-soft/40 p-2.5 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-800 mr-1">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary-soft-foreground mr-1">
             {busy ? (
               <Loader2 size={12} className="animate-spin" />
             ) : (
@@ -153,7 +153,7 @@ function InlineAiPolishBar({
               type="button"
               disabled={busy}
               onClick={() => onRun(btn.id)}
-              className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-200 disabled:opacity-50 transition-colors cursor-pointer"
+              className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-card hover:bg-primary/12 text-primary-soft-foreground border border-primary-border disabled:opacity-50 transition-colors cursor-pointer"
             >
               {btn.label}
             </button>
@@ -162,7 +162,7 @@ function InlineAiPolishBar({
             type="button"
             disabled={busy}
             onClick={() => setShowCustom((prev) => !prev)}
-            className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-white hover:bg-purple-100 text-purple-700 border border-purple-200 disabled:opacity-50 transition-colors cursor-pointer"
+            className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-card hover:bg-purple/12 text-purple-soft-foreground border border-purple-border disabled:opacity-50 transition-colors cursor-pointer"
           >
             Custom...
           </button>
@@ -173,7 +173,7 @@ function InlineAiPolishBar({
             type="button"
             disabled={busy}
             onClick={onResetToMaster}
-            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 disabled:opacity-50 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-card hover:bg-surface-raised text-foreground-secondary border border-border disabled:opacity-50 transition-colors cursor-pointer"
             title="Restore original wording from Master Resume"
           >
             <RotateCcw size={11} />
@@ -196,7 +196,7 @@ function InlineAiPolishBar({
               }
             }}
             placeholder="e.g. Emphasize distributed caching and keep to 2 bullets..."
-            className="flex-1 px-2.5 py-1 text-xs bg-white border border-indigo-200 rounded-lg text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+            className="flex-1 px-2.5 py-1 text-xs bg-card border border-primary-border rounded-lg text-foreground-secondary focus:outline-none focus:ring-1 focus:ring-primary/50"
           />
           <button
             type="button"
@@ -206,7 +206,7 @@ function InlineAiPolishBar({
               setCustomPrompt("");
               setShowCustom(false);
             }}
-            className="px-2.5 py-1 text-xs font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-40 cursor-pointer"
+            className="px-2.5 py-1 text-xs font-semibold bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-40 cursor-pointer"
           >
             Apply
           </button>
@@ -498,11 +498,11 @@ export function ResumeFormFields({
     const isCustom = customSectionMap.has(sectionKey);
 
     return (
-      <div className="flex items-center gap-0.5 pl-1 border-l border-slate-200/80">
+      <div className="flex items-center gap-0.5 pl-1 border-l border-border/80">
         <button
           type="button"
           onClick={() => handleStartRename(sectionKey)}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-subtle-foreground hover:text-foreground-secondary hover:bg-surface-raised transition-colors cursor-pointer"
           title="Rename Section Heading"
         >
           <Pencil size={13} />
@@ -511,7 +511,7 @@ export function ResumeFormFields({
           type="button"
           disabled={visibleIdx <= 0}
           onClick={() => handleMoveVisibleSection(sectionKey, "up")}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="p-1.5 rounded-lg text-subtle-foreground hover:text-foreground-secondary hover:bg-surface-raised disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
           title="Move Section Up"
         >
           <MoveUp size={13} />
@@ -520,14 +520,14 @@ export function ResumeFormFields({
           type="button"
           disabled={visibleIdx >= visibleBodyOrder.length - 1}
           onClick={() => handleMoveVisibleSection(sectionKey, "down")}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
+          className="p-1.5 rounded-lg text-subtle-foreground hover:text-foreground-secondary hover:bg-surface-raised disabled:opacity-25 disabled:hover:bg-transparent transition-colors cursor-pointer disabled:cursor-default"
           title="Move Section Down"
         >
           <MoveDown size={13} />
         </button>
         {core ? (
           <span
-            className="p-1.5 text-slate-300"
+            className="p-1.5 text-subtle-foreground"
             title="Core section (cannot be removed)"
           >
             <Lock size={12} />
@@ -536,7 +536,7 @@ export function ResumeFormFields({
           <button
             type="button"
             onClick={() => handleRemoveSection(sectionKey)}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-subtle-foreground hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer"
             title={
               isCustom
                 ? "Delete Custom Section"
@@ -562,14 +562,14 @@ export function ResumeFormFields({
             if (e.key === "Enter") handleCommitRename(sectionKey);
             if (e.key === "Escape") setRenamingKey(null);
           }}
-          className="px-2.5 py-1 text-xs sm:text-sm font-semibold border border-blue-400 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-200 w-full"
+          className="px-2.5 py-1 text-xs sm:text-sm font-semibold border border-blue/50 rounded-lg bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-blue-border w-full"
           placeholder={PREDEFINED_SECTION_LABELS[sectionKey] || "Section Title"}
           autoFocus
         />
         <button
           type="button"
           onClick={() => handleCommitRename(sectionKey)}
-          className="p-1 text-emerald-600 hover:bg-emerald-50 rounded-md cursor-pointer"
+          className="p-1 text-success hover:bg-success-soft rounded-md cursor-pointer"
           title="Save Heading"
         >
           <Check size={14} />
@@ -577,7 +577,7 @@ export function ResumeFormFields({
         <button
           type="button"
           onClick={() => setRenamingKey(null)}
-          className="p-1 text-slate-400 hover:bg-slate-100 rounded-md cursor-pointer"
+          className="p-1 text-subtle-foreground hover:bg-surface-raised rounded-md cursor-pointer"
           title="Cancel"
         >
           <X size={14} />
@@ -675,7 +675,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllExp}
-                  className="px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-primary-soft-foreground hover:text-primary-soft-foreground hover:bg-primary-soft rounded-lg transition-colors cursor-pointer"
                 >
                   {isAllExpExpanded ? "Collapse All" : "Expand All"}
                 </button>
@@ -696,7 +696,7 @@ export function ResumeFormFields({
                   } as Experience);
                   setExpExpanded((prev) => ({ ...prev, [expCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors border border-indigo-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 rounded-lg transition-colors border border-primary-border cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Role</span>
@@ -931,22 +931,22 @@ export function ResumeFormFields({
                     />
                   )}
 
-                  <details className="group border border-purple-200/90 bg-gradient-to-r from-purple-50/60 to-indigo-50/40 rounded-xl p-3.5 transition-all">
-                    <summary className="cursor-pointer text-xs font-semibold text-purple-950 flex items-center justify-between select-none">
+                  <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                    <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                       <span className="flex items-center gap-2">
-                        <span className="p-1 rounded-md bg-purple-100 text-purple-700">
+                        <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
                           <Sparkles size={13} />
                         </span>
                         <span>AI Context &amp; Architecture Notes</span>
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-200/60 text-purple-800">
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-soft/60 text-purple-soft-foreground">
                           Hidden from PDF
                         </span>
                       </span>
-                      <span className="text-[11px] text-purple-700 font-medium group-open:hidden">
+                      <span className="text-[11px] text-purple-soft-foreground font-medium group-open:hidden">
                         Click to expand &darr;
                       </span>
                     </summary>
-                    <div className="mt-2.5 pt-2 border-t border-purple-200/60">
+                    <div className="mt-2.5 pt-2 border-t border-purple-border/60">
                       <textarea
                         rows={3}
                         value={exp.context_notes || ""}
@@ -959,7 +959,7 @@ export function ResumeFormFields({
                           )
                         }
                         placeholder="Private notes for AI tailoring & interview prep (e.g. metrics, trade-offs, architecture decisions, major incidents)..."
-                        className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-200 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400/30 font-sans leading-relaxed"
+                        className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-border rounded-xl bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-purple-border/30 font-sans leading-relaxed"
                       />
                     </div>
                   </details>
@@ -1007,7 +1007,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllEdu}
-                  className="px-2.5 py-1 text-xs font-semibold text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-blue-soft-foreground hover:text-blue-soft-foreground hover:bg-blue-soft rounded-lg transition-colors cursor-pointer"
                 >
                   {isAllEduExpanded ? "Collapse All" : "Expand All"}
                 </button>
@@ -1024,7 +1024,7 @@ export function ResumeFormFields({
                   } as Education);
                   setEduExpanded((prev) => ({ ...prev, [eduCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors border border-blue-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-blue-soft-foreground bg-blue-soft hover:bg-blue/12 rounded-lg transition-colors border border-blue-border cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Education</span>
@@ -1198,7 +1198,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllProj}
-                  className="px-2.5 py-1 text-xs font-semibold text-purple-700 hover:text-purple-900 hover:bg-purple-50 rounded-lg transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-purple-soft-foreground hover:text-purple-soft-foreground hover:bg-purple-soft rounded-lg transition-colors cursor-pointer"
                 >
                   {isAllProjExpanded ? "Collapse All" : "Expand All"}
                 </button>
@@ -1218,7 +1218,7 @@ export function ResumeFormFields({
                   } as Project);
                   setProjExpanded((prev) => ({ ...prev, [projCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg transition-colors border border-purple-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-purple-soft-foreground bg-purple-soft hover:bg-purple/12 rounded-lg transition-colors border border-purple-border cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Project</span>
@@ -1433,22 +1433,22 @@ export function ResumeFormFields({
                     />
                   )}
 
-                  <details className="group border border-purple-200/90 bg-gradient-to-r from-purple-50/60 to-indigo-50/40 rounded-xl p-3.5 transition-all">
-                    <summary className="cursor-pointer text-xs font-semibold text-purple-950 flex items-center justify-between select-none">
+                  <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                    <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                       <span className="flex items-center gap-2">
-                        <span className="p-1 rounded-md bg-purple-100 text-purple-700">
+                        <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
                           <Sparkles size={13} />
                         </span>
                         <span>AI Context &amp; Architecture Notes</span>
-                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-200/60 text-purple-800">
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-soft/60 text-purple-soft-foreground">
                           Hidden from PDF
                         </span>
                       </span>
-                      <span className="text-[11px] text-purple-700 font-medium group-open:hidden">
+                      <span className="text-[11px] text-purple-soft-foreground font-medium group-open:hidden">
                         Click to expand &darr;
                       </span>
                     </summary>
-                    <div className="mt-2.5 pt-2 border-t border-purple-200/60">
+                    <div className="mt-2.5 pt-2 border-t border-purple-border/60">
                       <textarea
                         rows={3}
                         value={proj.context_notes || ""}
@@ -1461,7 +1461,7 @@ export function ResumeFormFields({
                           )
                         }
                         placeholder="Private notes for AI tailoring & interview prep (e.g. scale, concurrency, architecture trade-offs, challenge solutions)..."
-                        className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-200 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400/30 font-sans leading-relaxed"
+                        className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-border rounded-xl bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-purple-border/30 font-sans leading-relaxed"
                       />
                     </div>
                   </details>
@@ -1508,7 +1508,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllCert}
-                  className="px-2.5 py-1 text-xs font-semibold text-rose-700 hover:text-rose-900 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-danger-soft-foreground hover:text-danger-soft-foreground hover:bg-danger-soft rounded-lg transition-colors cursor-pointer"
                 >
                   {isAllCertExpanded ? "Collapse All" : "Expand All"}
                 </button>
@@ -1523,7 +1523,7 @@ export function ResumeFormFields({
                   } as Certification);
                   setCertExpanded((prev) => ({ ...prev, [certCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors border border-rose-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-danger-soft-foreground bg-danger-soft hover:bg-danger/12 rounded-lg transition-colors border border-danger-border cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Certification</span>
@@ -1712,7 +1712,7 @@ export function ResumeFormFields({
                   [`${customSec.id}-${nextIdx}`]: true,
                 }));
               }}
-              className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors border border-sky-200 cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-info-soft-foreground bg-info-soft hover:bg-info/12 rounded-lg transition-colors border border-info-border cursor-pointer"
             >
               <Plus size={13} />
               <span>Add Entry</span>
@@ -1722,12 +1722,12 @@ export function ResumeFormFields({
       >
         <div className="space-y-4">
           {/* Custom section settings strip: Interactive Layout Switcher + Always Include toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-muted border border-border/80 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-600 uppercase tracking-wider text-[10px]">
+              <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
                 Section Type
               </span>
-              <div className="inline-flex items-center bg-white p-0.5 rounded-lg border border-slate-200 shadow-2xs">
+              <div className="inline-flex items-center bg-card p-0.5 rounded-lg border border-border shadow-2xs">
                 {(
                   [
                     { id: "entries", label: "Structured Entries" },
@@ -1754,8 +1754,8 @@ export function ResumeFormFields({
                       }}
                       className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                         active
-                          ? "bg-sky-600 text-white shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                          ? "bg-info text-info-foreground shadow-2xs"
+                          : "text-muted-foreground hover:text-foreground hover:bg-surface-raised"
                       }`}
                     >
                       {opt.label}
@@ -1775,12 +1775,12 @@ export function ResumeFormFields({
                     always_include: e.target.checked,
                   }))
                 }
-                className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                className="rounded border-border-strong text-info focus:ring-info"
               />
-              <span className="font-semibold text-slate-700">
+              <span className="font-semibold text-foreground-secondary">
                 Always Include in Tailored Resumes
               </span>
-              <span className="hidden sm:inline text-[11px] text-slate-400">
+              <span className="hidden sm:inline text-[11px] text-subtle-foreground">
                 {customSec.always_include !== false
                   ? "(Guaranteed in every tailored resume)"
                   : "(AI includes only if relevant to job)"}
@@ -1960,22 +1960,22 @@ export function ResumeFormFields({
                       />
                     )}
 
-                    <details className="group border border-purple-200/90 bg-gradient-to-r from-purple-50/60 to-indigo-50/40 rounded-xl p-3.5 transition-all">
-                      <summary className="cursor-pointer text-xs font-semibold text-purple-950 flex items-center justify-between select-none">
+                    <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                      <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                         <span className="flex items-center gap-2">
-                          <span className="p-1 rounded-md bg-purple-100 text-purple-700">
+                          <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
                             <Sparkles size={13} />
                           </span>
                           <span>AI Context Notes</span>
-                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-200/60 text-purple-800">
+                          <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-soft/60 text-purple-soft-foreground">
                             Hidden from PDF
                           </span>
                         </span>
-                        <span className="text-[11px] text-purple-700 font-medium group-open:hidden">
+                        <span className="text-[11px] text-purple-soft-foreground font-medium group-open:hidden">
                           Click to expand &darr;
                         </span>
                       </summary>
-                      <div className="mt-2.5 pt-2 border-t border-purple-200/60">
+                      <div className="mt-2.5 pt-2 border-t border-purple-border/60">
                         <textarea
                           rows={2}
                           value={entry.context_notes || ""}
@@ -1983,7 +1983,7 @@ export function ResumeFormFields({
                             updateEntry({ context_notes: e.target.value })
                           }
                           placeholder="Private context for AI tailoring & interview prep..."
-                          className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-200 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-purple-400/30 font-sans leading-relaxed"
+                          className="w-full px-3.5 py-2 text-xs sm:text-sm border border-purple-border rounded-xl bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-purple-border/30 font-sans leading-relaxed"
                         />
                       </div>
                     </details>
@@ -2031,7 +2031,7 @@ export function ResumeFormFields({
         <button
           type="button"
           onClick={() => setIsAddSectionOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-all shadow-2xs cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-soft-foreground bg-blue-soft hover:bg-blue/12 border border-blue-border rounded-lg transition-all shadow-2xs cursor-pointer"
         >
           <Plus size={14} />
           <span>Add Section</span>
@@ -2040,7 +2040,7 @@ export function ResumeFormFields({
         <button
           type="button"
           onClick={toggleAllSections}
-          className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-all shadow-2xs cursor-pointer"
+          className="px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-lg transition-all shadow-2xs cursor-pointer"
         >
           {isAllSectionsExpanded
             ? "Collapse All Sections"
@@ -2050,20 +2050,20 @@ export function ResumeFormFields({
 
       {/* Add / Restore Section Drawer */}
       {isAddSectionOpen && (
-        <div className="bg-white rounded-2xl border border-blue-200 shadow-sm p-5 space-y-4 animate-fadeIn">
+        <div className="bg-card rounded-2xl border border-blue-border shadow-sm p-5 space-y-4 animate-fadeIn">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm font-bold text-slate-900">
+              <h3 className="text-sm font-bold text-foreground">
                 Add or Restore Resume Section
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Create a custom section or restore a previously removed optional section.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setIsAddSectionOpen(false)}
-              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg cursor-pointer"
+              className="p-1.5 text-subtle-foreground hover:text-foreground-secondary hover:bg-surface-raised rounded-lg cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -2071,7 +2071,7 @@ export function ResumeFormFields({
 
           {removedOptionalKeys.length > 0 && (
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Restore Removed Optional Sections
               </div>
               <div className="flex flex-wrap gap-2">
@@ -2082,12 +2082,12 @@ export function ResumeFormFields({
                       key={key}
                       type="button"
                       onClick={() => handleRestoreOptionalSection(key)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-success-soft text-success-soft-foreground border border-success-border hover:bg-success/12 transition-colors cursor-pointer"
                     >
                       <RotateCcw size={12} />
                       <span>{PREDEFINED_SECTION_LABELS[key]}</span>
                       {hint && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-200/70 text-emerald-900">
+                        <span className="text-[10px] px-1.5 py-0.2 rounded bg-success-soft/70 text-success-soft-foreground">
                           {hint}
                         </span>
                       )}
@@ -2099,7 +2099,7 @@ export function ResumeFormFields({
           )}
 
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Quick-Start Custom Sections
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -2110,17 +2110,17 @@ export function ResumeFormFields({
                   onClick={() =>
                     handleAddCustomSection(tpl.title, tpl.layout, true)
                   }
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition-all cursor-pointer"
+                  className="text-left p-2.5 rounded-xl border border-border hover:border-blue/50 hover:bg-blue-soft/40 transition-all cursor-pointer"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800">
+                    <span className="text-xs font-bold text-foreground-secondary">
                       {tpl.title}
                     </span>
-                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-surface-raised text-muted-foreground capitalize">
                       {tpl.layout}
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                  <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
                     {tpl.description}
                   </p>
                 </button>
@@ -2128,8 +2128,8 @@ export function ResumeFormFields({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 space-y-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="pt-3 border-t border-border space-y-3">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Or Create Blank Custom Section
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2138,14 +2138,14 @@ export function ResumeFormFields({
                 value={newSectionTitle}
                 onChange={(e) => setNewSectionTitle(e.target.value)}
                 placeholder="Section title e.g. Research Grants"
-                className="px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+                className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
               />
               <select
                 value={newSectionLayout}
                 onChange={(e) =>
                   setNewSectionLayout(e.target.value as CustomSectionLayout)
                 }
-                className="px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-200 focus:border-blue-400"
+                className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
               >
                 <option value="entries">
                   Structured Entries (title, subtitle, date, URL, bullets)
@@ -2163,18 +2163,18 @@ export function ResumeFormFields({
                     newSectionAlwaysInclude,
                   )
                 }
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-40 rounded-xl shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:opacity-40 rounded-xl shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed"
               >
                 <Plus size={14} />
                 <span>Create Custom Section</span>
               </button>
             </div>
-            <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={newSectionAlwaysInclude}
                 onChange={(e) => setNewSectionAlwaysInclude(e.target.checked)}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                className="rounded border-border-strong text-blue focus:ring-blue"
               />
               <span>
                 Always include in tailored resumes (uncheck to let AI include only if relevant)
@@ -2198,7 +2198,7 @@ export function ResumeFormFields({
         }
         headerControls={
           <span
-            className="p-1.5 text-slate-300"
+            className="p-1.5 text-subtle-foreground"
             title="Core section (cannot be removed)"
           >
             <Lock size={12} />
@@ -2242,12 +2242,12 @@ export function ResumeFormFields({
                 value={formData.phone || ""}
                 onChange={(e) => updateField("phone", e.target.value)}
               />
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={Boolean(formData.hide_phone)}
                   onChange={(e) => updateField("hide_phone", e.target.checked)}
-                  className="rounded border-slate-300 text-slate-700"
+                  className="rounded border-border-strong text-foreground-secondary"
                 />
                 <span>Hide phone from PDF</span>
               </label>
@@ -2259,14 +2259,14 @@ export function ResumeFormFields({
                 value={formData.location || ""}
                 onChange={(e) => updateField("location", e.target.value)}
               />
-              <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={Boolean(formData.hide_location)}
                   onChange={(e) =>
                     updateField("hide_location", e.target.checked)
                   }
-                  className="rounded border-slate-300 text-slate-700"
+                  className="rounded border-border-strong text-foreground-secondary"
                 />
                 <span>Hide location from PDF</span>
               </label>
@@ -2335,7 +2335,7 @@ export function ResumeFormFields({
               <button
                 type="button"
                 onClick={() => addLinkItem("")}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors border border-sky-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-info-soft-foreground bg-info-soft hover:bg-info/12 rounded-lg transition-colors border border-info-border cursor-pointer"
               >
                 <Plus size={13} />
                 <span>Add Link</span>
@@ -2345,7 +2345,7 @@ export function ResumeFormFields({
               <button
                 type="button"
                 onClick={() => handleRemoveSection("links")}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-subtle-foreground hover:text-danger hover:bg-danger-soft transition-colors cursor-pointer"
                 title="Remove Online Profiles & Links from Resume (saved URLs are preserved)"
               >
                 <Trash2 size={13} />
@@ -2354,7 +2354,7 @@ export function ResumeFormFields({
           >
             <div className="space-y-3">
               {editableLinks.length === 0 ? (
-                <div className="text-center py-4 px-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-xs text-slate-500">
+                <div className="text-center py-4 px-3 rounded-xl border border-dashed border-border bg-muted/60 text-xs text-muted-foreground">
                   No profile links added yet. Pick a preset below or add a custom link.
                 </div>
               ) : (
@@ -2372,11 +2372,11 @@ export function ResumeFormFields({
                   return (
                     <div
                       key={item.id || idx}
-                      className="bg-gray-50/70 border border-gray-200/80 rounded-xl p-3 focus-within:bg-white focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100 transition-all space-y-2"
+                      className="bg-muted/70 border border-border/80 rounded-xl p-3 focus-within:bg-card focus-within:border-info/50 focus-within:ring-2 focus-within:ring-info-border transition-all space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                          <span className="p-1 rounded-md bg-sky-100 text-sky-700">
+                        <div className="flex items-center gap-2 text-xs font-semibold text-foreground-secondary">
+                          <span className="p-1 rounded-md bg-info/12 text-info-soft-foreground">
                             {lowerLabel.includes("linkedin") ? (
                               <Linkedin size={13} />
                             ) : lowerLabel.includes("github") ? (
@@ -2394,7 +2394,7 @@ export function ResumeFormFields({
                               href={normalizeLinkHref(trimmedUrl)}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-sky-600 hover:text-sky-800 hover:underline mr-1"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-info hover:text-info-soft-foreground hover:underline mr-1"
                               title={`Open ${item.label || "link"} in new tab`}
                             >
                               <span>Test</span>
@@ -2405,7 +2405,7 @@ export function ResumeFormFields({
                             type="button"
                             disabled={idx === 0}
                             onClick={() => moveLinkAt(idx, "up")}
-                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 disabled:opacity-25 cursor-pointer disabled:cursor-default"
+                            className="p-1 rounded-md text-subtle-foreground hover:text-foreground-secondary hover:bg-border/60 disabled:opacity-25 cursor-pointer disabled:cursor-default"
                             title="Move link up"
                           >
                             <MoveUp size={12} />
@@ -2414,7 +2414,7 @@ export function ResumeFormFields({
                             type="button"
                             disabled={idx === editableLinks.length - 1}
                             onClick={() => moveLinkAt(idx, "down")}
-                            className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 disabled:opacity-25 cursor-pointer disabled:cursor-default"
+                            className="p-1 rounded-md text-subtle-foreground hover:text-foreground-secondary hover:bg-border/60 disabled:opacity-25 cursor-pointer disabled:cursor-default"
                             title="Move link down"
                           >
                             <MoveDown size={12} />
@@ -2422,7 +2422,7 @@ export function ResumeFormFields({
                           <button
                             type="button"
                             onClick={() => removeLinkAt(idx)}
-                            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            className="p-1 rounded-md text-subtle-foreground hover:text-danger hover:bg-danger-soft cursor-pointer"
                             title="Delete link"
                           >
                             <Trash2 size={12} />
@@ -2438,7 +2438,7 @@ export function ResumeFormFields({
                             updateLinkAt(idx, { label: e.target.value })
                           }
                           placeholder="Label (e.g. LinkedIn, Scholar)"
-                          className="px-3 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-lg text-slate-800 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 font-medium"
+                          className="px-3 py-2 text-xs sm:text-sm bg-card border border-border rounded-lg text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:border-info font-medium"
                         />
                         <input
                           type="text"
@@ -2450,7 +2450,7 @@ export function ResumeFormFields({
                             presetMatch?.placeholder ||
                             "https://... or handle/domain"
                           }
-                          className="sm:col-span-2 px-3 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-lg text-slate-800 placeholder:text-gray-400 focus:outline-none focus:border-sky-500 font-mono"
+                          className="sm:col-span-2 px-3 py-2 text-xs sm:text-sm bg-card border border-border rounded-lg text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:border-info font-mono"
                         />
                       </div>
                     </div>
@@ -2459,9 +2459,9 @@ export function ResumeFormFields({
               )}
 
               {/* Quick Preset Chips + Custom Link Add */}
-              <div className="pt-2 border-t border-slate-100 space-y-2">
+              <div className="pt-2 border-t border-border space-y-2">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-semibold text-slate-400 mr-1">
+                  <span className="text-[11px] font-semibold text-subtle-foreground mr-1">
                     Quick Add:
                   </span>
                   {LINK_PRESETS.filter(
@@ -2471,7 +2471,7 @@ export function ResumeFormFields({
                       key={preset.label}
                       type="button"
                       onClick={() => addLinkItem(preset.label)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-raised hover:bg-info-soft text-foreground-secondary hover:text-info-soft-foreground border border-border hover:border-info-border transition-colors cursor-pointer"
                     >
                       <Plus size={11} />
                       <span>{preset.label}</span>
@@ -2480,7 +2480,7 @@ export function ResumeFormFields({
                   <button
                     type="button"
                     onClick={() => addLinkItem("")}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-info-soft hover:bg-info/12 text-info-soft-foreground border border-info-border transition-colors cursor-pointer"
                   >
                     <Plus size={11} />
                     <span>Custom Link</span>

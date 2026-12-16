@@ -28,10 +28,10 @@ export default async function ResumeStudioPage({
   return (
     <div className="max-w-[1720px] w-full mx-auto px-2 sm:px-4 flex flex-col h-[calc(100vh-165px)] overflow-hidden">
       <div className="mb-2 shrink-0">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">
+        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
           Resume Studio
         </h1>
-        <p className="text-xs text-gray-500 mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Master career vault and ATS resume design center
         </p>
       </div>

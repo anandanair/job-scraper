@@ -223,14 +223,14 @@ const ResumePreviewCanvas = forwardRef<
       {/* INITIAL LOADING SKELETON (only shown before the first PDF is ready) */}
       {isInitialLoading && !pdfData && (
         <div
-          className="bg-white rounded-xs shadow-2xl border border-slate-300/80 flex flex-col items-center justify-center p-8 transition-all animate-pulse"
+          className="light bg-card rounded-xs shadow-2xl border border-border-strong/80 flex flex-col items-center justify-center p-8 transition-all animate-pulse" /* .light: the page is always white paper */
           style={{ width: `${pageWidth}px`, minHeight: `${pageHeight}px` }}
         >
-          <div className="w-10 h-10 border-3 border-blue-200 border-t-blue-600 rounded-full animate-spin mb-4" />
-          <p className="text-xs font-semibold text-slate-700 tracking-wide uppercase">
+          <div className="w-10 h-10 border-3 border-blue-border border-t-blue rounded-full animate-spin mb-4" />
+          <p className="text-xs font-semibold text-foreground-secondary tracking-wide uppercase">
             Loading Document Preview...
           </p>
-          <p className="text-[11px] text-slate-400 mt-1">
+          <p className="text-[11px] text-subtle-foreground mt-1">
             Standard US Letter (8.5&quot; &times; 11&quot;) &bull; 1:1 ATS Engine
           </p>
         </div>
@@ -239,12 +239,12 @@ const ResumePreviewCanvas = forwardRef<
       {/* ERROR FALLBACK */}
       {error && !pdfData && (
         <div
-          className="bg-white rounded-xs shadow-xl border border-rose-200 p-8 flex flex-col items-center justify-center text-center max-w-md"
+          className="bg-card rounded-xs shadow-xl border border-danger-border p-8 flex flex-col items-center justify-center text-center max-w-md"
           style={{ width: `${pageWidth}px`, minHeight: "400px" }}
         >
-          <AlertTriangle className="w-10 h-10 text-rose-500 mb-3" />
-          <h3 className="text-sm font-bold text-slate-900">Preview Error</h3>
-          <p className="text-xs text-slate-600 mt-1 mb-4">{error}</p>
+          <AlertTriangle className="w-10 h-10 text-danger mb-3" />
+          <h3 className="text-sm font-bold text-foreground">Preview Error</h3>
+          <p className="text-xs text-muted-foreground mt-1 mb-4">{error}</p>
           <button
             type="button"
             onClick={() => {
@@ -254,7 +254,7 @@ const ResumePreviewCanvas = forwardRef<
               });
               compilePdf(resume, theme, currentHash);
             }}
-            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-danger-soft hover:bg-danger/12 text-danger-soft-foreground border border-danger-border text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5"
           >
             <Loader2 className="w-3.5 h-3.5" />
             <span>Retry Rendering</span>

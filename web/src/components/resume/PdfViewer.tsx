@@ -65,7 +65,7 @@ export default function PdfViewer({
             >
               {/* Paper Sheet (Standard US Letter with realistic shadow) */}
               <div
-                className="bg-white shadow-xl sm:shadow-2xl rounded-xs border border-slate-300/80 overflow-hidden relative transition-all"
+                className="light bg-card shadow-xl sm:shadow-2xl rounded-xs border border-border-strong/80 overflow-hidden relative transition-all" /* .light: the page is always white paper */
                 style={{
                   width: `${pageWidth}px`,
                   minHeight: `${pageHeight}px`,
@@ -83,7 +83,7 @@ export default function PdfViewer({
 
               {/* Clean, subtle page number */}
               <div className="mt-2 text-center select-none">
-                <span className="text-[11px] text-slate-400 font-medium tracking-wide">
+                <span className="text-[11px] text-subtle-foreground font-medium tracking-wide">
                   Page {pageNum} of {numPages}
                 </span>
               </div>

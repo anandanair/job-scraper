@@ -626,9 +626,9 @@ export default function ResumeStudioClient({
     <div className="h-full flex flex-col min-h-0">
 
       {/* Top Controls Bar: Tabs, View Modes & Quick Actions */}
-      <div className="shrink-0 mb-3 flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 sm:px-4 rounded-2xl border border-gray-200/90 shadow-xs">
+      <div className="shrink-0 mb-3 flex flex-wrap items-center justify-between gap-3 bg-card p-2.5 sm:px-4 rounded-2xl border border-border/90 shadow-xs">
         {/* Left: Tab Switcher */}
-        <div className="flex rounded-xl bg-gray-100 p-1 border border-gray-200/80 shadow-xs">
+        <div className="flex rounded-xl bg-surface-raised p-1 border border-border/80 shadow-xs">
           <button
             type="button"
             onClick={() => {
@@ -637,8 +637,8 @@ export default function ResumeStudioClient({
             }}
             className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === "content"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-card text-blue-soft-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
@@ -652,8 +652,8 @@ export default function ResumeStudioClient({
             }}
             className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === "style"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-card text-blue-soft-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <Palette className="w-3.5 h-3.5" />
@@ -662,14 +662,14 @@ export default function ResumeStudioClient({
         </div>
 
         {/* Center: Layout View Mode Toggle */}
-        <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200/80 shadow-xs">
+        <div className="flex items-center gap-1 bg-surface-raised p-1 rounded-xl border border-border/80 shadow-xs">
           <button
             type="button"
             onClick={() => setViewMode("editor")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               viewMode === "editor"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-card text-blue-soft-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
             title="Focus on editing with maximum width and zero distraction"
           >
@@ -681,8 +681,8 @@ export default function ResumeStudioClient({
             onClick={() => setViewMode("split")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               viewMode === "split"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-card text-blue-soft-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
             title="Split view (50% Editor / 50% Live Preview)"
           >
@@ -694,8 +694,8 @@ export default function ResumeStudioClient({
             onClick={() => setViewMode("preview")}
             className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
               viewMode === "preview"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
+                ? "bg-card text-blue-soft-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
             }`}
             title="Expand live preview to full width"
           >
@@ -709,12 +709,12 @@ export default function ResumeStudioClient({
           <button
             type="button"
             onClick={openAiDefaultsModal}
-            className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold text-purple-soft-foreground bg-purple-soft hover:bg-purple/12 border border-purple-border rounded-lg shadow-xs transition-all cursor-pointer"
             title="Configure Default AI Tailoring Preferences (Target Length, Tone & Guidance)"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>AI Defaults</span>
-            <span className="hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-medium text-purple-600 border border-purple-200/70">
+            <span className="hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded bg-card/80 text-[10px] font-medium text-purple border border-purple-border/70">
               {aiPrefsBadge}
             </span>
           </button>
@@ -723,7 +723,7 @@ export default function ResumeStudioClient({
             type="button"
             disabled={isDownloading}
             onClick={handleDownloadPdf}
-            className="flex py-1.5 px-3.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg shadow-xs transition-all items-center gap-1.5 cursor-pointer"
+            className="flex py-1.5 px-3.5 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:bg-blue rounded-lg shadow-xs transition-all items-center gap-1.5 cursor-pointer"
             title="Download ATS-compliant PDF matching current preview"
           >
             {isDownloading ? (
@@ -746,7 +746,7 @@ export default function ResumeStudioClient({
               : viewMode === "editor"
               ? "lg:col-span-12 max-w-5xl mx-auto w-full"
               : "lg:col-span-6 xl:col-span-7"
-          } lg:h-full flex flex-col min-h-0 bg-slate-100/70 rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden`}
+          } lg:h-full flex flex-col min-h-0 bg-surface-raised/70 rounded-2xl border border-border/90 shadow-xs overflow-hidden`}
         >
           {/* Scrollable Form Content */}
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 sm:p-5 space-y-4">
@@ -782,15 +782,15 @@ export default function ResumeStudioClient({
           </div>
 
           {/* Pinned Bottom Action Dock (ALWAYS at the EXACT BOTTOM of the editor panel) */}
-          <div className="shrink-0 p-3 sm:px-5 bg-white border-t border-slate-200 shadow-sm flex items-center justify-between gap-3 z-10">
+          <div className="shrink-0 p-3 sm:px-5 bg-card border-t border-border shadow-sm flex items-center justify-between gap-3 z-10">
             <button
               type="button"
               onClick={handleResetToBaseline}
               disabled={isSavingAll}
-              className="py-2 px-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 border border-slate-200 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+              className="py-2 px-3.5 text-xs font-semibold text-foreground-secondary hover:text-foreground bg-surface-raised hover:bg-border active:bg-border-strong border border-border rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
               title="Undo unsaved changes since last save"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+              <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
               <span>Reset Changes</span>
             </button>
 
@@ -798,7 +798,7 @@ export default function ResumeStudioClient({
               type="button"
               disabled={isSavingAll}
               onClick={handleSaveAll}
-              className="py-2 px-5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+              className="py-2 px-5 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:bg-blue rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
             >
               {isSavingAll ? (
                 <>
@@ -823,20 +823,20 @@ export default function ResumeStudioClient({
               : viewMode === "preview"
               ? "lg:col-span-12"
               : "lg:col-span-6 xl:col-span-5"
-          } lg:h-full flex flex-col bg-slate-200/80 rounded-2xl border border-slate-300/80 shadow-inner overflow-hidden min-h-0`}
+          } lg:h-full flex flex-col bg-border/80 rounded-2xl border border-border-strong/80 shadow-inner overflow-hidden min-h-0`}
         >
           {/* Pinned Canvas Header */}
-          <div className="bg-white/95 backdrop-blur-md border-b border-gray-200 p-3 shadow-xs flex items-center justify-between shrink-0 z-20">
+          <div className="bg-card/95 backdrop-blur-md border-b border-border p-3 shadow-xs flex items-center justify-between shrink-0 z-20">
             <div className="flex items-center gap-2.5">
               <span
                 className={`w-2.5 h-2.5 rounded-full transition-colors ${
-                  isSyncingPreview ? "bg-amber-400 animate-ping" : "bg-emerald-500"
+                  isSyncingPreview ? "bg-warning animate-ping" : "bg-success"
                 }`}
               />
-              <span className="text-xs font-semibold text-gray-800">
+              <span className="text-xs font-semibold text-foreground-secondary">
                 Live ATS Preview
               </span>
-              <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 shadow-xs">
+              <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-surface-raised text-foreground-secondary border-border shadow-xs">
                 Master Vault &bull; {pageCount} {pageCount === 1 ? "Page" : "Pages"}
               </div>
 
@@ -852,7 +852,7 @@ export default function ResumeStudioClient({
                       toast.error(res.summary);
                     }
                   }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-soft text-warning-soft-foreground border border-warning-border hover:bg-warning/12 transition-colors cursor-pointer"
                   title="Tighten margins, line spacing, or font scale to help fit on 1 page"
                 >
                   <Minimize2 className="w-3 h-3" />
@@ -861,8 +861,8 @@ export default function ResumeStudioClient({
               )}
 
               {isSyncingPreview && (
-                <div className="flex items-center gap-1 text-[10px] text-gray-400 font-medium animate-pulse">
-                  <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
+                <div className="flex items-center gap-1 text-[10px] text-subtle-foreground font-medium animate-pulse">
+                  <Loader2 className="w-3 h-3 animate-spin text-blue" />
                   <span>Syncing...</span>
                 </div>
               )}
@@ -870,14 +870,14 @@ export default function ResumeStudioClient({
 
             <div className="flex items-center gap-2">
               {/* Zoom Controls */}
-              <div className="hidden sm:flex items-center gap-1 bg-gray-100 rounded-lg p-0.5 border border-gray-200">
+              <div className="hidden sm:flex items-center gap-1 bg-surface-raised rounded-lg p-0.5 border border-border">
                 <button
                   type="button"
                   onClick={() =>
                     setPreviewScale((s) => Math.max(0.7, Number((s - 0.1).toFixed(1))))
                   }
                   disabled={previewScale <= 0.7}
-                  className="p-1 text-gray-600 hover:text-gray-900 disabled:opacity-40 transition-opacity"
+                  className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-40 transition-opacity"
                   title="Zoom Out"
                 >
                   <ZoomOut size={13} />
@@ -885,7 +885,7 @@ export default function ResumeStudioClient({
                 <button
                   type="button"
                   onClick={() => setPreviewScale(1.0)}
-                  className="px-1.5 py-0.5 text-[10px] font-semibold text-gray-700 hover:text-gray-900 transition-colors"
+                  className="px-1.5 py-0.5 text-[10px] font-semibold text-foreground-secondary hover:text-foreground transition-colors"
                   title="Reset to 100%"
                 >
                   {Math.round(previewScale * 100)}%
@@ -896,7 +896,7 @@ export default function ResumeStudioClient({
                     setPreviewScale((s) => Math.min(1.3, Number((s + 0.1).toFixed(1))))
                   }
                   disabled={previewScale >= 1.3}
-                  className="p-1 text-gray-600 hover:text-gray-900 disabled:opacity-40 transition-opacity"
+                  className="p-1 text-muted-foreground hover:text-foreground disabled:opacity-40 transition-opacity"
                   title="Zoom In"
                 >
                   <ZoomIn size={13} />
@@ -907,7 +907,7 @@ export default function ResumeStudioClient({
                 <button
                   type="button"
                   onClick={() => setViewMode("split")}
-                  className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 text-xs font-semibold text-foreground-secondary bg-surface-raised hover:bg-border rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
                 >
                   <Columns size={13} />
                   <span>Exit Fullscreen</span>
@@ -929,7 +929,7 @@ export default function ResumeStudioClient({
                 activePdfDataRef.current = data;
               }}
             />
-            <div className="pb-4 mt-4 text-[10px] text-gray-400 select-none">
+            <div className="pb-4 mt-4 text-[10px] text-subtle-foreground select-none">
               — End of Preview Document —
             </div>
           </div>
@@ -955,7 +955,7 @@ export default function ResumeStudioClient({
         <AppDialogBody className="space-y-4 text-xs">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block font-semibold text-slate-700">
+              <label className="mb-1.5 block font-semibold text-foreground-secondary">
                 Target Page Length
               </label>
               <select
@@ -967,7 +967,7 @@ export default function ResumeStudioClient({
                       .value as TailoringPreferences["target_length"],
                   }))
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 <option value="1_page">Strict 1-Page (High Impact)</option>
                 <option value="2_page">Balanced 2-Page (Default)</option>
@@ -976,7 +976,7 @@ export default function ResumeStudioClient({
             </div>
 
             <div>
-              <label className="mb-1.5 block font-semibold text-slate-700">
+              <label className="mb-1.5 block font-semibold text-foreground-secondary">
                 Emphasis &amp; Tone
               </label>
               <select
@@ -988,7 +988,7 @@ export default function ResumeStudioClient({
                       .value as TailoringPreferences["focus_tone"],
                   }))
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {TAILORING_TONE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1000,7 +1000,7 @@ export default function ResumeStudioClient({
           </div>
 
           <div>
-            <label className="mb-1.5 block font-semibold text-slate-700">
+            <label className="mb-1.5 block font-semibold text-foreground-secondary">
               Default Custom AI Guidance (optional)
             </label>
             <textarea
@@ -1013,9 +1013,9 @@ export default function ResumeStudioClient({
                 }))
               }
               placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary placeholder:text-subtle-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
               You can always override length, tone, and instructions per job in any Tailored Resume.
             </p>
           </div>
@@ -1026,7 +1026,7 @@ export default function ResumeStudioClient({
             type="button"
             disabled={isSavingAiDefaults}
             onClick={() => setShowAiDefaultsModal(false)}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
@@ -1034,7 +1034,7 @@ export default function ResumeStudioClient({
             type="button"
             onClick={handleSaveAiDefaults}
             disabled={isSavingAiDefaults}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-60 cursor-pointer"
           >
             {isSavingAiDefaults ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />

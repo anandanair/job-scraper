@@ -408,6 +408,11 @@
     background-color: var(--background);
     color: var(--foreground);
   }
+  /* A .light / .dark subtree (paper previews, theme previews) also resets inherited text color. */
+  .light,
+  .dark {
+    color: var(--foreground);
+  }
   /* @tailwindcss/forms paints inputs white with gray borders; make them theme-aware.
      :is() keeps specificity above the plugin's attribute selectors. */
   :is(input, textarea, select):not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]) {
