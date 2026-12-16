@@ -31,10 +31,10 @@ export default function DashboardHero({ lastScrapedAt }: DashboardHeroProps) {
     <section className="mb-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Analytics
           </h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             Overview of your job search, top matches, and recent applications
           </p>
         </div>
@@ -44,11 +44,11 @@ export default function DashboardHero({ lastScrapedAt }: DashboardHeroProps) {
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
                 isStale
-                  ? "bg-amber-50 text-amber-800 border border-amber-200/80 shadow-2xs"
-                  : "bg-gray-100 text-gray-600"
+                  ? "bg-warning-soft text-warning-soft-foreground border border-warning-border/80 shadow-2xs"
+                  : "bg-surface-raised text-muted-foreground"
               }`}
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${isStale ? "text-amber-600" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isStale ? "text-warning" : ""}`} />
               <span>
                 {isStale
                   ? `Last scraped ${getRelativeTime(lastScrapedAt, now)}`
@@ -57,7 +57,7 @@ export default function DashboardHero({ lastScrapedAt }: DashboardHeroProps) {
               {isStale && (
                 <Link
                   href="/settings?tab=cloud"
-                  className="ml-1 font-bold underline hover:no-underline text-amber-900"
+                  className="ml-1 font-bold underline hover:no-underline text-warning-soft-foreground"
                   title="Open Cloud Workflows to run scraper locally or inspect execution"
                 >
                   Run Now
@@ -65,12 +65,12 @@ export default function DashboardHero({ lastScrapedAt }: DashboardHeroProps) {
               )}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80 px-3 py-1.5 text-xs font-medium shadow-2xs">
-              <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft text-warning-soft-foreground border border-warning-border/80 px-3 py-1.5 text-xs font-medium shadow-2xs">
+              <RefreshCw className="h-3.5 w-3.5 text-warning" />
               <span>No scrapes recorded</span>
               <Link
                 href="/settings?tab=cloud"
-                className="ml-1 font-bold underline hover:no-underline text-amber-900"
+                className="ml-1 font-bold underline hover:no-underline text-warning-soft-foreground"
               >
                 Run Now
               </Link>

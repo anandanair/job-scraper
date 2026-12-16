@@ -31,8 +31,8 @@ export default function KpiCards({
       href: "/jobs/new",
       description: "Freshly scraped, awaiting your review",
       icon: <Zap className="h-5 w-5" />,
-      iconClasses: "bg-amber-50 text-amber-600",
-      accentClasses: "group-hover:border-amber-200",
+      iconClasses: "bg-warning-soft text-warning",
+      accentClasses: "group-hover:border-warning-border",
     },
     {
       title: "Top Matches",
@@ -40,8 +40,8 @@ export default function KpiCards({
       href: "/jobs/top-matches",
       description: "Scored 50+ against your resume",
       icon: <Star className="h-5 w-5" />,
-      iconClasses: "bg-indigo-50 text-indigo-600",
-      accentClasses: "group-hover:border-indigo-200",
+      iconClasses: "bg-primary-soft text-primary",
+      accentClasses: "group-hover:border-primary-border",
     },
     {
       title: "Tailored & Ready",
@@ -49,8 +49,8 @@ export default function KpiCards({
       href: "/jobs/tailored",
       description: "Custom resumes generated",
       icon: <Sparkles className="h-5 w-5" />,
-      iconClasses: "bg-emerald-50 text-emerald-600",
-      accentClasses: "group-hover:border-emerald-200",
+      iconClasses: "bg-success-soft text-success",
+      accentClasses: "group-hover:border-success-border",
     },
     {
       title: "Applied",
@@ -58,8 +58,8 @@ export default function KpiCards({
       href: "/jobs/applied",
       description: "Total applications submitted",
       icon: <CheckSquare className="h-5 w-5" />,
-      iconClasses: "bg-sky-50 text-sky-600",
-      accentClasses: "group-hover:border-sky-200",
+      iconClasses: "bg-info-soft text-info",
+      accentClasses: "group-hover:border-info-border",
     },
   ];
 
@@ -69,7 +69,7 @@ export default function KpiCards({
         <Link
           key={kpi.title}
           href={kpi.href}
-          className={`group block rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${kpi.accentClasses}`}
+          className={`group block rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md ${kpi.accentClasses}`}
         >
           <div className="flex items-center justify-between">
             <span
@@ -77,14 +77,14 @@ export default function KpiCards({
             >
               {kpi.icon}
             </span>
-            <span className="text-3xl font-bold tabular-nums text-gray-900">
+            <span className="text-3xl font-bold tabular-nums text-foreground">
               {kpi.value}
             </span>
           </div>
-          <h3 className="mt-4 text-sm font-semibold text-gray-900">
+          <h3 className="mt-4 text-sm font-semibold text-foreground">
             {kpi.title}
           </h3>
-          <p className="mt-0.5 text-xs text-gray-500">{kpi.description}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{kpi.description}</p>
         </Link>
       ))}
     </section>

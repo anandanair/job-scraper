@@ -37,7 +37,7 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
       value: stats.totalNewJobs,
       href: "/jobs/new",
       icon: <Search className="h-4 w-4" />,
-      barClasses: "bg-slate-300",
+      barClasses: "bg-border-strong",
       note: "active new jobs",
     },
     {
@@ -46,7 +46,7 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
       value: stats.scoredJobsCount,
       href: "/jobs/top-matches",
       icon: <BarChart3 className="h-4 w-4" />,
-      barClasses: "bg-indigo-400",
+      barClasses: "bg-chart-1/60",
       note: "AI-evaluated",
     },
     {
@@ -55,7 +55,7 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
       value: stats.totalTopMatches,
       href: "/jobs/top-matches",
       icon: <Star className="h-4 w-4" />,
-      barClasses: "bg-indigo-500",
+      barClasses: "bg-chart-1",
       note: "strong fits",
     },
     {
@@ -64,7 +64,7 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
       value: stats.customResumeJobsCount,
       href: "/jobs/tailored",
       icon: <FileSignature className="h-4 w-4" />,
-      barClasses: "bg-emerald-500",
+      barClasses: "bg-chart-2",
       note: "custom resume ready",
     },
   ];
@@ -75,7 +75,7 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
     value: stats.totalAppliedJobs,
     href: "/jobs/applied",
     icon: <CheckSquare className="h-4 w-4" />,
-    barClasses: "bg-sky-500",
+    barClasses: "bg-chart-4",
     note: "all time",
   };
 
@@ -99,34 +99,34 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
       <li key={stage.key}>
         <Link
           href={stage.href}
-          className="group block rounded-xl px-3 py-2.5 transition-colors hover:bg-gray-50"
+          className="group block rounded-xl px-3 py-2.5 transition-colors hover:bg-muted"
         >
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="inline-flex items-center rounded-lg bg-gray-100 p-1.5 text-gray-500 group-hover:bg-white">
+              <span className="inline-flex items-center rounded-lg bg-surface-raised p-1.5 text-muted-foreground group-hover:bg-card">
                 {stage.icon}
               </span>
-              <span className="truncate text-sm font-medium text-gray-700">
+              <span className="truncate text-sm font-medium text-foreground-secondary">
                 {stage.label}
               </span>
               {stage.note && (
-                <span className="hidden text-xs text-gray-400 sm:inline">
+                <span className="hidden text-xs text-subtle-foreground sm:inline">
                   {stage.note}
                 </span>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2.5">
               {conversionRate && (
-                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                <span className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                   {conversionRate} of prev
                 </span>
               )}
-              <span className="text-sm font-bold tabular-nums text-gray-900">
+              <span className="text-sm font-bold tabular-nums text-foreground">
                 {stage.value}
               </span>
             </div>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-gray-100">
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-raised">
             <div
               className={`h-full rounded-full ${stage.barClasses} transition-all duration-500`}
               style={{ width: `${Math.max((stage.value / maxValue) * 100, stage.value > 0 ? 2 : 0)}%` }}
@@ -138,13 +138,13 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
   };
 
   return (
-    <section className="mb-8 rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+    <section className="mb-8 rounded-2xl border border-border bg-card p-6 shadow-sm">
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold text-gray-900">
+          <h2 className="text-base font-semibold text-foreground">
             Job Pipeline
           </h2>
-          <p className="mt-0.5 text-xs text-gray-500">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Where your active opportunities stand right now
           </p>
         </div>
@@ -152,28 +152,28 @@ export default function PipelineFunnel({ stats }: PipelineFunnelProps) {
 
       <ol className="space-y-1">{stages.map(renderStage)}</ol>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700">
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning-soft-foreground">
           <FileClock className="h-3.5 w-3.5" />
           {stats.pendingScoreJobsCount} awaiting scoring
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-raised px-2.5 py-1 text-xs font-medium text-muted-foreground">
           <Archive className="h-3.5 w-3.5" />
           {stats.expiredJobsCount} expired
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-2.5 py-1 text-xs font-medium text-cyan-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-info-soft px-2.5 py-1 text-xs font-medium text-info-soft-foreground">
           <Linkedin className="h-3.5 w-3.5" />
           {stats.linkedInJobsCount} LinkedIn
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-medium text-teal-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-soft px-2.5 py-1 text-xs font-medium text-teal-soft-foreground">
           <SquareKanban className="h-3.5 w-3.5" />
           {stats.careersFutureJobsCount} MyCareersFuture
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-2.5 py-1 text-xs font-medium text-purple-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-soft px-2.5 py-1 text-xs font-medium text-purple-soft-foreground">
           <Globe className="h-3.5 w-3.5" />
           {stats.remoteOkJobsCount ?? 0} RemoteOK
         </span>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-2.5 py-1 text-xs font-medium text-primary-soft-foreground">
           <Building2 className="h-3.5 w-3.5" />
           {stats.atsJobsCount ?? 0} Direct ATS
         </span>
