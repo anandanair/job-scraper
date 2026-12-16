@@ -132,8 +132,7 @@ export function ConfirmDialog({
             "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-card text-foreground shadow-2xl ring-1 ring-border/90 outline-none",
             "inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl rounded-b-none",
             "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl",
-            "duration-200 data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-bottom-4 sm:data-open:slide-in-from-bottom-0 sm:data-open:zoom-in-95",
-            "data-closed:animate-out data-closed:fade-out-0 data-closed:slide-out-to-bottom-4 sm:data-closed:slide-out-to-bottom-0 sm:data-closed:zoom-out-95"
+            "transition-[opacity,transform] duration-150 ease-out data-[starting-style]:opacity-0 data-[starting-style]:translate-y-4 sm:data-[starting-style]:translate-y-0 sm:data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:translate-y-4 sm:data-[ending-style]:translate-y-0 sm:data-[ending-style]:scale-95"
           )}
         >
           <div className="p-5 sm:p-6">
