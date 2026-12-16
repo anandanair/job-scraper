@@ -677,37 +677,6 @@ export const CURATED_MODELS: ModelDefinition[] = [
     },
   },
   {
-    id: "accounts/fireworks/models/deepseek-v4p1-flash",
-    name: "DeepSeek V4.1 Flash",
-    provider: "fireworks",
-    providerName: "Fireworks AI",
-    category: "budget",
-    tier: "paid",
-    supportsFreeTier: false,
-    paidInputCostPerM: 0.3,
-    paidOutputCostPerM: 1.2,
-    badge: "Fast Reasoning",
-    badgeType: "budget",
-    description: "DeepSeek V4.1 Flash accelerated on Fireworks with 384K max output and reasoning effort.",
-    rateLimitNote: "Pay-As-You-Go ($0.30 / $1.20 per MTok)",
-    keyUrl: "https://fireworks.ai/api-keys",
-    keyName: "Fireworks AI API Key",
-    keyPlaceholder: "fw_...",
-    recommendedFreeRpm: 60,
-    recommendedFreeDelaySeconds: 1,
-    recommendedPaidDelaySeconds: 1,
-    capabilities: {
-      contextWindow: 1_000_000,
-      maxOutputTokens: 384_000,
-      supportsThinking: true,
-      thinkingStyle: "reasoning_effort",
-      supportedEfforts: ["none", "low", "high", "max"],
-      supportsTemperature: true,
-      supportsJsonMode: true,
-      supportsJsonSchema: true,
-    },
-  },
-  {
     id: "accounts/fireworks/models/glm-5p3-flash",
     name: "GLM-5.3 Flash",
     provider: "fireworks",
@@ -899,6 +868,34 @@ function getDefaultCapabilitiesForProvider(provider: LLMProvider): ModelCapabili
 }
 
 /**
+ * Retired model IDs and the model each one is transparently routed to.
+ * Keys are full provider-qualified IDs (Fireworks short names are expanded first).
+ */
+export const RETIRED_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  "accounts/fireworks/models/deepseek-v4p1-flash": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+  "accounts/fireworks/models/deepseek-v4p1-flash-1017": "accounts/fireworks/models/deepseek-v4p1-flash-1214",
+};
+
+/**
+ * Maps a saved/entered model ID to the ID that should actually be used:
+ * expands Fireworks short names and re-routes retired models to their replacement.
+ */
+export function canonicalModelId(
+  provider: string | null | undefined,
+  modelId: string | null | undefined
+): string {
+  const cleanId = (modelId || "").trim();
+  const qualified =
+    provider === "fireworks" && cleanId && !cleanId.includes("/")
+      ? `accounts/fireworks/models/${cleanId}`
+      : cleanId;
+  if (provider === "fireworks" && Object.prototype.hasOwnProperty.call(RETIRED_MODEL_ALIASES, qualified)) {
+    return RETIRED_MODEL_ALIASES[qualified];
+  }
+  return cleanId;
+}
+
+/**
  * Resolves a model definition from the curated catalog, or synthesizes a
  * non-free-tier custom entry with safe provider-appropriate capabilities.
  */
@@ -906,7 +903,7 @@ export function resolveModelCatalogEntry(
   provider: string | null | undefined,
   modelId: string | null | undefined
 ): ModelDefinition {
-  const cleanId = (modelId || "").trim();
+  const cleanId = canonicalModelId(provider, modelId);
   const normalizedId =
     provider === "fireworks" && cleanId && !cleanId.includes("/")
       ? `accounts/fireworks/models/${cleanId}`

@@ -707,6 +707,27 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261212_02_job_score_attempts')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261216_01_retire_deepseek_v4p1_flash",
+    title: "Retire Old DeepSeek V4.1 Flash",
+    description:
+      "Moves anyone still saved on DeepSeek V4.1 Flash (or the 1017 snapshot) to DeepSeek V4.1 Flash 1214.",
+    sql: `-- 1. Re-point retired Fireworks DeepSeek models to the 1214 release
+UPDATE "public"."app_settings"
+SET "llm_model" = 'accounts/fireworks/models/deepseek-v4p1-flash-1214'
+WHERE "llm_provider" = 'fireworks'
+  AND "llm_model" IN (
+    'accounts/fireworks/models/deepseek-v4p1-flash',
+    'accounts/fireworks/models/deepseek-v4p1-flash-1017',
+    'deepseek-v4p1-flash',
+    'deepseek-v4p1-flash-1017'
+  );
+
+-- 2. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261216_01_retire_deepseek_v4p1_flash')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

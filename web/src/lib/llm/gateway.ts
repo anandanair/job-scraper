@@ -1,6 +1,7 @@
 import { isSameLLMTarget } from "@/lib/security/settings-secrets";
 import type { LLMProvider } from "@/types";
 import {
+  canonicalModelId,
   resolveModelCatalogEntry,
   type ReasoningEffortLevel,
 } from "@/lib/setup/modelCatalog";
@@ -105,6 +106,9 @@ export function validateLLMSettings(input: {
       "LLM API key not configured. Please configure your AI provider and API key in Settings or complete the Setup Wizard."
     );
   }
+
+  // Silently re-route retired models (e.g. old DeepSeek V4.1 Flash) to their replacement.
+  model = canonicalModelId(provider, model);
 
   return { provider, model, apiKey, baseUrl };
 }
