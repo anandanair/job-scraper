@@ -52,11 +52,11 @@ export default function JobsNavigationHeader({
       key: "new",
       label: "New Jobs",
       href: getTabHref("/jobs/new"),
-      activeBorder: "border-amber-500",
-      activeText: "text-amber-800",
-      activeBadge: "bg-amber-100 text-amber-900 border border-amber-200/80",
+      activeBorder: "border-warning",
+      activeText: "text-warning-soft-foreground",
+      activeBadge: "bg-warning/12 text-warning-soft-foreground border border-warning-border/80",
       icon: (isActive) => (
-        <Clock size={15} className={isActive ? "text-amber-600" : "text-zinc-400"} />
+        <Clock size={15} className={isActive ? "text-warning" : "text-subtle-foreground"} />
       ),
       count: tabCounts?.newCount,
     },
@@ -64,11 +64,11 @@ export default function JobsNavigationHeader({
       key: "top-matches",
       label: "Top Matches",
       href: getTabHref("/jobs/top-matches"),
-      activeBorder: "border-indigo-600",
-      activeText: "text-indigo-700",
-      activeBadge: "bg-indigo-100 text-indigo-800 border border-indigo-200/80",
+      activeBorder: "border-primary",
+      activeText: "text-primary-soft-foreground",
+      activeBadge: "bg-primary/12 text-primary-soft-foreground border border-primary-border/80",
       icon: (isActive) => (
-        <Star size={15} className={isActive ? "text-indigo-600 fill-indigo-100" : "text-zinc-400"} />
+        <Star size={15} className={isActive ? "text-primary fill-primary-soft-foreground" : "text-subtle-foreground"} />
       ),
       count: tabCounts?.matchesCount,
     },
@@ -76,11 +76,11 @@ export default function JobsNavigationHeader({
       key: "tailored",
       label: "Tailored & Ready",
       href: getTabHref("/jobs/tailored"),
-      activeBorder: "border-emerald-600",
-      activeText: "text-emerald-800",
-      activeBadge: "bg-emerald-100 text-emerald-900 border border-emerald-200/80",
+      activeBorder: "border-success",
+      activeText: "text-success-soft-foreground",
+      activeBadge: "bg-success/12 text-success-soft-foreground border border-success-border/80",
       icon: (isActive) => (
-        <FileCheck2 size={15} className={isActive ? "text-emerald-600" : "text-zinc-400"} />
+        <FileCheck2 size={15} className={isActive ? "text-success" : "text-subtle-foreground"} />
       ),
       count: tabCounts?.tailoredCount,
     },
@@ -91,8 +91,8 @@ export default function JobsNavigationHeader({
       {/* Top row: Title and Search / Filters */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">{title}</h1>
-          <p className="mt-0.5 text-xs sm:text-sm text-zinc-500">{subtitle}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
+          <p className="mt-0.5 text-xs sm:text-sm text-muted-foreground">{subtitle}</p>
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
@@ -101,7 +101,7 @@ export default function JobsNavigationHeader({
           <RefreshButton currentPage={currentPage} />
           <button
             onClick={() => setIsImportModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs transition-colors cursor-pointer"
           >
             <Plus size={15} />
             <span>Import Job</span>
@@ -115,7 +115,7 @@ export default function JobsNavigationHeader({
       />
 
       {/* Modern Color-Coded Tabs */}
-      <div className="flex border-b border-zinc-200/80">
+      <div className="flex border-b border-border/80">
         <nav className="flex space-x-1 sm:space-x-3 -mb-px" aria-label="Tabs">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.key;
@@ -127,7 +127,7 @@ export default function JobsNavigationHeader({
                 className={`flex items-center gap-2 py-2.5 px-3 sm:px-4 border-b-2 text-xs sm:text-sm transition-all duration-150 ${
                   isActive
                     ? `${tab.activeBorder} ${tab.activeText} font-semibold`
-                    : "border-transparent text-zinc-500 hover:text-zinc-900 hover:border-zinc-300 font-medium"
+                    : "border-transparent text-muted-foreground hover:text-foreground hover:border-border-strong font-medium"
                 }`}
               >
                 {tab.icon(isActive)}
@@ -137,7 +137,7 @@ export default function JobsNavigationHeader({
                     className={`ml-0.5 py-0.5 px-2 rounded-full text-[11px] font-medium transition-colors ${
                       isActive
                         ? tab.activeBadge
-                        : "bg-zinc-100 text-zinc-600"
+                        : "bg-surface-raised text-muted-foreground"
                     }`}
                   >
                     {tab.count}

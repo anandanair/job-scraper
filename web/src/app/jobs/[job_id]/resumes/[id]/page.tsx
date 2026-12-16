@@ -58,8 +58,8 @@ export default async function ResumeView({ params }: Params) {
   return (
     <div className="flex items-center justify-center min-h-screen">
       <div className="text-center">
-        <h1 className="text-xl font-bold text-red-500">Error Loading Resume</h1>
-        <p className="text-gray-600">Please try again later.</p>
+        <h1 className="text-xl font-bold text-danger">Error Loading Resume</h1>
+        <p className="text-muted-foreground">Please try again later.</p>
       </div>
     </div>
   );

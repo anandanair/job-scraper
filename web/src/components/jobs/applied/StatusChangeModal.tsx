@@ -108,7 +108,7 @@ export default function StatusChangeModal({
       <AppDialogBody className="space-y-5">
         {/* Status picker */}
         <div>
-          <label className="mb-2 block text-sm font-medium text-slate-700">
+          <label className="mb-2 block text-sm font-medium text-foreground-secondary">
             Status
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -123,19 +123,19 @@ export default function StatusChangeModal({
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all cursor-pointer ${
                     isSelected
                       ? meta.pillActiveClass + " shadow-xs"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                      : "border-border bg-card text-muted-foreground hover:border-border-strong hover:bg-muted"
                   }`}
                 >
                   <span
                     className={`h-2 w-2 rounded-full ${
-                      isSelected ? "bg-white" : meta.dotClass
+                      isSelected ? "bg-current opacity-80" : meta.dotClass
                     }`}
                   />
                   {meta.label}
                   {job.status === key && (
                     <span
                       className={`ml-auto text-[10px] font-semibold uppercase tracking-wide ${
-                        isSelected ? "text-white/80" : "text-slate-400"
+                        isSelected ? "opacity-80" : "text-subtle-foreground"
                       }`}
                     >
                       Current
@@ -145,16 +145,16 @@ export default function StatusChangeModal({
               );
             })}
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-subtle-foreground">
             {APPLIED_STATUS_META[status].description}
           </p>
         </div>
 
         {/* Interview scheduling (contextual) */}
         {status === "interviewing" && (
-          <div className="rounded-xl border border-violet-200/80 bg-violet-50/60 p-4">
-            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-violet-900">
-              <CalendarClock className="h-4 w-4 text-violet-600" />
+          <div className="rounded-xl border border-violet-border/80 bg-violet-soft/60 p-4">
+            <div className="mb-3 flex items-center gap-2 text-sm font-medium text-violet-soft-foreground">
+              <CalendarClock className="h-4 w-4 text-violet" />
               Schedule interview
             </div>
             <div className="space-y-3">
@@ -162,7 +162,7 @@ export default function StatusChangeModal({
                 type="datetime-local"
                 value={eventAt}
                 onChange={(e) => setEventAt(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground-secondary focus:border-violet/50 focus:outline-none focus:ring-2 focus:ring-violet/20"
               />
               <input
                 type="text"
@@ -170,18 +170,18 @@ export default function StatusChangeModal({
                 onChange={(e) => setEventLabel(e.target.value)}
                 placeholder="e.g. Technical Interview Round 2"
                 maxLength={120}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-500/20"
+                className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground-secondary placeholder-subtle-foreground focus:border-violet/50 focus:outline-none focus:ring-2 focus:ring-violet/20"
               />
             </div>
           </div>
         )}
 
         {/* Follow-up reminder */}
-        <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-4">
-          <div className="mb-3 flex items-center gap-2 text-sm font-medium text-amber-900">
-            <Bell className="h-4 w-4 text-amber-600" />
+        <div className="rounded-xl border border-warning-border/80 bg-warning-soft/60 p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-medium text-warning-soft-foreground">
+            <Bell className="h-4 w-4 text-warning" />
             Follow-up reminder
-            <span className="text-xs font-normal text-amber-700">
+            <span className="text-xs font-normal text-warning-soft-foreground">
               (optional)
             </span>
           </div>
@@ -189,7 +189,7 @@ export default function StatusChangeModal({
             type="datetime-local"
             value={followUpAt}
             onChange={(e) => setFollowUpAt(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+            className="w-full rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground-secondary focus:border-warning/50 focus:outline-none focus:ring-2 focus:ring-warning/20"
           />
           <div className="mt-2 flex flex-wrap gap-2">
             {QUICK_FOLLOW_UPS.map((q) => (
@@ -197,7 +197,7 @@ export default function StatusChangeModal({
                 key={q.days}
                 type="button"
                 onClick={() => setQuickFollowUp(q.days)}
-                className="rounded-full border border-amber-200 bg-white px-3 py-1 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-100 cursor-pointer"
+                className="rounded-full border border-warning-border bg-card px-3 py-1 text-xs font-medium text-warning-soft-foreground transition-colors hover:bg-warning/12 cursor-pointer"
               >
                 in {q.label}
               </button>
@@ -206,7 +206,7 @@ export default function StatusChangeModal({
               <button
                 type="button"
                 onClick={() => setFollowUpAt("")}
-                className="rounded-full px-3 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 cursor-pointer"
+                className="rounded-full px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-surface-raised cursor-pointer"
               >
                 Clear
               </button>
@@ -216,10 +216,10 @@ export default function StatusChangeModal({
 
         {/* Note */}
         <div>
-          <label className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-700">
-            <StickyNote className="h-4 w-4 text-slate-400" />
+          <label className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground-secondary">
+            <StickyNote className="h-4 w-4 text-subtle-foreground" />
             Note
-            <span className="text-xs font-normal text-slate-400">
+            <span className="text-xs font-normal text-subtle-foreground">
               (added to the timeline)
             </span>
           </label>
@@ -229,12 +229,12 @@ export default function StatusChangeModal({
             rows={2}
             maxLength={500}
             placeholder="e.g. Recruiter Sarah said decision expected next week"
-            className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full resize-none rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground-secondary placeholder-subtle-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
           />
         </div>
 
         {error && (
-          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          <p className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-soft-foreground">
             {error}
           </p>
         )}
@@ -251,7 +251,7 @@ export default function StatusChangeModal({
           type="button"
           onClick={onClose}
           disabled={isSubmitting}
-          className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+          className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
         >
           Cancel
         </button>
@@ -259,7 +259,7 @@ export default function StatusChangeModal({
           type="button"
           onClick={handleSubmit}
           disabled={isSubmitting}
-          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+          className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-60 cursor-pointer"
         >
           {isSubmitting ? "Saving..." : "Save"}
           {!isSubmitting && <ChevronRight className="h-4 w-4" />}

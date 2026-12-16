@@ -286,44 +286,44 @@ export default function JobDetailsClient({
   };
 
   return (
-    <div className="bg-white border border-zinc-200/90 rounded-2xl shadow-xs overflow-hidden">
+    <div className="bg-card border border-border/90 rounded-2xl shadow-xs overflow-hidden">
       {/* Back Navigation Bar */}
-      <div className="px-6 pt-4 pb-2 border-b border-zinc-100 flex items-center justify-between">
+      <div className="px-6 pt-4 pb-2 border-b border-border flex items-center justify-between">
         <button
           onClick={handleBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-indigo-600 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-primary cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {backLabel}
         </button>
 
-        <span className="text-xs text-indigo-700/80 font-medium capitalize">
+        <span className="text-xs text-primary-soft-foreground/80 font-medium capitalize">
           Posted via {job.provider === "careers_future" ? "CareersFuture" : job.provider === "remote_ok" ? "RemoteOK" : job.provider || "LinkedIn"}
         </span>
       </div>
 
       {/* Header section */}
-      <div className="bg-white border-b border-zinc-200/80 p-6 space-y-4">
+      <div className="bg-card border-b border-border/80 p-6 space-y-4">
         {/* Row 1: Title and Match Score */}
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               {job.job_title}
             </h1>
 
-            <div className="mt-2 flex flex-wrap items-center text-xs text-zinc-600 gap-y-1.5 gap-x-2.5">
-              <span className="font-semibold text-zinc-900">{job.company}</span>
-              <span className="text-zinc-300">·</span>
+            <div className="mt-2 flex flex-wrap items-center text-xs text-muted-foreground gap-y-1.5 gap-x-2.5">
+              <span className="font-semibold text-foreground">{job.company}</span>
+              <span className="text-subtle-foreground">·</span>
               <span>{job.location || "Remote"}</span>
               {job.workplace_type && (
                 <>
-                  <span className="text-zinc-300">·</span>
+                  <span className="text-subtle-foreground">·</span>
                   <span className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider ${
                     job.workplace_type === "remote"
-                      ? "bg-purple-50 text-purple-700 border border-purple-200/70"
+                      ? "bg-purple-soft text-purple-soft-foreground border border-purple-border/70"
                       : job.workplace_type === "hybrid"
-                        ? "bg-sky-50 text-sky-700 border border-sky-200/70"
-                        : "bg-slate-100 text-slate-700"
+                        ? "bg-info-soft text-info-soft-foreground border border-info-border/70"
+                        : "bg-surface-raised text-foreground-secondary"
                   }`}>
                     {job.workplace_type}
                   </span>
@@ -331,9 +331,9 @@ export default function JobDetailsClient({
               )}
               {(job.salary_min || job.salary_max) && (
                 <>
-                  <span className="text-zinc-300">·</span>
-                  <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                    <Banknote size={12} className="inline mr-1 text-emerald-600" />
+                  <span className="text-subtle-foreground">·</span>
+                  <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-success-soft text-success-soft-foreground border border-success-border">
+                    <Banknote size={12} className="inline mr-1 text-success" />
                     {job.salary_currency || "USD"}{" "}
                     {job.salary_min ? job.salary_min.toLocaleString() : ""}
                     {job.salary_min && job.salary_max ? " - " : ""}
@@ -349,10 +349,10 @@ export default function JobDetailsClient({
           {job.resume_score !== undefined && job.resume_score !== null ? (
             <div className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-xs ${
               (job.total_score ?? job.resume_score) >= 80
-                ? "bg-emerald-50/70 border-emerald-200 text-emerald-950"
+                ? "bg-success-soft/70 border-success-border text-success-soft-foreground"
                 : (job.total_score ?? job.resume_score) >= 60
-                  ? "bg-indigo-50/70 border-indigo-200 text-indigo-950"
-                  : "bg-amber-50/70 border-amber-200 text-amber-950"
+                  ? "bg-primary-soft/70 border-primary-border text-primary-soft-foreground"
+                  : "bg-warning-soft/70 border-warning-border text-warning-soft-foreground"
             }`}>
               <div className="text-right">
                 <div className="text-xl font-bold leading-tight flex items-baseline justify-end gap-1">
@@ -360,12 +360,12 @@ export default function JobDetailsClient({
                   <span className="text-xs font-semibold opacity-75">Match</span>
                 </div>
                 <div className="text-[11px] font-medium mt-0.5 flex items-center gap-1.5 justify-end">
-                  <span className="text-blue-700 font-semibold">ATS {job.resume_score}%</span>
+                  <span className="text-blue-soft-foreground font-semibold">ATS {job.resume_score}%</span>
                   {job.dream_score !== null && job.dream_score !== undefined && (
                     <button
                       type="button"
                       onClick={() => setIsCompanyIntelOpen(true)}
-                      className="text-amber-800 font-bold hover:underline cursor-pointer"
+                      className="text-warning-soft-foreground font-bold hover:underline cursor-pointer"
                       title="Click to view transparent Dream Match breakdown & company reviews"
                     >
                       ★ Dream {job.dream_score}%
@@ -375,7 +375,7 @@ export default function JobDetailsClient({
               </div>
             </div>
           ) : (
-            <div className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800">
+            <div className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-warning-soft border border-warning-border text-xs font-semibold text-warning-soft-foreground">
               Pending Score
             </div>
           )}
@@ -388,7 +388,7 @@ export default function JobDetailsClient({
               href={getJobListingUrl(job)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
             >
               <span>View Job Listing</span>
               <ExternalLink size={14} />
@@ -402,7 +402,7 @@ export default function JobDetailsClient({
                     job.customized_resume_id || (job.customized_resumes as any)?.id
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-success hover:bg-success/90 text-success-foreground text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs cursor-pointer"
               >
                 <FileText size={15} />
                 <span>View Custom Resume</span>
@@ -410,25 +410,25 @@ export default function JobDetailsClient({
             ) : job.is_interested === false ? (
               <button
                 disabled
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 text-zinc-400 text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-zinc-200"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface-raised text-subtle-foreground text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-border"
               >
-                <ThumbsDown size={14} className="text-zinc-400" />
+                <ThumbsDown size={14} className="text-subtle-foreground" />
                 <span>Excluded (Pass)</span>
               </button>
             ) : (
               <button
                 onClick={handleGenerateCustomResume}
                 disabled={isGeneratingResume}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-soft hover:bg-purple/12 text-purple-soft-foreground border border-purple-border text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
               >
                 {isGeneratingResume ? (
                   <>
-                    <RefreshCw size={14} className="animate-spin text-purple-600" />
+                    <RefreshCw size={14} className="animate-spin text-purple" />
                     <span>Tailoring...</span>
                   </>
                 ) : (
                   <>
-                    <FileText size={14} className="text-purple-600" />
+                    <FileText size={14} className="text-purple" />
                     <span>Tailor Resume</span>
                   </>
                 )}
@@ -439,28 +439,28 @@ export default function JobDetailsClient({
               <button
                 onClick={handleMarkAsApplied}
                 disabled={isUpdating}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-soft hover:bg-blue/12 text-blue-soft-foreground border border-blue-border text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
               >
-                <CheckCircle size={15} className="text-blue-500" />
+                <CheckCircle size={15} className="text-blue" />
                 <span>{isUpdating ? "Updating..." : "Mark Applied"}</span>
               </button>
             ) : (
-              <div className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs sm:text-sm rounded-lg">
-                <CheckCircle size={15} className="text-emerald-600" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-2 bg-success-soft text-success-soft-foreground border border-success-border font-semibold text-xs sm:text-sm rounded-lg">
+                <CheckCircle size={15} className="text-success" />
                 <span>Applied</span>
               </div>
             )}
           </div>
 
           {/* Interest Toggle */}
-          <div className="inline-flex rounded-lg border border-zinc-200 bg-white p-0.5 shadow-2xs">
+          <div className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-2xs">
             <button
               onClick={() => handleSetInterest(true)}
               disabled={isUpdatingInterest}
               className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 job.is_interested === true
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "text-zinc-600 hover:text-blue-700 hover:bg-blue-50"
+                  ? "bg-blue text-blue-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-blue-soft-foreground hover:bg-blue-soft"
               }`}
               title="Mark as Interested"
             >
@@ -475,8 +475,8 @@ export default function JobDetailsClient({
               disabled={isUpdatingInterest}
               className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                 job.is_interested === false
-                  ? "bg-rose-600 text-white shadow-2xs"
-                  : "text-zinc-600 hover:text-rose-700 hover:bg-rose-50"
+                  ? "bg-danger text-danger-foreground shadow-2xs"
+                  : "text-muted-foreground hover:text-danger-soft-foreground hover:bg-danger-soft"
               }`}
               title="Mark as Not Interested"
             >
@@ -490,8 +490,8 @@ export default function JobDetailsClient({
         </div>
 
         {/* Row 3: Tinted Secondary Preparation Toolkit */}
-        <div className="flex items-center gap-2 pt-2.5 border-t border-zinc-100 flex-wrap">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mr-1">
+        <div className="flex items-center gap-2 pt-2.5 border-t border-border flex-wrap">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-subtle-foreground mr-1">
             Tools:
           </span>
 
@@ -501,38 +501,38 @@ export default function JobDetailsClient({
             )}`}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs ${
               hasCoverLetter
-                ? "border-violet-300 bg-violet-100 text-violet-900 hover:bg-violet-200"
-                : "border-violet-200/80 bg-violet-50/70 hover:bg-violet-100 text-violet-700"
+                ? "border-violet/50 bg-violet/12 text-violet-soft-foreground hover:bg-violet/20"
+                : "border-violet-border/80 bg-violet-soft/70 hover:bg-violet/12 text-violet-soft-foreground"
             }`}
           >
-            <Mail size={13} className="text-violet-600" />
+            <Mail size={13} className="text-violet" />
             <span>{hasCoverLetter ? "Cover Letter ✓" : "Cover Letter"}</span>
           </Link>
 
           <button
             onClick={() => setIsOutreachOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-sky-200/80 bg-sky-50/70 hover:bg-sky-100 text-sky-700 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-info-border/80 bg-info-soft/70 hover:bg-info/12 text-info-soft-foreground transition-colors shadow-2xs cursor-pointer"
           >
-            <Send size={13} className="text-sky-600" />
+            <Send size={13} className="text-info" />
             <span>Outreach Note</span>
           </button>
 
           <button
             onClick={() => setIsInterviewPrepOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-amber-200/80 bg-amber-50/70 hover:bg-amber-100 text-amber-800 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-warning-border/80 bg-warning-soft/70 hover:bg-warning/12 text-warning-soft-foreground transition-colors shadow-2xs cursor-pointer"
           >
-            <Award size={13} className="text-amber-600" />
+            <Award size={13} className="text-warning" />
             <span>Interview Prep</span>
           </button>
 
           <button
             onClick={() => setIsCompanyIntelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 transition-colors shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-border bg-muted hover:bg-surface-raised text-foreground-secondary transition-colors shadow-2xs cursor-pointer"
           >
-            <BuildingIcon size={13} className="text-slate-600" />
+            <BuildingIcon size={13} className="text-muted-foreground" />
             <span>Company Intel</span>
             {job.score_breakdown?.company_intel?.glassdoor_rating && (
-              <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-200 px-1 py-0.2 rounded">
+              <span className="text-[10px] font-bold text-warning-soft-foreground bg-warning/12 border border-warning-border px-1 py-0.2 rounded">
                 ★ {job.score_breakdown.company_intel.glassdoor_rating.toFixed(1)}
               </span>
             )}
@@ -541,11 +541,11 @@ export default function JobDetailsClient({
           <button
             onClick={handleRescore}
             disabled={isRescoring}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-orange-200/80 bg-orange-50/70 hover:bg-orange-100 text-orange-700 transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-orange-border/80 bg-orange-soft/70 hover:bg-orange/12 text-orange-soft-foreground transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
           >
             <RefreshCw
               size={13}
-              className={`text-orange-500 ${isRescoring ? "animate-spin" : ""}`}
+              className={`text-orange ${isRescoring ? "animate-spin" : ""}`}
             />
             <span>{isRescoring ? "Rescoring..." : "Rescore"}</span>
           </button>
@@ -554,17 +554,17 @@ export default function JobDetailsClient({
 
       {/* Collapsible Match Analysis & Skill Insights */}
       {job.score_breakdown && (
-        <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/20 via-white to-purple-50/20 p-6 space-y-3">
+        <div className="border-b border-primary-border bg-gradient-to-r from-primary-soft/20 via-card to-purple-soft/20 p-6 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-indigo-600" />
-              <span className="text-xs font-bold uppercase tracking-wider text-indigo-900">
+              <Sparkles size={14} className="text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground">
                 Match Insights & Skill Analysis
               </span>
             </div>
             <button
               onClick={() => setIsInsightsExpanded(!isInsightsExpanded)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-900 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-soft-foreground transition-colors cursor-pointer"
             >
               <span>{isInsightsExpanded ? "Hide Details" : "Show Details"}</span>
               {isInsightsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -575,13 +575,13 @@ export default function JobDetailsClient({
             <div className="space-y-3 pt-1">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {/* Matched Skills */}
-                <div className="bg-white p-4 rounded-xl border border-emerald-200/80 shadow-2xs space-y-2">
-                  <span className="text-xs font-bold text-emerald-800 flex items-center justify-between">
+                <div className="bg-card p-4 rounded-xl border border-success-border/80 shadow-2xs space-y-2">
+                  <span className="text-xs font-bold text-success-soft-foreground flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <CheckCircle2 size={13} className="text-emerald-600" />
+                      <CheckCircle2 size={13} className="text-success" />
                       Matched Core Skills
                     </span>
-                    <span className="text-[11px] text-emerald-600 font-semibold">
+                    <span className="text-[11px] text-success font-semibold">
                       {job.score_breakdown.matched_skills?.length || 0} found
                     </span>
                   </span>
@@ -590,25 +590,25 @@ export default function JobDetailsClient({
                       job.score_breakdown.matched_skills.map((skill, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-success-soft text-success-soft-foreground border border-success-border"
                         >
                           {skill}
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-zinc-400">No direct skills extracted</span>
+                      <span className="text-xs text-subtle-foreground">No direct skills extracted</span>
                     )}
                   </div>
                 </div>
 
                 {/* Skill Gaps */}
-                <div className="bg-white p-4 rounded-xl border border-amber-200/80 shadow-2xs space-y-2">
-                  <span className="text-xs font-bold text-amber-900 flex items-center justify-between">
+                <div className="bg-card p-4 rounded-xl border border-warning-border/80 shadow-2xs space-y-2">
+                  <span className="text-xs font-bold text-warning-soft-foreground flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
-                      <AlertTriangle size={13} className="text-amber-600" />
+                      <AlertTriangle size={13} className="text-warning" />
                       Missing / Skill Gaps
                     </span>
-                    <span className="text-[11px] text-amber-700 font-semibold">
+                    <span className="text-[11px] text-warning-soft-foreground font-semibold">
                       {job.score_breakdown.skill_gaps?.length || 0} gaps
                     </span>
                   </span>
@@ -617,13 +617,13 @@ export default function JobDetailsClient({
                       job.score_breakdown.skill_gaps.map((skill, idx) => (
                         <span
                           key={idx}
-                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-900 border border-amber-200"
+                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-warning-soft text-warning-soft-foreground border border-warning-border"
                         >
                           {skill}
                         </span>
                       ))
                     ) : (
-                      <span className="text-xs text-emerald-700 font-semibold">
+                      <span className="text-xs text-success-soft-foreground font-semibold">
                         No major missing skills identified
                       </span>
                     )}
@@ -633,8 +633,8 @@ export default function JobDetailsClient({
 
               {/* Red flags warning if any */}
               {job.score_breakdown.red_flags && job.score_breakdown.red_flags.length > 0 && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2 shadow-2xs">
-                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="p-3 rounded-xl bg-danger-soft border border-danger-border text-xs text-danger-soft-foreground flex items-start gap-2 shadow-2xs">
+                  <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold block mb-0.5">Detected Red Flags:</span>
                     <ul className="list-disc list-inside space-y-0.5">
@@ -648,8 +648,8 @@ export default function JobDetailsClient({
 
               {/* Recommendation */}
               {job.score_breakdown.actionable_advice && (
-                <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 text-xs text-indigo-950 leading-relaxed shadow-2xs">
-                  <span className="font-bold text-indigo-900 block mb-0.5">Recommendation:</span>
+                <div className="p-4 rounded-xl bg-primary-soft/70 border border-primary-border text-xs text-primary-soft-foreground leading-relaxed shadow-2xs">
+                  <span className="font-bold text-primary-soft-foreground block mb-0.5">Recommendation:</span>
                   <span>{job.score_breakdown.actionable_advice}</span>
                 </div>
               )}
@@ -660,7 +660,7 @@ export default function JobDetailsClient({
 
       {/* Description Content */}
       <div className="p-6 sm:p-8">
-        <div className="prose prose-zinc prose-sm sm:prose-base max-w-none text-zinc-700 leading-relaxed">
+        <div className="prose prose-sm sm:prose-base max-w-none text-foreground-secondary leading-relaxed">
           <MarkdownRenderer content={job.description} />
         </div>
       </div>

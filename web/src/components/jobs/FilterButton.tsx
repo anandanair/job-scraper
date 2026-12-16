@@ -309,19 +309,19 @@ export default function FilterButton({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={disabled}
-        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed ${
           isActive
-            ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-xs"
-            : "bg-white border-zinc-200/90 text-zinc-700 hover:bg-zinc-50 hover:border-zinc-300"
+            ? "bg-primary-soft border-primary/50 text-primary-soft-foreground shadow-xs"
+            : "bg-card border-border/90 text-foreground-secondary hover:bg-muted hover:border-border-strong"
         } ${className}`}
       >
-        <Filter className={`h-3.5 w-3.5 ${isActive ? "text-indigo-600" : "text-zinc-500"}`} />
+        <Filter className={`h-3.5 w-3.5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
         <span>{buttonText}</span>
-        {isActive && <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>}
+        {isActive && <div className="w-1.5 h-1.5 bg-primary rounded-full"></div>}
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
-          } ${isActive ? "text-indigo-600" : "text-zinc-400"}`}
+          } ${isActive ? "text-primary" : "text-subtle-foreground"}`}
         />
       </button>
 
@@ -337,17 +337,17 @@ export default function FilterButton({
           {/* Responsive dropdown */}
           <div
             ref={dropdownRef}
-            className="fixed z-50 bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden"
+            className="fixed z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden"
             style={getDropdownStyles()}
           >
             {/* Header */}
-            <div className="px-4 sm:px-6 py-3.5 border-b border-zinc-100 bg-indigo-50/30 flex-shrink-0">
+            <div className="px-4 sm:px-6 py-3.5 border-b border-border bg-primary-soft/30 flex-shrink-0">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-zinc-900">Filters</h3>
+                <h3 className="text-sm font-bold text-foreground">Filters</h3>
                 {isActive && (
                   <button
                     onClick={handleClearFilters}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
+                    className="text-xs font-semibold text-primary hover:text-primary-soft-foreground transition-colors cursor-pointer"
                   >
                     Reset all
                   </button>
@@ -372,8 +372,8 @@ export default function FilterButton({
             >
               {/* Provider Filter Section */}
               {providerOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
+                <div className="p-4 sm:p-5 border-b border-border">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground/80 mb-2.5">
                     Platform / Provider
                   </h4>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
@@ -383,13 +383,13 @@ export default function FilterButton({
                         onClick={() => handleProviderSelect(option.value)}
                         className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
                           selectedProvider === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "text-foreground-secondary hover:bg-surface-raised/70 border border-transparent"
                         }`}
                       >
                         <span className="truncate">{option.label}</span>
                         {selectedProvider === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 text-primary flex-shrink-0 ml-2" />
                         )}
                       </button>
                     ))}
@@ -399,8 +399,8 @@ export default function FilterButton({
 
               {/* Interest Filter Section */}
               {interestOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
+                <div className="p-4 sm:p-5 border-b border-border">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground/80 mb-2.5">
                     Interest Status
                   </h4>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
@@ -410,13 +410,13 @@ export default function FilterButton({
                         onClick={() => handleInterestSelect(option.value)}
                         className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
                           selectedInterest === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "text-foreground-secondary hover:bg-surface-raised/70 border border-transparent"
                         }`}
                       >
                         <span className="truncate">{option.label}</span>
                         {selectedInterest === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 text-primary flex-shrink-0 ml-2" />
                         )}
                       </button>
                     ))}
@@ -426,8 +426,8 @@ export default function FilterButton({
 
               {/* Application Status Filter Section (New) */}
               {applicationStatusOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
+                <div className="p-4 sm:p-5 border-b border-border">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground/80 mb-2.5">
                     Application Status
                   </h4>
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
@@ -439,13 +439,13 @@ export default function FilterButton({
                         }
                         className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
                           selectedApplicationStatus === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "text-foreground-secondary hover:bg-surface-raised/70 border border-transparent"
                         }`}
                       >
                         <span className="truncate">{option.label}</span>
                         {selectedApplicationStatus === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 text-primary flex-shrink-0 ml-2" />
                         )}
                       </button>
                     ))}
@@ -456,13 +456,13 @@ export default function FilterButton({
               {/* Score Filter Section */}
               {scoreOptions && (
                 <div className="p-4 sm:p-5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground/80 mb-2.5">
                     Resume Score Range (0 - 100)
                   </h4>
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                        <label className="block text-xs font-semibold text-muted-foreground mb-1">
                           Minimum
                         </label>
                         <input
@@ -471,12 +471,12 @@ export default function FilterButton({
                           max="100"
                           value={minScore}
                           onChange={(e) => setMinScore(e.target.value)}
-                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-lg focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm"
+                          className="w-full px-3 py-1.5 border border-border rounded-lg focus:ring-1 focus:ring-primary focus:border-primary text-xs sm:text-sm"
                           placeholder="0"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-600 mb-1">
+                        <label className="block text-xs font-semibold text-muted-foreground mb-1">
                           Maximum
                         </label>
                         <input
@@ -485,7 +485,7 @@ export default function FilterButton({
                           max="100"
                           value={maxScore}
                           onChange={(e) => setMaxScore(e.target.value)}
-                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-lg focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm"
+                          className="w-full px-3 py-1.5 border border-border rounded-lg focus:ring-1 focus:ring-primary focus:border-primary text-xs sm:text-sm"
                           placeholder="100"
                         />
                       </div>
@@ -496,17 +496,17 @@ export default function FilterButton({
             </div>
 
             {/* Footer */}
-            <div className="px-4 sm:px-6 py-3 border-t border-zinc-100 bg-zinc-50/60 flex-shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-t border-border bg-muted/60 flex-shrink-0">
               <div className="flex gap-2">
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="flex-1 px-3 py-2 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                  className="flex-1 px-3 py-2 text-xs font-medium text-foreground-secondary bg-card border border-border rounded-lg hover:bg-muted transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleApplyFilters}
-                  className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 px-3 py-2 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-colors shadow-xs cursor-pointer"
                 >
                   Apply Filters
                 </button>

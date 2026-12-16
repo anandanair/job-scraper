@@ -104,14 +104,14 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
       />
 
       {/* Tab Switcher */}
-      <AppDialogSubHeader className="flex gap-2 bg-white pt-2 pb-0">
+      <AppDialogSubHeader className="flex gap-2 bg-card pt-2 pb-0">
         <button
           type="button"
           onClick={() => setActiveTab("url")}
           className={`flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
             activeTab === "url"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
           }`}
         >
           <LinkIcon size={15} />
@@ -122,8 +122,8 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
           onClick={() => setActiveTab("manual")}
           className={`flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
             activeTab === "manual"
-              ? "border-indigo-600 text-indigo-600"
-              : "border-transparent text-slate-500 hover:text-slate-800"
+              ? "border-primary text-primary"
+              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
           }`}
         >
           <FileText size={15} />
@@ -136,7 +136,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
         <AppDialogBody className="space-y-4">
           {activeTab === "url" ? (
             <div className="space-y-3">
-              <label className="block text-sm font-medium text-slate-700">
+              <label className="block text-sm font-medium text-foreground-secondary">
                 Job Posting URL
               </label>
               <input
@@ -145,9 +145,9 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                 placeholder="https://www.linkedin.com/jobs/view/... or Greenhouse, Lever, etc."
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 transition-all focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-muted/70 px-3.5 py-2.5 text-sm text-foreground transition-all focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
-              <p className="text-xs leading-relaxed text-slate-500">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Supports LinkedIn, MyCareersFuture, Greenhouse, Lever, Ashby, or direct company career pages. We automatically extract and convert the JD into clean markdown and score it with AI.
               </p>
             </div>
@@ -155,7 +155,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Job Title *
                   </label>
                   <input
@@ -164,11 +164,11 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Senior Full Stack Engineer"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Company Name *
                   </label>
                   <input
@@ -177,14 +177,14 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Stripe, Figma, etc."
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Location
                   </label>
                   <input
@@ -192,17 +192,17 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Singapore or Remote"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Workplace Type
                   </label>
                   <select
                     value={workplaceType}
                     onChange={(e) => setWorkplaceType(e.target.value as any)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
                   >
                     <option value="remote">100% Remote</option>
                     <option value="hybrid">Hybrid</option>
@@ -212,7 +212,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Full Job Description *
                 </label>
                 <textarea
@@ -221,7 +221,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                   placeholder="Paste the requirements, responsibilities, and qualifications..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -233,14 +233,14 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? (
               <>

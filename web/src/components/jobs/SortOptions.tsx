@@ -71,8 +71,8 @@ export default function SortOptions({
           className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors
             ${
               currentSortBy === SORT_FIELDS.APPLICATION_DATE
-                ? "bg-gray-200 text-gray-800"
-                : "text-gray-600 hover:bg-gray-100"
+                ? "bg-border text-foreground-secondary"
+                : "text-muted-foreground hover:bg-surface-raised"
             }`}
         >
           Sort by Date
@@ -85,8 +85,8 @@ export default function SortOptions({
           className={`flex items-center px-3 py-1.5 text-sm font-medium rounded-md transition-colors
             ${
               currentSortBy === SORT_FIELDS.RESUME_SCORE
-                ? "bg-gray-200 text-gray-800"
-                : "text-gray-600 hover:bg-gray-100"
+                ? "bg-border text-foreground-secondary"
+                : "text-muted-foreground hover:bg-surface-raised"
             }`}
         >
           Sort by Score

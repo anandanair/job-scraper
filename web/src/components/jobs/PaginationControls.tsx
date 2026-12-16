@@ -47,7 +47,7 @@ export default function PaginationControls({
 
   return (
     <div className="flex items-center justify-between text-xs py-0.5">
-      <div className="text-zinc-500 font-medium">
+      <div className="text-muted-foreground font-medium">
         Page {currentPage} of {totalPages}
       </div>
 
@@ -56,7 +56,7 @@ export default function PaginationControls({
         <button
           onClick={() => currentPage > 1 && goToPage(currentPage - 1)}
           disabled={currentPage <= 1}
-          className="flex items-center justify-center h-7 w-7 rounded-md text-zinc-600 disabled:text-zinc-300 disabled:cursor-not-allowed hover:bg-zinc-100 transition-colors cursor-pointer"
+          className="flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground disabled:text-subtle-foreground disabled:cursor-not-allowed hover:bg-surface-raised transition-colors cursor-pointer"
           aria-label="Previous page"
         >
           <ChevronLeft size={15} />
@@ -69,8 +69,8 @@ export default function PaginationControls({
             onClick={() => goToPage(page)}
             className={`flex cursor-pointer items-center justify-center h-7 w-7 rounded-md text-xs font-medium transition-colors ${
               currentPage === page
-                ? "bg-zinc-900 text-white"
-                : "text-zinc-700 hover:bg-zinc-100"
+                ? "bg-inverse text-inverse-foreground"
+                : "text-foreground-secondary hover:bg-surface-raised"
             }`}
             aria-label={`Page ${page}`}
             aria-current={currentPage === page ? "page" : undefined}
@@ -83,7 +83,7 @@ export default function PaginationControls({
         <button
           onClick={() => currentPage < totalPages && goToPage(currentPage + 1)}
           disabled={currentPage >= totalPages}
-          className="flex items-center cursor-pointer justify-center h-7 w-7 rounded-md text-zinc-600 disabled:text-zinc-300 disabled:cursor-not-allowed hover:bg-zinc-100 transition-colors"
+          className="flex items-center cursor-pointer justify-center h-7 w-7 rounded-md text-muted-foreground disabled:text-subtle-foreground disabled:cursor-not-allowed hover:bg-surface-raised transition-colors"
           aria-label="Next page"
         >
           <ChevronRight size={15} />

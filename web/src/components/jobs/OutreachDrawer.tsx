@@ -121,8 +121,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
         description={
           <span>
             Direct networking notes for{" "}
-            <span className="font-semibold text-slate-700">{job.job_title}</span> at{" "}
-            <span className="font-semibold text-slate-700">{job.company}</span>
+            <span className="font-semibold text-foreground-secondary">{job.job_title}</span> at{" "}
+            <span className="font-semibold text-foreground-secondary">{job.company}</span>
           </span>
         }
       />
@@ -131,14 +131,14 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
         {/* View 1: Initial Setup / Configuration Screen (before generation) */}
         {!outreach && !isLoading && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/60 p-4 text-xs text-indigo-950">
+            <div className="rounded-xl border border-primary-border/70 bg-primary-soft/60 p-4 text-xs text-primary-soft-foreground">
               <span className="mb-0.5 block font-semibold">Customize Your Networking Angle</span>
               Select the recipient details and tone below. AI will tailor 3 high-converting networking notes (LinkedIn connection request, cold InMail, and referral request) aligned with your resume experience.
             </div>
 
             {/* Recruiter Name */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Recruiter / Hiring Manager Name (Optional)
               </label>
               <input
@@ -146,13 +146,13 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 placeholder="e.g. Sarah Jenkins or Engineering Hiring Team"
                 value={recipientName}
                 onChange={(e) => setRecipientName(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-subtle-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
             {/* Tone Selection Cards */}
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Select Tone
               </label>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -165,15 +165,15 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                       onClick={() => setTone(opt.id)}
                       className={`flex flex-col rounded-xl border p-3 text-left text-xs transition-all cursor-pointer ${
                         isSelected
-                          ? "border-indigo-600 bg-indigo-50/50 text-indigo-950 ring-2 ring-indigo-600/15"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-slate-300"
+                          ? "border-primary bg-primary-soft/50 text-primary-soft-foreground ring-2 ring-primary/15"
+                          : "border-border bg-card text-foreground-secondary hover:border-border-strong"
                       }`}
                     >
                       <span className="flex items-center justify-between font-semibold">
                         {opt.label}
-                        {isSelected && <CheckCircle2 className="ml-1.5 h-4 w-4 shrink-0 text-indigo-600" />}
+                        {isSelected && <CheckCircle2 className="ml-1.5 h-4 w-4 shrink-0 text-primary" />}
                       </span>
-                      <span className="mt-1 text-[11px] leading-snug text-slate-500">{opt.desc}</span>
+                      <span className="mt-1 text-[11px] leading-snug text-muted-foreground">{opt.desc}</span>
                     </button>
                   );
                 })}
@@ -182,7 +182,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
 
             {/* Custom Context / Notes */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Custom Context / Mention (Optional)
               </label>
               <input
@@ -190,7 +190,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 placeholder="e.g. Mention mutual connection Alex, or our conversation at TechConf"
                 value={customNote}
                 onChange={(e) => setCustomNote(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 transition-all focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-subtle-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
             </div>
 
@@ -199,7 +199,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               type="button"
               onClick={fetchOutreach}
               disabled={isLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
             >
               <Sparkles size={16} />
               Generate Outreach Notes
@@ -209,14 +209,14 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
 
         {/* View 2: Loading State */}
         {isLoading && (
-          <div className="flex flex-col items-center justify-center space-y-3 py-16 text-center text-slate-500">
-            <Loader2 size={32} className="animate-spin text-indigo-600" />
-            <p className="text-sm font-semibold text-slate-800">
+          <div className="flex flex-col items-center justify-center space-y-3 py-16 text-center text-muted-foreground">
+            <Loader2 size={32} className="animate-spin text-primary" />
+            <p className="text-sm font-semibold text-foreground-secondary">
               Crafting tailored outreach messages with AI...
             </p>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-subtle-foreground">
               Generating LinkedIn note, cold email, and referral pitch in{" "}
-              <span className="font-semibold text-slate-600">{selectedToneObj.label}</span> tone
+              <span className="font-semibold text-muted-foreground">{selectedToneObj.label}</span> tone
             </p>
           </div>
         )}
@@ -226,22 +226,22 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
           <div className="space-y-4">
             {/* Optional Settings Drawer / Quick Bar */}
             {showSettings ? (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs">
-                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                  <span className="font-semibold text-slate-800">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/80 p-4 text-xs">
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span className="font-semibold text-foreground-secondary">
                     Adjust Settings &amp; Regenerate
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowSettings(false)}
-                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                    className="text-subtle-foreground hover:text-muted-foreground cursor-pointer"
                   >
                     <X size={14} />
                   </button>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block font-medium text-slate-600">
+                    <label className="mb-1 block font-medium text-muted-foreground">
                       Recruiter Name
                     </label>
                     <input
@@ -249,15 +249,15 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                       placeholder="e.g. Sarah or Hiring Team"
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block font-medium text-slate-600">Tone</label>
+                    <label className="mb-1 block font-medium text-muted-foreground">Tone</label>
                     <select
                       value={tone}
                       onChange={(e) => setTone(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                     >
                       {TONE_OPTIONS.map((opt) => (
                         <option key={opt.id} value={opt.id}>
@@ -268,7 +268,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-600">
+                  <label className="mb-1 block font-medium text-muted-foreground">
                     Custom Context (Optional)
                   </label>
                   <input
@@ -276,14 +276,14 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     placeholder="e.g. Mention mutual connection Alex"
                     value={customNote}
                     onChange={(e) => setCustomNote(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
                 <div className="flex justify-end pt-1">
                   <button
                     type="button"
                     onClick={fetchOutreach}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-slate-800 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
                   >
                     <RefreshCw size={13} />
                     Regenerate
@@ -291,22 +291,22 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-xs">
-                <div className="flex items-center space-x-2 text-slate-600">
-                  <span className="font-semibold text-slate-700">Tone:</span>
-                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+              <div className="flex items-center justify-between rounded-xl border border-border/80 bg-muted/70 p-2.5 text-xs">
+                <div className="flex items-center space-x-2 text-muted-foreground">
+                  <span className="font-semibold text-foreground-secondary">Tone:</span>
+                  <span className="rounded-md bg-primary-soft px-2 py-0.5 font-medium text-primary-soft-foreground">
                     {selectedToneObj.label}
                   </span>
                   {recipientName && (
-                    <span className="text-slate-500">
-                      • To: <span className="font-medium text-slate-700">{recipientName}</span>
+                    <span className="text-muted-foreground">
+                      • To: <span className="font-medium text-foreground-secondary">{recipientName}</span>
                     </span>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-soft-foreground cursor-pointer"
                 >
                   <SlidersHorizontal size={13} />
                   Adjust Tone &amp; Details
@@ -315,14 +315,14 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             )}
 
             {/* Tab Selector */}
-            <div className="flex gap-2 border-b border-slate-200">
+            <div className="flex gap-2 border-b border-border">
               <button
                 type="button"
                 onClick={() => setActiveTab("linkedin")}
                 className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
                   activeTab === "linkedin"
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
                 }`}
               >
                 <Linkedin size={15} />
@@ -331,8 +331,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   <span
                     className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
                       linkedinLength > 300
-                        ? "bg-rose-100 text-rose-700"
-                        : "bg-indigo-50 text-indigo-600"
+                        ? "bg-danger/12 text-danger-soft-foreground"
+                        : "bg-primary-soft text-primary"
                     }`}
                   >
                     {linkedinLength}/300
@@ -344,8 +344,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 onClick={() => setActiveTab("cold_email")}
                 className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
                   activeTab === "cold_email"
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
                 }`}
               >
                 <Mail size={15} />
@@ -356,8 +356,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 onClick={() => setActiveTab("referral")}
                 className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
                   activeTab === "referral"
-                    ? "border-indigo-600 text-indigo-600"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
                 }`}
               >
                 <Users size={15} />
@@ -369,17 +369,17 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "linkedin" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Connection Request Note (300 Char Limit)
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy(outreach.linkedin_connection_note, "linkedin")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs font-semibold text-primary-soft-foreground transition-colors hover:bg-primary/12 cursor-pointer"
                   >
                     {copiedKey === "linkedin" ? (
                       <>
-                        <Check size={14} className="text-emerald-600" />
+                        <Check size={14} className="text-success" />
                         Copied!
                       </>
                     ) : (
@@ -390,10 +390,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     )}
                   </button>
                 </div>
-                <div className="select-all whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50/60 p-4 font-sans text-sm leading-relaxed text-slate-800">
+                <div className="select-all whitespace-pre-wrap rounded-xl border border-border bg-muted/60 p-4 font-sans text-sm leading-relaxed text-foreground-secondary">
                   {outreach.linkedin_connection_note}
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-subtle-foreground">
                   Paste this into LinkedIn when clicking &quot;Add a note&quot; before sending a connection invitation to the recruiter.
                 </p>
               </div>
@@ -402,17 +402,17 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "cold_email" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Direct Pitch (~140 words)
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy(outreach.cold_inmail, "cold_email")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs font-semibold text-primary-soft-foreground transition-colors hover:bg-primary/12 cursor-pointer"
                   >
                     {copiedKey === "cold_email" ? (
                       <>
-                        <Check size={14} className="text-emerald-600" />
+                        <Check size={14} className="text-success" />
                         Copied!
                       </>
                     ) : (
@@ -423,10 +423,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     )}
                   </button>
                 </div>
-                <div className="select-all whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50/60 p-4 font-sans text-sm leading-relaxed text-slate-800">
+                <div className="select-all whitespace-pre-wrap rounded-xl border border-border bg-muted/60 p-4 font-sans text-sm leading-relaxed text-foreground-secondary">
                   {outreach.cold_inmail}
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-subtle-foreground">
                   Use this for direct LinkedIn InMail or a cold email to the hiring manager.
                 </p>
               </div>
@@ -435,17 +435,17 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "referral" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Warm Referral / Chat Request
                   </span>
                   <button
                     type="button"
                     onClick={() => handleCopy(outreach.referral_request, "referral")}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-primary-soft px-2.5 py-1.5 text-xs font-semibold text-primary-soft-foreground transition-colors hover:bg-primary/12 cursor-pointer"
                   >
                     {copiedKey === "referral" ? (
                       <>
-                        <Check size={14} className="text-emerald-600" />
+                        <Check size={14} className="text-success" />
                         Copied!
                       </>
                     ) : (
@@ -456,10 +456,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     )}
                   </button>
                 </div>
-                <div className="select-all whitespace-pre-wrap rounded-xl border border-slate-200 bg-slate-50/60 p-4 font-sans text-sm leading-relaxed text-slate-800">
+                <div className="select-all whitespace-pre-wrap rounded-xl border border-border bg-muted/60 p-4 font-sans text-sm leading-relaxed text-foreground-secondary">
                   {outreach.referral_request}
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-subtle-foreground">
                   Send this to a current engineer or school alumni at the company to request an internal referral.
                 </p>
               </div>
@@ -475,7 +475,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               type="button"
               onClick={() => setShowSettings((prev) => !prev)}
               disabled={isLoading}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 transition-colors hover:text-slate-900 cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
               <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
               {showSettings ? "Hide Settings" : "Regenerate with New Settings"}
@@ -489,7 +489,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
           type="button"
           onClick={onClose}
           disabled={isLoading}
-          className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+          className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
         >
           Done
         </button>

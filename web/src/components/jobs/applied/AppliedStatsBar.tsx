@@ -28,8 +28,8 @@ export default function AppliedStatsBar({
       label: "Total",
       value: counts.total,
       icon: <CheckSquare className="h-4 w-4" />,
-      iconClasses: "bg-gray-100 text-gray-500",
-      activeClasses: "border-gray-900 ring-1 ring-gray-900",
+      iconClasses: "bg-surface-raised text-muted-foreground",
+      activeClasses: "border-inverse ring-1 ring-inverse",
     },
     ...(Object.keys(APPLIED_STATUS_META) as AppliedStatus[]).map((key) => {
       const meta = APPLIED_STATUS_META[key];
@@ -44,7 +44,7 @@ export default function AppliedStatsBar({
         label: meta.label,
         value: counts[key],
         icon: icons[key],
-        iconClasses: `${meta.barClass} bg-opacity-10 text-white`,
+        iconClasses: meta.pillActiveClass,
         activeClasses: meta.pillActiveClass,
       };
     }),
@@ -58,8 +58,8 @@ export default function AppliedStatsBar({
           <button
             key={card.key}
             onClick={() => onSelectFilter(card.key)}
-            className={`group flex items-center gap-3 rounded-2xl border bg-white p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-              isActive ? card.activeClasses : "border-gray-100"
+            className={`group flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+              isActive ? card.activeClasses : "border-border"
             }`}
           >
             <span
@@ -68,10 +68,10 @@ export default function AppliedStatsBar({
               {card.icon}
             </span>
             <div className="min-w-0">
-              <p className="text-xl font-bold tabular-nums text-gray-900">
+              <p className="text-xl font-bold tabular-nums text-foreground">
                 {card.value}
               </p>
-              <p className="truncate text-xs text-gray-500">{card.label}</p>
+              <p className="truncate text-xs text-muted-foreground">{card.label}</p>
             </div>
           </button>
         );
@@ -95,8 +95,8 @@ export function FollowUpBanner({
       onClick={onClick}
       className={`inline-flex w-full items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-sm transition-all hover:shadow-md ${
         active
-          ? "border-amber-500 bg-amber-500 text-white"
-          : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+          ? "border-warning bg-warning text-warning-foreground"
+          : "border-warning-border bg-warning-soft text-warning-soft-foreground hover:bg-warning/12"
       }`}
     >
       <AlertTriangle className="h-4 w-4 shrink-0" />

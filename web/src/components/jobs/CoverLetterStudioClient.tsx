@@ -249,25 +249,25 @@ export default function CoverLetterStudioClient({
   });
 
   return (
-    <div className="min-h-screen bg-gray-50/60 pb-16">
+    <div className="min-h-screen bg-muted/60 pb-16">
       {/* Top Sticky Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           {/* Left: Back Link & Context */}
           <div className="flex items-center space-x-3">
             <Link
               href={backHref}
-              className="inline-flex items-center text-sm font-medium text-gray-500 hover:text-gray-900 transition-colors"
+              className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               <ArrowLeft className="mr-1.5 h-4 w-4" />
               <span className="hidden sm:inline">{backLabel}</span>
             </Link>
-            <div className="h-4 w-px bg-gray-200" />
+            <div className="h-4 w-px bg-border" />
             <div>
-              <h1 className="text-sm font-semibold text-gray-900 sm:text-base leading-tight line-clamp-1">
+              <h1 className="text-sm font-semibold text-foreground sm:text-base leading-tight line-clamp-1">
                 Cover Letter: {job.job_title}
               </h1>
-              <p className="text-xs text-gray-500 flex items-center space-x-2">
+              <p className="text-xs text-muted-foreground flex items-center space-x-2">
                 <span>{job.company}</span>
                 {job.location && (
                   <>
@@ -284,13 +284,13 @@ export default function CoverLetterStudioClient({
             {coverLetter && (
               <>
                 {/* Stats badge */}
-                <div className="hidden md:flex items-center px-2.5 py-1 text-xs font-medium text-gray-600 bg-gray-100 rounded-full">
+                <div className="hidden md:flex items-center px-2.5 py-1 text-xs font-medium text-muted-foreground bg-surface-raised rounded-full">
                   {stats.words} words • ~{stats.readMinutes} min
                 </div>
 
                 {/* Dirty indicator */}
                 {isDirty && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-warning/12 text-warning-soft-foreground">
                     Unsaved
                   </span>
                 )}
@@ -298,17 +298,17 @@ export default function CoverLetterStudioClient({
                 {/* Copy to Clipboard */}
                 <button
                   onClick={handleCopy}
-                  className="inline-flex items-center px-3 py-1.5 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
+                  className="inline-flex items-center px-3 py-1.5 text-xs sm:text-sm font-medium text-foreground-secondary bg-card border border-border-strong rounded-lg hover:bg-muted transition-colors shadow-sm"
                   title="Copy full cover letter to clipboard"
                 >
                   {isCopied ? (
                     <>
-                      <Check className="mr-1.5 h-4 w-4 text-emerald-600" />
-                      <span className="text-emerald-700 font-semibold">Copied!</span>
+                      <Check className="mr-1.5 h-4 w-4 text-success" />
+                      <span className="text-success-soft-foreground font-semibold">Copied!</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="mr-1.5 h-4 w-4 text-gray-500" />
+                      <Copy className="mr-1.5 h-4 w-4 text-muted-foreground" />
                       <span className="hidden sm:inline">Copy Text</span>
                     </>
                   )}
@@ -319,10 +319,10 @@ export default function CoverLetterStudioClient({
                   href={`/api/jobs/${job.job_id}/cover-letter/pdf?download=true`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center px-3 py-1.5 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors shadow-sm"
+                  className="inline-flex items-center px-3 py-1.5 text-xs sm:text-sm font-medium text-foreground-secondary bg-card border border-border-strong rounded-lg hover:bg-muted transition-colors shadow-sm"
                   title="Download ATS-standard PDF"
                 >
-                  <Download className="mr-1.5 h-4 w-4 text-gray-500" />
+                  <Download className="mr-1.5 h-4 w-4 text-muted-foreground" />
                   <span className="hidden sm:inline">Download PDF</span>
                 </a>
 
@@ -330,7 +330,7 @@ export default function CoverLetterStudioClient({
                 <button
                   onClick={handleSave}
                   disabled={!isDirty || isSaving}
-                  className="inline-flex items-center px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="inline-flex items-center px-3.5 py-1.5 text-xs sm:text-sm font-medium text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {isSaving ? (
                     <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -349,35 +349,35 @@ export default function CoverLetterStudioClient({
       <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-6">
         {/* If no cover letter exists yet: Empty State / Initial Generator */}
         {!coverLetter ? (
-          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-sm p-6 sm:p-10 max-w-2xl mx-auto my-8">
+          <div className="bg-card rounded-2xl border border-border/80 shadow-sm p-6 sm:p-10 max-w-2xl mx-auto my-8">
             <div className="text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-50 text-purple-600 border border-purple-100 mb-5">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-purple-soft text-purple border border-purple-border mb-5">
                 <Sparkles className="h-7 w-7" />
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900">
+              <h2 className="text-xl sm:text-2xl font-bold text-foreground">
                 Draft a Tailored Cover Letter
               </h2>
-              <p className="mt-2 text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
+              <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
                 Generate an on-demand, ATS-optimized cover letter specifically crafted
                 from your master resume and this job’s exact requirements.
               </p>
             </div>
 
             {/* Target Role Pill */}
-            <div className="mt-6 p-4 rounded-xl bg-gray-50 border border-gray-100 flex items-center justify-between text-xs sm:text-sm text-gray-600">
+            <div className="mt-6 p-4 rounded-xl bg-muted border border-border flex items-center justify-between text-xs sm:text-sm text-muted-foreground">
               <div className="flex items-center space-x-2">
-                <Building className="h-4 w-4 text-gray-400" />
-                <span className="font-semibold text-gray-900">{job.company}</span>
+                <Building className="h-4 w-4 text-subtle-foreground" />
+                <span className="font-semibold text-foreground">{job.company}</span>
               </div>
               <div className="flex items-center space-x-2">
-                <FileText className="h-4 w-4 text-gray-400" />
-                <span className="text-gray-700">{job.job_title}</span>
+                <FileText className="h-4 w-4 text-subtle-foreground" />
+                <span className="text-foreground-secondary">{job.job_title}</span>
               </div>
             </div>
 
             {/* Tone Selection */}
             <div className="mt-6">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                 Select Tone
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -388,17 +388,17 @@ export default function CoverLetterStudioClient({
                     onClick={() => setTone(opt.id)}
                     className={`flex flex-col text-left p-3 rounded-xl border text-xs sm:text-sm transition-all ${
                       tone === opt.id
-                        ? "border-purple-600 bg-purple-50/50 text-purple-900 ring-2 ring-purple-600/20"
-                        : "border-gray-200 hover:border-gray-300 text-gray-700 bg-white"
+                        ? "border-purple bg-purple-soft/50 text-purple-soft-foreground ring-2 ring-purple/20"
+                        : "border-border hover:border-border-strong text-foreground-secondary bg-card"
                     }`}
                   >
                     <span className="font-semibold flex items-center justify-between">
                       {opt.label}
                       {tone === opt.id && (
-                        <CheckCircle2 className="h-4 w-4 text-purple-600 ml-1.5" />
+                        <CheckCircle2 className="h-4 w-4 text-purple ml-1.5" />
                       )}
                     </span>
-                    <span className="text-xs text-gray-500 mt-0.5">{opt.desc}</span>
+                    <span className="text-xs text-muted-foreground mt-0.5">{opt.desc}</span>
                   </button>
                 ))}
               </div>
@@ -406,7 +406,7 @@ export default function CoverLetterStudioClient({
 
             {/* Optional Custom Guidance */}
             <div className="mt-5">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">
                 Special Context or Focus (Optional)
               </label>
               <textarea
@@ -414,7 +414,7 @@ export default function CoverLetterStudioClient({
                 onChange={(e) => setCustomInstructions(e.target.value)}
                 placeholder="e.g. Highlight my 5 years of remote work, or emphasize experience leading Kubernetes migrations..."
                 rows={2}
-                className="w-full text-xs sm:text-sm rounded-xl border border-gray-300 p-3 focus:border-purple-600 focus:outline-none focus:ring-1 focus:ring-purple-600 placeholder-gray-400"
+                className="w-full text-xs sm:text-sm rounded-xl border border-border-strong p-3 focus:border-purple focus:outline-none focus:ring-1 focus:ring-purple placeholder-subtle-foreground"
               />
             </div>
 
@@ -423,7 +423,7 @@ export default function CoverLetterStudioClient({
               <button
                 onClick={handleGenerate}
                 disabled={isGenerating}
-                className="w-full flex items-center justify-center px-5 py-3 text-sm sm:text-base font-semibold text-white bg-purple-600 rounded-xl hover:bg-purple-700 transition-colors shadow-md shadow-purple-600/10 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full flex items-center justify-center px-5 py-3 text-sm sm:text-base font-semibold text-purple-foreground bg-purple rounded-xl hover:bg-purple/90 transition-colors shadow-md shadow-purple/10 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isGenerating ? (
                   <>
@@ -443,16 +443,16 @@ export default function CoverLetterStudioClient({
           /* Active Studio: View & Edit Experience */
           <div className="space-y-4">
             {/* Toolbar row: View Toggle, Tone Selector & Options */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-xl border border-gray-200 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-card p-3 rounded-xl border border-border shadow-sm">
               {/* Tab Switcher: Edit vs Preview */}
-              <div className="inline-flex rounded-lg bg-gray-100 p-1">
+              <div className="inline-flex rounded-lg bg-surface-raised p-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab("edit")}
                   className={`inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                     activeTab === "edit"
-                      ? "bg-white text-gray-900 shadow-sm"
-                      : "text-gray-600 hover:text-gray-900"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Edit3 className="mr-1.5 h-3.5 w-3.5" />
@@ -463,8 +463,8 @@ export default function CoverLetterStudioClient({
                   onClick={() => setActiveTab("preview")}
                   className={`inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
                     activeTab === "preview"
-                      ? "bg-white text-gray-900 shadow-sm"
-                      : "text-gray-600 hover:text-gray-900"
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   <Eye className="mr-1.5 h-3.5 w-3.5" />
@@ -479,11 +479,11 @@ export default function CoverLetterStudioClient({
                   onClick={() => setShowOptions(!showOptions)}
                   className={`inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                     showOptions
-                      ? "border-purple-300 bg-purple-50 text-purple-700"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50"
+                      ? "border-purple/50 bg-purple-soft text-purple-soft-foreground"
+                      : "border-border bg-card text-foreground-secondary hover:bg-muted"
                   }`}
                 >
-                  <Sliders className="mr-1.5 h-3.5 w-3.5 text-gray-500" />
+                  <Sliders className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
                   Tone & Regenerate
                 </button>
 
@@ -491,7 +491,7 @@ export default function CoverLetterStudioClient({
                   type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                  className="p-1.5 text-subtle-foreground hover:text-danger hover:bg-danger-soft rounded-lg transition-colors"
                   title="Delete cover letter draft"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -501,15 +501,15 @@ export default function CoverLetterStudioClient({
 
             {/* Inline Regeneration Panel */}
             {showOptions && (
-              <div className="bg-purple-50/60 border border-purple-200/80 rounded-xl p-4 sm:p-5 space-y-4">
+              <div className="bg-purple-soft/60 border border-purple-border/80 rounded-xl p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-purple-900 flex items-center">
-                    <Sparkles className="mr-1.5 h-4 w-4 text-purple-600" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-purple-soft-foreground flex items-center">
+                    <Sparkles className="mr-1.5 h-4 w-4 text-purple" />
                     Regenerate with AI
                   </h3>
                   <button
                     onClick={() => setShowOptions(false)}
-                    className="text-xs text-purple-600 hover:text-purple-800"
+                    className="text-xs text-purple hover:text-purple-soft-foreground"
                   >
                     Cancel
                   </button>
@@ -523,12 +523,12 @@ export default function CoverLetterStudioClient({
                       onClick={() => setTone(opt.id)}
                       className={`text-left p-2.5 rounded-lg border text-xs transition-all ${
                         tone === opt.id
-                          ? "border-purple-600 bg-white text-purple-900 font-semibold shadow-xs"
-                          : "border-purple-200/60 bg-purple-50/40 text-gray-700 hover:bg-white"
+                          ? "border-purple bg-card text-purple-soft-foreground font-semibold shadow-xs"
+                          : "border-purple-border/60 bg-purple-soft/40 text-foreground-secondary hover:bg-card"
                       }`}
                     >
                       <div>{opt.label}</div>
-                      <div className="text-[11px] text-gray-500 font-normal">{opt.desc}</div>
+                      <div className="text-[11px] text-muted-foreground font-normal">{opt.desc}</div>
                     </button>
                   ))}
                 </div>
@@ -539,7 +539,7 @@ export default function CoverLetterStudioClient({
                     onChange={(e) => setCustomInstructions(e.target.value)}
                     placeholder="Specific tweaks? (e.g. 'Shorten the intro', 'Emphasize cloud architecture', etc.)"
                     rows={2}
-                    className="w-full text-xs rounded-lg border border-purple-200 bg-white p-2.5 focus:border-purple-600 focus:outline-none"
+                    className="w-full text-xs rounded-lg border border-purple-border bg-card p-2.5 focus:border-purple focus:outline-none"
                   />
                 </div>
 
@@ -547,7 +547,7 @@ export default function CoverLetterStudioClient({
                   <button
                     onClick={handleGenerate}
                     disabled={isGenerating}
-                    className="inline-flex items-center px-4 py-2 text-xs font-semibold text-white bg-purple-600 rounded-lg hover:bg-purple-700 transition-colors shadow-sm disabled:opacity-50"
+                    className="inline-flex items-center px-4 py-2 text-xs font-semibold text-purple-foreground bg-purple rounded-lg hover:bg-purple/90 transition-colors shadow-sm disabled:opacity-50"
                   >
                     {isGenerating ? (
                       <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
@@ -561,14 +561,14 @@ export default function CoverLetterStudioClient({
             )}
 
             {/* Letter Stationery Canvas */}
-            <div className="bg-white rounded-2xl border border-gray-200/90 shadow-md p-6 sm:p-12 transition-all">
+            <div className="bg-card rounded-2xl border border-border/90 shadow-md p-6 sm:p-12 transition-all">
               {/* Header Letterhead */}
-              <div className="border-b border-gray-200 pb-5 mb-6">
-                <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-wide text-gray-900">
+              <div className="border-b border-border pb-5 mb-6">
+                <h2 className="text-xl sm:text-2xl font-bold uppercase tracking-wide text-foreground">
                   {candidateName}
                 </h2>
                 {contactParts.length > 0 && (
-                  <p className="text-xs sm:text-sm text-gray-500 mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  <p className="text-xs sm:text-sm text-muted-foreground mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {contactParts.map((item, idx) => (
                       <span key={idx}>
                         {item}
@@ -580,15 +580,15 @@ export default function CoverLetterStudioClient({
               </div>
 
               {/* Date & Employer Block */}
-              <div className="text-xs sm:text-sm text-gray-600 mb-6 space-y-1">
-                <p className="text-gray-500">{formattedDate}</p>
-                <div className="pt-2 font-medium text-gray-900">Hiring Team</div>
-                <div className="text-gray-600">{job.company}</div>
-                {job.location && <div className="text-gray-500">{job.location}</div>}
+              <div className="text-xs sm:text-sm text-muted-foreground mb-6 space-y-1">
+                <p className="text-muted-foreground">{formattedDate}</p>
+                <div className="pt-2 font-medium text-foreground">Hiring Team</div>
+                <div className="text-muted-foreground">{job.company}</div>
+                {job.location && <div className="text-muted-foreground">{job.location}</div>}
               </div>
 
               {/* Subject Line */}
-              <div className="text-sm sm:text-base font-semibold text-gray-900 mb-6">
+              <div className="text-sm sm:text-base font-semibold text-foreground mb-6">
                 RE: Application for {job.job_title}
               </div>
 
@@ -600,16 +600,16 @@ export default function CoverLetterStudioClient({
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Write or edit your cover letter..."
                     rows={18}
-                    className="w-full resize-y font-sans text-sm sm:text-base leading-relaxed text-gray-800 border-0 p-0 focus:ring-0 focus:outline-none placeholder-gray-400"
+                    className="w-full resize-y font-sans text-sm sm:text-base leading-relaxed text-foreground-secondary border-0 p-0 focus:ring-0 focus:outline-none placeholder-subtle-foreground"
                   />
-                  <div className="mt-4 pt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-400">
+                  <div className="mt-4 pt-3 border-t border-border flex items-center justify-between text-xs text-subtle-foreground">
                     <span>Pro tip: Press Ctrl+S / Cmd+S to save changes.</span>
                     <span>{stats.chars} characters</span>
                   </div>
                 </div>
               ) : (
                 /* Formatted Preview Mode */
-                <div className="space-y-4 text-sm sm:text-base leading-relaxed text-gray-800 font-sans">
+                <div className="space-y-4 text-sm sm:text-base leading-relaxed text-foreground-secondary font-sans">
                   {content
                     .split(/\n\s*\n/)
                     .map((paragraph, i) => (

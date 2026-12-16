@@ -255,18 +255,18 @@ export default function AppliedJobsList({
   const EmptyState = () => {
     const isFiltered = activeStatusFilter !== "all" || followUpOnly;
     return (
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gray-200 bg-white px-6 py-16 text-center">
-        <div className="mb-4 rounded-full bg-gray-100 p-5">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card px-6 py-16 text-center">
+        <div className="mb-4 rounded-full bg-surface-raised p-5">
           {isFiltered ? (
-            <AlertTriangle className="h-8 w-8 text-gray-400" />
+            <AlertTriangle className="h-8 w-8 text-subtle-foreground" />
           ) : (
-            <Briefcase className="h-8 w-8 text-gray-400" />
+            <Briefcase className="h-8 w-8 text-subtle-foreground" />
           )}
         </div>
-        <h3 className="text-base font-semibold text-gray-900">
+        <h3 className="text-base font-semibold text-foreground">
           {isFiltered ? "No applications match this filter" : "No applications yet"}
         </h3>
-        <p className="mt-1 max-w-sm text-sm text-gray-500">
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
           {isFiltered
             ? "Try a different status filter or clear your search."
             : "Mark jobs as applied from the Top Matches or Tailored lists and they will show up here for tracking."}
@@ -274,14 +274,14 @@ export default function AppliedJobsList({
         {isFiltered ? (
           <button
             onClick={() => updateSearchParams({ applicationStatus: null, followUpOnly: null, query: null })}
-            className="mt-5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-50"
+            className="mt-5 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
           >
             Clear filters
           </button>
         ) : (
           <Link
             href="/jobs/top-matches"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
           >
             <Star className="h-4 w-4" />
             Browse Top Matches
@@ -320,7 +320,7 @@ export default function AppliedJobsList({
       {/* Toolbar: sort + result count */}
       {totalCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             {totalCount} application{totalCount === 1 ? "" : "s"}
             {activeStatusFilter !== "all" &&
               ` · ${
@@ -330,7 +330,7 @@ export default function AppliedJobsList({
             {followUpOnly && " · needs attention"}
           </p>
           <div className="flex items-center gap-1.5">
-            <ArrowUpDown className="h-3.5 w-3.5 text-gray-400" />
+            <ArrowUpDown className="h-3.5 w-3.5 text-subtle-foreground" />
             {sortOptions.map((opt) => (
               <button
                 key={opt.field}
@@ -348,8 +348,8 @@ export default function AppliedJobsList({
                 }}
                 className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                   sortBy === opt.field
-                    ? "bg-gray-900 text-white"
-                    : "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                    ? "bg-inverse text-inverse-foreground"
+                    : "text-muted-foreground hover:bg-surface-raised hover:text-foreground-secondary"
                 }`}
               >
                 {opt.label}
@@ -382,7 +382,7 @@ export default function AppliedJobsList({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <PaginationControls currentPage={currentPage} totalPages={totalPages} />
         </div>
       )}

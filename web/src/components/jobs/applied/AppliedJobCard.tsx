@@ -61,10 +61,10 @@ interface AppliedJobCardProps {
 }
 
 const EVENT_URGENCY_STYLES: Record<string, string> = {
-  past: "bg-gray-100 text-gray-500 border-gray-200",
-  today: "bg-rose-50 text-rose-700 border-rose-200",
-  soon: "bg-amber-50 text-amber-700 border-amber-200",
-  later: "bg-violet-50 text-violet-700 border-violet-200",
+  past: "bg-surface-raised text-muted-foreground border-border",
+  today: "bg-danger-soft text-danger-soft-foreground border-danger-border",
+  soon: "bg-warning-soft text-warning-soft-foreground border-warning-border",
+  later: "bg-violet-soft text-violet-soft-foreground border-violet-border",
 };
 
 export default function AppliedJobCard({
@@ -94,8 +94,8 @@ export default function AppliedJobCard({
 
   return (
     <div
-      className={`group relative rounded-2xl border bg-white shadow-sm transition-all duration-200 hover:shadow-md ${
-        showFollowUpHint ? "border-amber-200" : "border-gray-100"
+      className={`group relative rounded-2xl border bg-card shadow-sm transition-all duration-200 hover:shadow-md ${
+        showFollowUpHint ? "border-warning-border" : "border-border"
       }`}
     >
       {/* Left status accent bar */}
@@ -118,7 +118,7 @@ export default function AppliedJobCard({
           {/* Main info */}
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-base font-semibold text-gray-900">
+              <h3 className="truncate text-base font-semibold text-foreground">
                 {job.job_title}
               </h3>
               <span
@@ -128,7 +128,7 @@ export default function AppliedJobCard({
                 {meta.label}
               </span>
               {showFollowUpHint && (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-soft-foreground">
                   <AlertTriangle className="h-3 w-3" />
                   {followUpState === "overdue"
                     ? "Follow-up overdue"
@@ -139,7 +139,7 @@ export default function AppliedJobCard({
               )}
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-500">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <Building className="h-3.5 w-3.5" />
                 {job.company}
@@ -157,10 +157,10 @@ export default function AppliedJobCard({
                   <span
                     className={`font-semibold tabular-nums ${
                       score >= 70
-                        ? "text-emerald-600"
+                        ? "text-success"
                         : score >= 50
-                          ? "text-indigo-600"
-                          : "text-gray-500"
+                          ? "text-primary"
+                          : "text-muted-foreground"
                     }`}
                   >
                     {score}
@@ -192,8 +192,8 @@ export default function AppliedJobCard({
               <div
                 className={`mt-3 inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${
                   followUpState === "upcoming"
-                    ? "border-sky-200 bg-sky-50 text-sky-700"
-                    : "border-amber-200 bg-amber-50 text-amber-700"
+                    ? "border-info-border bg-info-soft text-info-soft-foreground"
+                    : "border-warning-border bg-warning-soft text-warning-soft-foreground"
                 }`}
               >
                 <Bell className="h-4 w-4 shrink-0" />
@@ -215,7 +215,7 @@ export default function AppliedJobCard({
               <button
                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                 disabled={isUpdating}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-muted disabled:opacity-50"
                 aria-label="Change application status"
               >
                 {isUpdating ? (
@@ -233,8 +233,8 @@ export default function AppliedJobCard({
                     className="fixed inset-0 z-30"
                     onClick={() => setIsMenuOpen(false)}
                   />
-                  <div className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
-                    <div className="border-b border-gray-50 px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                  <div className="absolute right-0 z-40 mt-2 w-52 overflow-hidden rounded-xl border border-border bg-card shadow-lg">
+                    <div className="border-b border-border px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">
                       Move to
                     </div>
                     {(Object.keys(APPLIED_STATUS_META) as AppliedStatus[])
@@ -245,7 +245,7 @@ export default function AppliedJobCard({
                           <button
                             key={key}
                             onClick={() => openStatusModal(key)}
-                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-gray-700 transition-colors hover:bg-gray-50"
+                            className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-foreground-secondary transition-colors hover:bg-muted"
                           >
                             <span
                               className={`h-2 w-2 rounded-full ${optionMeta.dotClass}`}
@@ -262,7 +262,7 @@ export default function AppliedJobCard({
             {/* Expand toggle */}
             <button
               onClick={() => setIsExpanded(!isExpanded)}
-              className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50"
+              className="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-border-strong hover:bg-muted"
               aria-expanded={isExpanded}
             >
               {isExpanded ? (
@@ -277,7 +277,7 @@ export default function AppliedJobCard({
 
         {/* Expanded section */}
         {isExpanded && (
-          <div className="mt-4 space-y-3 border-t border-gray-100 pt-4">
+          <div className="mt-4 space-y-3 border-t border-border pt-4">
             <NotesEditor
               jobId={job.job_id}
               initialNotes={job.notes || ""}
@@ -285,7 +285,7 @@ export default function AppliedJobCard({
             />
             {hasHistory && <StatusTimeline history={job.status_history || []} />}
             {!hasHistory && (
-              <p className="rounded-xl border border-gray-100 bg-gray-50/60 px-3 py-2.5 text-xs text-gray-400">
+              <p className="rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-xs text-subtle-foreground">
                 Status changes will appear here as a timeline.
               </p>
             )}
@@ -294,7 +294,7 @@ export default function AppliedJobCard({
             <div className="flex flex-wrap gap-2 pt-1">
               <Link
                 href={`/jobs/${job.job_id}?source=/jobs/applied`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
               >
                 <Info className="h-3.5 w-3.5" />
                 Job details
@@ -303,7 +303,7 @@ export default function AppliedJobCard({
                 href={jobPostingUrl(job)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Original posting
@@ -311,7 +311,7 @@ export default function AppliedJobCard({
               {job.customized_resume_id && (
                 <Link
                   href={`/jobs/${job.job_id}/resumes/${job.customized_resume_id}?source=/jobs/applied`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-success-border bg-success-soft px-3 py-1.5 text-xs font-medium text-success-soft-foreground transition-colors hover:bg-success/12"
                 >
                   <FileText className="h-3.5 w-3.5" />
                   Tailored resume
@@ -319,7 +319,7 @@ export default function AppliedJobCard({
               )}
               <Link
                 href={`/jobs/${job.job_id}/cover-letter?source=/jobs/applied`}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-200 bg-purple-50 px-3 py-1.5 text-xs font-medium text-purple-700 transition-colors hover:bg-purple-100"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-purple-border bg-purple-soft px-3 py-1.5 text-xs font-medium text-purple-soft-foreground transition-colors hover:bg-purple/12"
               >
                 <Mail className="h-3.5 w-3.5" />
                 Cover letter
@@ -328,7 +328,7 @@ export default function AppliedJobCard({
                 <button
                   onClick={() => onQuickFollowUp(job, 7)}
                   disabled={isUpdating}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-100 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-warning-soft px-3 py-1.5 text-xs font-medium text-warning-soft-foreground transition-colors hover:bg-warning/12 disabled:opacity-50"
                 >
                   <Bell className="h-3.5 w-3.5" />
                   Remind me in 7 days
@@ -344,7 +344,7 @@ export default function AppliedJobCard({
                 }
                 disabled={isUpdating}
                 title="Revert this application — the job goes back to its previous state"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-500 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger disabled:opacity-50"
               >
                 <Undo2 className="h-3.5 w-3.5" />
                 Undo application

@@ -591,9 +591,9 @@ export default function TailoredResumeStudio({
   })();
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
+    <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-br from-muted to-surface-raised">
       {/* Top Toolbar */}
-      <div className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-b border-white/20 dark:border-gray-700/50 py-3 px-4 sm:px-6 shadow-lg shrink-0">
+      <div className="bg-card/80 backdrop-blur-xl border-b border-border py-3 px-4 sm:px-6 shadow-lg shrink-0">
         <div className="flex justify-between items-center gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {/* Sidebar Toggle — Prominent CTA when closed so users never miss tailoring controls */}
@@ -607,8 +607,8 @@ export default function TailoredResumeStudio({
               }
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 shrink-0 cursor-pointer ${
                 isSidebarOpen
-                  ? "bg-blue-100 text-blue-700 hover:bg-blue-200/80 dark:bg-blue-900/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800/60"
-                  : "bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-500/20"
+                  ? "bg-blue/12 text-blue-soft-foreground hover:bg-blue-soft/80 border border-blue-border"
+                  : "bg-blue text-blue-foreground hover:bg-blue/90 shadow-sm shadow-blue/20"
               }`}
             >
               {isSidebarOpen ? (
@@ -626,16 +626,16 @@ export default function TailoredResumeStudio({
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                <h1 className="text-sm font-bold text-foreground truncate">
                   Tailored Resume
                 </h1>
                 {isDirty && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 border border-amber-200 shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning/12 text-warning-soft-foreground border border-warning-border shrink-0">
                     Unsaved
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+              <p className="text-[11px] text-muted-foreground truncate">
                 {jobContext ? `${jobContext} • ` : ""}
                 {isSidebarOpen
                   ? "Edits apply to this application only"
@@ -649,10 +649,10 @@ export default function TailoredResumeStudio({
               <span
                 className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
                   liveScore >= 80
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    ? "bg-success-soft text-success-soft-foreground border-success-border"
                     : liveScore >= 60
-                      ? "bg-blue-50 text-blue-700 border-blue-200"
-                      : "bg-amber-50 text-amber-700 border-amber-200"
+                      ? "bg-blue-soft text-blue-soft-foreground border-blue-border"
+                      : "bg-warning-soft text-warning-soft-foreground border-warning-border"
                 }`}
                 title="Current ATS Fit Score"
               >
@@ -665,7 +665,7 @@ export default function TailoredResumeStudio({
               type="button"
               onClick={() => setShowRegenerateModal(true)}
               disabled={isRegenerating}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 border border-primary-border rounded-xl transition-all cursor-pointer disabled:opacity-50"
               title="Regenerate this tailored resume from your Master Resume with custom length & focus"
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -673,13 +673,13 @@ export default function TailoredResumeStudio({
             </button>
 
             {/* View mode switch: live preview vs true PDF */}
-            <div className="hidden sm:flex rounded-lg bg-gray-100/80 dark:bg-gray-700/40 p-0.5 border border-gray-200 dark:border-gray-600/50">
+            <div className="hidden sm:flex rounded-lg bg-surface-raised/80 p-0.5 border border-border">
               <button
                 onClick={() => setViewMode("preview")}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                   viewMode === "preview"
-                    ? "bg-white text-blue-700 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                    ? "bg-card text-blue-soft-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Live Preview
@@ -688,8 +688,8 @@ export default function TailoredResumeStudio({
                 onClick={() => setViewMode("pdf")}
                 className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
                   viewMode === "pdf"
-                    ? "bg-white text-blue-700 shadow-sm"
-                    : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                    ? "bg-card text-blue-soft-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 True PDF
@@ -700,10 +700,10 @@ export default function TailoredResumeStudio({
               onClick={handleDownload}
               disabled={isDownloading}
               title="Download PDF"
-              className="p-2 text-gray-700 dark:text-gray-200 hover:bg-gray-100/80 dark:hover:bg-gray-700/50 rounded-xl transition-all duration-200 disabled:opacity-50"
+              className="p-2 text-foreground-secondary hover:bg-surface-raised/80 dark:hover:bg-black/50 rounded-xl transition-all duration-200 disabled:opacity-50"
             >
               {isDownloading ? (
-                <div className="w-5 h-5 border-2 border-gray-400 border-t-transparent rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-border-strong border-t-transparent rounded-full animate-spin" />
               ) : (
                 <Download className="w-5 h-5" />
               )}
@@ -711,7 +711,7 @@ export default function TailoredResumeStudio({
 
             <Link
               href={`/jobs/${jobId}/cover-letter?source=${encodeURIComponent(getSourcePath())}`}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-xl transition-all"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-purple-soft-foreground bg-purple-soft hover:bg-purple/12 border border-purple-border rounded-xl transition-all"
               title="Go to Cover Letter for this job"
             >
               <Mail className="w-3.5 h-3.5" />
@@ -720,7 +720,7 @@ export default function TailoredResumeStudio({
 
             <button
               onClick={requestClose}
-              className="px-4 py-2 bg-gray-200/80 dark:bg-gray-700/50 text-gray-800 dark:text-gray-200 rounded-xl hover:bg-gray-300/80 dark:hover:bg-gray-600/50 transition-all duration-200 font-medium text-sm"
+              className="px-4 py-2 bg-border/80 text-foreground-secondary rounded-xl hover:bg-border-strong/80 dark:hover:bg-muted-foreground/50 transition-all duration-200 font-medium text-sm"
             >
               Close
             </button>
@@ -731,12 +731,12 @@ export default function TailoredResumeStudio({
       <div className="flex flex-1 overflow-hidden min-h-0">
         {/* EDITOR SIDEBAR (toggleable) */}
         {isSidebarOpen && (
-          <div className="w-full lg:w-5/12 xl:w-5/12 flex-shrink-0 overflow-y-auto custom-scrollbar bg-gray-50 dark:bg-gray-900 border-r border-gray-200 dark:border-gray-700/50">
+          <div className="w-full lg:w-5/12 xl:w-5/12 flex-shrink-0 overflow-y-auto custom-scrollbar bg-muted border-r border-border">
             <div className="p-3 sm:p-4 space-y-4 pb-6">
               {/* Scoped-editing notice */}
-              <div className="bg-violet-50/80 rounded-xl border border-violet-200 p-3 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-violet-600 shrink-0 mt-0.5" />
-                <p className="text-xs text-violet-900 leading-relaxed">
+              <div className="bg-violet-soft/80 rounded-xl border border-violet-border p-3 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-violet shrink-0 mt-0.5" />
+                <p className="text-xs text-violet-soft-foreground leading-relaxed">
                   You are editing the tailored resume for{" "}
                   <strong>this application only</strong>. Your master profile
                   and global style personas are never modified here.
@@ -744,15 +744,15 @@ export default function TailoredResumeStudio({
               </div>
 
               {/* Dual-Mode Tab Switcher */}
-              <div className="sticky top-0 z-20 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-md pt-1 pb-2">
-                <div className="flex rounded-xl bg-gray-200/80 dark:bg-gray-700/60 p-1 border border-gray-300/80 dark:border-gray-600/60 shadow-xs">
+              <div className="sticky top-0 z-20 bg-muted/95 backdrop-blur-md pt-1 pb-2">
+                <div className="flex rounded-xl bg-border/80 p-1 border border-border-strong/80 shadow-xs">
                   <button
                     type="button"
                     onClick={() => setActiveTab("content")}
                     className={`flex-1 flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg transition-all ${
                       activeTab === "content"
-                        ? "bg-white text-blue-700 shadow-sm dark:bg-gray-800 dark:text-blue-300"
-                        : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                        ? "bg-card text-blue-soft-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <FileText className="w-3.5 h-3.5" />
@@ -763,8 +763,8 @@ export default function TailoredResumeStudio({
                     onClick={() => setActiveTab("style")}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
                       activeTab === "style"
-                        ? "bg-white text-blue-700 shadow-sm dark:bg-gray-800 dark:text-blue-300"
-                        : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                        ? "bg-card text-blue-soft-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <Palette className="w-3.5 h-3.5" />
@@ -775,8 +775,8 @@ export default function TailoredResumeStudio({
                     onClick={() => setActiveTab("fit")}
                     className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
                       activeTab === "fit"
-                        ? "bg-white text-blue-700 shadow-sm dark:bg-gray-800 dark:text-blue-300"
-                        : "text-gray-600 hover:text-gray-900 dark:text-gray-300"
+                        ? "bg-card text-blue-soft-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
                     <Target className="w-3.5 h-3.5" />
@@ -872,13 +872,13 @@ export default function TailoredResumeStudio({
                 return (
                   <div className="space-y-4">
                     {/* Live ATS Score & Rescore */}
-                    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                    <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <div className="text-xs font-bold text-slate-900">
+                          <div className="text-xs font-bold text-foreground">
                             ATS Match Score
                           </div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="text-[11px] text-muted-foreground">
                             {initialJob
                               ? `${initialJob.job_title} at ${initialJob.company}`
                               : "Score your current live draft against the JD"}
@@ -888,7 +888,7 @@ export default function TailoredResumeStudio({
                           type="button"
                           onClick={handleRescoreDraft}
                           disabled={isRescoring}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 rounded-xl shadow-2xs transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:opacity-50 rounded-xl shadow-2xs transition-colors cursor-pointer"
                         >
                           {isRescoring ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -901,17 +901,17 @@ export default function TailoredResumeStudio({
 
                       {liveScore !== null && (
                         <div className="flex items-center gap-3 pt-1">
-                          <div className="text-2xl font-extrabold text-slate-900">
+                          <div className="text-2xl font-extrabold text-foreground">
                             {liveScore}%
                           </div>
-                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="flex-1 h-2 bg-surface-raised rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all ${
                                 liveScore >= 80
-                                  ? "bg-emerald-500"
+                                  ? "bg-success"
                                   : liveScore >= 60
-                                    ? "bg-blue-500"
-                                    : "bg-amber-500"
+                                    ? "bg-blue"
+                                    : "bg-warning"
                               }`}
                               style={{ width: `${Math.min(100, Math.max(0, liveScore))}%` }}
                             />
@@ -922,8 +922,8 @@ export default function TailoredResumeStudio({
 
                     {/* Live Keyword Coverage */}
                     {targetKeywords.length > 0 && (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2.5">
-                        <div className="text-xs font-bold text-slate-900">
+                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-2.5">
+                        <div className="text-xs font-bold text-foreground">
                           Live Draft Keyword Coverage
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -934,8 +934,8 @@ export default function TailoredResumeStudio({
                                 key={kw}
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
                                   present
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                    : "bg-slate-50 text-slate-500 border-slate-200"
+                                    ? "bg-success-soft text-success-soft-foreground border-success-border"
+                                    : "bg-muted text-muted-foreground border-border"
                                 }`}
                               >
                                 {present ? "✓" : "○"} {kw}
@@ -948,26 +948,26 @@ export default function TailoredResumeStudio({
 
                     {/* Stage 1 AI Rationale */}
                     {formData.curation_plan && (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-2 text-xs">
-                        <div className="font-bold text-slate-900 flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-2 text-xs">
+                        <div className="font-bold text-foreground flex items-center gap-1.5">
+                          <Sparkles className="w-3.5 h-3.5 text-primary" />
                           <span>AI Strategy Rationale</span>
                         </div>
-                        <p className="text-slate-600 leading-relaxed">
-                          <strong className="text-slate-800">Identity Anchor:</strong>{" "}
+                        <p className="text-muted-foreground leading-relaxed">
+                          <strong className="text-foreground-secondary">Identity Anchor:</strong>{" "}
                           {formData.curation_plan.verified_primary_identity}
                         </p>
-                        <p className="text-slate-600 leading-relaxed">
-                          <strong className="text-slate-800">Bridge Pitch:</strong>{" "}
+                        <p className="text-muted-foreground leading-relaxed">
+                          <strong className="text-foreground-secondary">Bridge Pitch:</strong>{" "}
                           {formData.curation_plan.strategy_summary}
                         </p>
                         {formData.curation_plan.missing_skills_acknowledged
                           ?.length > 0 && (
                           <div className="pt-1">
-                            <span className="font-semibold text-rose-700">
+                            <span className="font-semibold text-danger-soft-foreground">
                               Guarded Missing Skills (excluded):{" "}
                             </span>
-                            <span className="text-slate-500">
+                            <span className="text-muted-foreground">
                               {formData.curation_plan.missing_skills_acknowledged.join(
                                 ", ",
                               )}
@@ -979,12 +979,12 @@ export default function TailoredResumeStudio({
 
                     {/* Pull Omitted Items from Master Resume */}
                     {masterResume && (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-xs">
+                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3 text-xs">
                         <div>
-                          <div className="font-bold text-slate-900">
+                          <div className="font-bold text-foreground">
                             Pull from Master Resume
                           </div>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[11px] text-muted-foreground">
                             Import roles, projects, or custom sections from your Master Vault that were omitted in this draft.
                           </p>
                         </div>
@@ -992,7 +992,7 @@ export default function TailoredResumeStudio({
                         {missingMasterExp.length === 0 &&
                         missingMasterProjects.length === 0 &&
                         missingMasterCustom.length === 0 ? (
-                          <div className="text-[11px] text-slate-400 italic">
+                          <div className="text-[11px] text-subtle-foreground italic">
                             All Master Resume roles, projects, and custom sections are already in this draft.
                           </div>
                         ) : (
@@ -1000,13 +1000,13 @@ export default function TailoredResumeStudio({
                             {missingMasterExp.map((exp, idx) => (
                               <div
                                 key={`m-exp-${idx}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200"
+                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-slate-800 truncate">
+                                  <div className="font-semibold text-foreground-secondary truncate">
                                     Role: {exp.job_title}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 truncate">
+                                  <div className="text-[11px] text-muted-foreground truncate">
                                     {exp.company}
                                   </div>
                                 </div>
@@ -1019,7 +1019,7 @@ export default function TailoredResumeStudio({
                                     });
                                     toast.success(`Imported "${exp.job_title}" from Master Resume.`);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 rounded-lg shrink-0 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-primary-soft text-primary-soft-foreground hover:bg-primary/12 border border-primary-border rounded-lg shrink-0 cursor-pointer"
                                 >
                                   <Plus className="w-3 h-3" /> Pull
                                 </button>
@@ -1029,14 +1029,14 @@ export default function TailoredResumeStudio({
                             {missingMasterProjects.map((proj, idx) => (
                               <div
                                 key={`m-proj-${idx}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200"
+                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-slate-800 truncate">
+                                  <div className="font-semibold text-foreground-secondary truncate">
                                     Project: {proj.name}
                                   </div>
                                   {proj.role && (
-                                    <div className="text-[11px] text-slate-500 truncate">
+                                    <div className="text-[11px] text-muted-foreground truncate">
                                       {proj.role}
                                     </div>
                                   )}
@@ -1050,7 +1050,7 @@ export default function TailoredResumeStudio({
                                     });
                                     toast.success(`Imported project "${proj.name}" from Master Resume.`);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200 rounded-lg shrink-0 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-purple-soft text-purple-soft-foreground hover:bg-purple/12 border border-purple-border rounded-lg shrink-0 cursor-pointer"
                                 >
                                   <Plus className="w-3 h-3" /> Pull
                                 </button>
@@ -1060,13 +1060,13 @@ export default function TailoredResumeStudio({
                             {missingMasterCustom.map((cs) => (
                               <div
                                 key={`m-cs-${cs.id}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-200"
+                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-semibold text-slate-800 truncate">
+                                  <div className="font-semibold text-foreground-secondary truncate">
                                     Custom: {cs.title}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 capitalize">
+                                  <div className="text-[11px] text-muted-foreground capitalize">
                                     {cs.layout}
                                   </div>
                                 </div>
@@ -1085,7 +1085,7 @@ export default function TailoredResumeStudio({
                                     }
                                     toast.success(`Imported "${cs.title}" from Master Resume.`);
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200 rounded-lg shrink-0 cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-info-soft text-info-soft-foreground hover:bg-info/12 border border-info-border rounded-lg shrink-0 cursor-pointer"
                                 >
                                   <Plus className="w-3 h-3" /> Pull
                                 </button>
@@ -1100,16 +1100,16 @@ export default function TailoredResumeStudio({
               })()}
 
               {/* Sticky Action Footer */}
-              <div className="sticky bottom-0 z-20 pt-3 pb-1 -mx-1 px-1 bg-gradient-to-t from-gray-50 via-gray-50/95 to-transparent dark:from-gray-900 dark:via-gray-900/95">
-                <div className="p-2.5 rounded-2xl bg-white/95 dark:bg-gray-800/95 backdrop-blur-md border border-gray-200 dark:border-gray-700 shadow-lg flex items-center gap-2">
+              <div className="sticky bottom-0 z-20 pt-3 pb-1 -mx-1 px-1 bg-gradient-to-t from-muted via-muted/95 to-transparent">
+                <div className="p-2.5 rounded-2xl bg-card/95 backdrop-blur-md border border-border shadow-lg flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleResetToBaseline}
                     disabled={isSaving || !isDirty}
-                    className="py-2.5 px-3 text-xs font-semibold text-gray-700 hover:text-gray-900 dark:text-gray-200 bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-xl transition-all flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
+                    className="py-2.5 px-3 text-xs font-semibold text-foreground-secondary hover:text-foreground bg-surface-raised hover:bg-border dark:hover:bg-muted-foreground border border-border rounded-xl transition-all flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
                     title="Undo unsaved changes since last save"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-gray-500" />
+                    <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
                     <span>Reset</span>
                   </button>
 
@@ -1117,7 +1117,7 @@ export default function TailoredResumeStudio({
                     type="button"
                     disabled={isSaving || !isDirty}
                     onClick={handleSave}
-                    className="flex-1 py-2.5 px-3 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
+                    className="flex-1 py-2.5 px-3 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:bg-blue rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
                   >
                     {isSaving ? (
                       <>
@@ -1142,25 +1142,25 @@ export default function TailoredResumeStudio({
           {viewMode === "preview" ? (
             <>
               {/* Canvas header with page-fit indicator */}
-              <div className="bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-700 p-3 shadow-xs flex items-center justify-between shrink-0 z-10">
+              <div className="bg-card/95 backdrop-blur-md border-b border-border p-3 shadow-xs flex items-center justify-between shrink-0 z-10">
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`w-2.5 h-2.5 rounded-full transition-colors ${
                       isSyncingPreview
-                        ? "bg-amber-400 animate-ping"
-                        : "bg-emerald-500"
+                        ? "bg-warning animate-ping"
+                        : "bg-success"
                     }`}
                   />
-                  <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                  <span className="text-xs font-semibold text-foreground-secondary">
                     Live Interactive Preview
                   </span>
                   <div
                     className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border transition-all ${
                       pageCount === 1
-                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        ? "bg-success-soft text-success-soft-foreground border-success-border"
                         : pageCount === 2
-                        ? "bg-blue-50 text-blue-700 border-blue-200"
-                        : "bg-amber-50 text-amber-700 border-amber-200"
+                        ? "bg-blue-soft text-blue-soft-foreground border-blue-border"
+                        : "bg-warning-soft text-warning-soft-foreground border-warning-border"
                     }`}
                   >
                     {pageCount === 1
@@ -1181,7 +1181,7 @@ export default function TailoredResumeStudio({
                           toast.error(res.summary);
                         }
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-soft text-warning-soft-foreground border border-warning-border hover:bg-warning/12 transition-colors cursor-pointer"
                       title="Tighten margins, line spacing, or font scale to help fit on 1 page"
                     >
                       <Minimize2 className="w-3 h-3" />
@@ -1189,14 +1189,14 @@ export default function TailoredResumeStudio({
                     </button>
                   )}
                   {isSyncingPreview && (
-                    <div className="flex items-center gap-1 text-[10px] text-gray-400 font-medium animate-pulse">
-                      <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
+                    <div className="flex items-center gap-1 text-[10px] text-subtle-foreground font-medium animate-pulse">
+                      <Loader2 className="w-3 h-3 animate-spin text-blue" />
                       <span>Syncing...</span>
                     </div>
                   )}
                 </div>
                 {isDirty && (
-                  <span className="text-[11px] text-amber-600 font-medium">
+                  <span className="text-[11px] text-warning font-medium">
                     Preview shows unsaved edits
                   </span>
                 )}
@@ -1213,31 +1213,31 @@ export default function TailoredResumeStudio({
                     activePdfDataRef.current = data;
                   }}
                 />
-                <div className="pb-4 mt-4 text-[10px] text-gray-400 select-none">
+                <div className="pb-4 mt-4 text-[10px] text-subtle-foreground select-none">
                   — End of Preview Document —
                 </div>
               </div>
             </>
           ) : (
             /* True PDF verification view (server-rendered PDFKit output) */
-            <div className="flex-1 overflow-auto custom-scrollbar p-4 sm:p-6 flex flex-col items-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800">
+            <div className="flex-1 overflow-auto custom-scrollbar p-4 sm:p-6 flex flex-col items-center bg-gradient-to-br from-muted to-surface-raised">
               {pdfError ? (
-                <div className="max-w-lg p-8 bg-white/90 dark:bg-gray-900/90 rounded-2xl shadow-2xl border border-red-200 text-center">
-                  <AlertTriangle className="w-10 h-10 text-red-500 mx-auto mb-3" />
-                  <p className="text-gray-800 dark:text-gray-200 font-medium">
+                <div className="max-w-lg p-8 bg-card/90 rounded-2xl shadow-2xl border border-danger-border text-center">
+                  <AlertTriangle className="w-10 h-10 text-danger mx-auto mb-3" />
+                  <p className="text-foreground-secondary font-medium">
                     Failed to load PDF: {pdfError}
                   </p>
                 </div>
               ) : (
-                <div className="bg-white rounded-lg shadow-2xl p-2">
+                <div className="bg-card rounded-lg shadow-2xl p-2">
                   <Document
                     file={pdfUrl}
                     onLoadSuccess={onDocumentLoadSuccess}
                     onLoadError={onDocumentLoadError}
                     loading={
                       <div className="flex flex-col items-center p-12">
-                        <div className="w-12 h-12 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
-                        <p className="mt-3 text-sm text-gray-500">
+                        <div className="w-12 h-12 border-4 border-blue-border border-t-blue rounded-full animate-spin" />
+                        <p className="mt-3 text-sm text-muted-foreground">
                           Rendering true PDF...
                         </p>
                       </div>
@@ -1277,7 +1277,7 @@ export default function TailoredResumeStudio({
         <AppDialogBody className="space-y-4 text-xs">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">
+              <label className="mb-1 block font-semibold text-foreground-secondary">
                 Target Length
               </label>
               <select
@@ -1289,7 +1289,7 @@ export default function TailoredResumeStudio({
                       .value as TailoringPreferences["target_length"],
                   }))
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 <option value="1_page">Strict 1-Page (High Impact)</option>
                 <option value="2_page">Balanced 2-Page (Standard)</option>
@@ -1297,7 +1297,7 @@ export default function TailoredResumeStudio({
               </select>
             </div>
             <div>
-              <label className="mb-1 block font-semibold text-slate-700">
+              <label className="mb-1 block font-semibold text-foreground-secondary">
                 Focus &amp; Tone
               </label>
               <select
@@ -1309,7 +1309,7 @@ export default function TailoredResumeStudio({
                       .value as TailoringPreferences["focus_tone"],
                   }))
                 }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {TAILORING_TONE_OPTIONS.map((opt) => (
                   <option key={opt.id} value={opt.id}>
@@ -1321,7 +1321,7 @@ export default function TailoredResumeStudio({
           </div>
 
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">
+            <label className="mb-1 block font-semibold text-foreground-secondary">
               Custom Tailoring Guidance (optional)
             </label>
             <textarea
@@ -1334,7 +1334,7 @@ export default function TailoredResumeStudio({
                 }))
               }
               placeholder="e.g. Emphasize distributed systems & leadership; condense 2019 role to 1 bullet..."
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-900 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
         </AppDialogBody>
@@ -1344,7 +1344,7 @@ export default function TailoredResumeStudio({
             type="button"
             disabled={isRegenerating}
             onClick={() => setShowRegenerateModal(false)}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
@@ -1352,7 +1352,7 @@ export default function TailoredResumeStudio({
             type="button"
             disabled={isRegenerating}
             onClick={handleRegenerateWithAi}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
           >
             {isRegenerating ? (
               <>
@@ -1374,7 +1374,7 @@ export default function TailoredResumeStudio({
         open={showUnsavedDialog}
         onOpenChange={setShowUnsavedDialog}
         tone="danger"
-        icon={<AlertTriangle className="size-5 text-amber-600" />}
+        icon={<AlertTriangle className="size-5 text-warning" />}
         title="Unsaved changes"
         description="You have unsaved edits to this tailored resume. Closing now will discard them."
         cancelLabel="Keep editing"

@@ -31,14 +31,14 @@ export default async function JobCoverLetterPage({ params }: PageProps) {
     if (!job) {
       return (
         <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] text-center p-8">
-          <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">Job Not Found</h1>
-          <p className="text-gray-600 mb-6">
-            The job listing with ID <span className="font-mono bg-gray-100 px-1 rounded">{job_id}</span> could not be found.
+          <AlertTriangle className="w-16 h-16 text-danger mb-4" />
+          <h1 className="text-2xl font-bold text-foreground-secondary mb-2">Job Not Found</h1>
+          <p className="text-muted-foreground mb-6">
+            The job listing with ID <span className="font-mono bg-surface-raised px-1 rounded">{job_id}</span> could not be found.
           </p>
           <Link
             href="/jobs/top-matches"
-            className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors"
+            className="inline-flex items-center px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
           >
             Back to Top Matches
           </Link>
@@ -57,12 +57,12 @@ export default async function JobCoverLetterPage({ params }: PageProps) {
     console.error(`Error loading cover letter for job ${job_id}:`, error);
     return (
       <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] text-center p-8">
-        <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
-        <h1 className="text-2xl font-bold text-gray-800 mb-2">Error Loading Cover Letter</h1>
-        <p className="text-gray-600 mb-6">There was an unexpected error retrieving this cover letter.</p>
+        <AlertTriangle className="w-16 h-16 text-danger mb-4" />
+        <h1 className="text-2xl font-bold text-foreground-secondary mb-2">Error Loading Cover Letter</h1>
+        <p className="text-muted-foreground mb-6">There was an unexpected error retrieving this cover letter.</p>
         <Link
           href={`/jobs/${job_id}`}
-          className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors"
+          className="inline-flex items-center px-4 py-2 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors"
         >
           Back to Job Details
         </Link>
