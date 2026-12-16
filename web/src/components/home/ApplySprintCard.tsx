@@ -173,7 +173,7 @@ export function ApplySprintCard({
                 </span>
                 {job.is_interested === true && (
                   <span className="inline-flex items-center gap-1 text-primary">
-                    <Star className="size-3 fill-primary/30" /> Picked
+                    <Star className="size-3 fill-primary/30" /> Locked in
                   </span>
                 )}
               </div>

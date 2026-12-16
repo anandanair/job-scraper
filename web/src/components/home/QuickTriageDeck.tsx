@@ -1,28 +1,29 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ThumbsDown,
+  AlertTriangle,
+  ArrowRight,
+  Briefcase,
+  Check,
+  CheckCircle2,
   Clock,
+  ExternalLink,
+  FileCheck,
+  Flame,
   Heart,
   MapPin,
-  Briefcase,
-  Star,
-  ExternalLink,
-  CheckCircle2,
   Rocket,
-  ArrowRight,
-  Check,
+  Star,
   Target,
+  ThumbsDown,
 } from "lucide-react";
 import type { Job } from "@/types";
 import { classifyAtsEffort } from "@/lib/daily-sprint";
-import {
-  getCompanyAvatarClass,
-  getCompanyInitials,
-} from "@/lib/applied-status";
+import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
+import { homeCard, sectionLabel } from "./home-ui";
 
 interface QuickTriageDeckProps {
   jobs: Job[];
@@ -35,6 +36,8 @@ interface QuickTriageDeckProps {
   onLockIn: (job: Job) => Promise<void>;
   onSwitchToSprint: () => void;
 }
+
+const SWIPE_THRESHOLD = 65;
 
 export function QuickTriageDeck({
   jobs,
@@ -52,42 +55,32 @@ export function QuickTriageDeck({
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
 
   const currentJob = jobs[0];
-
-  const lockedSprintPreview = sprintQueuePreview
-    .filter((j) => j.is_interested === true)
-    .slice(0, 5);
-  const isTargetHit = lockedCountToday >= dailyApplyGoal;
-  const lockPct = Math.min(
-    100,
-    Math.round((lockedCountToday / Math.max(1, dailyApplyGoal)) * 100),
-  );
+  const lockedJobs = sprintQueuePreview.filter((j) => j.is_interested === true);
 
   if (!currentJob) {
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-border bg-card p-10 text-center shadow-sm">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-success-border bg-success-soft text-success">
-          <CheckCircle2 className="h-6 w-6" />
-        </div>
-        <h2 className="text-xl font-bold text-foreground">
-          All Caught Up on Quick Triage
-        </h2>
+      <div className={`${homeCard} mx-auto max-w-xl p-10 text-center`}>
+        <span className="mx-auto mb-4 flex size-12 items-center justify-center rounded-full bg-success-soft text-success">
+          <CheckCircle2 className="size-6" />
+        </span>
+        <h2 className="text-xl font-bold text-foreground">All caught up</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Zero unreviewed matches left in your queue. Jump into your Apply Sprint to apply to today’s top roles.
+          You&apos;ve sorted every new match. Time to apply to the ones you locked in.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
           <button
             type="button"
             onClick={onSwitchToSprint}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
           >
-            <Rocket className="h-4 w-4" />
-            Go to Apply Sprint
+            <Rocket className="size-4" />
+            Start applying
           </button>
           <Link
             href="/jobs/new"
-            className="rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground-secondary hover:bg-muted"
+            className="inline-flex h-10 items-center rounded-full border border-border/70 bg-card px-5 text-sm font-semibold text-foreground-secondary hover:bg-surface-raised"
           >
-            View New Jobs Feed
+            See new jobs
           </Link>
         </div>
       </div>
@@ -96,11 +89,8 @@ export function QuickTriageDeck({
 
   const effort = classifyAtsEffort(currentJob.application_url, currentJob.provider);
   const totalScore = currentJob.total_score ?? currentJob.resume_score ?? 0;
-  const scrapedMs = currentJob.scraped_at
-    ? new Date(currentJob.scraped_at).getTime()
-    : 0;
-  const isFresh =
-    scrapedMs > 0 && (referenceTimeMs - scrapedMs) / (1000 * 60 * 60) <= 48;
+  const scrapedMs = currentJob.scraped_at ? new Date(currentJob.scraped_at).getTime() : 0;
+  const isFresh = scrapedMs > 0 && (referenceTimeMs - scrapedMs) / (1000 * 60 * 60) <= 48;
 
   const strengths = (
     currentJob.score_breakdown?.key_strengths?.length
@@ -110,22 +100,22 @@ export function QuickTriageDeck({
   const gaps = (currentJob.score_breakdown?.skill_gaps || []).slice(0, 3);
 
   const swipeIntent =
-    dragOffset.x > 65
+    dragOffset.x > SWIPE_THRESHOLD
       ? "lock"
-      : dragOffset.x < -65
+      : dragOffset.x < -SWIPE_THRESHOLD
         ? "pass"
-        : dragOffset.y > 65
+        : dragOffset.y > SWIPE_THRESHOLD
           ? "snooze"
           : null;
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest("button, a, input, .jd-scroll")) return;
     startPointRef.current = { x: e.clientX, y: e.clientY };
     setIsDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (!isDragging || !startPointRef.current) return;
     setDragOffset({
       x: e.clientX - startPointRef.current.x,
@@ -139,363 +129,309 @@ export function QuickTriageDeck({
     startPointRef.current = null;
     const intent = swipeIntent;
     setDragOffset({ x: 0, y: 0 });
-
     if (intent === "lock") await onLockIn(currentJob);
     else if (intent === "pass") await onPass(currentJob);
     else if (intent === "snooze") await onSnooze(currentJob);
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:h-full lg:min-h-0">
-      {/* Left: Widescreen Desktop Triage Spotlight Card */}
-      <div className="lg:col-span-8 lg:h-full lg:min-h-0 lg:flex lg:flex-col">
-        <div className="relative lg:flex-1 lg:min-h-0 lg:flex lg:flex-col pb-2">
-          {jobs.length > 1 && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-4 bottom-0 h-5 rounded-b-2xl border border-border bg-surface-raised/80"
-            />
-          )}
-
-          <div
-            key={currentJob.job_id}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            style={{
-              transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) rotate(${dragOffset.x * 0.025}deg)`,
-              transition: isDragging ? "none" : "transform 200ms ease-out",
-              animation: !isDragging ? "var(--animate-card-enter)" : undefined,
-            }}
-            className={`relative flex-1 min-h-0 flex flex-col select-none overflow-hidden rounded-2xl border bg-card shadow-md ${
-              swipeIntent === "lock"
-                ? "border-primary/50 ring-2 ring-primary-border"
-                : swipeIntent === "pass"
-                  ? "border-danger/50 ring-2 ring-danger-border"
-                  : swipeIntent === "snooze"
-                    ? "border-warning/50 ring-2 ring-warning-border"
-                    : "border-border"
-            }`}
-          >
-            <div className="h-1 w-full shrink-0 bg-gradient-to-r from-purple via-primary to-info" />
-
-            {swipeIntent && (
-              <div
-                className={`pointer-events-none absolute right-6 top-6 z-20 rounded-xl border-2 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wider shadow-sm ${
-                  swipeIntent === "lock"
-                    ? "border-primary bg-primary-soft text-primary-soft-foreground"
-                    : swipeIntent === "pass"
-                      ? "border-danger bg-danger-soft text-danger-soft-foreground"
-                      : "border-warning bg-warning-soft text-warning-soft-foreground"
-                }`}
-              >
-                {swipeIntent === "lock"
-                  ? "Lock into Sprint"
-                  : swipeIntent === "pass"
-                    ? "Pass"
-                    : "Snooze 5d"}
-              </div>
-            )}
-
-            <div className="flex-1 min-h-0 flex flex-col p-3.5 sm:p-4">
-              {/* Top Row */}
-              <div className="shrink-0 flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-extrabold shadow-sm ${getCompanyAvatarClass(
-                      currentJob.company,
-                    )}`}
-                  >
-                    {getCompanyInitials(currentJob.company)}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-purple-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-soft-foreground border border-purple-border">
-                        {jobs.length} Unreviewed
-                      </span>
-                      {isFresh && (
-                        <span className="rounded-md border border-orange-border bg-orange-soft px-1.5 py-0.5 text-[10px] font-bold text-orange-soft-foreground">
-                          🔥 Fresh
-                        </span>
-                      )}
-                      <span className="rounded-md border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-foreground-secondary">
-                        {effort.badge}
-                      </span>
-                      {currentJob.customized_resume_id && (
-                        <span className="rounded-md border border-success-border bg-success-soft px-1.5 py-0.5 text-[10px] font-semibold text-success-soft-foreground">
-                          PDF Ready
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-lg font-bold text-foreground sm:text-xl leading-snug">
-                      {currentJob.job_title}
-                    </h2>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1 font-semibold text-foreground">
-                        <Briefcase className="h-3.5 w-3.5 text-subtle-foreground" />
-                        {currentJob.company}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground">
-                        <MapPin className="h-3 w-3 text-subtle-foreground" />
-                        {currentJob.location || "Remote"}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-col items-end gap-0.5 rounded-xl border border-border bg-muted px-2.5 py-1.5">
-                  <span className="text-base font-extrabold text-primary-soft-foreground tabular-nums">
-                    {totalScore}%
-                  </span>
-                  <div className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
-                    <span>ATS {currentJob.resume_score ?? totalScore}%</span>
-                    {currentJob.dream_score !== null &&
-                      currentJob.dream_score !== undefined && (
-                        <span className="inline-flex items-center gap-0.5 text-warning-soft-foreground">
-                          · <Star className="h-2.5 w-2.5 fill-warning text-warning" />
-                          {currentJob.dream_score}%
-                        </span>
-                      )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Desktop Side-by-Side Fit + Rendered Markdown JD Preview */}
-              <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-12 lg:flex-1 lg:min-h-0">
-                <div className="md:col-span-5 flex flex-col min-h-0 space-y-3 rounded-xl border border-border bg-muted/70 p-3.5 lg:overflow-y-auto custom-scrollbar">
-                  <div>
-                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-success-soft-foreground">
-                      Strengths & Match
-                    </p>
-                    <ul className="space-y-1.5 text-xs text-foreground-secondary">
-                      {strengths.length > 0 ? (
-                        strengths.map((s, idx) => (
-                          <li key={`${s}-${idx}`} className="flex items-start gap-1.5">
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
-                            <span>{s}</span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="text-muted-foreground">Scored {totalScore}% overall fit.</li>
-                      )}
-                    </ul>
-                  </div>
-
-                  {gaps.length > 0 && (
-                    <div className="border-t border-border/70 pt-2.5">
-                      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-warning-soft-foreground">
-                        Gaps Noted
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {gaps.map((g, idx) => (
-                          <span
-                            key={`${g}-${idx}`}
-                            className="rounded-md border border-warning-border bg-card px-2 py-0.5 text-[11px] font-medium text-warning-soft-foreground"
-                          >
-                            • {g}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="md:col-span-7 flex flex-col min-h-0 rounded-xl border border-border bg-muted/40 p-3.5 max-md:min-h-[260px]">
-                  <div className="mb-2 flex shrink-0 items-center justify-between border-b border-border/70 pb-1.5">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                      Role Snapshot
-                    </p>
-                    <Link
-                      href={`/jobs/${currentJob.job_id}?source=${encodeURIComponent("/")}`}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:text-primary-soft-foreground"
-                    >
-                      <span>Full Page</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </Link>
-                  </div>
-                  <div className="jd-scroll relative flex-1 min-h-0">
-                    <div className="max-md:max-h-64 md:absolute md:inset-0 select-text overflow-y-auto custom-scrollbar pr-2">
-                      {currentJob.description ? (
-                        <MarkdownRenderer content={currentJob.description} compact />
-                      ) : (
-                        <p className="text-xs text-subtle-foreground">
-                          No description provided.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Desktop Tactile Keycap Action Dock */}
-              <div className="mt-2.5 shrink-0 grid grid-cols-3 gap-2.5 border-t border-border pt-2.5">
-                <button
-                  type="button"
-                  onClick={() => onPass(currentJob)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-danger-border bg-danger-soft px-3 py-2 text-xs sm:text-sm font-bold text-danger-soft-foreground transition-all hover:bg-danger/12 cursor-pointer"
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" />
-                  <span>Pass</span>
-                  <kbd className="hidden sm:inline rounded border border-danger-border bg-card px-1.5 py-0.5 text-[10px] font-bold text-danger">
-                    ←
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSnooze(currentJob)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-warning-border bg-warning-soft px-3 py-2 text-xs sm:text-sm font-bold text-warning-soft-foreground transition-all hover:bg-warning/12 cursor-pointer"
-                >
-                  <Clock className="h-3.5 w-3.5" />
-                  <span>Snooze 5d</span>
-                  <kbd className="hidden sm:inline rounded border border-warning-border bg-card px-1.5 py-0.5 text-[10px] font-bold text-warning">
-                    ↓
-                  </kbd>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onLockIn(currentJob)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm transition-all hover:bg-primary/90 cursor-pointer"
-                >
-                  <Heart className="h-3.5 w-3.5" />
-                  <span>Lock In</span>
-                  <kbd className="hidden sm:inline rounded border border-primary/50 bg-primary px-1.5 py-0.5 text-[10px] font-bold text-primary-foreground">
-                    →
-                  </kbd>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right: Unified Daily Target Progress + Live Sprint Queue */}
-      <aside className="lg:col-span-4 lg:h-full lg:min-h-0 flex flex-col gap-2.5">
-        {/* Daily Lock-In Target Card */}
-        <div
-          className={`shrink-0 rounded-2xl border p-3.5 shadow-2xs ${
-            isTargetHit
-              ? "border-success-border bg-gradient-to-br from-success-soft via-card to-teal-soft"
-              : "border-primary-border bg-gradient-to-br from-primary-soft via-card to-purple-soft"
+    <div className="grid grid-cols-1 gap-4 lg:h-full lg:min-h-0 lg:grid-cols-12">
+      {/* Job card */}
+      <div className="lg:col-span-8 lg:h-full lg:min-h-0">
+        <article
+          key={currentJob.job_id}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          style={{
+            transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0) rotate(${dragOffset.x * 0.025}deg)`,
+            transition: isDragging ? "none" : "transform 200ms ease-out",
+            animation: !isDragging ? "var(--animate-card-enter)" : undefined,
+          }}
+          className={`${homeCard} relative flex select-none flex-col overflow-clip lg:h-full lg:min-h-0 ${
+            swipeIntent === "lock"
+              ? "ring-2 ring-primary/50"
+              : swipeIntent === "pass"
+                ? "ring-2 ring-danger/50"
+                : swipeIntent === "snooze"
+                  ? "ring-2 ring-warning/50"
+                  : ""
           }`}
         >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Target
-                className={`h-4 w-4 ${
-                  isTargetHit ? "text-success" : "text-primary"
-                }`}
-              />
-              <h3 className="text-sm font-bold text-foreground">
-                Daily Lock-In Target
-              </h3>
-            </div>
-            <span
-              className={`text-xs font-extrabold tabular-nums ${
-                isTargetHit ? "text-success-soft-foreground" : "text-primary-soft-foreground"
+          {swipeIntent && (
+            <div
+              className={`pointer-events-none absolute right-5 top-5 z-20 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-sm ${
+                swipeIntent === "lock"
+                  ? "bg-primary text-primary-foreground"
+                  : swipeIntent === "pass"
+                    ? "bg-danger text-danger-foreground"
+                    : "bg-warning text-warning-foreground"
               }`}
             >
-              {lockedCountToday}/{dailyApplyGoal} locked {isTargetHit ? "✓" : ""}
-            </span>
+              {swipeIntent === "lock" ? "Lock in" : swipeIntent === "pass" ? "Not interested" : "Hide 5 days"}
+            </div>
+          )}
+
+          {/* Header */}
+          <header className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 sm:px-5">
+            <div className="flex min-w-0 items-start gap-3">
+              <div
+                className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br text-sm font-bold ${getCompanyAvatarClass(
+                  currentJob.company,
+                )}`}
+              >
+                {getCompanyInitials(currentJob.company)}
+              </div>
+              <div className="min-w-0">
+                <div className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-semibold text-muted-foreground">
+                  <span className="tabular-nums text-purple">{jobs.length} to review</span>
+                  {isFresh && (
+                    <span className="inline-flex items-center gap-1 text-orange">
+                      <Flame className="size-3" /> New
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        effort.tier === "fast"
+                          ? "bg-success"
+                          : effort.tier === "long"
+                            ? "bg-warning"
+                            : "bg-subtle-foreground"
+                      }`}
+                    />
+                    {effort.badge}
+                  </span>
+                  {currentJob.customized_resume_id && (
+                    <span className="inline-flex items-center gap-1 text-success">
+                      <FileCheck className="size-3" /> Resume ready
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-lg font-bold leading-snug tracking-tight text-foreground sm:text-xl">
+                  {currentJob.job_title}
+                </h2>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 font-semibold text-foreground-secondary">
+                    <Briefcase className="size-3.5 text-subtle-foreground" />
+                    {currentJob.company}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="size-3.5 text-subtle-foreground" />
+                    {currentJob.location || "Remote"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end">
+              <span className="text-2xl font-extrabold tabular-nums text-foreground">{totalScore}%</span>
+              <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
+                ATS {currentJob.resume_score ?? totalScore}%
+                {currentJob.dream_score !== null && currentJob.dream_score !== undefined && (
+                  <span className="inline-flex items-center gap-0.5">
+                    · <Star className="size-2.5 fill-warning text-warning" />
+                    {currentJob.dream_score}%
+                  </span>
+                )}
+              </span>
+            </div>
+          </header>
+
+          {/* Body: fit summary + job description */}
+          <div className="grid grid-cols-1 gap-5 px-4 py-4 sm:px-5 md:grid-cols-12 lg:min-h-0 lg:flex-1">
+            <div className="custom-scrollbar space-y-5 md:col-span-5 lg:min-h-0 lg:overflow-y-auto">
+              <section className="border-l-2 border-success/70 pl-3.5">
+                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
+                  <CheckCircle2 className="size-3.5 text-success" />
+                  Why you fit
+                </h3>
+                <ul className="space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
+                  {strengths.length > 0 ? (
+                    strengths.map((s, idx) => (
+                      <li key={`${s}-${idx}`} className="flex items-start gap-2">
+                        <Check className="mt-1 size-3 shrink-0 text-success" strokeWidth={3} />
+                        <span>{s}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="text-muted-foreground">Scored {totalScore}% overall.</li>
+                  )}
+                </ul>
+              </section>
+
+              {gaps.length > 0 && (
+                <section className="border-l-2 border-warning/70 pl-3.5">
+                  <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <AlertTriangle className="size-3.5 text-warning" />
+                    Watch out
+                  </h3>
+                  <ul className="space-y-1.5 text-[13px] leading-relaxed text-foreground-secondary">
+                    {gaps.map((g, idx) => (
+                      <li key={`${g}-${idx}`} className="flex items-start gap-2">
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" />
+                        <span>{g}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+
+            <section className="flex flex-col md:col-span-7 lg:min-h-0">
+              <div className="mb-2 flex shrink-0 items-center justify-between">
+                <h3 className={sectionLabel}>About the job</h3>
+                <Link
+                  href={`/jobs/${currentJob.job_id}?source=${encodeURIComponent("/")}`}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                >
+                  Full page
+                  <ExternalLink className="size-3" />
+                </Link>
+              </div>
+              <div className="jd-scroll custom-scrollbar max-h-72 select-text overflow-y-auto rounded-xl bg-muted/40 p-3.5 lg:max-h-none lg:min-h-0 lg:flex-1">
+                {currentJob.description ? (
+                  <MarkdownRenderer content={currentJob.description} compact />
+                ) : (
+                  <p className="text-xs text-subtle-foreground">No description provided.</p>
+                )}
+              </div>
+            </section>
           </div>
 
-          <div
-            className={`mt-2.5 h-2.5 w-full overflow-hidden rounded-full ${
-              isTargetHit ? "bg-success/12" : "bg-primary/12"
-            }`}
-          >
-            <div
-              className={`h-full rounded-full transition-all duration-300 ${
-                isTargetHit
-                  ? "bg-gradient-to-r from-success to-teal"
-                  : "bg-gradient-to-r from-primary to-purple"
-              }`}
-              style={{ width: `${lockPct}%` }}
-            />
-          </div>
+          {/* Action bar */}
+          <footer className="sticky bottom-0 z-10 shrink-0 border-t border-border/70 bg-card/95 px-3 py-2.5 backdrop-blur-md sm:px-4">
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => onPass(currentJob)}
+                title="Not interested (←)"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-card text-xs font-semibold text-foreground-secondary transition-colors hover:border-danger-border hover:bg-danger-soft hover:text-danger-soft-foreground sm:text-sm cursor-pointer"
+              >
+                <ThumbsDown className="size-4" />
+                <span>Pass</span>
+                <Kbd>←</Kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSnooze(currentJob)}
+                title="Hide for 5 days (↓)"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-card text-xs font-semibold text-foreground-secondary transition-colors hover:border-warning-border hover:bg-warning-soft hover:text-warning-soft-foreground sm:text-sm cursor-pointer"
+              >
+                <Clock className="size-4" />
+                <span>Later</span>
+                <Kbd>↓</Kbd>
+              </button>
+              <button
+                type="button"
+                onClick={() => onLockIn(currentJob)}
+                title="Add to your apply list (→)"
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow-sm ring-4 ring-primary/15 transition-colors hover:bg-primary/90 sm:text-sm cursor-pointer"
+              >
+                <Heart className="size-4" />
+                <span>Lock in</span>
+                <Kbd inverted>→</Kbd>
+              </button>
+            </div>
+          </footer>
+        </article>
+      </div>
 
-          <p className="mt-2 text-xs text-muted-foreground">
-            {isTargetHit ? (
-              <>
-                Today’s target is hit! Keep triaging extras or jump into your Apply Sprint.
-              </>
-            ) : (
-              <>
-                Lock in{" "}
-                <span className="font-semibold text-foreground">
-                  {Math.max(0, dailyApplyGoal - lockedCountToday)}
-                </span>{" "}
-                more role{dailyApplyGoal - lockedCountToday === 1 ? "" : "s"} to hit today’s goal.
-              </>
-            )}
-          </p>
+      {/* Today's picks */}
+      <aside className={`${homeCard} flex flex-col overflow-clip lg:col-span-4 lg:h-full lg:min-h-0`}>
+        <LockInProgress locked={lockedCountToday} goal={dailyApplyGoal} />
+
+        <div className="custom-scrollbar px-4 pb-3 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className={sectionLabel}>Ready to apply</h3>
+            <span className="text-xs font-semibold tabular-nums text-muted-foreground">{lockedJobs.length}</span>
+          </div>
+          {lockedJobs.length > 0 ? (
+            <ul className="space-y-1">
+              {lockedJobs.slice(0, 8).map((item) => (
+                <li
+                  key={item.job_id}
+                  style={{ animation: "var(--animate-pop-in)" }}
+                  className="flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-muted/60"
+                >
+                  <span
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-[10px] font-bold ${getCompanyAvatarClass(
+                      item.company,
+                    )}`}
+                  >
+                    {getCompanyInitials(item.company)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-foreground">{item.job_title}</p>
+                    <p className="truncate text-[11px] text-muted-foreground">{item.company}</p>
+                  </div>
+                  <span className="text-xs font-bold tabular-nums text-primary">
+                    {item.total_score ?? item.resume_score ?? 0}%
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="py-6 text-center text-xs text-muted-foreground">
+              Jobs you lock in show up here, ready to apply.
+            </p>
+          )}
         </div>
 
-        {/* Live Locked-In Stack */}
-        <div className="lg:flex-1 lg:min-h-0 flex flex-col rounded-2xl border border-border bg-card p-3.5 shadow-2xs">
-          <div className="shrink-0 flex items-center justify-between border-b border-border pb-2.5">
-            <div>
-              <h3 className="text-sm font-bold text-foreground">
-                Locked Sprint Queue
-              </h3>
-              <p className="text-[11px] text-muted-foreground">
-                Ready to apply right after triage
-              </p>
-            </div>
-            <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary-soft-foreground tabular-nums">
-              {sprintQueuePreview.filter((j) => j.is_interested === true).length}
-            </span>
-          </div>
-
-          <div className="mt-2.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
-            {lockedSprintPreview.length > 0 ? (
-              <div className="space-y-2">
-                {lockedSprintPreview.map((item) => (
-                  <div
-                    key={item.job_id}
-                    style={{ animation: "var(--animate-pop-in)" }}
-                    className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/80 px-3 py-2"
-                  >
-                    <div
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br text-[10px] font-bold ${getCompanyAvatarClass(
-                        item.company,
-                      )}`}
-                    >
-                      {getCompanyInitials(item.company)}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {item.job_title}
-                      </p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {item.company}
-                      </p>
-                    </div>
-                    <span className="text-xs font-bold text-primary-soft-foreground tabular-nums">
-                      {item.total_score ?? item.resume_score ?? 0}%
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-4 text-center text-xs text-subtle-foreground">
-                Lock in roles on the left to stack your Apply Sprint queue.
-              </p>
-            )}
-          </div>
-
+        <div className="shrink-0 border-t border-border/70 p-3">
           <button
             type="button"
             onClick={onSwitchToSprint}
-            className="mt-3 shrink-0 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-2.5 text-xs font-bold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-inverse text-sm font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
           >
-            <span>Jump to Apply Sprint Now</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            Start applying
+            <ArrowRight className="size-4" />
           </button>
         </div>
       </aside>
     </div>
+  );
+}
+
+function LockInProgress({ locked, goal }: { locked: number; goal: number }) {
+  const hit = locked >= goal;
+  const pct = Math.min(100, Math.round((locked / Math.max(1, goal)) * 100));
+  const left = Math.max(0, goal - locked);
+  return (
+    <div className="shrink-0 px-4 pb-4 pt-4 sm:px-5">
+      <div className="mb-2 flex items-center gap-2">
+        <Target className={`size-4 ${hit ? "text-success" : "text-primary"}`} />
+        <h3 className="text-sm font-bold text-foreground">Locked in today</h3>
+        <span
+          className={`ml-auto text-xs font-bold tabular-nums ${hit ? "text-success" : "text-foreground-secondary"}`}
+        >
+          {locked}/{goal}
+        </span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ease-out ${hit ? "bg-success" : "bg-primary"}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {hit
+          ? "Today's picks are done. Keep sorting or start applying."
+          : `Lock in ${left} more job${left === 1 ? "" : "s"} to fill today's goal.`}
+      </p>
+    </div>
+  );
+}
+
+function Kbd({ children, inverted = false }: { children: React.ReactNode; inverted?: boolean }) {
+  return (
+    <kbd
+      className={`hidden rounded-md px-1.5 py-0.5 font-sans text-[10px] font-bold sm:inline ${
+        inverted ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
+      }`}
+    >
+      {children}
+    </kbd>
   );
 }

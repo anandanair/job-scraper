@@ -430,7 +430,7 @@ function StreakDetails({
             </div>
             <div className="flex items-center gap-2.5">
               <Target className="size-4 shrink-0 text-primary" />
-              <p className="flex-1 font-semibold">Picked for today</p>
+              <p className="flex-1 font-semibold">Locked in today</p>
               <span className="font-bold tabular-nums text-foreground-secondary">
                 {lockedToday}/{dailyApplyGoal}
               </span>
