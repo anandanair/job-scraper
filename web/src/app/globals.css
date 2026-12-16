@@ -190,7 +190,9 @@
   --shadow-xl: 0 20px 25px -5px var(--shadow-color), 0 10px 10px -5px var(--shadow-color);
 }
 
-:root {
+/* .light / .dark can also scope a subtree (e.g. theme previews in Settings). */
+:root,
+.light {
   --radius: 0.625rem;
   --background: oklch(0.984 0.003 247.858);
   --foreground: oklch(0.208 0.042 265.755);

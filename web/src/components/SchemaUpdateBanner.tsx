@@ -100,16 +100,16 @@ export default function SchemaUpdateBanner() {
   return (
     <>
       {/* Top Notification Banner */}
-      <div className="bg-gradient-to-r from-amber-500 via-amber-600 to-indigo-600 text-white shadow-md">
+      <div className="bg-linear-to-r from-hero-amber-start via-hero-amber-mid to-hero-amber-end border-b border-hero-amber-border text-foreground">
         <div className="max-w-7xl mx-auto py-2.5 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-sm">
           <div className="flex items-center space-x-2.5">
-            <div className="bg-white/20 p-1 rounded-md">
-              <Database className="h-4 w-4 text-white" />
+            <div className="bg-warning-soft p-1 rounded-md">
+              <Database className="h-4 w-4 text-warning" />
             </div>
             <span className="font-semibold">
               {status.boosterAvailable ? "Database Update Ready:" : "Database Update Available:"}
             </span>
-            <span className="hidden sm:inline text-amber-100">
+            <span className="hidden sm:inline text-muted-foreground">
               {status.boosterAvailable
                 ? "New features ready to apply with 1-click automated update."
                 : "New features require a quick database schema update."}
@@ -119,14 +119,14 @@ export default function SchemaUpdateBanner() {
           <div className="flex items-center space-x-2">
             <button
               onClick={() => setIsOpen(true)}
-              className="inline-flex items-center px-3 py-1 bg-white text-amber-900 font-semibold rounded-md shadow-sm hover:bg-amber-50 transition-colors text-xs cursor-pointer"
+              className="inline-flex items-center px-3 py-1 bg-inverse text-inverse-foreground font-semibold rounded-md shadow-sm hover:bg-inverse-hover transition-colors text-xs cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5 mr-1 text-amber-600" />
+              <Sparkles className="h-3.5 w-3.5 mr-1" />
               {status.boosterAvailable ? "Update Database" : "Review & Apply"}
             </button>
             <button
               onClick={() => setDismissed(true)}
-              className="text-white/80 hover:text-white p-1 rounded transition-colors"
+              className="text-muted-foreground hover:text-foreground p-1 rounded transition-colors"
               title="Dismiss banner for this session"
             >
               <X className="h-4 w-4" />
@@ -163,24 +163,24 @@ export default function SchemaUpdateBanner() {
           {status.boosterAvailable ? (
             /* 1-Click Automated Flow */
             <div className="space-y-4">
-              <div className="flex items-start space-x-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                <div className="text-xs leading-relaxed text-emerald-950">
-                  <span className="mb-1 block text-sm font-bold text-emerald-900">
+              <div className="flex items-start space-x-3 rounded-xl border border-success-border bg-success-soft p-4">
+                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <div className="text-xs leading-relaxed text-success-soft-foreground">
+                  <span className="mb-1 block text-sm font-bold text-success-soft-foreground">
                     1-Click Auto-Update Available
                   </span>
                   Your database has the automated migration booster installed. Click below to apply all pending schema updates in seconds without leaving JobTrack or pasting SQL into Supabase.
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                <p className="mb-2 text-xs font-semibold text-slate-700">Pending Updates:</p>
-                <ul className="space-y-1.5 text-xs text-slate-600">
+              <div className="rounded-xl border border-border bg-muted p-3.5">
+                <p className="mb-2 text-xs font-semibold text-foreground-secondary">Pending Updates:</p>
+                <ul className="space-y-1.5 text-xs text-muted-foreground">
                   {status.pendingMigrations?.map((m) => (
                     <li key={m.id} className="flex items-start space-x-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
                       <span>
-                        <strong className="text-slate-800">{m.title}</strong>: {m.description}
+                        <strong className="text-foreground-secondary">{m.title}</strong>: {m.description}
                       </span>
                     </li>
                   ))}
@@ -192,26 +192,26 @@ export default function SchemaUpdateBanner() {
                 <button
                   type="button"
                   onClick={() => setShowSqlDetails(!showSqlDetails)}
-                  className="text-xs font-medium text-indigo-600 underline hover:text-indigo-800 cursor-pointer"
+                  className="text-xs font-medium text-primary underline hover:text-primary-soft-foreground cursor-pointer"
                 >
                   {showSqlDetails ? "Hide SQL Preview" : "View SQL Details (Advanced)"}
                 </button>
 
                 {showSqlDetails && (
                   <div className="mt-2 space-y-2">
-                    <div className="max-h-48 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                      <pre className="whitespace-pre font-mono text-xs text-emerald-400">
+                    <div className="max-h-48 overflow-x-auto rounded-xl border border-inverse bg-inverse p-3.5">
+                      <pre className="whitespace-pre font-mono text-xs text-success">
                         {status.sql}
                       </pre>
                     </div>
                     <button
                       type="button"
                       onClick={handleCopy}
-                      className="inline-flex items-center rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 cursor-pointer"
+                      className="inline-flex items-center rounded-lg bg-surface-raised px-3 py-1.5 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-border cursor-pointer"
                     >
                       {isCopied ? (
                         <>
-                          <Check className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                          <Check className="mr-1 h-3.5 w-3.5 text-success" />
                           Copied!
                         </>
                       ) : (
@@ -228,11 +228,11 @@ export default function SchemaUpdateBanner() {
           ) : (
             /* Legacy Manual SQL Flow */
             <div className="space-y-4">
-              <div className="flex items-start space-x-3 rounded-xl border border-indigo-100 bg-indigo-50 p-3.5">
-                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-                <div className="text-xs leading-relaxed text-indigo-900">
+              <div className="flex items-start space-x-3 rounded-xl border border-primary-border bg-primary-soft p-3.5">
+                <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                <div className="text-xs leading-relaxed text-primary-soft-foreground">
                   <span className="font-semibold">Future Auto-Update Booster:</span> This update installs the secure{" "}
-                  <code className="rounded bg-white px-1.5 py-0.5 font-mono text-indigo-800">
+                  <code className="rounded bg-card px-1.5 py-0.5 font-mono text-primary-soft-foreground">
                     exec_migration
                   </code>{" "}
                   helper. Once applied, all future schema changes will happen{" "}
@@ -241,10 +241,10 @@ export default function SchemaUpdateBanner() {
               </div>
 
               <div>
-                <p className="mb-2 text-sm font-medium text-slate-700">
+                <p className="mb-2 text-sm font-medium text-foreground-secondary">
                   Follow these 2 steps to apply the update (~15 seconds):
                 </p>
-                <ol className="mb-3 list-inside list-decimal space-y-1 text-xs text-slate-600">
+                <ol className="mb-3 list-inside list-decimal space-y-1 text-xs text-muted-foreground">
                   <li>Click <strong>Copy SQL</strong> below.</li>
                   <li>
                     Click <strong>Open Supabase SQL Editor</strong>, paste into the editor, and click <strong>Run</strong>.
@@ -256,11 +256,11 @@ export default function SchemaUpdateBanner() {
                 <button
                   type="button"
                   onClick={handleCopy}
-                  className="inline-flex items-center rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 cursor-pointer"
+                  className="inline-flex items-center rounded-lg bg-inverse px-4 py-2 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover cursor-pointer"
                 >
                   {isCopied ? (
                     <>
-                      <Check className="mr-1.5 h-4 w-4 text-emerald-300" />
+                      <Check className="mr-1.5 h-4 w-4 text-success-soft-foreground" />
                       Copied to Clipboard!
                     </>
                   ) : (
@@ -276,7 +276,7 @@ export default function SchemaUpdateBanner() {
                     href={status.sqlEditorUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700"
+                    className="inline-flex items-center rounded-lg bg-success px-4 py-2 text-xs font-semibold text-success-foreground shadow-xs transition-colors hover:bg-success/90"
                   >
                     Open Supabase SQL Editor
                     <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
@@ -285,12 +285,12 @@ export default function SchemaUpdateBanner() {
               </div>
 
               <div>
-                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-500">
+                <div className="mb-1 flex items-center justify-between text-xs font-semibold text-muted-foreground">
                   <span>SQL PREVIEW</span>
-                  <span className="text-[11px] font-normal text-slate-400">Read-only</span>
+                  <span className="text-[11px] font-normal text-subtle-foreground">Read-only</span>
                 </div>
-                <div className="max-h-48 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-                  <pre className="whitespace-pre font-mono text-xs text-emerald-400">
+                <div className="max-h-48 overflow-x-auto rounded-xl border border-inverse bg-inverse p-3.5">
+                  <pre className="whitespace-pre font-mono text-xs text-success">
                     {status.sql}
                   </pre>
                 </div>
@@ -304,7 +304,7 @@ export default function SchemaUpdateBanner() {
             type="button"
             disabled={isVerifying}
             onClick={() => setIsOpen(false)}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Close
           </button>
@@ -313,23 +313,23 @@ export default function SchemaUpdateBanner() {
             type="button"
             onClick={handleVerify}
             disabled={isVerifying}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
           >
             {isVerifying ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin text-white" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 <span>
                   {status.boosterAvailable ? "Applying Database Updates..." : "Verifying Database..."}
                 </span>
               </>
             ) : status.boosterAvailable ? (
               <>
-                <Sparkles className="h-4 w-4 text-amber-300" />
+                <Sparkles className="h-4 w-4 text-warning-soft-foreground" />
                 <span>Apply Updates Automatically</span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 text-success" />
                 <span>I&apos;ve Run the SQL (Verify &amp; Done)</span>
               </>
             )}

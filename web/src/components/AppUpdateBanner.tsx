@@ -256,16 +256,16 @@ export default function AppUpdateBanner() {
   return (
     <>
       {showBanner && release && (
-        <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-slate-900 text-white shadow-sm">
+        <div className="bg-linear-to-r from-hero-indigo-start via-hero-indigo-mid to-hero-indigo-end border-b border-hero-indigo-border text-foreground">
           <div className="max-w-7xl mx-auto py-2 px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-2.5">
-              <div className="bg-white/20 p-1 rounded-md">
-                <Sparkles className="h-3.5 w-3.5 text-white" />
+              <div className="bg-primary-soft p-1 rounded-md">
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
               </div>
               <span className="font-bold">
                 JobTrack v{release.version} is available!
               </span>
-              <span className="hidden md:inline text-indigo-100">
+              <span className="hidden md:inline text-muted-foreground">
                 (Current: v{status?.currentVersion}) — New features &amp; fixes ready.
               </span>
             </div>
@@ -274,14 +274,14 @@ export default function AppUpdateBanner() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
-                className="bg-white text-indigo-700 hover:bg-indigo-50 px-3 py-1 rounded-lg font-bold text-xs shadow-xs transition cursor-pointer"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 px-3 py-1 rounded-lg font-bold text-xs shadow-xs transition cursor-pointer"
               >
                 What&apos;s New &amp; Update
               </button>
               <button
                 type="button"
                 onClick={handleSnooze}
-                className="p-1 text-indigo-100 hover:text-white rounded transition"
+                className="p-1 text-muted-foreground hover:text-foreground rounded transition"
                 title="Remind me tomorrow"
               >
                 <X className="h-4 w-4" />
@@ -313,13 +313,13 @@ export default function AppUpdateBanner() {
           description={
             <span>
               Installed:{" "}
-              <span className="font-mono font-semibold text-slate-700">
+              <span className="font-mono font-semibold text-foreground-secondary">
                 v{status?.currentVersion || "..."}
               </span>
               {release && (
                 <>
                   {" · Latest: "}
-                  <span className="font-mono font-semibold text-slate-700">
+                  <span className="font-mono font-semibold text-foreground-secondary">
                     v{release.version}
                   </span>
                 </>
@@ -331,19 +331,19 @@ export default function AppUpdateBanner() {
         <AppDialogBody className="space-y-5 text-sm">
           {isUpdating ? (
             <div className="space-y-4 py-10 text-center">
-              <Loader2 className="mx-auto h-10 w-10 animate-spin text-indigo-600" />
-              <h3 className="text-base font-bold text-slate-900">
+              <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary" />
+              <h3 className="text-base font-bold text-foreground">
                 Updating JobTrack...
               </h3>
-              <p className="mx-auto max-w-md text-xs leading-relaxed text-slate-600">
+              <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
                 {updatePhase}
               </p>
             </div>
           ) : (
             <>
               {!release ? (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-600">
-                  <p className="font-semibold text-slate-800">
+                <div className="space-y-2 rounded-xl border border-border bg-muted p-4 text-xs text-muted-foreground">
+                  <p className="font-semibold text-foreground-secondary">
                     {status?.releaseError
                       ? "Could not check GitHub Releases right now."
                       : "No published GitHub Releases found yet."}
@@ -356,8 +356,8 @@ export default function AppUpdateBanner() {
               ) : (
                 <>
                   {!status?.updateAvailable && (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <div className="flex items-center gap-2.5 rounded-xl border border-success-border bg-success-soft p-3.5 text-xs text-success-soft-foreground">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
                       <span>
                         You&apos;re up to date on <strong>v{status?.currentVersion}</strong>!
                       </span>
@@ -367,11 +367,11 @@ export default function AppUpdateBanner() {
                   {/* Highlights */}
                   {release.parsed.highlights.length > 0 && (
                     <div className="space-y-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-primary-soft-foreground">
                         <Sparkles className="h-3.5 w-3.5" />
                         What&apos;s New
                       </h3>
-                      <ul className="list-disc space-y-1.5 rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 pl-8 text-xs text-slate-700">
+                      <ul className="list-disc space-y-1.5 rounded-xl border border-primary-border bg-primary-soft/50 p-4 pl-8 text-xs text-foreground-secondary">
                         {release.parsed.highlights.map((item, idx) => (
                           <li key={idx} className="leading-relaxed">
                             {item}
@@ -384,11 +384,11 @@ export default function AppUpdateBanner() {
                   {/* Fixed */}
                   {release.parsed.fixes.length > 0 && (
                     <div className="space-y-2">
-                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-emerald-700">
+                      <h3 className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-success-soft-foreground">
                         <Wrench className="h-3.5 w-3.5" />
                         What&apos;s Fixed
                       </h3>
-                      <ul className="list-disc space-y-1.5 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 pl-8 text-xs text-slate-700">
+                      <ul className="list-disc space-y-1.5 rounded-xl border border-success-border bg-success-soft/50 p-4 pl-8 text-xs text-foreground-secondary">
                         {release.parsed.fixes.map((item, idx) => (
                           <li key={idx} className="leading-relaxed">
                             {item}
@@ -402,7 +402,7 @@ export default function AppUpdateBanner() {
                   {release.parsed.highlights.length === 0 &&
                     release.parsed.fixes.length === 0 &&
                     release.body && (
-                      <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-700">
+                      <div className="max-h-60 overflow-y-auto rounded-xl border border-border bg-muted p-4 text-xs leading-relaxed whitespace-pre-wrap text-foreground-secondary">
                         {release.body}
                       </div>
                     )}
@@ -411,12 +411,12 @@ export default function AppUpdateBanner() {
 
               {/* Dirty git working tree warning */}
               {status?.installMode === "git" && status?.gitDirty && status?.updateAvailable && (
-                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+                <div className="space-y-2 rounded-xl border border-warning-border bg-warning-soft p-3.5 text-xs text-warning-soft-foreground">
                   <div className="flex items-start gap-2">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                     <div>
                       <p className="font-bold">Uncommitted local changes detected</p>
-                      <p className="mt-0.5 text-amber-800">
+                      <p className="mt-0.5 text-warning-soft-foreground">
                         To avoid losing your local edits, JobTrack pauses Git updates unless you stash them first.
                       </p>
                     </div>
@@ -426,7 +426,7 @@ export default function AppUpdateBanner() {
                       type="checkbox"
                       checked={stashLocalChanges}
                       onChange={(e) => setStashLocalChanges(e.target.checked)}
-                      className="rounded border-amber-300 text-indigo-600"
+                      className="rounded border-warning/50 text-primary"
                     />
                     <span>Automatically stash my local edits before updating</span>
                   </label>
@@ -435,16 +435,16 @@ export default function AppUpdateBanner() {
 
               {/* Fork Sync Status */}
               {status?.forkStatus?.isBehind && (
-                <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs">
+                <div className="space-y-3 rounded-xl border border-border bg-muted p-4 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2">
-                      <GitFork className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                      <GitFork className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                       <div>
-                        <p className="font-bold text-slate-900">
+                        <p className="font-bold text-foreground">
                           Your GitHub Fork ({status.forkStatus.owner}/{status.forkStatus.repo}) is{" "}
                           {status.forkStatus.behindBy} commit(s) behind
                         </p>
-                        <p className="mt-0.5 text-slate-600">
+                        <p className="mt-0.5 text-muted-foreground">
                           If you use GitHub Actions or Vercel, sync your fork so cloud runs use the same code.
                         </p>
                       </div>
@@ -453,7 +453,7 @@ export default function AppUpdateBanner() {
                       href={status.forkStatus.forkUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 font-semibold text-indigo-600 hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"
                     >
                       <span>Open Fork</span>
                       <ExternalLink className="h-3 w-3" />
@@ -466,13 +466,13 @@ export default function AppUpdateBanner() {
                       value={forkToken}
                       onChange={(e) => setForkToken(e.target.value)}
                       placeholder="GitHub PAT (repo + workflow scope) to sync now..."
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs"
+                      className="flex-1 rounded-lg border border-border-strong bg-card px-3 py-1.5 font-mono text-xs"
                     />
                     <button
                       type="button"
                       onClick={handleSyncFork}
                       disabled={isSyncingFork || !forkToken.trim()}
-                      className="flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 disabled:bg-slate-300 cursor-pointer"
+                      className="flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-bold text-inverse-foreground hover:bg-inverse-hover disabled:bg-border-strong cursor-pointer"
                     >
                       {isSyncingFork ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -487,9 +487,9 @@ export default function AppUpdateBanner() {
 
               {/* Vercel notice */}
               {status?.installMode === "vercel" && status?.updateAvailable && (
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3.5 text-xs text-indigo-900">
+                <div className="rounded-xl border border-primary-border bg-primary-soft p-3.5 text-xs text-primary-soft-foreground">
                   <p className="font-bold">Running on Vercel Cloud</p>
-                  <p className="mt-0.5 text-indigo-800">
+                  <p className="mt-0.5 text-primary-soft-foreground">
                     Sync your GitHub fork above (or click &ldquo;Sync fork&rdquo; on GitHub) and Vercel will automatically build &amp; deploy v{release?.version}.
                   </p>
                 </div>
@@ -506,7 +506,7 @@ export default function AppUpdateBanner() {
                   href={release.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-indigo-700"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-primary-soft-foreground"
                 >
                   <span>View on GitHub</span>
                   <ExternalLink className="h-3 w-3" />
@@ -519,14 +519,14 @@ export default function AppUpdateBanner() {
                 <button
                   type="button"
                   onClick={handleSkipVersion}
-                  className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-200/60 hover:text-slate-800 cursor-pointer"
+                  className="rounded-xl px-3 py-2 text-xs font-semibold text-muted-foreground transition hover:bg-border/60 hover:text-foreground-secondary cursor-pointer"
                 >
                   Skip v{release.version}
                 </button>
                 <button
                   type="button"
                   onClick={handleSnooze}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground-secondary transition hover:bg-surface-raised cursor-pointer"
                 >
                   <Clock className="h-3.5 w-3.5" />
                   <span>Remind Later</span>
@@ -536,7 +536,7 @@ export default function AppUpdateBanner() {
                     type="button"
                     onClick={handleStartUpdate}
                     disabled={status.gitDirty && !stashLocalChanges}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:bg-slate-300 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-inverse px-4 py-2 text-xs font-semibold text-inverse-foreground shadow-xs transition hover:bg-inverse-hover disabled:bg-border-strong cursor-pointer"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>Update Now &amp; Restart</span>
@@ -547,7 +547,7 @@ export default function AppUpdateBanner() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
               >
                 Close
               </button>

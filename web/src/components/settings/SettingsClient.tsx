@@ -13,6 +13,7 @@ import { DreamJobSettings } from "./DreamJobSettings";
 import { AutomationBudgetSettings } from "./AutomationBudgetSettings";
 import { CloudWorkflowsSettings } from "./CloudWorkflowsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { SettingsStickyBar } from "./SettingsStickyBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -27,6 +28,7 @@ const VALID_TABS: readonly SettingsTabId[] = [
   "dream",
   "automation",
   "cloud",
+  "appearance",
   "logs",
 ] as const;
 
@@ -321,12 +323,14 @@ export default function SettingsClient({
         />
       )}
 
+      {activeTab === "appearance" && <AppearanceSettings />}
+
       {activeTab === "logs" && (
         <ExecutionLogsTab />
       )}
 
-      {/* Fixed Sticky Action Bar */}
-      {activeTab !== "logs" && (
+      {/* Fixed Sticky Action Bar (Appearance applies instantly; Logs has nothing to save) */}
+      {activeTab !== "logs" && activeTab !== "appearance" && (
         <SettingsStickyBar
           isDirty={isDirty}
           isSaving={saving}

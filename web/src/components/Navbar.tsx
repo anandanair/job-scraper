@@ -16,6 +16,7 @@ import {
   Flame,
   BarChart3,
 } from "lucide-react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
@@ -114,8 +115,8 @@ export default function Navbar() {
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
           isScrolled
-            ? "bg-white/95 backdrop-blur-md border-b border-gray-200/80"
-            : "bg-white border-b border-gray-100"
+            ? "bg-card/95 backdrop-blur-md border-b border-border/80"
+            : "bg-card border-b border-border"
         }`}
       >
         <div className="container mx-auto px-4 max-w-7xl">
@@ -126,10 +127,10 @@ export default function Navbar() {
               className="flex items-center gap-2 group"
               onClick={() => setIsMenuOpen(false)}
             >
-              <div className="p-1.5 rounded-lg bg-slate-900 group-hover:bg-slate-800 transition-colors">
-                <Briefcase className="h-4 w-4 text-white" />
+              <div className="p-1.5 rounded-lg bg-inverse group-hover:bg-inverse-hover transition-colors">
+                <Briefcase className="h-4 w-4 text-inverse-foreground" />
               </div>
-              <span className="text-lg font-semibold text-gray-900">
+              <span className="text-lg font-semibold text-foreground">
                 JobTrack
               </span>
             </Link>
@@ -158,39 +159,44 @@ export default function Navbar() {
                 }
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all ${
                   searchMode === "dream_hunter"
-                    ? "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
-                    : "bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100"
+                    ? "bg-warning-soft text-warning-soft-foreground border-warning-border hover:bg-warning/12"
+                    : "bg-success-soft text-success-soft-foreground border-success-border hover:bg-success/12"
                 }`}
               >
                 {searchMode === "dream_hunter" ? (
                   <>
-                    <Flame className="w-3 h-3 text-amber-600" />
+                    <Flame className="w-3 h-3 text-warning" />
                     <span>Dream Hunter</span>
                   </>
                 ) : (
                   <>
-                    <Zap className="w-3 h-3 text-emerald-600" />
+                    <Zap className="w-3 h-3 text-success" />
                     <span>Fast Hire</span>
                   </>
                 )}
               </Link>
+
+              <ThemeToggle />
             </div>
 
-            {/* Mobile Menu Button */}
+            {/* Mobile: theme switcher + menu button */}
+            <div className="flex items-center gap-1 md:hidden">
+            <ThemeToggle />
             <button
               onClick={(e) => {
                 e.stopPropagation();
                 setIsMenuOpen(!isMenuOpen);
               }}
-              className="md:hidden p-2 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-200 mobile-menu-container"
+              className="md:hidden p-2 rounded-lg hover:bg-surface-raised transition-colors focus:outline-none focus:ring-2 focus:ring-border mobile-menu-container"
               aria-label="Toggle menu"
             >
               {isMenuOpen ? (
-                <X className="h-5 w-5 text-gray-700" />
+                <X className="h-5 w-5 text-foreground-secondary" />
               ) : (
-                <Menu className="h-5 w-5 text-gray-700" />
+                <Menu className="h-5 w-5 text-foreground-secondary" />
               )}
             </button>
+            </div>
           </nav>
         </div>
       </header>
@@ -211,7 +217,7 @@ export default function Navbar() {
             : "-translate-y-2 opacity-0 pointer-events-none"
         }`}
       >
-        <div className="mx-4 mt-2 bg-white rounded-xl shadow-lg border border-gray-100">
+        <div className="mx-4 mt-2 bg-card rounded-xl shadow-lg border border-border">
           <div className="py-2">
             {navItems.map((item) => (
               <MobileNavItem
@@ -223,25 +229,25 @@ export default function Navbar() {
                 onClick={() => setIsMenuOpen(false)}
               />
             ))}
-            <div className="pt-2 mt-2 border-t border-gray-100 px-4 pb-1">
+            <div className="pt-2 mt-2 border-t border-border px-4 pb-1">
               <Link
                 href="/settings?tab=dream"
                 onClick={() => setIsMenuOpen(false)}
                 className={`flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold ${
                   searchMode === "dream_hunter"
-                    ? "bg-amber-50 text-amber-900 border border-amber-200"
-                    : "bg-emerald-50 text-emerald-900 border border-emerald-200"
+                    ? "bg-warning-soft text-warning-soft-foreground border border-warning-border"
+                    : "bg-success-soft text-success-soft-foreground border border-success-border"
                 }`}
               >
                 <div className="flex items-center gap-2">
                   {searchMode === "dream_hunter" ? (
-                    <Flame className="w-4 h-4 text-amber-600" />
+                    <Flame className="w-4 h-4 text-warning" />
                   ) : (
-                    <Zap className="w-4 h-4 text-emerald-600" />
+                    <Zap className="w-4 h-4 text-success" />
                   )}
                   <span>Mode: {searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}</span>
                 </div>
-                <span className="text-[10px] text-gray-500 font-normal">Change &rarr;</span>
+                <span className="text-[10px] text-muted-foreground font-normal">Change &rarr;</span>
               </Link>
             </div>
           </div>
@@ -269,8 +275,8 @@ function NavItem({ href, icon, text, isActive }: NavItemProps) {
       href={href}
       className={`relative px-3 py-2 rounded-lg flex items-center text-sm font-medium transition-all duration-200 ${
         isActive
-          ? "text-slate-900 bg-slate-100"
-          : "text-gray-600 hover:text-slate-900 hover:bg-gray-50"
+          ? "text-foreground bg-surface-raised"
+          : "text-muted-foreground hover:text-foreground hover:bg-muted"
       }`}
     >
       <span className="mr-2">{icon}</span>
@@ -278,7 +284,7 @@ function NavItem({ href, icon, text, isActive }: NavItemProps) {
 
       {/* Subtle active indicator */}
       {isActive && (
-        <span className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-slate-900 rounded-full" />
+        <span className="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-1 h-1 bg-inverse rounded-full" />
       )}
     </Link>
   );
@@ -291,8 +297,8 @@ function MobileNavItem({ href, icon, text, isActive, onClick }: NavItemProps) {
       href={href}
       className={`flex items-center px-4 py-3 mx-2 rounded-lg transition-colors ${
         isActive
-          ? "text-slate-900 bg-slate-50"
-          : "text-gray-700 hover:bg-gray-50"
+          ? "text-foreground bg-muted"
+          : "text-foreground-secondary hover:bg-muted"
       }`}
       onClick={onClick}
     >

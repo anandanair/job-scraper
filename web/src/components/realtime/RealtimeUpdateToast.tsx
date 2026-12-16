@@ -10,12 +10,12 @@ const REALTIME_TOAST_ID = "realtime-updates";
 function iconFor(pendingType: string | null) {
   switch (pendingType) {
     case "scored":
-      return <Flame className="size-4 text-amber-500" />;
+      return <Flame className="size-4 text-warning" />;
     case "customized":
-      return <FileText className="size-4 text-purple-500" />;
+      return <FileText className="size-4 text-purple" />;
     case "new_jobs":
     default:
-      return <Sparkles className="size-4 text-indigo-500" />;
+      return <Sparkles className="size-4 text-primary" />;
   }
 }
 

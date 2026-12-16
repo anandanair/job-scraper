@@ -11,7 +11,7 @@ export default function Footer() {
   }
 
   return (
-    <footer className="flex-shrink-0 border-t border-gray-100 bg-white py-2.5 text-center text-xs text-gray-400">
+    <footer className="flex-shrink-0 border-t border-border bg-card py-2.5 text-center text-xs text-subtle-foreground">
       © {new Date().getFullYear()} JobTrack
     </footer>
   );
