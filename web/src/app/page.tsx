@@ -90,7 +90,6 @@ export default async function Home() {
           initialScreeningVault={sprintData.screeningVault}
           candidateProfile={sprintData.candidateProfile}
           hasApiKey={hasApiKey}
-          needsActionCount={sprintData.needsActionCount}
           upcomingInterviewsCount={sprintData.upcomingInterviewsCount}
           initialNowIso={nowIso}
         />

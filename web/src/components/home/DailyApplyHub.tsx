@@ -74,7 +74,6 @@ interface DailyApplyHubProps {
   initialScreeningVault: ScreeningVault;
   candidateProfile: ApplyProfileChips;
   hasApiKey: boolean;
-  needsActionCount: number;
   upcomingInterviewsCount: number;
   initialNowIso: string;
 }
@@ -89,7 +88,6 @@ export function DailyApplyHub({
   initialScreeningVault,
   candidateProfile,
   hasApiKey,
-  needsActionCount,
   upcomingInterviewsCount,
   initialNowIso,
 }: DailyApplyHubProps) {
@@ -683,7 +681,6 @@ export function DailyApplyHub({
         habitState={habitState}
         sprintCount={sprintJobs.length}
         triageCount={triageJobs.length}
-        needsActionCount={needsActionCount}
         upcomingInterviewsCount={upcomingInterviewsCount}
         onSaveDailyGoal={handleSaveDailyGoal}
         isSavingGoal={isSavingGoal}

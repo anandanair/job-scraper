@@ -20,7 +20,6 @@ import {
   sanitizeScreeningVault,
 } from "@/lib/daily-sprint";
 import { reduceGameState } from "@/lib/gamification";
-import { countApplications } from "@/lib/applied-status";
 import { normalizeLinksList } from "@/lib/resume-sections";
 import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
@@ -1247,8 +1246,6 @@ export interface HomeSprintData {
   screeningVault: ScreeningVault;
   sprintJobs: Job[];
   triageJobs: Job[];
-  /** Applications that need you now (follow-up due, how did it go, interview today). */
-  needsActionCount: number;
   upcomingInterviewsCount: number;
   lastScrapedAt: string | null;
   scheduleTimezone: string;
@@ -1319,7 +1316,6 @@ export async function getHomeSprintData(): Promise<HomeSprintData> {
     baseResume,
     appliedToday,
     poolRes,
-    trackerRes,
     interviewsRes,
     lastScrapedAt,
   ] = await Promise.all([
@@ -1330,7 +1326,6 @@ export async function getHomeSprintData(): Promise<HomeSprintData> {
       todayKey: getLocalDateKey(now, scheduleTimezone),
     })),
     poolQuery,
-    getAppliedTrackerJobs().catch(() => ({ jobs: [] as Job[], needsDbUpdate: false })),
     supabase
       .from("jobs")
       .select("*", { count: "exact", head: true })
@@ -1376,7 +1371,6 @@ export async function getHomeSprintData(): Promise<HomeSprintData> {
     screeningVault: sanitizeScreeningVault(appSettings?.screening_vault),
     sprintJobs,
     triageJobs,
-    needsActionCount: countApplications(trackerRes.jobs, now.getTime()).needsAction,
     upcomingInterviewsCount: interviewsRes.count ?? 0,
     lastScrapedAt,
     scheduleTimezone,

@@ -3,7 +3,6 @@
 import React, { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Bell,
   Calendar,
   Check,
   Flame,
@@ -44,7 +43,6 @@ interface MomentumBarProps {
   habitState: HabitState;
   sprintCount: number;
   triageCount: number;
-  needsActionCount: number;
   upcomingInterviewsCount: number;
   onSaveDailyGoal: (goal: number) => Promise<void>;
   isSavingGoal: boolean;
@@ -73,7 +71,6 @@ export function MomentumBar({
   habitState,
   sprintCount,
   triageCount,
-  needsActionCount,
   upcomingInterviewsCount,
   onSaveDailyGoal,
   isSavingGoal,
@@ -82,8 +79,8 @@ export function MomentumBar({
 }: MomentumBarProps) {
   const visibleSlots = Math.min(dailyApplyGoal, MAX_SLOTS);
   const overflowCount = Math.max(0, dailyApplyGoal - visibleSlots);
-  // Fewer chips when the needs-you pill takes space, so the row never overflows.
-  const chipCount = needsActionCount > 0 || upcomingInterviewsCount > 0 ? UP_NEXT_CHIPS - 1 : UP_NEXT_CHIPS;
+  // Fewer chips when the interviews badge takes space, so the row never overflows.
+  const chipCount = upcomingInterviewsCount > 0 ? UP_NEXT_CHIPS - 1 : UP_NEXT_CHIPS;
   const extraUpNext = Math.max(0, upNextJobs.length - chipCount);
 
   return (
@@ -134,16 +131,6 @@ export function MomentumBar({
         />
         <StreakDetails habitState={habitState} dailyApplyGoal={dailyApplyGoal} />
 
-        {needsActionCount > 0 && (
-          <Link
-            href="/jobs/applied?view=needs_action"
-            title={`${needsActionCount} application${needsActionCount === 1 ? "" : "s"} need you: follow-ups due, interviews today, or steps to update`}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-warning-border bg-warning-soft px-3 text-xs font-semibold text-warning-soft-foreground transition-colors hover:bg-warning/15"
-          >
-            <Bell className="size-3.5" />
-            {needsActionCount} need{needsActionCount === 1 ? "s" : ""} you
-          </Link>
-        )}
         {upcomingInterviewsCount > 0 && (
           <Link
             href="/jobs/applied"
