@@ -1,13 +1,5 @@
+import "./load-env";
 import fs from "fs";
-import path from "path";
-import dotenv from "dotenv";
-
-// 1. Load env files across monorepo locations (no-op on CI, where secrets come from the workflow `env:`)
-const webEnv = path.resolve(process.cwd(), ".env.local");
-const rootEnv = path.resolve(process.cwd(), "..", ".env");
-
-if (fs.existsSync(webEnv)) dotenv.config({ path: webEnv });
-if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { loadScraperSettings } from "../src/lib/scraper";

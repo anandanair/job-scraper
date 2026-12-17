@@ -1,0 +1,25 @@
+{
+  "name": "jobtrack-desktop",
+  "version": "2.3.1",
+  "private": true,
+  "description": "JobTrack Desktop Application (Electron shell)",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "build:main": "node ../scripts/build-desktop-main.mjs",
+    "stage": "node ../scripts/build-desktop-resources.mjs",
+    "typecheck": "tsc --noEmit",
+    "pack": "npm run build:main && npx electron-builder --dir",
+    "dist:win": "npm run build:main && npx electron-builder --win",
+    "dist:mac": "npm run build:main && npx electron-builder --mac"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

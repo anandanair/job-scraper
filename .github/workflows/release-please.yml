@@ -25,6 +25,9 @@ jobs:
     # Users' forks receive this workflow via Sync Fork; only the primary repo releases.
     if: github.repository == 'anandanair/job-scraper'
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -80,3 +83,11 @@ jobs:
           git add -A release-notes
           git commit -m "chore(release-notes): file notes for v$VERSION"
           git push origin main
+
+  build-release-assets:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit

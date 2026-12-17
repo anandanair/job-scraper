@@ -12,6 +12,8 @@ import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvid
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
+import { readEnvFiles } from "@/lib/env";
+import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
 
 // App font (mapped to Tailwind's font-sans in globals.css).
 const figtree = Figtree({
@@ -36,11 +38,33 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  try {
+    migrateLegacyEnvIfNeeded();
+  } catch {
+    // Non-fatal
+  }
+  const diskEnv = readEnvFiles();
+  const runtimeConfig = {
+    supabaseUrl:
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      diskEnv.NEXT_PUBLIC_SUPABASE_URL ||
+      "",
+    supabaseAnonKey:
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      diskEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      "",
+  };
+  const runtimeConfigScript = `window.__JOBTRACK_RUNTIME__=${JSON.stringify(
+    runtimeConfig
+  ).replace(/</g, "\\u003c")};`;
+
   return (
     <html lang="en" data-palette={DEFAULT_PALETTE} suppressHydrationWarning>
       <head>
         {/* Applies the saved color theme before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
+        {/* Exposes public Supabase Realtime config for prebuilt packaged runtimes. */}
+        <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
       </head>
       <body
         className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden

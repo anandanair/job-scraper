@@ -105,7 +105,50 @@ async function run() {
   const cron = buildLinuxCronLine("/home/test/JobTrack/web", "/home/test/JobTrack/.jobtrack/scheduler.log", "/usr/local/bin");
   assert(cron.includes("15 * * * *"));
   assert(cron.includes("# JobTrack-Hourly-Pipeline"));
+
+  const compiledVbs = buildWindowsVbsScript(
+    "C:\\JobTrack\\app\\web",
+    "C:\\AppData\\JobTrack\\.jobtrack\\scheduler.log",
+    '"C:\\JobTrack\\runtime\\node.exe" "C:\\JobTrack\\app\\web\\dist-workers\\run-scheduled-pipeline.cjs"',
+    { JOBTRACK_PACKAGED: "portable", JOBTRACK_DATA_DIR: "C:\\AppData\\JobTrack" }
+  );
+  assert(compiledVbs.includes("run-scheduled-pipeline.cjs"));
+  assert(compiledVbs.includes("JOBTRACK_PACKAGED=portable"));
   console.log("  OK: OS scheduler template builders passed");
+
+  console.log("=== Testing Portable Snapshot Apply & Rollback ===");
+  const portTmp = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-portable-snap-"));
+  try {
+    const portableRoot = path.join(portTmp, "install");
+    const dataDir = path.join(portTmp, "appdata");
+    const incomingRoot = path.join(portTmp, "incoming");
+    fs.mkdirSync(path.join(portableRoot, "app", "web"), { recursive: true });
+    fs.mkdirSync(path.join(incomingRoot, "app", "web"), { recursive: true });
+    fs.writeFileSync(path.join(portableRoot, "app", "web", "server.js"), "old-server", "utf-8");
+    fs.writeFileSync(path.join(incomingRoot, "app", "web", "server.js"), "new-server", "utf-8");
+
+    const snap = updaterMod.createPortableSnapshot(portableRoot, dataDir, {
+      info() {},
+      warn() {},
+      error() {},
+    });
+    snap.apply(incomingRoot);
+    assert.strictEqual(
+      fs.readFileSync(path.join(portableRoot, "app", "web", "server.js"), "utf-8"),
+      "new-server"
+    );
+
+    const restored = snap.restore();
+    assert.strictEqual(restored, true);
+    assert.strictEqual(
+      fs.readFileSync(path.join(portableRoot, "app", "web", "server.js"), "utf-8"),
+      "old-server"
+    );
+    snap.discard();
+  } finally {
+    fs.rmSync(portTmp, { recursive: true, force: true });
+  }
+  console.log("  OK: portable snapshot apply & rollback passed");
 
   console.log("\nALL TESTS PASSED!");
 }

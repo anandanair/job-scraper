@@ -2,7 +2,12 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { spawn, spawnSync } from "child_process";
-import { resolveRepoRoot } from "@/lib/system/releases";
+import {
+  getDataDir,
+  getPackagedMode,
+  getRuntimeRoot,
+  getWebDir,
+} from "@/lib/paths";
 
 export const WINDOWS_TASK_NAME = "JobTrack-Hourly-Pipeline";
 export const MACOS_LAUNCHD_LABEL = "com.jobtrack.pipeline";
@@ -27,27 +32,52 @@ export function isServerlessEnvironment(): boolean {
   );
 }
 
-export function buildWindowsVbsScript(webDir: string, logPath: string): string {
+export function buildWindowsVbsScript(
+  webDir: string,
+  logPath: string,
+  commandLine: string = "npm run pipeline",
+  envVars: Record<string, string> = {}
+): string {
   const escapedLog = logPath.replace(/"/g, '""');
   const escapedWebDir = webDir.replace(/"/g, '""');
+  const envPrefix = Object.entries(envVars)
+    .filter(([, v]) => Boolean(v))
+    .map(([k, v]) => `set ""${k}=${v.replace(/"/g, "")}"" && `)
+    .join("");
+  const cmdExpr = `${envPrefix}${commandLine}`.replace(/"/g, '""');
   return [
     'Set WshShell = CreateObject("WScript.Shell")',
     `WshShell.CurrentDirectory = "${escapedWebDir}"`,
-    `WshShell.Run "cmd /c npm run pipeline >> ""${escapedLog}"" 2>&1", 0, False`,
+    `WshShell.Run "cmd /c ${cmdExpr} >> ""${escapedLog}"" 2>&1", 0, False`,
     "",
   ].join("\r\n");
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
 }
 
 export function buildMacOsLaunchdPlist(
   webDir: string,
   logPath: string,
-  nodeBinDir?: string
+  nodeBinDir?: string,
+  commandLine: string = "npm run pipeline",
+  envVars: Record<string, string> = {}
 ): string {
   const pathPrefix = nodeBinDir ? `${nodeBinDir}:` : "";
-  const escapedCmd = `cd "${webDir}" && npm run pipeline >> "${logPath}" 2>&1`
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  const escapedCmd = escapeXml(
+    `cd "${webDir}" && ${commandLine} >> "${logPath}" 2>&1`
+  );
+  const extraEnvXml = Object.entries(envVars)
+    .filter(([, v]) => Boolean(v))
+    .map(
+      ([k, v]) =>
+        `    <key>${escapeXml(k)}</key>\n    <string>${escapeXml(v)}</string>`
+    )
+    .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -65,7 +95,7 @@ export function buildMacOsLaunchdPlist(
   <dict>
     <key>PATH</key>
     <string>${pathPrefix}/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
-  </dict>
+${extraEnvXml ? `${extraEnvXml}\n` : ""}  </dict>
   <key>StartInterval</key>
   <integer>3600</integer>
   <key>RunAtLoad</key>
@@ -78,29 +108,66 @@ export function buildMacOsLaunchdPlist(
 export function buildLinuxCronLine(
   webDir: string,
   logPath: string,
-  nodeBinDir?: string
+  nodeBinDir?: string,
+  commandLine: string = "npm run pipeline"
 ): string {
   const pathExport = nodeBinDir ? `PATH="${nodeBinDir}:$PATH" ` : "";
-  return `15 * * * * cd "${webDir}" && ${pathExport}npm run pipeline >> "${logPath}" 2>&1 ${LINUX_CRON_MARKER}`;
+  return `15 * * * * cd "${webDir}" && ${pathExport}${commandLine} >> "${logPath}" 2>&1 ${LINUX_CRON_MARKER}`;
 }
 
 function getPaths() {
-  const repoRoot = resolveRepoRoot();
-  const webDir = path.join(repoRoot, "web");
-  const metaDir = path.join(repoRoot, ".jobtrack");
+  const runtimeRoot = getRuntimeRoot();
+  const webDir = getWebDir();
+  const dataDir = getDataDir();
+  const metaDir = path.join(dataDir, ".jobtrack");
   const logPath = path.join(metaDir, "scheduler.log");
   const vbsPath = path.join(metaDir, "run-pipeline-hidden.vbs");
+  const trayConfigPath = path.join(metaDir, "tray-schedule.json");
+  const compiledPipelinePath = path.join(
+    webDir,
+    "dist-workers",
+    "run-scheduled-pipeline.cjs"
+  );
   const plistPath = path.join(
     os.homedir(),
     "Library",
     "LaunchAgents",
     `${MACOS_LAUNCHD_LABEL}.plist`
   );
-  return { repoRoot, webDir, metaDir, logPath, vbsPath, plistPath };
+  return {
+    runtimeRoot,
+    webDir,
+    dataDir,
+    metaDir,
+    logPath,
+    vbsPath,
+    trayConfigPath,
+    compiledPipelinePath,
+    plistPath,
+  };
+}
+
+function readElectronTrayEnabled(trayConfigPath: string): boolean {
+  try {
+    if (!fs.existsSync(trayConfigPath)) return true; // enabled by default in desktop app
+    const parsed = JSON.parse(fs.readFileSync(trayConfigPath, "utf-8"));
+    return parsed.enabled !== false;
+  } catch {
+    return true;
+  }
+}
+
+function writeElectronTrayEnabled(trayConfigPath: string, enabled: boolean): void {
+  fs.mkdirSync(path.dirname(trayConfigPath), { recursive: true });
+  fs.writeFileSync(
+    trayConfigPath,
+    JSON.stringify({ enabled, updatedAt: new Date().toISOString() }, null, 2),
+    "utf-8"
+  );
 }
 
 export function getLocalScheduleStatus(): LocalScheduleStatus {
-  const { logPath, plistPath } = getPaths();
+  const { logPath, plistPath, trayConfigPath } = getPaths();
 
   if (isServerlessEnvironment()) {
     return {
@@ -112,6 +179,20 @@ export function getLocalScheduleStatus(): LocalScheduleStatus {
       enabled: false,
       taskLabel: "Cloud Runtime",
       scheduleDescription: "Unavailable on serverless hosting",
+      logPath,
+    };
+  }
+
+  if (getPackagedMode() === "electron") {
+    const enabled = readElectronTrayEnabled(trayConfigPath);
+    return {
+      supported: true,
+      os: process.platform,
+      installed: true,
+      enabled,
+      taskLabel: "JobTrack Desktop Tray",
+      scheduleDescription:
+        "Runs silently every hour from the system tray and starts at login when enabled.",
       logPath,
     };
   }
@@ -202,12 +283,43 @@ export function registerLocalSchedule(): {
     };
   }
 
-  const { webDir, metaDir, logPath, vbsPath, plistPath } = getPaths();
+  const {
+    runtimeRoot,
+    webDir,
+    dataDir,
+    metaDir,
+    logPath,
+    vbsPath,
+    trayConfigPath,
+    compiledPipelinePath,
+    plistPath,
+  } = getPaths();
   fs.mkdirSync(metaDir, { recursive: true });
+
+  if (getPackagedMode() === "electron") {
+    writeElectronTrayEnabled(trayConfigPath, true);
+    return { success: true, status: getLocalScheduleStatus() };
+  }
+
   const nodeBinDir = path.dirname(process.execPath);
+  const useCompiled = fs.existsSync(compiledPipelinePath);
+  const commandLine = useCompiled
+    ? `"${process.execPath}" "${compiledPipelinePath}"`
+    : "npm run pipeline";
+  const packagedEnv: Record<string, string> = useCompiled
+    ? {
+        JOBTRACK_PACKAGED: getPackagedMode() || "portable",
+        JOBTRACK_RUNTIME_DIR: runtimeRoot,
+        JOBTRACK_DATA_DIR: dataDir,
+      }
+    : {};
 
   if (process.platform === "win32") {
-    fs.writeFileSync(vbsPath, buildWindowsVbsScript(webDir, logPath), "utf-8");
+    fs.writeFileSync(
+      vbsPath,
+      buildWindowsVbsScript(webDir, logPath, commandLine, packagedEnv),
+      "utf-8"
+    );
     const taskRun = `wscript.exe "${vbsPath}"`;
     const createRes = spawnSync(
       "schtasks",
@@ -243,7 +355,7 @@ export function registerLocalSchedule(): {
     fs.mkdirSync(path.dirname(plistPath), { recursive: true });
     fs.writeFileSync(
       plistPath,
-      buildMacOsLaunchdPlist(webDir, logPath, nodeBinDir),
+      buildMacOsLaunchdPlist(webDir, logPath, nodeBinDir, commandLine, packagedEnv),
       "utf-8"
     );
     spawnSync("launchctl", ["unload", "-w", plistPath], { stdio: "ignore" });
@@ -272,7 +384,7 @@ export function registerLocalSchedule(): {
             .split(/\r?\n/)
             .filter((line) => line.trim() && !line.includes(LINUX_CRON_MARKER))
         : [];
-    existingLines.push(buildLinuxCronLine(webDir, logPath, nodeBinDir));
+    existingLines.push(buildLinuxCronLine(webDir, logPath, nodeBinDir, commandLine));
     const writeRes = spawnSync("crontab", ["-"], {
       input: existingLines.join("\n") + "\n",
       encoding: "utf-8",
@@ -307,7 +419,12 @@ export function unregisterLocalSchedule(): {
     return { success: true, status: getLocalScheduleStatus() };
   }
 
-  const { plistPath } = getPaths();
+  const { plistPath, trayConfigPath } = getPaths();
+
+  if (getPackagedMode() === "electron") {
+    writeElectronTrayEnabled(trayConfigPath, false);
+    return { success: true, status: getLocalScheduleStatus() };
+  }
 
   if (process.platform === "win32") {
     spawnSync("schtasks", ["/Delete", "/TN", WINDOWS_TASK_NAME, "/F"], {
@@ -356,23 +473,34 @@ export function triggerPipelineBackground(force = false): {
     return { started: false, error: "Not available in serverless runtime." };
   }
 
-  const { webDir, metaDir, logPath } = getPaths();
+  const { webDir, metaDir, logPath, compiledPipelinePath } = getPaths();
   fs.mkdirSync(metaDir, { recursive: true });
   const tsxCli = path.join(webDir, "node_modules", "tsx", "dist", "cli.mjs");
   const scriptPath = path.join(webDir, "scripts", "run-scheduled-pipeline.ts");
 
-  if (!fs.existsSync(scriptPath)) {
-    return { started: false, error: "Pipeline script not found." };
+  let cmd = "npx";
+  let args: string[] = ["tsx", scriptPath, ...(force ? ["--force"] : [])];
+  if (fs.existsSync(compiledPipelinePath)) {
+    cmd = process.execPath;
+    args = [compiledPipelinePath, ...(force ? ["--force"] : [])];
+  } else {
+    if (!fs.existsSync(scriptPath)) {
+      return { started: false, error: "Pipeline script not found." };
+    }
+    if (fs.existsSync(tsxCli)) {
+      cmd = process.execPath;
+      args = [tsxCli, scriptPath, ...(force ? ["--force"] : [])];
+    }
   }
 
   const outFd = fs.openSync(logPath, "a");
-  const args = fs.existsSync(tsxCli)
-    ? [tsxCli, scriptPath, ...(force ? ["--force"] : [])]
-    : ["tsx", scriptPath, ...(force ? ["--force"] : [])];
-  const cmd = fs.existsSync(tsxCli) ? process.execPath : "npx";
 
   const child = spawn(cmd, args, {
     cwd: webDir,
+    env: {
+      ...process.env,
+      ...(getPackagedMode() === "electron" ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
+    },
     detached: true,
     stdio: ["ignore", outFd, outFd],
     windowsHide: true,

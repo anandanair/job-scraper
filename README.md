@@ -164,7 +164,20 @@ graph TD
 
 ## 🚀 Quick Start
 
-### Option 1: 1-Line Local Install (No Git Required)
+### Option 1: Desktop Installer & Portable App (Recommended — No Node.js, Git, or Terminal Required)
+
+Download the latest release for your computer from **[GitHub Releases](https://github.com/anandanair/job-scraper/releases/latest)**:
+
+- **Desktop App (Full Installer, No Terminal Window)**:
+  - **Windows**: `JobTrack-Setup-<version>.exe`
+  - **macOS**: `JobTrack-<version>-arm64.dmg` (Apple Silicon) or `JobTrack-<version>-x64.dmg` (Intel)
+- **Portable App (Zero-Install ZIP, Opens in Browser)**:
+  - **Windows**: `JobTrack-portable-win-x64.zip` → extract and double-click `JobTrack.bat`
+  - **macOS**: `JobTrack-portable-mac-arm64.zip` or `JobTrack-portable-mac-x64.zip` → extract and double-click `JobTrack.command`
+
+> **First-launch security prompt (unsigned builds):** Because releases are currently unsigned, Windows may show *"Windows protected your PC"* (click **More info → Run anyway**) and macOS may show *"Apple could not verify..."* (right-click the app → **Open**, or allow under **System Settings → Privacy & Security**).
+
+### Option 2: 1-Line Local Install (Linux / Developer Mode)
 
 - **Windows (PowerShell)**:
   ```powershell
@@ -175,11 +188,6 @@ graph TD
   curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
   ```
 *Checks Node.js, installs JobTrack into `~/JobTrack`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
-
-### Option 2: 1-Click ZIP Download
-
-1. **[Download JobTrack (.zip)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)** and extract it.
-2. Run **[`install.bat`](install.bat)** (Windows) or **[`./install.sh`](install.sh)** (macOS/Linux).
 
 ### Option 3: 1-Click Serverless Cloud Deploy (Free Tier Friendly)
 

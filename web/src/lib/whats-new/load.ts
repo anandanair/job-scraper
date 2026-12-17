@@ -3,13 +3,14 @@ import {
   detectInstallEnvironment,
   fetchRecentReleases,
   getLocalAppVersion,
+  type InstallEnvironment,
 } from "@/lib/system/releases";
 import { FIRST_WHATS_NEW_VERSION, loadBundledNotes, type WhatsNewEntry } from "./bundled";
 import { parseReleaseNotes, titleFromReleaseName } from "./notes";
 
 export interface WhatsNewData {
   currentVersion: string;
-  installMode: "git" | "archive" | "vercel";
+  installMode: InstallEnvironment["installMode"];
   /** Git install with local edits: the update must set them aside first. */
   gitDirty: boolean;
   /** Versions newer than the install, from GitHub Releases (newest first). */

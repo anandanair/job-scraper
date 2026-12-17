@@ -1,0 +1,90 @@
+import { app, dialog, shell } from "electron";
+import { autoUpdater } from "electron-updater";
+
+export interface UpdateResult {
+  ok: boolean;
+  error?: string;
+}
+
+export function initDesktopUpdater(): void {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = false;
+  autoUpdater.autoInstallOnAppQuit = true;
+}
+
+export async function checkForUpdatesInteractive(): Promise<void> {
+  if (!app.isPackaged) {
+    await dialog.showMessageBox({
+      type: "info",
+      title: "Updates in Dev Mode",
+      message: "Auto-updates are only active in packaged JobTrack releases.",
+    });
+    return;
+  }
+
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    const nextVersion = result?.updateInfo?.version;
+    if (!nextVersion || nextVersion === app.getVersion()) {
+      await dialog.showMessageBox({
+        type: "info",
+        title: "Up to Date",
+        message: `You're on the latest version of JobTrack (v${app.getVersion()}).`,
+      });
+      return;
+    }
+
+    const choice = await dialog.showMessageBox({
+      type: "question",
+      buttons: ["Update & Restart", "Later"],
+      defaultId: 0,
+      title: `JobTrack v${nextVersion} Available`,
+      message: `Download and install JobTrack v${nextVersion}?`,
+    });
+    if (choice.response === 0) {
+      const outcome = await downloadAndInstallDesktopUpdate();
+      if (!outcome.ok && outcome.error) {
+        await dialog.showErrorBox("Update Failed", outcome.error);
+      }
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    await dialog.showErrorBox("Update Check Failed", msg);
+  }
+}
+
+export async function downloadAndInstallDesktopUpdate(): Promise<UpdateResult> {
+  if (!app.isPackaged) {
+    return {
+      ok: false,
+      error: "Desktop auto-updates are disabled in development mode.",
+    };
+  }
+
+  try {
+    await autoUpdater.checkForUpdates();
+    await autoUpdater.downloadUpdate();
+    // Give renderer a moment to finish responding before quitting
+    setTimeout(() => {
+      autoUpdater.quitAndInstall(false, true);
+    }, 300);
+    return { ok: true };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Unsigned macOS builds cannot self-replace via Squirrel.Mac; open release page gracefully.
+    if (
+      process.platform === "darwin" &&
+      /code signature|squirrel|validat/i.test(message)
+    ) {
+      shell.openExternal(
+        "https://github.com/anandanair/job-scraper/releases/latest"
+      );
+      return {
+        ok: false,
+        error:
+          "Opened the latest release page because unsigned macOS builds require dragging the updated app manually.",
+      };
+    }
+    return { ok: false, error: message };
+  }
+}

@@ -2,11 +2,29 @@
 
 import { useEffect, useState } from "react";
 
+declare global {
+  interface Window {
+    jobtrackDesktop?: {
+      isDesktop: true;
+      installUpdate?: (opts?: { version?: string; tag?: string }) => Promise<{
+        ok: boolean;
+        error?: string;
+      }>;
+      getSchedulerStatus?: () => Promise<{
+        trayEnabled: boolean;
+        launchAtLogin: boolean;
+      }>;
+      setLaunchAtLogin?: (enabled: boolean) => Promise<boolean>;
+      runPipelineNow?: () => Promise<{ started: boolean }>;
+    };
+  }
+}
+
 /** Response of GET /api/system/app-update. */
 export interface AppUpdateStatusResponse {
   currentVersion: string;
   buildVersion?: string | null;
-  installMode: "git" | "archive" | "vercel";
+  installMode: "git" | "archive" | "vercel" | "portable" | "electron";
   hasGit: boolean;
   gitDirty: boolean;
   automationMode?: string | null;
@@ -163,6 +181,31 @@ export async function runAppUpdate(opts: {
 }): Promise<UpdateOutcome> {
   const expected = opts.version.replace(/^v/i, "");
   opts.onPhase?.("starting");
+
+  if (typeof window !== "undefined" && window.jobtrackDesktop?.installUpdate) {
+    try {
+      opts.onPhase?.("installing");
+      const res = await window.jobtrackDesktop.installUpdate({
+        version: expected,
+        tag: opts.tag,
+      });
+      if (!res?.ok) {
+        return {
+          ok: false,
+          reason: "start-failed",
+          message: res?.error || "Desktop update could not start.",
+        };
+      }
+      updatePrefs.clear();
+      return { ok: true };
+    } catch (err: any) {
+      return {
+        ok: false,
+        reason: "start-failed",
+        message: err?.message || "Desktop update failed.",
+      };
+    }
+  }
 
   try {
     const res = await fetch("/api/system/app-update", {

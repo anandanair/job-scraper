@@ -1,9 +1,16 @@
 import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
+import { getPackagedMode, getRuntimeRoot } from "@/lib/paths";
 
 export const UPSTREAM_OWNER = "anandanair";
 export const UPSTREAM_REPO = "job-scraper";
+
+export interface ReleaseAsset {
+  name: string;
+  downloadUrl: string;
+  size: number;
+}
 
 export interface ParsedReleaseNotes {
   highlights: string[];
@@ -22,11 +29,12 @@ export interface ReleaseInfo {
   parsed: ParsedReleaseNotes;
   zipballUrl?: string | null;
   tarballUrl?: string | null;
+  assets?: ReleaseAsset[];
 }
 
 export interface InstallEnvironment {
   repoRoot: string;
-  installMode: "vercel" | "git" | "archive";
+  installMode: "vercel" | "git" | "archive" | "portable" | "electron";
   hasGit: boolean;
   gitDirty: boolean;
   originOwner: string | null;
@@ -55,23 +63,37 @@ const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 let releaseCache: CachedRelease | null = null;
 
 /**
- * Resolves the monorepo root directory regardless of whether process.cwd()
- * is the repository root or `web/`.
+ * Resolves the monorepo or packaged runtime root directory.
  */
 export function resolveRepoRoot(): string {
-  const cwd = process.cwd();
-  const candidates = [cwd, path.resolve(cwd, "..")];
-  for (const dir of candidates) {
-    if (
-      fs.existsSync(path.join(dir, "web", "package.json")) &&
-      (fs.existsSync(path.join(dir, "package.json")) ||
-        fs.existsSync(path.join(dir, "start.bat")) ||
-        fs.existsSync(path.join(dir, "start.sh")))
-    ) {
-      return dir;
-    }
+  return getRuntimeRoot();
+}
+
+export function getPortableAssetName(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): string | null {
+  if (platform === "win32" && arch === "x64") {
+    return "JobTrack-portable-win-x64.zip";
   }
-  return cwd;
+  if (platform === "darwin") {
+    if (arch === "arm64") return "JobTrack-portable-mac-arm64.zip";
+    if (arch === "x64") return "JobTrack-portable-mac-x64.zip";
+  }
+  return null;
+}
+
+export function findPortableAsset(
+  assets: ReleaseAsset[] | undefined,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): ReleaseAsset | null {
+  if (!Array.isArray(assets) || assets.length === 0) return null;
+  const expected = getPortableAssetName(platform, arch);
+  if (!expected) return null;
+  return (
+    assets.find((a) => a.name.toLowerCase() === expected.toLowerCase()) || null
+  );
 }
 
 /**
@@ -189,9 +211,17 @@ export function detectInstallEnvironment(
 ): InstallEnvironment {
   const repoRoot = resolveRepoRoot();
   const isVercel = process.env.VERCEL === "1";
-  const hasGit = !isVercel && fs.existsSync(path.join(repoRoot, ".git"));
+  const packagedMode = isVercel ? null : getPackagedMode();
+  const hasGit =
+    !isVercel &&
+    !packagedMode &&
+    fs.existsSync(path.join(repoRoot, ".git"));
   const installMode: InstallEnvironment["installMode"] = isVercel
     ? "vercel"
+    : packagedMode === "electron"
+    ? "electron"
+    : packagedMode === "portable"
+    ? "portable"
     : hasGit
     ? "git"
     : "archive";
@@ -302,6 +332,15 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
     const tag = String(data.tag_name || "").trim();
     const version = tag.replace(/^v/i, "");
     const body = String(data.body || "");
+    const assets: ReleaseAsset[] = Array.isArray(data.assets)
+      ? data.assets
+          .filter((a: any) => a?.name && a?.browser_download_url)
+          .map((a: any) => ({
+            name: String(a.name),
+            downloadUrl: String(a.browser_download_url),
+            size: Number(a.size || 0),
+          }))
+      : [];
 
     const release: ReleaseInfo = {
       version,
@@ -316,6 +355,7 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
       parsed: parseReleaseMarkdown(body),
       zipballUrl: data.zipball_url || null,
       tarballUrl: data.tarball_url || null,
+      assets,
     };
 
     releaseCache = { fetchedAt: Date.now(), release };
@@ -395,6 +435,15 @@ export async function fetchRecentReleases(forceRefresh = false): Promise<{
           parsed: parseReleaseMarkdown(body),
           zipballUrl: r.zipball_url || null,
           tarballUrl: r.tarball_url || null,
+          assets: Array.isArray(r.assets)
+            ? r.assets
+                .filter((a: any) => a?.name && a?.browser_download_url)
+                .map((a: any) => ({
+                  name: String(a.name),
+                  downloadUrl: String(a.browser_download_url),
+                  size: Number(a.size || 0),
+                }))
+            : [],
         };
       });
 

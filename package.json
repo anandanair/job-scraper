@@ -5,6 +5,10 @@
   "scripts": {
     "dev": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
+    "build:workers": "node scripts/build-workers.mjs",
+    "build:portable": "node scripts/build-portable.mjs",
+    "build:desktop-resources": "node scripts/build-desktop-resources.mjs",
+    "build:desktop-main": "node scripts/build-desktop-main.mjs",
     "start": "npm --prefix web run start",
     "install:web": "npm --prefix web install",
     "scrape": "npm --prefix web run scrape --",

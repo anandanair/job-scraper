@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build --webpack",
+    "build:standalone": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint . && npm run lint:colors",
     "lint:colors": "tsx scripts/check-theme-colors.ts",
@@ -64,6 +65,7 @@
     "typescript": "^5.9.3"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "vitest": "^5.1.2"

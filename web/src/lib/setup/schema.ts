@@ -1,11 +1,14 @@
 import fs from "fs";
 import path from "path";
+import { getRuntimeRoot } from "@/lib/paths";
 
 /**
  * Loads the complete database schema initialization script.
  */
 export function getFullInitSql(): string {
+  const runtimeRoot = getRuntimeRoot();
   const candidates = [
+    path.resolve(runtimeRoot, "supabase_setup", "init.sql"),
     path.resolve(process.cwd(), "supabase_setup", "init.sql"),
     path.resolve(process.cwd(), "..", "supabase_setup", "init.sql"),
     path.resolve(process.cwd(), "web", "..", "supabase_setup", "init.sql"),

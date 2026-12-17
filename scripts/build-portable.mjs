@@ -1,0 +1,239 @@
+#!/usr/bin/env node
+/**
+ * JobTrack Portable Package Builder (Phase 1)
+ *
+ * Usage:
+ *   node scripts/build-portable.mjs [--platform win32|darwin] [--arch x64|arm64] [--skip-build] [--use-local-node] [--zip]
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import https from "node:https";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { copyDir, runOrThrow, stageStandaloneApp } from "./lib/stage-standalone.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const DEFAULT_NODE_VERSION = "22.14.0";
+
+function getArg(flag, fallback = "") {
+  const idx = process.argv.indexOf(flag);
+  return idx !== -1 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
+}
+
+function hasFlag(flag) {
+  return process.argv.includes(flag);
+}
+
+function readVersion() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf-8"));
+  return String(pkg.version || "0.0.0").trim().replace(/^v/i, "");
+}
+
+function downloadToFile(url, destPath) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { "User-Agent": "JobTrack-Builder" } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        downloadToFile(res.headers.location, destPath).then(resolve, reject);
+        return;
+      }
+      if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+        reject(new Error(`HTTP ${res.statusCode} downloading ${url}`));
+        return;
+      }
+      fs.mkdirSync(path.dirname(destPath), { recursive: true });
+      const out = fs.createWriteStream(destPath);
+      res.pipe(out);
+      out.on("finish", () => out.close(() => resolve(destPath)));
+      out.on("error", reject);
+    });
+    req.on("error", reject);
+  });
+}
+
+async function stageNodeRuntime({ platform, arch, runtimeDir, useLocalNode, nodeVersion }) {
+  fs.mkdirSync(runtimeDir, { recursive: true });
+  const targetBin = path.join(runtimeDir, platform === "win32" ? "node.exe" : "node");
+
+  if (useLocalNode) {
+    if (platform !== process.platform || arch !== process.arch) {
+      throw new Error("--use-local-node requires matching host platform and arch.");
+    }
+    fs.copyFileSync(process.execPath, targetBin);
+    if (platform !== "win32") fs.chmodSync(targetBin, 0o755);
+    console.log(`[build-portable] Copied local Node runtime (${process.version})`);
+    return;
+  }
+
+  const cacheDir = path.join(repoRoot, ".cache", "node-runtime");
+  fs.mkdirSync(cacheDir, { recursive: true });
+
+  if (platform === "win32") {
+    const folder = `node-v${nodeVersion}-win-${arch}`;
+    const archivePath = path.join(cacheDir, `${folder}.zip`);
+    const extractDir = path.join(cacheDir, folder);
+    if (!fs.existsSync(archivePath)) {
+      const url = `https://nodejs.org/dist/v${nodeVersion}/${folder}.zip`;
+      console.log(`[build-portable] Downloading ${url}...`);
+      await downloadToFile(url, archivePath);
+    }
+    if (!fs.existsSync(path.join(extractDir, "node.exe"))) {
+      fs.rmSync(extractDir, { recursive: true, force: true });
+      runOrThrow(
+        "powershell",
+        [
+          "-NoProfile",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          `Expand-Archive -Path '${archivePath.replace(/'/g, "''")}' -DestinationPath '${cacheDir.replace(/'/g, "''")}' -Force`,
+        ],
+        cacheDir
+      );
+    }
+    fs.copyFileSync(path.join(extractDir, "node.exe"), targetBin);
+    return;
+  }
+
+  if (platform === "darwin") {
+    const folder = `node-v${nodeVersion}-darwin-${arch}`;
+    const archivePath = path.join(cacheDir, `${folder}.tar.gz`);
+    const extractDir = path.join(cacheDir, folder);
+    if (!fs.existsSync(archivePath)) {
+      const url = `https://nodejs.org/dist/v${nodeVersion}/${folder}.tar.gz`;
+      console.log(`[build-portable] Downloading ${url}...`);
+      await downloadToFile(url, archivePath);
+    }
+    if (!fs.existsSync(path.join(extractDir, "bin", "node"))) {
+      fs.rmSync(extractDir, { recursive: true, force: true });
+      runOrThrow("tar", ["-xzf", archivePath, "-C", cacheDir], cacheDir);
+    }
+    fs.copyFileSync(path.join(extractDir, "bin", "node"), targetBin);
+    fs.chmodSync(targetBin, 0o755);
+    return;
+  }
+
+  throw new Error(`Unsupported portable target platform: ${platform}`);
+}
+
+function createZipArchive(sourceDir, zipOutPath) {
+  fs.mkdirSync(path.dirname(zipOutPath), { recursive: true });
+  if (fs.existsSync(zipOutPath)) fs.unlinkSync(zipOutPath);
+
+  if (process.platform === "win32") {
+    // Built-in Windows bsdtar (tar.exe) is ~15x faster than PowerShell Compress-Archive
+    // on folders with many small files in node_modules.
+    const tarRes = spawnSync("tar", ["-a", "-c", "-f", zipOutPath, "."], {
+      cwd: sourceDir,
+      stdio: "inherit",
+    });
+    if (tarRes.status === 0 && fs.existsSync(zipOutPath)) {
+      return;
+    }
+    runOrThrow(
+      "powershell",
+      [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        `Compress-Archive -Path '${sourceDir.replace(/'/g, "''")}\\*' -DestinationPath '${zipOutPath.replace(/'/g, "''")}' -Force`,
+      ],
+      repoRoot
+    );
+  } else if (process.platform === "darwin") {
+    runOrThrow("ditto", ["-c", "-k", "--sequesterRsrc", sourceDir, zipOutPath], repoRoot);
+  } else {
+    runOrThrow("zip", ["-rq", zipOutPath, "."], sourceDir);
+  }
+}
+
+async function main() {
+  const platform = getArg("--platform", process.platform);
+  const arch = getArg("--arch", process.arch);
+  const nodeVersion = getArg("--node-version", DEFAULT_NODE_VERSION);
+  const skipBuild = hasFlag("--skip-build");
+  const useLocalNode = hasFlag("--use-local-node");
+  const makeZip = hasFlag("--zip");
+
+  const version = readVersion();
+  const shortOs = platform === "win32" ? "win" : platform === "darwin" ? "mac" : platform;
+  const distBase = path.join(repoRoot, "dist");
+  const stageName = `JobTrack-portable-${shortOs}-${arch}`;
+  const stageDir = path.join(distBase, stageName);
+  const appDir = path.join(stageDir, "app");
+  const runtimeDir = path.join(stageDir, "runtime");
+  const scriptsOutDir = path.join(stageDir, "scripts");
+
+  fs.rmSync(stageDir, { recursive: true, force: true });
+  fs.mkdirSync(scriptsOutDir, { recursive: true });
+
+  stageStandaloneApp({ repoRoot, targetAppDir: appDir, skipBuild });
+
+  if (fs.existsSync(path.join(repoRoot, "assets"))) {
+    copyDir(path.join(repoRoot, "assets"), path.join(stageDir, "assets"));
+  }
+
+  const marker = JSON.stringify(
+    { version, platform, arch, mode: "portable", builtAt: new Date().toISOString() },
+    null,
+    2
+  );
+  fs.writeFileSync(path.join(appDir, ".jobtrack-portable"), marker, "utf-8");
+  fs.writeFileSync(path.join(stageDir, ".jobtrack-portable"), marker, "utf-8");
+
+  fs.copyFileSync(
+    path.join(repoRoot, "scripts", "portable-launcher.mjs"),
+    path.join(scriptsOutDir, "portable-launcher.mjs")
+  );
+  fs.copyFileSync(
+    path.join(repoRoot, "scripts", "updater.mjs"),
+    path.join(scriptsOutDir, "updater.mjs")
+  );
+
+  await stageNodeRuntime({ platform, arch, runtimeDir, useLocalNode, nodeVersion });
+
+  if (platform === "win32") {
+    const bat = [
+      "@echo off",
+      "setlocal",
+      'title JobTrack',
+      'cd /d "%~dp0"',
+      'if not exist "runtime\\node.exe" (',
+      '  echo [ERROR] Bundled runtime\\node.exe not found.',
+      "  pause",
+      "  exit /b 1",
+      ")",
+      '"%~dp0runtime\\node.exe" "%~dp0scripts\\portable-launcher.mjs" %*',
+      "if %errorlevel% neq 0 pause",
+      "",
+    ].join("\r\n");
+    fs.writeFileSync(path.join(stageDir, "JobTrack.bat"), bat, "utf-8");
+  } else {
+    const cmd = [
+      "#!/usr/bin/env bash",
+      'DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
+      'cd "$DIR"',
+      'exec "$DIR/runtime/node" "$DIR/scripts/portable-launcher.mjs" "$@"',
+      "",
+    ].join("\n");
+    const cmdPath = path.join(stageDir, "JobTrack.command");
+    fs.writeFileSync(cmdPath, cmd, "utf-8");
+    fs.chmodSync(cmdPath, 0o755);
+  }
+
+  console.log(`[build-portable] Portable bundle ready: ${stageDir}`);
+
+  if (makeZip) {
+    const zipPath = path.join(distBase, `${stageName}.zip`);
+    console.log(`[build-portable] Creating archive ${zipPath}...`);
+    createZipArchive(stageDir, zipPath);
+    console.log(`[build-portable] Created ${zipPath}`);
+  }
+}
+
+main().catch((err) => {
+  console.error("[build-portable] Failed:", err?.message || err);
+  process.exit(1);
+});

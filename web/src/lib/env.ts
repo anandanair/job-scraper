@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { getDataDir, isPackagedRuntime } from "@/lib/paths";
 
 /**
  * Minimal, dependency-free .env reader/writer shared by the server, proxy and setup routes.
@@ -89,8 +90,16 @@ export function writeFileAtomic(filePath: string, content: string): void {
   fs.renameSync(tmp, filePath);
 }
 
-/** Resolves the web/.env.local and repo-root .env paths regardless of whether cwd is the repo root or web/. */
+/** Resolves the web/.env.local and repo-root .env paths (or App Data env paths when packaged). */
 export function getEnvFilePaths(cwd: string = process.cwd()): { webEnvPath: string; rootEnvPath: string } {
+  if (process.env.JOBTRACK_DATA_DIR?.trim() || isPackagedRuntime(cwd)) {
+    const dataDir = getDataDir(cwd);
+    return {
+      webEnvPath: path.resolve(dataDir, ".env.local"),
+      rootEnvPath: path.resolve(dataDir, ".env"),
+    };
+  }
+
   const isWebCwd =
     fs.existsSync(path.resolve(cwd, "next.config.ts")) || fs.existsSync(path.resolve(cwd, "next.config.js"));
   return {

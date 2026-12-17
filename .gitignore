@@ -15,8 +15,13 @@ web/.env*.local
 # --- Next.js & Node ---
 web/node_modules/
 node_modules/
+desktop/node_modules/
+desktop/resources/
 web/.next/
 web/out/
+web/dist-workers/
+dist/
+desktop/dist/
 web/*.tsbuildinfo
 web/.installed-lock-hash
 .jobtrack/

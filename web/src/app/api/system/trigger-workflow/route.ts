@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import { spawn, execSync } from "child_process";
 import { AutomationWorkflowId } from "@/types";
+import { getPackagedMode, getWebDir } from "@/lib/paths";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -383,37 +384,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Resolve directories
-    const webDir = fs.existsSync(path.resolve(process.cwd(), "scripts"))
-      ? process.cwd()
-      : path.resolve(process.cwd(), "web");
-
+    // Resolve directories and worker entrypoint (prefer compiled .cjs in packaged builds)
+    const webDir = getWebDir();
     const scriptRelative = SCRIPT_MAP[workflowId];
+    const baseName = path.basename(scriptRelative, path.extname(scriptRelative));
+    const compiledWorkerPath = path.resolve(webDir, "dist-workers", `${baseName}.cjs`);
     const scriptPath = path.resolve(webDir, scriptRelative);
 
-    if (!fs.existsSync(scriptPath)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `Script not found at: ${scriptPath}`,
-        },
-        { status: 500 }
-      );
-    }
+    const args: string[] = [];
+    if (fs.existsSync(compiledWorkerPath)) {
+      args.push(compiledWorkerPath);
+    } else {
+      if (!fs.existsSync(scriptPath)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Script not found at: ${scriptPath}`,
+          },
+          { status: 500 }
+        );
+      }
 
-    const tsxDistPath = path.resolve(webDir, "node_modules", "tsx", "dist", "cli.mjs");
-    if (!fs.existsSync(tsxDistPath)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: `tsx CLI not found at: ${tsxDistPath}. Please run npm install.`,
-        },
-        { status: 500 }
-      );
+      const tsxDistPath = path.resolve(webDir, "node_modules", "tsx", "dist", "cli.mjs");
+      if (!fs.existsSync(tsxDistPath)) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `tsx CLI not found at: ${tsxDistPath}. Please run npm install.`,
+          },
+          { status: 500 }
+        );
+      }
+      args.push(tsxDistPath, scriptPath);
     }
-
-    // Build arguments
-    const args: string[] = [tsxDistPath, scriptPath];
 
     // Options (force defaults to true for manual local UI trigger)
     const force = body.force !== false;
@@ -437,6 +440,7 @@ export async function POST(request: NextRequest) {
       env: {
         ...process.env,
         TRIGGER_TYPE: "local_web",
+        ...(getPackagedMode() === "electron" ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
       },
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,

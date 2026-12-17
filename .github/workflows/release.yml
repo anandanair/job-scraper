@@ -36,3 +36,10 @@ jobs:
           else
             gh release create "$TAG_NAME" --notes-file /tmp/release-notes.md --title "$TITLE"
           fi
+
+  build-release-assets:
+    needs: publish_release
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

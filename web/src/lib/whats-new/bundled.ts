@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
-import { compareSemver, resolveRepoRoot } from "@/lib/system/releases";
+import { getRuntimeRoot } from "@/lib/paths";
+import { compareSemver } from "@/lib/system/releases";
 import {
   cleanAutoChangelog,
   extractChangelogSection,
@@ -67,7 +68,7 @@ export function loadBundledNotes(
   currentVersion: string,
   { drafts = false }: { drafts?: boolean } = {}
 ): { entries: WhatsNewEntry[]; draft: WhatsNewEntry | null } {
-  const root = resolveRepoRoot();
+  const root = getRuntimeRoot();
   const notesDir = path.join(root, "release-notes");
   const changelog = readText(path.join(root, "CHANGELOG.md")) || "";
 

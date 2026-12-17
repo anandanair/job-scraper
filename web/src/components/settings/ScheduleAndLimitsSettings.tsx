@@ -849,6 +849,10 @@ export function ScheduleAndLimitsSettings({
               <p className="text-xs text-muted-foreground mt-0.5">
                 {appUpdateInfo?.installMode === "vercel"
                   ? "Hosted on Vercel"
+                  : appUpdateInfo?.installMode === "electron"
+                  ? "Desktop app"
+                  : appUpdateInfo?.installMode === "portable"
+                  ? "Portable app"
                   : appUpdateInfo?.installMode === "git"
                   ? "Installed locally via Git"
                   : "Installed locally"}

@@ -1,12 +1,5 @@
+import "./load-env";
 import fs from "fs";
-import path from "path";
-import dotenv from "dotenv";
-
-// 1. Load env files
-const webEnv = path.resolve(process.cwd(), ".env.local");
-const rootEnv = path.resolve(process.cwd(), "..", ".env");
-if (fs.existsSync(webEnv)) dotenv.config({ path: webEnv });
-if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
 
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
