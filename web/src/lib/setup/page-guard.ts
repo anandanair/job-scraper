@@ -1,14 +1,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isSupabaseConfigured } from "@/utils/supabase/server";
 
 export async function ensureSetupCompleted(
   setupCompletedFromDb?: boolean | null,
 ): Promise<void> {
-  const hasSupabase = Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL,
-  );
-
-  if (!hasSupabase) {
+  // Disk-aware: packaged builds keep credentials in the App Data .env.local,
+  // which is never loaded into process.env.
+  if (!isSupabaseConfigured()) {
     redirect("/setup");
   }
 

@@ -5,7 +5,8 @@ import { DEFAULT_PALETTE, PALETTES, isPaletteId, paletteCss } from "./palettes";
 
 describe("palettes", () => {
   it("globals.css contains the generated palette CSS (run `npm run theme:css` if this fails)", () => {
-    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8");
+    // Normalize line endings: Windows checkouts may use CRLF.
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf8").replace(/\r\n/g, "\n");
     expect(css).toContain(paletteCss());
   });
 

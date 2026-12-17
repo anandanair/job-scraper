@@ -149,6 +149,26 @@ async function main() {
       }
     }
 
+    // The file lock only covers this install. A second install sharing the same
+    // database (e.g. an old Git install's OS schedule next to the Desktop app's tray
+    // scheduler) has its own lock, so also skip when the database shows a run in flight.
+    if (!isForced) {
+      const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      const { data: running, error: runningErr } = await supabase
+        .from("automation_runs")
+        .select("id, workflow_name, started_at")
+        .eq("status", "running")
+        .gte("started_at", since)
+        .limit(1);
+      if (!runningErr && running && running.length > 0) {
+        console.log(
+          `[Pipeline] '${running[0].workflow_name}' is already running (started ${running[0].started_at}), ` +
+            "possibly from another JobTrack install on this database. Skipping this run."
+        );
+        return;
+      }
+    }
+
     // 1. Apply any pending DB migrations before touching tables
     runWorkerScript("scripts/migrate.ts", [], triggerType);
 

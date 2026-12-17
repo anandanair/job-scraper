@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSupabaseConfigured } from "@/utils/supabase/server";
 import { getAppSettings, updateAppSettings } from "@/lib/supabase/queries";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { isSameLLMTarget } from "@/lib/security/settings-secrets";
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
 
     // 1. Update app_settings in Supabase (Single Source of Truth)
     // Only update configuration fields if explicitly passed; NEVER overwrite with hardcoded defaults!
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (isSupabaseConfigured()) {
       const updatePayload: any = {
         setup_completed: true,
         setup_step: 5,

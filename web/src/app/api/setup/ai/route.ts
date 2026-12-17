@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isSupabaseConfigured } from "@/utils/supabase/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { resolveStoredApiKey } from "@/lib/security/settings-secrets";
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
       payload.max_jobs_per_search = updatedMaxJobs;
     }
 
-    if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (isSupabaseConfigured()) {
       await updateAppSettings(payload);
     }
 

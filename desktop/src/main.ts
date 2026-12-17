@@ -7,7 +7,11 @@ import { spawn, ChildProcess } from "child_process";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { DesktopScheduler } from "./scheduler";
 import { createDesktopTray } from "./tray";
-import { downloadAndInstallDesktopUpdate, initDesktopUpdater } from "./updater";
+import {
+  downloadAndInstallDesktopUpdate,
+  initDesktopUpdater,
+  setBeforeQuitForUpdate,
+} from "./updater";
 
 let mainWindow: BrowserWindow | null = null;
 let serverProcess: ChildProcess | null = null;
@@ -289,6 +293,15 @@ if (!gotLock) {
 } else {
   app.on("second-instance", () => {
     showMainWindow();
+  });
+
+  // macOS: clicking the Dock icon brings back the window hidden by Cmd+W / close.
+  app.on("activate", () => {
+    showMainWindow();
+  });
+
+  setBeforeQuitForUpdate(() => {
+    isQuitting = true;
   });
 
   app.whenReady().then(() => {

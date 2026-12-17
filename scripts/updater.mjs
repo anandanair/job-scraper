@@ -727,6 +727,25 @@ async function downloadPortableAsset(target, log) {
   return { workDir, root };
 }
 
+/**
+ * renameSync that waits out Windows file locks. Right after the server exits, its
+ * node.exe, the launcher and antivirus scanners can hold the folder for a moment,
+ * and renaming a folder with an open file fails with EPERM/EBUSY/EACCES.
+ */
+function renameWithRetry(from, to, timeoutMs = 20000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (err) {
+      const retryable = ["EPERM", "EBUSY", "EACCES"].includes(err?.code);
+      if (!retryable || Date.now() > deadline) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+    }
+  }
+}
+
 export function createPortableSnapshot(portableRoot, dataDir, log) {
   const rollbackDir = path.join(dataDir, ".jobtrack", "rollback-portable");
   fs.rmSync(rollbackDir, { recursive: true, force: true });
@@ -748,7 +767,7 @@ export function createPortableSnapshot(portableRoot, dataDir, log) {
         const dest = path.join(portableRoot, name);
         if (fs.existsSync(dest)) {
           const backup = path.join(rollbackDir, name);
-          fs.renameSync(dest, backup);
+          renameWithRetry(dest, backup);
           movedItems.push({ name, hadExisting: true });
         } else if (fs.existsSync(path.join(extractedRoot, name))) {
           movedItems.push({ name, hadExisting: false });
@@ -774,7 +793,7 @@ export function createPortableSnapshot(portableRoot, dataDir, log) {
         try {
           fs.rmSync(dest, { recursive: true, force: true });
           if (item.hadExisting) {
-            fs.renameSync(path.join(rollbackDir, item.name), dest);
+            renameWithRetry(path.join(rollbackDir, item.name), dest);
           }
         } catch (err) {
           log.error(`Couldn't restore ${item.name}: ${err.message}`);

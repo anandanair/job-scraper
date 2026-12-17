@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { applyHabitEvent } from "@/lib/gamification/store";
 import { revalidateTag } from "next/cache";
 import {
   updateJobById,
@@ -38,8 +39,10 @@ export async function PATCH(
 
     // Append to the status history timeline whenever the status changes.
     // History is always rebuilt from the DB so concurrent updates are preserved.
+    let previousApplicationDate: string | null | undefined;
     if (updates.status) {
       const currentJob = await getJobById(job_id);
+      previousApplicationDate = currentJob?.application_date;
       const history = parseStatusHistory(currentJob?.status_history);
       const lastEntry = history[history.length - 1];
       const entryNote = note && note.trim() ? note.trim() : undefined;
@@ -56,8 +59,10 @@ export async function PATCH(
       updates.status_history = history;
     }
 
-    // If marking as applied without an explicit application_date, stamp it now
-    if (updates.status === "applied" && !updates.application_date) {
+    // Stamp the applied date only the first time a job becomes applied. Moving an
+    // application back to Applied (or undoing a close) keeps its real date, so it
+    // doesn't count toward today's goal and streak again.
+    if (updates.status === "applied" && !updates.application_date && !previousApplicationDate) {
       updates.application_date = new Date().toISOString();
     }
 
@@ -87,6 +92,16 @@ export async function PATCH(
         }
       } catch (snapshotErr) {
         console.warn("Notice: Failed to snapshot theme_config on apply:", snapshotErr);
+      }
+    }
+
+    // A first-time apply from anywhere (job page, tracker, import) advances today's
+    // streak right away, not only when applied from the Home sprint.
+    if (updates.status === "applied" && !previousApplicationDate) {
+      try {
+        await applyHabitEvent({ type: "sync" });
+      } catch (habitErr) {
+        console.warn("Notice: Failed to sync streak after apply:", habitErr);
       }
     }
 

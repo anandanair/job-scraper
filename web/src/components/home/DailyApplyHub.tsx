@@ -105,6 +105,24 @@ export function DailyApplyHub({
     initialScreeningVault,
   );
 
+  // Fresh server data (the "new matches" Refresh, router.refresh): start over from it.
+  // Server props keep the same identity between renders, so this runs only on new data.
+  useEffect(() => {
+    setSprintJobs(initialSprintJobs);
+    setTriageJobs(initialTriageJobs);
+    setDailyApplyGoal(initialDailyApplyGoal);
+    setAppliedTodayCount(initialAppliedTodayCount);
+    setAppliedTodayJobs(initialAppliedTodayJobs);
+    setHabitState(initialHabitState);
+  }, [
+    initialSprintJobs,
+    initialTriageJobs,
+    initialDailyApplyGoal,
+    initialAppliedTodayCount,
+    initialAppliedTodayJobs,
+    initialHabitState,
+  ]);
+
   // Keep the navbar's goal/streak widget in step with this page.
   const { current_streak, longest_streak, lives } = habitState;
   useEffect(() => {
@@ -604,17 +622,29 @@ export function DailyApplyHub({
     }
   };
 
-  // Keyboard shortcuts (ignored when typing in inputs/textareas)
+  // Keyboard shortcuts (ignored when typing, with modifier keys or key repeat, and
+  // while any dialog, drawer or sheet is open so arrows there never act on the card
+  // behind it)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
-          target.isContentEditable)
+          target.isContentEditable ||
+          target.closest("[role=dialog], [role=alertdialog]"))
       ) {
+        return;
+      }
+      // Only visible dialogs count: the phone Apply Kit sheet stays mounted but
+      // hidden (lg:hidden) on desktop.
+      const openDialog = Array.from(
+        document.querySelectorAll<HTMLElement>("[role=dialog], [role=alertdialog], dialog[open]"),
+      ).some((el) => el.getClientRects().length > 0);
+      if (openDialog) {
         return;
       }
 

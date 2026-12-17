@@ -211,7 +211,21 @@ export async function POST(request: Request) {
     const updateId = crypto.randomUUID();
     args.push("--update-id", updateId);
 
-    const child = spawn(process.execPath, args, {
+    // Portable on Windows runs node.exe from <portable>/runtime, which the updater
+    // replaces. Windows will not rename a folder whose program is still running,
+    // so the updater runs from a temporary copy of node.exe instead.
+    let updaterNode = process.execPath;
+    if (isPortable && process.platform === "win32") {
+      try {
+        const tempNode = path.join(os.tmpdir(), `jobtrack-node-${Date.now()}.exe`);
+        fs.copyFileSync(process.execPath, tempNode);
+        updaterNode = tempNode;
+      } catch (copyErr) {
+        console.warn("Could not copy node.exe for the updater:", copyErr);
+      }
+    }
+
+    const child = spawn(/*turbopackIgnore: true*/ updaterNode, args, {
       cwd: os.tmpdir(),
       detached: true,
       stdio: "ignore",
