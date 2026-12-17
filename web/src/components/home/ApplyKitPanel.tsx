@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
+import { COVER_LETTER_CHANGED, type CoverLetterChangedDetail } from "@/lib/cover-letter-events";
 import { toast } from "sonner";
 import Link from "next/link";
 import {
@@ -8,9 +10,9 @@ import {
   ClipboardList,
   Copy,
   Download,
-  ExternalLink,
   Loader2,
   Mail,
+  PenLine,
   Plus,
   SlidersHorizontal,
   Sparkles,
@@ -66,9 +68,9 @@ export function ApplyKitPanel({
   const [answer, setAnswer] = useState("");
   const [isDraftingAnswer, setIsDraftingAnswer] = useState(false);
 
+  const { openCoverLetter } = useCoverLetter();
   const [coverLetterContent, setCoverLetterContent] = useState<string | null>(null);
   const [isLoadingCoverLetter, setIsLoadingCoverLetter] = useState(Boolean(job.cover_letters));
-  const [isGeneratingCoverLetter, setIsGeneratingCoverLetter] = useState(false);
 
   useEffect(() => {
     if (!job.cover_letters) return;
@@ -86,6 +88,16 @@ export function ApplyKitPanel({
       active = false;
     };
   }, [job.job_id, job.cover_letters]);
+
+  // Stay in step with the cover letter panel.
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<CoverLetterChangedDetail>).detail;
+      if (detail.jobId === job.job_id) setCoverLetterContent(detail.content);
+    };
+    window.addEventListener(COVER_LETTER_CHANGED, onChange);
+    return () => window.removeEventListener(COVER_LETTER_CHANGED, onChange);
+  }, [job.job_id]);
 
   const copyText = async (id: string, value?: string | null) => {
     if (!value) return;
@@ -130,24 +142,6 @@ export function ApplyKitPanel({
     }
   };
 
-  const handleGenerateCoverLetter = async () => {
-    if (isGeneratingCoverLetter) return;
-    setIsGeneratingCoverLetter(true);
-    try {
-      const res = await fetch(`/api/jobs/${job.job_id}/cover-letter`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tone: "confident_professional" }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to generate cover letter");
-      setCoverLetterContent(data.cover_letter?.content || "");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to generate cover letter");
-    } finally {
-      setIsGeneratingCoverLetter(false);
-    }
-  };
 
   const addSnippet = () => {
     const next: ScreeningSnippet = { id: `snippet_${Date.now()}`, label: "", value: "" };
@@ -449,22 +443,25 @@ export function ApplyKitPanel({
                 </p>
                 <button
                   type="button"
-                  disabled={isGeneratingCoverLetter || !hasApiKey}
-                  onClick={handleGenerateCoverLetter}
+                  disabled={!hasApiKey}
+                  onClick={() => openCoverLetter(job)}
                   className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
                 >
-                  {isGeneratingCoverLetter ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
-                  {isGeneratingCoverLetter ? "Writing..." : "Write cover letter"}
+                  <Sparkles className="size-3.5" />
+                  Write cover letter
                 </button>
               </div>
             )}
-            <Link
-              href={`/jobs/${job.job_id}/cover-letter?source=${encodeURIComponent("/")}`}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
-            >
-              Edit in the cover letter editor
-              <ExternalLink className="size-3" />
-            </Link>
+            {coverLetterContent && (
+              <button
+                type="button"
+                onClick={() => openCoverLetter(job)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <PenLine className="size-3" />
+                Edit or rewrite
+              </button>
+            )}
           </div>
         )}
       </div>

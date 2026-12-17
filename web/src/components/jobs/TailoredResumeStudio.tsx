@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
@@ -23,6 +22,7 @@ import {
 } from "@/lib/resume-sections";
 import PreviewPane from "@/components/resume/PreviewPane";
 import JobFitPanel from "@/components/jobs/tailored/JobFitPanel";
+import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { iconPill, segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials, jobPostingUrl } from "@/lib/applied-status";
@@ -101,6 +101,7 @@ export default function TailoredResumeStudio({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { markJobMutated } = useRealtimeJobs();
+  const { openCoverLetter } = useCoverLetter();
 
   // --- Viewer state ---
   // Editor starts closed (quick look + download); remember if the user prefers it open.
@@ -669,14 +670,19 @@ export default function TailoredResumeStudio({
               <span className="hidden lg:inline">Rewrite with AI</span>
             </button>
 
-            <Link
-              href={`/jobs/${jobId}/cover-letter?source=${encodeURIComponent(getSourcePath())}`}
-              className="hidden h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised sm:inline-flex"
+            <button
+              type="button"
+              onClick={() =>
+                openCoverLetter(
+                  initialJob ?? { job_id: jobId, job_title: "This job", company: formData.name || "Company" },
+                )
+              }
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised sm:inline-flex cursor-pointer"
               title="Cover letter for this job"
             >
               <Mail className="size-3.5" />
               <span className="hidden lg:inline">Cover letter</span>
-            </Link>
+            </button>
 
             <button
               type="button"

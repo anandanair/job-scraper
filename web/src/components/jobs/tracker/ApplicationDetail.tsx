@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import Link from "next/link";
 import {
   CalendarClock,
@@ -370,10 +371,7 @@ export default function ApplicationDetail({
             Resume
           </Link>
         )}
-        <Link href={`/jobs/${job.job_id}/cover-letter?source=/jobs/applied`} className={linkPill}>
-          <Mail className="size-3.5 text-purple" />
-          Cover letter
-        </Link>
+        <CoverLetterButton job={job} className={linkPill} />
       </section>
 
       <div className="border-t border-border/60 pt-4">
@@ -388,5 +386,15 @@ export default function ApplicationDetail({
         </button>
       </div>
     </div>
+  );
+}
+
+function CoverLetterButton({ job, className }: { job: Job; className: string }) {
+  const { openCoverLetter } = useCoverLetter();
+  return (
+    <button type="button" onClick={() => openCoverLetter(job)} className={`${className} cursor-pointer`}>
+      <Mail className="size-3.5 text-purple" />
+      Cover letter
+    </button>
   );
 }

@@ -54,6 +54,11 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const tone: CoverLetterTone = body.tone || "confident_professional";
     const customInstructions: string = body.customInstructions || "";
+    // Optional: revise the user's current draft (quick rewrites) instead of starting over.
+    const currentLetter: string | undefined =
+      typeof body.currentLetter === "string" && body.currentLetter.trim()
+        ? body.currentLetter.slice(0, 8000)
+        : undefined;
 
     // 1. Fetch Job
     const job = await getJobById(job_id);
@@ -103,6 +108,7 @@ export async function POST(
         customInstructions,
         senderName: baseResume.name,
         companyIntel,
+        currentLetter,
       }
     );
 

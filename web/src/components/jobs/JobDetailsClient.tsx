@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -29,6 +29,7 @@ import { InterviewPrepModal } from "./InterviewPrepModal";
 import { CompanyIntelModal } from "./CompanyIntelModal";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { Job } from "@/types";
+import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 
 interface JobDetailsClientProps {
   initialJob: Job;
@@ -80,10 +81,21 @@ export default function JobDetailsClient({
     job.customized_resumes?.resume_link
   );
 
-  const hasCoverLetter = Boolean(
-    Array.isArray(job.cover_letters)
-      ? job.cover_letters.length > 0
-      : job.cover_letters?.id
+  const { openCoverLetter } = useCoverLetter();
+
+  // ?coverLetter=1 (old cover letter links) opens the panel straight away.
+  const wantsCoverLetter = searchParams.get("coverLetter") === "1";
+  useEffect(() => {
+    if (!wantsCoverLetter) return;
+    openCoverLetter(job);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("coverLetter");
+    window.history.replaceState(null, "", url.toString());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantsCoverLetter]);
+  const hasCoverLetter = useHasCoverLetter(
+    job.job_id,
+    Boolean(Array.isArray(job.cover_letters) ? job.cover_letters.length > 0 : job.cover_letters?.id),
   );
 
   const handleViewResume = (
@@ -495,11 +507,10 @@ export default function JobDetailsClient({
             Tools:
           </span>
 
-          <Link
-            href={`/jobs/${job.job_id}/cover-letter?source=${encodeURIComponent(
-              source || `/jobs/${job.job_id}`
-            )}`}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs ${
+          <button
+            type="button"
+            onClick={() => openCoverLetter(job)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
               hasCoverLetter
                 ? "border-violet/50 bg-violet/12 text-violet-soft-foreground hover:bg-violet/20"
                 : "border-violet-border/80 bg-violet-soft/70 hover:bg-violet/12 text-violet-soft-foreground"
@@ -507,7 +518,7 @@ export default function JobDetailsClient({
           >
             <Mail size={13} className="text-violet" />
             <span>{hasCoverLetter ? "Cover Letter ✓" : "Cover Letter"}</span>
-          </Link>
+          </button>
 
           <button
             onClick={() => setIsOutreachOpen(true)}

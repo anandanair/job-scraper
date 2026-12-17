@@ -1473,6 +1473,8 @@ export interface GenerateCoverLetterOptions {
   customInstructions?: string;
   senderName?: string;
   companyIntel?: CompanyProfile | null;
+  /** When set, revise this draft (keeping its facts) instead of writing from scratch. */
+  currentLetter?: string;
 }
 
 /**
@@ -1583,7 +1585,17 @@ ${experienceSummary || "Not provided"}
 
 Notable Projects:
 ${projectSummary || "None"}
-${customPromptAddendum}
+${customPromptAddendum}${
+    options.currentLetter?.trim()
+      ? `
+CURRENT DRAFT TO REVISE:
+"""
+${options.currentLetter.trim().slice(0, 6000)}
+"""
+Revise this draft instead of starting over: keep its facts, structure and any personal touches the candidate added, and apply the guidance above. Do not add facts that are not in the draft or the candidate profile.
+`
+      : ""
+  }
 Write the complete, tailored cover letter now.`;
 
   console.log(`[generateCoverLetterWithLLM] Generating ${tone} cover letter for ${jobDetails.job_title} at ${jobDetails.company}...`);

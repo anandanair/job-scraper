@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import Link from "next/link";
 import PaginationControls from "./PaginationControls";
 import {
@@ -146,10 +147,14 @@ export default function TopMatchesList({
           typeof selectedJob.customized_resumes === "object"))
   );
 
-  const hasCoverLetter = Boolean(
-    Array.isArray(selectedJob?.cover_letters)
-      ? selectedJob.cover_letters.length > 0
-      : selectedJob?.cover_letters?.id
+  const { openCoverLetter } = useCoverLetter();
+  const hasCoverLetter = useHasCoverLetter(
+    selectedJob?.job_id,
+    Boolean(
+      Array.isArray(selectedJob?.cover_letters)
+        ? selectedJob.cover_letters.length > 0
+        : selectedJob?.cover_letters?.id,
+    ),
   );
 
   const handleGenerateCustomResume = async () => {
@@ -1081,9 +1086,10 @@ export default function TopMatchesList({
                 </span>
 
                 {/* Cover Letter (Violet) */}
-                <Link
-                  href={`/jobs/${selectedJob.job_id}/cover-letter?source=${encodeURIComponent(currentPathWithSearch)}`}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs ${
+                <button
+                  type="button"
+                  onClick={() => openCoverLetter(selectedJob)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
                     hasCoverLetter
                       ? "border-violet/50 bg-violet/12 text-violet-soft-foreground hover:bg-violet/20"
                       : "border-violet-border/80 bg-violet-soft/70 hover:bg-violet/12 text-violet-soft-foreground"
@@ -1092,7 +1098,7 @@ export default function TopMatchesList({
                 >
                   <Mail size={13} className="text-violet" />
                   <span>{hasCoverLetter ? "Cover Letter ✓" : "Cover Letter"}</span>
-                </Link>
+                </button>
 
                 {/* Outreach Note (Sky/Blue) */}
                 <button

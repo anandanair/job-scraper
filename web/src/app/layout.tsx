@@ -8,6 +8,7 @@ import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
+import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
@@ -46,6 +47,7 @@ export default function RootLayout({
       >
         <ThemeProvider>
         <ConfirmDialogProvider>
+        <CoverLetterProvider>
           <Navbar /> {/* Fixed at top */}
           <AppUpdateBanner />
           <SchemaUpdateBanner />
@@ -58,6 +60,7 @@ export default function RootLayout({
           </RealtimeJobsProvider>
           <Footer />
           <Toaster />
+        </CoverLetterProvider>
         </ConfirmDialogProvider>
         </ThemeProvider>
       </body>
