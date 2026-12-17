@@ -1027,6 +1027,43 @@ ALTER TABLE "public"."cover_letters" ENABLE ROW LEVEL SECURITY;
 GRANT ALL ON TABLE "public"."cover_letters" TO "anon", "authenticated", "service_role";
 
 -- ============================================================================
+-- SCREENING QUESTIONS & ANSWER LIBRARY (Apply Kit question cards + reusable answers)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS "public"."answer_library" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "question" text NOT NULL,
+    "notes" text,
+    "answer" text DEFAULT ''::text NOT NULL,
+    "source_job_id" text REFERENCES "public"."jobs"("job_id") ON DELETE SET NULL,
+    "source_company" text,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "public"."job_screening_questions" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "job_id" text NOT NULL REFERENCES "public"."jobs"("job_id") ON DELETE CASCADE,
+    "position" integer DEFAULT 0 NOT NULL,
+    "question" text DEFAULT ''::text NOT NULL,
+    "notes" text,
+    "answer" text,
+    "max_length" integer,
+    "library_id" uuid REFERENCES "public"."answer_library"("id") ON DELETE SET NULL,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS "idx_job_screening_questions_job_id" ON "public"."job_screening_questions" ("job_id", "position");
+
+-- Server-only tables (service role); browser roles get nothing.
+ALTER TABLE "public"."answer_library" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."job_screening_questions" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."answer_library" FROM anon, authenticated;
+REVOKE ALL ON TABLE "public"."job_screening_questions" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."answer_library" TO "service_role";
+GRANT ALL ON TABLE "public"."job_screening_questions" TO "service_role";
+
+-- ============================================================================
 -- JOB INTERVIEW PREP (On-demand custom interview preparation guides per job)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS "public"."job_interview_prep" (
@@ -1245,5 +1282,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261212_02_job_score_attempts'),
        ('20261216_01_retire_deepseek_v4p1_flash'),
        ('20261217_01_daily_apply_sprint_and_habits'),
-       ('20261217_02_application_journey')
+       ('20261217_02_application_journey'),
+       ('20261218_01_screening_questions_and_answer_library')
 ON CONFLICT ("version") DO NOTHING;

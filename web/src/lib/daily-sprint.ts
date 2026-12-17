@@ -342,6 +342,7 @@ export function sanitizeScreeningVault(raw: unknown): ScreeningVault {
     ...(cleanStr(obj.years_of_experience)
       ? { years_of_experience: cleanStr(obj.years_of_experience) }
       : {}),
-    custom_snippets: snippets,
+    // Legacy: custom saved answers moved to the answer_library table (migration 20261218_01).
+    ...(snippets.length ? { custom_snippets: snippets } : {}),
   };
 }
