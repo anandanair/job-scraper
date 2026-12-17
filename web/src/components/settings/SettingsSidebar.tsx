@@ -10,12 +10,14 @@ import {
   Palette,
   History,
   Sparkles,
+  BookMarked,
   type LucideIcon,
 } from "lucide-react";
 
 export type SettingsTabId =
   | "search"
   | "dream"
+  | "answers"
   | "ai"
   | "schedule"
   | "logs"
@@ -27,6 +29,8 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
       return "search";
     case "dream":
       return "dream";
+    case "answers":
+      return "answers";
     case "ai":
       return "ai";
     case "schedule":
@@ -57,6 +61,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     items: [
       { id: "search", label: "Job Search", icon: Briefcase },
       { id: "dream", label: "Match Criteria", icon: Target },
+      { id: "answers", label: "Saved Answers", icon: BookMarked },
     ],
   },
   {

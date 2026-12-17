@@ -6,6 +6,9 @@ import {
 } from "@/lib/supabase/queries";
 import { generateScreeningAnswerWithLLM } from "@/lib/llm";
 import { cleanCompanyName } from "@/lib/company-intel";
+import { sanitizeScreeningVault } from "@/lib/daily-sprint";
+import { listLibrary } from "@/lib/screening/store";
+import { rankLibraryMatches } from "@/lib/screening/match";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import type { CompanyProfile } from "@/types";
 
@@ -24,7 +27,13 @@ export async function POST(
     const body = (await request.json().catch(() => null)) as {
       question?: unknown;
       maxLength?: unknown;
+      notes?: unknown;
+      currentAnswer?: unknown;
+      instruction?: unknown;
+      excludeLibraryId?: unknown;
     } | null;
+    const optionalText = (v: unknown, max: number) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 
     const question =
       typeof body?.question === "string" ? body.question.trim() : "";
@@ -35,10 +44,11 @@ export async function POST(
       );
     }
 
-    const [job, baseResume, appSettings] = await Promise.all([
+    const [job, baseResume, appSettings, library] = await Promise.all([
       getJobById(job_id),
       getUserProfileByEmail(),
       getAppSettings().catch(() => null),
+      listLibrary().catch(() => []),
     ]);
 
     if (!job) {
@@ -76,8 +86,19 @@ export async function POST(
 
     const maxLength =
       typeof body?.maxLength === "number" && body.maxLength > 0
-        ? Math.min(2000, Math.round(body.maxLength))
+        ? Math.min(4000, Math.round(body.maxLength))
         : undefined;
+
+    // Similar answers saved from earlier applications (company names ignored when matching).
+    const libraryMatches = rankLibraryMatches(question, library, {
+      excludeIds: [typeof body?.excludeLibraryId === "string" ? body.excludeLibraryId : null],
+      ignoreWords: [job.company, ...library.map((e) => e.source_company || "")],
+    }).map(({ entry }) => ({
+      question: entry.question,
+      notes: entry.notes,
+      answer: entry.answer,
+      company: entry.source_company,
+    }));
 
     const answer = await generateScreeningAnswerWithLLM(
       baseResume,
@@ -89,16 +110,17 @@ export async function POST(
       },
       question,
       {
-        screeningVault: (appSettings?.screening_vault ?? null) as Record<
-          string,
-          unknown
-        > | null,
+        screeningVault: sanitizeScreeningVault(appSettings?.screening_vault),
         companyIntel,
         maxLength,
+        notes: optionalText(body?.notes, 2500),
+        currentAnswer: optionalText(body?.currentAnswer, 4000),
+        instruction: optionalText(body?.instruction, 400),
+        library: libraryMatches,
       },
     );
 
-    return NextResponse.json({ answer });
+    return NextResponse.json({ answer, usedSavedAnswers: libraryMatches.length });
   } catch (err) {
     console.error("POST /api/jobs/[job_id]/screening-answer error:", err);
     return NextResponse.json(

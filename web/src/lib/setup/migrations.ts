@@ -844,6 +844,62 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261217_02_application_journey')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261218_01_screening_questions_and_answer_library",
+    title: "Saved Screening Questions & Answer Library",
+    description:
+      "Adds job_screening_questions (per-job question cards) and answer_library (reusable saved answers), and moves existing custom saved answers out of screening_vault into the library.",
+    sql: `-- 1. Tables
+CREATE TABLE IF NOT EXISTS "public"."answer_library" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "question" text NOT NULL,
+    "notes" text,
+    "answer" text DEFAULT ''::text NOT NULL,
+    "source_job_id" text REFERENCES "public"."jobs"("job_id") ON DELETE SET NULL,
+    "source_company" text,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "public"."job_screening_questions" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "job_id" text NOT NULL REFERENCES "public"."jobs"("job_id") ON DELETE CASCADE,
+    "position" integer DEFAULT 0 NOT NULL,
+    "question" text DEFAULT ''::text NOT NULL,
+    "notes" text,
+    "answer" text,
+    "max_length" integer,
+    "library_id" uuid REFERENCES "public"."answer_library"("id") ON DELETE SET NULL,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS "idx_job_screening_questions_job_id" ON "public"."job_screening_questions" ("job_id", "position");
+
+-- Server-only tables (service role); browser roles get nothing.
+ALTER TABLE "public"."answer_library" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."job_screening_questions" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."answer_library" FROM anon, authenticated;
+REVOKE ALL ON TABLE "public"."job_screening_questions" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."answer_library" TO "service_role";
+GRANT ALL ON TABLE "public"."job_screening_questions" TO "service_role";
+
+-- 2. Move custom saved answers from the screening vault into the library (once)
+INSERT INTO "public"."answer_library" ("question", "answer")
+SELECT trim(s->>'label'), trim(s->>'value')
+FROM "public"."app_settings" a,
+     jsonb_array_elements(COALESCE(a."screening_vault"->'custom_snippets', '[]'::jsonb)) s
+WHERE COALESCE(trim(s->>'label'), '') <> '' AND COALESCE(trim(s->>'value'), '') <> '';
+
+UPDATE "public"."app_settings"
+SET "screening_vault" = "screening_vault" - 'custom_snippets'
+WHERE "screening_vault" ? 'custom_snippets';
+
+-- 3. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261218_01_screening_questions_and_answer_library')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

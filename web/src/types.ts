@@ -550,6 +550,34 @@ export interface ScreeningVault {
   custom_snippets?: ScreeningSnippet[];
 }
 
+/** A screening question card in the Apply Kit, saved per job (table job_screening_questions). */
+export interface JobScreeningQuestion {
+  id: string;
+  job_id: string;
+  position: number;
+  question: string;
+  /** The candidate's own rough notes ("Your take"). */
+  notes: string | null;
+  answer: string | null;
+  max_length: number | null;
+  /** Set once the card is saved to the answer library. */
+  library_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A reusable saved Q&A (table answer_library). */
+export interface AnswerLibraryEntry {
+  id: string;
+  question: string;
+  notes: string | null;
+  answer: string;
+  source_job_id: string | null;
+  source_company: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AtsEffortInfo {
   tier: "fast" | "standard" | "long";
   label: string;
