@@ -151,18 +151,18 @@ export function TagListEditor({
       <div className="flex items-center justify-between mb-1.5">
         <label
           htmlFor={id}
-          className="block text-xs font-semibold text-slate-700 uppercase tracking-wider"
+          className="block text-xs font-semibold text-foreground-secondary"
         >
           {label}
           {safeItems.length > 0 && (
-            <span className="ml-2 font-normal text-slate-400 lowercase tracking-normal">
+            <span className="ml-2 font-normal text-subtle-foreground lowercase tracking-normal">
               ({safeItems.length} {safeItems.length === 1 ? "item" : "items"})
             </span>
           )}
         </label>
 
         {!compact && (
-          <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-[11px]">
+          <div className="flex items-center bg-surface-raised p-0.5 rounded-lg border border-border text-[11px]">
             <button
               type="button"
               onClick={() => {
@@ -171,8 +171,8 @@ export function TagListEditor({
               }}
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-all ${
                 mode === "chips"
-                  ? "bg-white text-slate-800 shadow-xs"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-card text-foreground-secondary shadow-xs"
+                  : "text-muted-foreground hover:text-foreground-secondary"
               }`}
             >
               <Tag size={12} />
@@ -186,8 +186,8 @@ export function TagListEditor({
               }}
               className={`flex items-center gap-1 px-2 py-0.5 rounded-md font-medium transition-all ${
                 mode === "text"
-                  ? "bg-white text-slate-800 shadow-xs"
-                  : "text-slate-500 hover:text-slate-800"
+                  ? "bg-card text-foreground-secondary shadow-xs"
+                  : "text-muted-foreground hover:text-foreground-secondary"
               }`}
             >
               <AlignLeft size={12} />
@@ -198,29 +198,29 @@ export function TagListEditor({
       </div>
 
       {helperText && (
-        <p className="text-[11px] text-slate-400 mb-2">{helperText}</p>
+        <p className="text-[11px] text-subtle-foreground mb-2">{helperText}</p>
       )}
 
       {/* MODE 1: CHIPS VIEW (Tags + Quick Add) */}
       {mode === "chips" && (
         <div className="space-y-2">
           {/* Tag Pills List */}
-          <div className="flex flex-wrap gap-1.5 p-2.5 bg-gray-50/80 border border-gray-200 rounded-xl min-h-[46px] items-center">
+          <div className="flex flex-wrap gap-1.5 p-2.5 bg-muted/80 border border-border rounded-xl min-h-[46px] items-center">
             {safeItems.length === 0 ? (
-              <span className="text-xs text-slate-400 italic px-1">
+              <span className="text-xs text-subtle-foreground italic px-1">
                 No items added yet. Type below to add.
               </span>
             ) : (
               safeItems.map((item, idx) => (
                 <span
                   key={`${item}-${idx}`}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-800 shadow-xs hover:border-slate-300 transition-colors group"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-card border border-border text-foreground-secondary shadow-xs hover:border-border-strong transition-colors group"
                 >
                   <span className="select-all">{item}</span>
                   <button
                     type="button"
                     onClick={() => handleRemove(idx)}
-                    className="p-0.5 rounded text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+                    className="p-0.5 rounded text-subtle-foreground hover:text-danger hover:bg-danger-soft transition-colors"
                     title={`Remove ${item}`}
                   >
                     <X size={12} />
@@ -243,7 +243,7 @@ export function TagListEditor({
                 placeholder={
                   placeholder || "Type item and press Enter or comma (,)..."
                 }
-                className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-lg text-slate-800 placeholder:text-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 transition-all"
+                className="w-full px-3 py-2 text-xs sm:text-sm bg-card border border-border rounded-lg text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:border-blue focus:ring-1 focus:ring-blue-border transition-all"
               />
             </div>
             <button
@@ -252,8 +252,8 @@ export function TagListEditor({
               disabled={!inputValue.trim()}
               className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center gap-1 transition-all ${
                 inputValue.trim()
-                  ? "bg-slate-900 text-white hover:bg-slate-800 cursor-pointer shadow-xs"
-                  : "bg-gray-100 text-gray-400 border border-gray-200 cursor-not-allowed"
+                  ? "bg-inverse text-inverse-foreground hover:bg-inverse-hover cursor-pointer shadow-xs"
+                  : "bg-surface-raised text-subtle-foreground border border-border cursor-not-allowed"
               }`}
             >
               <Plus size={14} />
@@ -276,7 +276,7 @@ export function TagListEditor({
             placeholder={
               placeholder || "Type comma-separated items (e.g. React, Node.js, Python)..."
             }
-            className="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-gray-200 rounded-lg text-slate-800 placeholder:text-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 transition-all font-mono leading-relaxed resize-y"
+            className="w-full px-3 py-2 text-xs sm:text-sm bg-card border border-border rounded-lg text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:border-blue focus:ring-1 focus:ring-blue-border transition-all font-mono leading-relaxed resize-y"
           />
         </div>
       )}

@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -8,11 +9,27 @@ import {
   compareSemver,
   detectInstallEnvironment,
   fetchLatestRelease,
+  findPortableAsset,
   getLocalAppVersion,
   UPSTREAM_OWNER,
   UPSTREAM_REPO,
 } from "@/lib/system/releases";
+import { getDataDir } from "@/lib/paths";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { titleFromReleaseName } from "@/lib/whats-new/notes";
+
+/** When the updater last ran here and whether it finished (from its log). */
+function readLastUpdate(repoRoot: string): { at: string; ok: boolean } | null {
+  const logPath = path.join(repoRoot, ".jobtrack", "last-update.log");
+  try {
+    const stat = fs.statSync(logPath);
+    const text = fs.readFileSync(logPath, "utf-8");
+    const ok = text.includes("Update & build check complete.") && !text.includes("[ERROR]");
+    return { at: stat.mtime.toISOString(), ok };
+  } catch {
+    return null;
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -74,10 +91,17 @@ export async function GET(request: NextRequest) {
       gitDirty: env.gitDirty,
       automationMode: saved.automationMode,
       upstreamUrl: `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}`,
-      latestRelease,
+      latestRelease: latestRelease
+        ? { ...latestRelease, title: titleFromReleaseName(latestRelease.name) }
+        : null,
       releaseError: releaseError || null,
       updateAvailable,
+      lastUpdate: env.installMode === "vercel" ? null : readLastUpdate(getDataDir()),
       forkStatus,
+      portableAssetAvailable:
+        env.installMode === "portable"
+          ? Boolean(findPortableAsset(latestRelease?.assets))
+          : undefined,
     });
   } catch (err: any) {
     return NextResponse.json(
@@ -101,6 +125,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (env.installMode === "electron") {
+      return NextResponse.json(
+        {
+          error:
+            "Desktop app updates are handled by the JobTrack desktop updater.",
+        },
+        { status: 400 }
+      );
+    }
+
     let body: { targetTag?: string; stashLocalChanges?: boolean } = {};
     try {
       body = await request.json();
@@ -117,8 +151,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const sourceUpdater = path.join(env.repoRoot, "scripts", "updater.mjs");
-    if (!fs.existsSync(sourceUpdater)) {
+    const updaterCandidates = [
+      path.join(env.repoRoot, "scripts", "updater.mjs"),
+      path.join(env.repoRoot, "..", "scripts", "updater.mjs"),
+    ];
+    const sourceUpdater = updaterCandidates.find((p) => fs.existsSync(p));
+    if (!sourceUpdater) {
       return NextResponse.json(
         {
           error:
@@ -135,16 +173,29 @@ export async function POST(request: Request) {
     );
     fs.copyFileSync(sourceUpdater, tempUpdater);
 
+    const isPortable = env.installMode === "portable";
+    const portableRoot =
+      isPortable && path.basename(env.repoRoot).toLowerCase() === "app"
+        ? path.resolve(env.repoRoot, "..")
+        : env.repoRoot;
+    const dataDir = getDataDir();
+
     const args = [
       tempUpdater,
       "--repo-root",
-      env.repoRoot,
+      portableRoot,
+      "--data-dir",
+      dataDir,
       "--wait-pid",
       String(process.pid),
       "--port",
       String(process.env.PORT || "3000"),
       "--restart",
     ];
+
+    if (isPortable) {
+      args.push("--portable");
+    }
 
     if (isMain) {
       args.push("--channel", "main");
@@ -156,7 +207,25 @@ export async function POST(request: Request) {
       args.push("--stash");
     }
 
-    const child = spawn(process.execPath, args, {
+    // Lets the page follow this run in .jobtrack/update-status.json.
+    const updateId = crypto.randomUUID();
+    args.push("--update-id", updateId);
+
+    // Portable on Windows runs node.exe from <portable>/runtime, which the updater
+    // replaces. Windows will not rename a folder whose program is still running,
+    // so the updater runs from a temporary copy of node.exe instead.
+    let updaterNode = process.execPath;
+    if (isPortable && process.platform === "win32") {
+      try {
+        const tempNode = path.join(os.tmpdir(), `jobtrack-node-${Date.now()}.exe`);
+        fs.copyFileSync(process.execPath, tempNode);
+        updaterNode = tempNode;
+      } catch (copyErr) {
+        console.warn("Could not copy node.exe for the updater:", copyErr);
+      }
+    }
+
+    const child = spawn(/*turbopackIgnore: true*/ updaterNode, args, {
       cwd: os.tmpdir(),
       detached: true,
       stdio: "ignore",
@@ -172,6 +241,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       started: true,
+      updateId,
       targetTag: rawTag,
       message: "Updating JobTrack and restarting server...",
     });

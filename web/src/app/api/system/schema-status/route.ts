@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
+import { readEnvKeyFromDisk } from "@/lib/env";
 import {
   getMigrationStatus,
   tryAutoApplyMigrations,
@@ -9,7 +10,13 @@ import {
 export const dynamic = "force-dynamic";
 
 function getSupabaseUrl(): string {
-  return process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  return (
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.SUPABASE_URL ||
+    readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_URL") ||
+    readEnvKeyFromDisk("SUPABASE_URL") ||
+    ""
+  );
 }
 
 /**

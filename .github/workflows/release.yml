@@ -1,6 +1,7 @@
 name: Publish Release
 
-# Manual fallback: pushing a v* tag by hand publishes a release from CHANGELOG.md.
+# Manual fallback: pushing a v* tag by hand publishes a release from
+# release-notes/<version>.md (or the cleaned CHANGELOG.md section).
 # Normal releases come from merging the release PR (release-please.yml).
 
 on:
@@ -19,39 +20,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract release notes from CHANGELOG.md & create GitHub Release
+      - name: Build user-facing release notes & create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          export VERSION="${TAG_NAME#v}"
-          export NOTES_FILE="/tmp/release-notes.md"
-
-          node << 'EOF'
-          const fs = require("fs");
-          const ver = process.env.VERSION;
-          const changelog = fs.existsSync("CHANGELOG.md") ? fs.readFileSync("CHANGELOG.md", "utf-8") : "";
-          const lines = changelog.split(/\r?\n/);
-          let capturing = false;
-          const out = [];
-          for (const line of lines) {
-            if (/^##\s+\[/.test(line)) {
-              if (capturing) break;
-              if (line.includes("[" + ver + "]")) {
-                capturing = true;
-                continue;
-              }
-            } else if (capturing) {
-              out.push(line);
-            }
-          }
-          const body = out.join("\n").trim() || `Release ${process.env.TAG_NAME}`;
-          fs.writeFileSync(process.env.NOTES_FILE, body + "\n");
-          EOF
+          VERSION="${TAG_NAME#v}"
+          npx --yes tsx@4 web/scripts/release-notes.ts "$VERSION" \
+            --title-file /tmp/release-title.txt --body-file /tmp/release-notes.md
+          TITLE="$(cat /tmp/release-title.txt)"
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release edit "$TAG_NAME" --notes-file "$NOTES_FILE" --title "JobTrack $TAG_NAME"
+            gh release edit "$TAG_NAME" --notes-file /tmp/release-notes.md --title "$TITLE"
           else
-            gh release create "$TAG_NAME" --notes-file "$NOTES_FILE" --title "JobTrack $TAG_NAME"
+            gh release create "$TAG_NAME" --notes-file /tmp/release-notes.md --title "$TITLE"
           fi
+
+  build-release-assets:
+    needs: publish_release
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

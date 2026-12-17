@@ -96,20 +96,20 @@ export default function ResumeStyleSidebar({
   return (
     <div className="space-y-4">
       {/* Saved Personas & Custom Profiles */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center justify-between text-gray-900 font-semibold">
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-4">
+        <div className="flex items-center justify-between text-sm text-foreground font-semibold">
           <div className="flex items-center gap-2">
-            <Bookmark className="w-4 h-4 text-violet-600" />
-            <span>Saved Personas &amp; Styles</span>
+            <Bookmark className="w-4 h-4 text-primary" />
+            <span>Saved styles</span>
           </div>
-          <span className="text-[11px] text-gray-400 font-normal">
+          <span className="text-[11px] text-subtle-foreground font-normal">
             {savedPresets.length} saved
           </span>
         </div>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-muted-foreground">
           {showPersonaManagement
-            ? "Save distinct styling personas for different roles or industries, and switch between them anytime."
-            : "Apply a saved persona as a starting point. It is copied into this resume only — your global default stays untouched."}
+            ? "Keep a style for each kind of job you apply to. The default one is used for new tailored resumes."
+            : "Copy a saved style into this resume. Your saved styles stay as they are."}
         </p>
 
         {savedPresets.length > 0 && (
@@ -122,40 +122,38 @@ export default function ResumeStyleSidebar({
                   key={sp.id}
                   onClick={() => onSelectPersona(sp)}
                   className={`p-3.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? "border-emerald-300 bg-emerald-50/25 shadow-xs ring-1 ring-emerald-400/40"
-                      : isSelected
-                      ? "border-violet-400 bg-violet-50/40 shadow-xs ring-1 ring-violet-400/30"
-                      : "border-gray-200 hover:border-gray-300 hover:bg-gray-50/80 bg-white"
+                    isSelected
+                      ? "border-primary bg-primary-soft/40 shadow-xs"
+                      : "border-border/70 hover:border-border-strong hover:bg-muted/60 bg-card"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-gray-900 text-sm truncate">
+                        <span className="font-bold text-foreground text-sm truncate">
                           {sp.name}
                         </span>
                         {isActive && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-success-soft text-success-soft-foreground border border-success-border">
                             <Check className="w-3 h-3 stroke-[2.5]" />
-                            <span>Active Default</span>
+                            <span>Default</span>
                           </span>
                         )}
                         {isSelected && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-violet-100 text-violet-700 border border-violet-200">
-                            Live View
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-raised text-muted-foreground">
+                            In preview
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-gray-500">
-                        <span className="capitalize font-medium text-gray-600">
+                      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
+                        <span className="capitalize font-medium text-muted-foreground">
                           {sp.preset}
                         </span>
                         {sp.theme_config?.typography?.fontFamily && (
                           <>
                             <span>•</span>
-                            <span className="text-gray-400 capitalize">
+                            <span className="text-subtle-foreground capitalize">
                               {sp.theme_config.typography.fontFamily}
                             </span>
                           </>
@@ -164,7 +162,7 @@ export default function ResumeStyleSidebar({
                           <>
                             <span>•</span>
                             <span
-                              className="w-2.5 h-2.5 rounded-full inline-block border border-gray-300 shadow-2xs"
+                              className="w-2.5 h-2.5 rounded-full inline-block border border-border-strong shadow-2xs"
                               style={{
                                 backgroundColor: sp.theme_config.colors.primary,
                               }}
@@ -187,24 +185,20 @@ export default function ResumeStyleSidebar({
                               e.stopPropagation();
                               onActivatePersona(sp);
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 shadow-xs hover:shadow transition-all cursor-pointer"
-                            title="Set this persona as active default for job resumes & Re-apply Style"
+                            className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
+                            title="Use this style for new tailored resumes"
                           >
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                            <span>Set as Active</span>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Make default</span>
                           </button>
-                        ) : (
-                          <div className="text-[11px] font-medium text-emerald-700 bg-emerald-100/90 px-2.5 py-1 rounded-lg border border-emerald-300/60 select-none">
-                            Active Default
-                          </div>
-                        )}
+                        ) : null}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             if (sp.id) onDeletePersona(sp.id, sp.name);
                           }}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          className="p-1.5 text-subtle-foreground hover:text-danger hover:bg-danger-soft rounded-lg transition-colors cursor-pointer"
                           title="Delete Persona"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -227,14 +221,13 @@ export default function ResumeStyleSidebar({
       </div>
 
       {/* Preset Cards */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
-        <div className="flex items-center gap-2 text-gray-900 font-semibold">
-          <Sparkles className="w-4 h-4 text-blue-600" />
-          <span>Preset Styles</span>
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 text-sm text-foreground font-semibold">
+          <Sparkles className="w-4 h-4 text-primary" />
+          <span>Start from a template</span>
         </div>
-        <p className="text-xs text-gray-500">
-          Pick a pre-configured ATS template as a baseline, then customize any
-          parameter below.
+        <p className="text-xs text-muted-foreground">
+          Pick a look, then fine-tune it below. All templates are easy for hiring software to read.
         </p>
 
         <div className="grid grid-cols-1 gap-2.5 pt-1">
@@ -247,8 +240,8 @@ export default function ResumeStyleSidebar({
                 type="button"
                 className={`flex items-start gap-3 p-3 text-left rounded-xl border transition-all ${
                   isSelected
-                    ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                    : "border-gray-200 hover:border-gray-300 hover:bg-gray-50/50"
+                    ? "border-primary bg-primary-soft/60 shadow-xs"
+                    : "border-border hover:border-border-strong hover:bg-muted/50"
                 }`}
               >
                 <div
@@ -257,12 +250,12 @@ export default function ResumeStyleSidebar({
                 />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-gray-900">
+                    <span className="text-sm font-medium text-foreground">
                       {preset.name}
                     </span>
-                    {isSelected && <Check className="w-4 h-4 text-blue-600" />}
+                    {isSelected && <Check className="w-4 h-4 text-primary" />}
                   </div>
-                  <p className="text-xs text-gray-500 mt-0.5 leading-snug line-clamp-2">
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-snug line-clamp-2">
                     {preset.description}
                   </p>
                 </div>
@@ -273,9 +266,9 @@ export default function ResumeStyleSidebar({
       </div>
 
       {/* Color Palette */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 text-gray-900 font-semibold">
-          <Palette className="w-4 h-4 text-indigo-600" />
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 text-sm text-foreground font-semibold">
+          <Palette className="w-4 h-4 text-primary" />
           <span>Color Palette</span>
         </div>
 
@@ -311,15 +304,15 @@ export default function ResumeStyleSidebar({
       </div>
 
       {/* Typography */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 text-gray-900 font-semibold">
-          <Type className="w-4 h-4 text-emerald-600" />
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 text-sm text-foreground font-semibold">
+          <Type className="w-4 h-4 text-primary" />
           <span>Typography</span>
         </div>
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <label className="block text-foreground-secondary font-medium mb-1">
               Standard ATS Font Family
             </label>
             <select
@@ -334,7 +327,7 @@ export default function ResumeStyleSidebar({
                   },
                 }))
               }
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-white text-gray-800 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+              className="w-full px-3 py-2 border border-border-strong rounded-lg bg-card text-foreground-secondary text-xs focus:outline-none focus:ring-2 focus:ring-ring/30 font-medium"
             >
               <option value="Helvetica">Helvetica / Arial (Universal Sans-Serif)</option>
               <option value="Times-Roman">Times New Roman (Classic Editorial Serif)</option>
@@ -343,7 +336,7 @@ export default function ResumeStyleSidebar({
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <label className="block text-foreground-secondary font-medium mb-1">
               Font Sizing Scale
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -364,8 +357,8 @@ export default function ResumeStyleSidebar({
                     }
                     className={`py-1.5 px-2 rounded-lg border font-medium capitalize text-center ${
                       theme.typography.fontSizeScale === scale
-                        ? "border-blue-600 bg-blue-50 text-blue-700 font-semibold"
-                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                        ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                        : "border-border text-foreground-secondary hover:bg-muted"
                     }`}
                   >
                     {scale}
@@ -376,7 +369,7 @@ export default function ResumeStyleSidebar({
           </div>
 
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <label className="block text-foreground-secondary font-medium mb-1">
               Line Spacing
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -397,8 +390,8 @@ export default function ResumeStyleSidebar({
                     }
                     className={`py-1.5 px-2 rounded-lg border font-medium capitalize text-center ${
                       theme.typography.lineSpacing === spacing
-                        ? "border-blue-600 bg-blue-50 text-blue-700 font-semibold"
-                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                        ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                        : "border-border text-foreground-secondary hover:bg-muted"
                     }`}
                   >
                     {spacing}
@@ -411,9 +404,9 @@ export default function ResumeStyleSidebar({
       </div>
 
       {/* Section Heading Style */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 text-gray-900 font-semibold">
-          <Layers className="w-4 h-4 text-amber-600" />
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 text-sm text-foreground font-semibold">
+          <Layers className="w-4 h-4 text-primary" />
           <span>Section Heading Style</span>
         </div>
 
@@ -428,14 +421,14 @@ export default function ResumeStyleSidebar({
                 onClick={() => setPresetCustom({ headingStyle: styleOpt.id })}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   isSelected
-                    ? "border-amber-600 bg-amber-50/60 shadow-xs"
-                    : "border-gray-200 hover:border-gray-300 hover:bg-gray-50/50"
+                    ? "border-primary bg-primary-soft/60 shadow-xs"
+                    : "border-border hover:border-border-strong hover:bg-muted/50"
                 }`}
               >
-                <div className="font-semibold text-gray-900">
+                <div className="font-semibold text-foreground">
                   {styleOpt.label}
                 </div>
-                <div className="text-[10px] text-gray-500 mt-0.5 leading-tight">
+                <div className="text-[10px] text-muted-foreground mt-0.5 leading-tight">
                   {styleOpt.desc}
                 </div>
               </button>
@@ -445,9 +438,9 @@ export default function ResumeStyleSidebar({
       </div>
 
       {/* Layout & Structure */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
-        <div className="flex items-center gap-2 text-gray-900 font-semibold">
-          <Layout className="w-4 h-4 text-purple-600" />
+      <div className="bg-card rounded-2xl border border-border/70 p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 text-sm text-foreground font-semibold">
+          <Layout className="w-4 h-4 text-primary" />
           <span>Layout &amp; Dividers</span>
         </div>
 
@@ -455,10 +448,10 @@ export default function ResumeStyleSidebar({
           {/* Header Style & Layout */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-gray-700 font-medium">
+              <label className="text-foreground-secondary font-medium">
                 Header Style &amp; Layout
               </label>
-              <span className="text-[10px] text-gray-400">ATS Compliant</span>
+              <span className="text-[10px] text-subtle-foreground">ATS Compliant</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -483,8 +476,8 @@ export default function ResumeStyleSidebar({
                       (theme.layout.headerAlignment === "center"
                         ? "stacked_center"
                         : "stacked_left")) === option
-                      ? "border-blue-600 bg-blue-50 text-blue-700 font-semibold"
-                      : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                      ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                      : "border-border text-foreground-secondary hover:bg-muted"
                   }`}
                 >
                   {option === "stacked_left"
@@ -500,10 +493,10 @@ export default function ResumeStyleSidebar({
           {/* Target Professional Title */}
           <div>
             <div className="flex items-center justify-between mb-1">
-              <label className="text-gray-700 font-medium">
+              <label className="text-foreground-secondary font-medium">
                 Target Professional Title
               </label>
-              <span className="text-[10px] text-gray-400">Optional subtitle</span>
+              <span className="text-[10px] text-subtle-foreground">Optional subtitle</span>
             </div>
             <input
               type="text"
@@ -512,13 +505,13 @@ export default function ResumeStyleSidebar({
                 setPresetCustom({ professionalTitle: e.target.value })
               }
               placeholder="e.g. Senior Full Stack Engineer"
-              className="w-full px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-full px-2.5 py-1.5 border border-border rounded-lg text-xs bg-card text-foreground-secondary placeholder-subtle-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
           </div>
 
           {/* Skills Layout */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <label className="block text-foreground-secondary font-medium mb-1">
               Skills Display Layout
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -530,8 +523,8 @@ export default function ResumeStyleSidebar({
                     onClick={() => setPresetCustom({ skillsLayout: option })}
                     className={`py-1.5 px-3 rounded-lg border font-medium ${
                       theme.layout.skillsLayout === option
-                        ? "border-blue-600 bg-blue-50 text-blue-700 font-semibold"
-                        : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                        ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                        : "border-border text-foreground-secondary hover:bg-muted"
                     }`}
                   >
                     {option === "grid_3col" ? "3-Column Grid" : "Inline Bullet Tags"}
@@ -543,7 +536,7 @@ export default function ResumeStyleSidebar({
 
           {/* Page Margins */}
           <div>
-            <label className="block text-gray-700 font-medium mb-1">
+            <label className="block text-foreground-secondary font-medium mb-1">
               Page Margins
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -554,8 +547,8 @@ export default function ResumeStyleSidebar({
                   onClick={() => setPresetCustom({ margins: margin })}
                   className={`py-1.5 px-2 rounded-lg border font-medium capitalize text-center ${
                     theme.layout.margins === margin
-                      ? "border-blue-600 bg-blue-50 text-blue-700 font-semibold"
-                      : "border-gray-200 text-gray-700 hover:bg-gray-50"
+                      ? "border-primary bg-primary-soft text-primary-soft-foreground font-semibold"
+                      : "border-border text-foreground-secondary hover:bg-muted"
                   }`}
                 >
                   {margin}
@@ -565,12 +558,12 @@ export default function ResumeStyleSidebar({
           </div>
 
           {/* Dividers */}
-          <div className="pt-2 border-t border-gray-100 flex items-center justify-between">
+          <div className="pt-2 border-t border-border flex items-center justify-between">
             <div>
-              <span className="font-medium text-gray-800">
+              <span className="font-medium text-foreground-secondary">
                 Section Divider Lines
               </span>
-              <p className="text-[11px] text-gray-400">
+              <p className="text-[11px] text-subtle-foreground">
                 Render clean horizontal rules between resume sections
               </p>
             </div>
@@ -583,7 +576,7 @@ export default function ResumeStyleSidebar({
                 }
                 className="sr-only peer"
               />
-              <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600" />
+              <div className="w-9 h-5 bg-border peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-card after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-card after:border-border-strong after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary" />
             </label>
           </div>
         </div>
@@ -603,15 +596,15 @@ function ColorField({
 }) {
   return (
     <div>
-      <label className="block text-gray-700 font-medium mb-1">{label}</label>
+      <label className="block text-foreground-secondary font-medium mb-1">{label}</label>
       <div className="flex items-center gap-2">
         <input
           type="color"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-8 h-8 rounded border border-gray-300 cursor-pointer p-0.5 bg-white"
+          className="w-8 h-8 rounded border border-border-strong cursor-pointer p-0.5 bg-card"
         />
-        <span className="text-gray-500 font-mono text-xs uppercase">
+        <span className="text-muted-foreground font-mono text-xs uppercase">
           {value}
         </span>
       </div>
@@ -627,12 +620,12 @@ function SavePersonaInput({
   isSaving: boolean;
 }) {
   return (
-    <div className="pt-2 border-t border-gray-100 flex items-center gap-2">
+    <div className="pt-2 border-t border-border flex items-center gap-2">
       <input
         type="text"
         id="new-persona-name"
-        placeholder="Persona name e.g. Frontend Tech Lead"
-        className="flex-1 px-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-violet-500"
+        placeholder="Name this style, e.g. Frontend roles"
+        className="flex-1 px-2.5 py-1.5 border border-border rounded-lg text-xs bg-card text-foreground-secondary placeholder-subtle-foreground focus:outline-none focus:ring-2 focus:ring-ring/30"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             const input = e.currentTarget;
@@ -655,14 +648,14 @@ function SavePersonaInput({
             input.value = "";
           }
         }}
-        className="px-3 py-1.5 text-xs font-semibold text-white bg-violet-600 hover:bg-violet-700 disabled:opacity-50 rounded-lg shadow-xs transition-colors flex items-center gap-1 shrink-0"
+        className="inline-flex h-8 items-center gap-1 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 shrink-0 cursor-pointer"
       >
         {isSaving ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
         ) : (
           <Plus className="w-3.5 h-3.5" />
         )}
-        <span>Save New</span>
+        <span>Save style</span>
       </button>
     </div>
   );

@@ -2,35 +2,26 @@
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, AlertTriangle, X } from "lucide-react";
+import { toast } from "sonner";
 import { AppSettings, LLMTier } from "@/types";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
-import { SettingsHeader } from "./SettingsHeader";
-import { SettingsTabs, SettingsTabId } from "./SettingsTabs";
+import {
+  SettingsSidebar,
+  SettingsTabId,
+  resolveSettingsTab,
+} from "./SettingsSidebar";
 import { AiEngineSettings } from "./AiEngineSettings";
 import { JobSearchSettings } from "./JobSearchSettings";
 import { DreamJobSettings } from "./DreamJobSettings";
-import { AutomationBudgetSettings } from "./AutomationBudgetSettings";
-import { CloudWorkflowsSettings } from "./CloudWorkflowsSettings";
+import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
-import { SettingsStickyBar } from "./SettingsStickyBar";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface SettingsClientProps {
   initialSettings: AppSettings | null;
   initialTab?: string;
-}
-
-const VALID_TABS: readonly SettingsTabId[] = [
-  "ai",
-  "search",
-  "dream",
-  "automation",
-  "cloud",
-  "logs",
-] as const;
-
-function isValidTab(tab: string | null | undefined): tab is SettingsTabId {
-  return typeof tab === "string" && (VALID_TABS as readonly string[]).includes(tab);
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -69,8 +60,10 @@ export default function SettingsClient({
   initialTab,
 }: SettingsClientProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const searchParams = useSearchParams();
   const tabFromUrl = searchParams.get("tab");
+
   const mergedSettings = useMemo<AppSettings>(() => {
     const raw = {
       ...DEFAULT_SETTINGS,
@@ -91,18 +84,18 @@ export default function SettingsClient({
       30,
       typeof raw.max_jobs_per_search?.daily_scrape_linkedin === "number"
         ? raw.max_jobs_per_search.daily_scrape_linkedin
-        : (typeof raw.max_jobs_per_search?.linkedin === "number"
-            ? Math.min(30, raw.max_jobs_per_search.linkedin)
-            : 15)
+        : typeof raw.max_jobs_per_search?.linkedin === "number"
+        ? Math.min(30, raw.max_jobs_per_search.linkedin)
+        : 15
     );
 
     const dailyScrapeCareersFuture = Math.min(
       30,
       typeof raw.max_jobs_per_search?.daily_scrape_careers_future === "number"
         ? raw.max_jobs_per_search.daily_scrape_careers_future
-        : (typeof raw.max_jobs_per_search?.careers_future === "number"
-            ? Math.min(30, raw.max_jobs_per_search.careers_future)
-            : 15)
+        : typeof raw.max_jobs_per_search?.careers_future === "number"
+        ? Math.min(30, raw.max_jobs_per_search.careers_future)
+        : 15
     );
 
     return {
@@ -122,17 +115,14 @@ export default function SettingsClient({
   const [initialSnapshot, setInitialSnapshot] = useState<AppSettings>(mergedSettings);
   const [settings, setSettings] = useState<AppSettings>(mergedSettings);
 
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(() => {
-    if (isValidTab(tabFromUrl)) return tabFromUrl;
-    if (isValidTab(initialTab)) return initialTab;
-    return "ai";
-  });
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(() =>
+    resolveSettingsTab(tabFromUrl || initialTab)
+  );
 
   const lastClickedTabRef = useRef<SettingsTabId | null>(null);
 
-  // Keep activeTab synchronized when URL query parameter changes (e.g. navigation via Strategy Mode Pill or Back/Forward)
   useEffect(() => {
-    const targetTab: SettingsTabId = isValidTab(tabFromUrl) ? tabFromUrl : "ai";
+    const targetTab = resolveSettingsTab(tabFromUrl);
     if (lastClickedTabRef.current === targetTab) {
       lastClickedTabRef.current = null;
     }
@@ -144,40 +134,25 @@ export default function SettingsClient({
       lastClickedTabRef.current = tabId;
       setActiveTab(tabId);
       const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      if (tabId === "ai") {
+      if (tabId === "search") {
         params.delete("tab");
       } else {
         params.set("tab", tabId);
       }
       const qs = params.toString();
-      const newUrl = qs ? `/settings?${qs}` : "/settings";
-      router.replace(newUrl, { scroll: false });
+      router.replace(qs ? `/settings?${qs}` : "/settings", { scroll: false });
     },
     [router, searchParams]
   );
 
-  // Save states
   const [saving, setSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
-  // Live Connection Test states
   const [testingAi, setTestingAi] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    success: boolean;
-    message?: string;
-    error?: string;
-    latencyMs?: number;
-  } | null>(null);
 
-  // Compute dirty state
-  const isDirty = useMemo(() => {
-    return JSON.stringify(settings) !== JSON.stringify(initialSnapshot);
-  }, [settings, initialSnapshot]);
+  const isDirty = useMemo(
+    () => JSON.stringify(settings) !== JSON.stringify(initialSnapshot),
+    [settings, initialSnapshot]
+  );
 
-  // Generic field updater
   const handleFieldChange = <K extends keyof AppSettings>(
     key: K,
     value: AppSettings[K]
@@ -188,7 +163,6 @@ export default function SettingsClient({
     }));
   };
 
-  // Apply Tier Presets
   const handleApplyTierPreset = (tier: LLMTier) => {
     setSettings((prev) => {
       const modelEntry = resolveModelCatalogEntry(prev.llm_provider, prev.llm_model);
@@ -209,11 +183,8 @@ export default function SettingsClient({
     });
   };
 
-  // Run Test Connection
   const handleTestConnection = async () => {
     setTestingAi(true);
-    setTestResult(null);
-
     try {
       const res = await fetch("/api/settings/test-llm", {
         method: "POST",
@@ -225,152 +196,123 @@ export default function SettingsClient({
           baseUrl: settings.llm_base_url,
         }),
       });
-
       const data = await res.json();
       if (res.ok && data.success) {
-        setTestResult({
-          success: true,
-          message: data.message,
-          latencyMs: data.latencyMs,
-        });
+        toast.success(
+          `Connection verified${data.latencyMs ? ` (${data.latencyMs}ms)` : ""}`,
+          { description: data.message }
+        );
       } else {
-        setTestResult({
-          success: false,
-          error: data.error || "Failed to connect to model.",
+        toast.error("Connection failed", {
+          description: data.error || "Could not connect to model.",
         });
       }
     } catch (err: any) {
-      setTestResult({
-        success: false,
-        error: err.message || "Network error while connecting to LLM endpoint.",
+      toast.error("Connection failed", {
+        description: err.message || "Network error while testing connection.",
       });
     } finally {
       setTestingAi(false);
     }
   };
 
-  // Save Settings
   const handleSave = async () => {
     setSaving(true);
-    setSaveStatus(null);
-
     try {
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-
       const data = await res.json();
       if (res.ok && data.success) {
         const saved = data.settings || settings;
         setSettings(saved);
         setInitialSnapshot(saved);
-        setSaveStatus({
-          type: "success",
-          message:
-            "Settings successfully saved! Scrapers and AI workers will use these values on their next execution.",
+        toast.success("Settings saved", {
+          description: "Your updated preferences will be used on the next run.",
         });
-        setTimeout(() => setSaveStatus(null), 5000);
       } else {
-        setSaveStatus({
-          type: "error",
-          message: data.error || "Failed to save settings.",
-        });
+        toast.error(data.error || "Failed to save settings.");
       }
     } catch (err: any) {
-      setSaveStatus({
-        type: "error",
-        message: err.message || "Network error while saving settings.",
-      });
+      toast.error(err.message || "Network error while saving settings.");
     } finally {
       setSaving(false);
     }
   };
 
-  // Reset Changes
-  const handleReset = () => {
-    if (confirm("Discard all unsaved changes and revert to the saved settings?")) {
+  const handleReset = async () => {
+    const confirmed = await confirm({
+      title: "Discard unsaved changes?",
+      description: "Your edits will revert to the last saved settings.",
+      tone: "warning",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+    });
+    if (confirmed) {
       setSettings(initialSnapshot);
-      setTestResult(null);
-      setSaveStatus(null);
     }
   };
 
   return (
-    <div className="space-y-6 pb-28">
-      {/* Page Header */}
-      <SettingsHeader settings={settings} />
+    <div className="flex flex-col md:h-full md:min-h-0">
+      {/* Minimal Page Header */}
+      <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Manage your job search, matching preferences, AI model, and schedule.
+        </p>
+      </header>
 
-      {/* Save Status Notification Banner */}
-      {saveStatus && (
+      {/* 2-Column Layout: Stationary Sidebar + Scrollable Content */}
+      <div className="flex flex-col gap-5 md:min-h-0 md:flex-1 md:flex-row md:gap-8">
+        <SettingsSidebar activeTab={activeTab} onChangeTab={handleTabChange} />
+
         <div
-          className={`p-4 rounded-xl border flex items-center justify-between transition-all ${
-            saveStatus.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
+          className={
+            activeTab === "logs"
+              ? "min-w-0 flex-1 md:flex md:min-h-0 md:flex-col"
+              : `min-w-0 flex-1 md:h-full md:overflow-y-auto md:pr-1 ${
+                  isDirty || saving ? "pb-20" : "pb-4"
+                }`
+          }
         >
-          <div className="flex items-center gap-3">
-            {saveStatus.type === "success" ? (
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-            ) : (
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
-            )}
-            <p className="text-xs sm:text-sm font-semibold">{saveStatus.message}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSaveStatus(null)}
-            className="text-xs underline hover:no-underline opacity-75 hover:opacity-100"
-          >
-            Dismiss
-          </button>
+          {activeTab === "search" && (
+            <JobSearchSettings settings={settings} onChange={handleFieldChange} />
+          )}
+
+          {activeTab === "dream" && (
+            <DreamJobSettings settings={settings} onChange={handleFieldChange} />
+          )}
+
+          {activeTab === "ai" && (
+            <AiEngineSettings
+              settings={settings}
+              onChange={handleFieldChange}
+              onApplyTierPreset={handleApplyTierPreset}
+              onTestConnection={handleTestConnection}
+              isTesting={testingAi}
+            />
+          )}
+
+          {activeTab === "schedule" && (
+            <ScheduleAndLimitsSettings
+              settings={settings}
+              onChange={handleFieldChange}
+              onNavigateToLogs={() => handleTabChange("logs")}
+            />
+          )}
+
+          {activeTab === "logs" && <ExecutionLogsTab />}
+
+          {activeTab === "appearance" && <AppearanceSettings />}
         </div>
-      )}
+      </div>
 
-      {/* Tab Navigation */}
-      <SettingsTabs activeTab={activeTab} onChangeTab={handleTabChange} />
-
-      {/* Tab Contents */}
-      {activeTab === "ai" && (
-        <AiEngineSettings
-          settings={settings}
-          onChange={handleFieldChange}
-          onApplyTierPreset={handleApplyTierPreset}
-          onTestConnection={handleTestConnection}
-          isTesting={testingAi}
-          testResult={testResult}
-        />
-      )}
-
-      {activeTab === "search" && (
-        <JobSearchSettings settings={settings} onChange={handleFieldChange} />
-      )}
-
-      {activeTab === "dream" && (
-        <DreamJobSettings settings={settings} onChange={handleFieldChange} />
-      )}
-
-      {activeTab === "automation" && (
-        <AutomationBudgetSettings settings={settings} onChange={handleFieldChange} />
-      )}
-
-      {activeTab === "cloud" && (
-        <CloudWorkflowsSettings
-          settings={settings}
-          onChange={handleFieldChange}
-          onNavigateToLogs={() => handleTabChange("logs")}
-        />
-      )}
-
-      {activeTab === "logs" && (
-        <ExecutionLogsTab />
-      )}
-
-      {/* Fixed Sticky Action Bar */}
-      {activeTab !== "logs" && (
-        <SettingsStickyBar
+      {/* Conditional Floating Save Bar */}
+      {activeTab !== "logs" && activeTab !== "appearance" && (
+        <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}
           onReset={handleReset}

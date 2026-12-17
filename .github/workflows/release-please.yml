@@ -25,10 +25,69 @@ jobs:
     # Users' forks receive this workflow via Sync Fork; only the primary repo releases.
     if: github.repository == 'anandanair/job-scraper'
     runs-on: ubuntu-latest
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v4
+        id: release
         with:
           # Optional PAT (repo scope) so CI runs on the release PR; falls back to GITHUB_TOKEN.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # Replace the auto-generated release body with notes written for people:
+      # release-notes/<version>.md when it exists, else the cleaned changelog.
+      # The in-app What's New page reads this body for versions not yet installed.
+      - name: Check out the release
+        if: ${{ steps.release.outputs.release_created }}
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+
+      - name: Publish user-facing release notes
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          npx --yes tsx@4 web/scripts/release-notes.ts "$VERSION" \
+            --title-file /tmp/release-title.txt --body-file /tmp/release-notes.md --finalize
+          gh release edit "$TAG_NAME" \
+            --title "$(cat /tmp/release-title.txt)" \
+            --notes-file /tmp/release-notes.md
+
+      # File this release's notes fragments (release-notes/next/*.md) under
+      # release-notes/<version>.md on main, so the next release starts empty.
+      # If main is protected against bot pushes, this step fails: move the
+      # fragments by hand with `npx tsx web/scripts/release-notes.ts <version> --finalize`.
+      - name: File notes fragments under the released version
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain release-notes)" ]; then
+            echo "No notes fragments to file."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git stash push --include-untracked -- release-notes
+          git fetch origin main
+          git checkout -B main origin/main
+          git stash pop
+          git add -A release-notes
+          git commit -m "chore(release-notes): file notes for v$VERSION"
+          git push origin main
+
+  build-release-assets:
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    uses: ./.github/workflows/release-assets.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}
+    secrets: inherit

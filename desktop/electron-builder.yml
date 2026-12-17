@@ -1,0 +1,44 @@
+appId: com.jobtrack.app
+productName: JobTrack
+copyright: Copyright © 2026 JobTrack
+directories:
+  output: dist
+files:
+  - dist-electron/**/*
+  - package.json
+extraResources:
+  - from: resources/app
+    to: app
+  - from: ../assets
+    to: assets
+publish:
+  provider: github
+  owner: anandanair
+  repo: job-scraper
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: ../assets/jobtrack.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: JobTrack
+  artifactName: JobTrack-Setup-${version}.${ext}
+mac:
+  category: public.app-category.productivity
+  icon: ../web/public/web-app-manifest-512x512.png
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+        - x64
+    - target: zip
+      arch:
+        - arm64
+        - x64
+  artifactName: JobTrack-${version}-${arch}.${ext}

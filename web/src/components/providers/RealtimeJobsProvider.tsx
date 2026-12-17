@@ -61,8 +61,10 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
   const [pendingMessage, setPendingMessage] = useState("");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Transient set of job_ids mutated locally in this tab so we don't notify the user of their own actions
-  const recentlyMutatedJobIds = useRef<Set<string>>(new Set());
+  // Transient map of job_ids mutated locally in this tab so we don't notify the user of their own actions
+  const recentlyMutatedTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
 
   // Buffer incoming Realtime events over 2 seconds to group batch scrapes cleanly
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -78,10 +80,14 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
 
   const markJobMutated = useCallback((jobId: string) => {
     if (!jobId) return;
-    recentlyMutatedJobIds.current.add(jobId);
-    setTimeout(() => {
-      recentlyMutatedJobIds.current.delete(jobId);
-    }, 12000); // 12-second TTL for local mutations
+    const existing = recentlyMutatedTimers.current.get(jobId);
+    if (existing) {
+      clearTimeout(existing);
+    }
+    const timer = setTimeout(() => {
+      recentlyMutatedTimers.current.delete(jobId);
+    }, 15000); // 15-second TTL refreshed on every local mutation
+    recentlyMutatedTimers.current.set(jobId, timer);
   }, []);
 
   const triggerRefresh = useCallback(async () => {
@@ -130,13 +136,16 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
           const targetJobId = newRow?.job_id || oldRow?.job_id;
 
           // Ignore mutations originating from this user's clicks in this tab
-          if (targetJobId && recentlyMutatedJobIds.current.has(targetJobId)) {
+          if (targetJobId && recentlyMutatedTimers.current.has(targetJobId)) {
             return;
           }
+
+          let matchedBackgroundEvent = false;
 
           if (payload.eventType === "INSERT") {
             if (newRow && newRow.is_active !== false) {
               accumulatedEventsRef.current.inserts += 1;
+              matchedBackgroundEvent = true;
             }
           } else if (payload.eventType === "UPDATE") {
             if (
@@ -144,6 +153,7 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
               (!oldRow || !oldRow.customized_resume_id)
             ) {
               accumulatedEventsRef.current.customized += 1;
+              matchedBackgroundEvent = true;
             } else if (
               newRow?.resume_score !== null &&
               newRow?.resume_score !== undefined &&
@@ -153,9 +163,12 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
                 oldRow.resume_score !== newRow.resume_score)
             ) {
               accumulatedEventsRef.current.scored += 1;
-            } else {
-              accumulatedEventsRef.current.inserts += 1;
+              matchedBackgroundEvent = true;
             }
+          }
+
+          if (!matchedBackgroundEvent) {
+            return;
           }
 
           // Debounce updates by 2s to group batch jobs
@@ -205,6 +218,8 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
       }
+      recentlyMutatedTimers.current.forEach((timer) => clearTimeout(timer));
+      recentlyMutatedTimers.current.clear();
       channel.unsubscribe();
       supabase.removeChannel(channel);
     };

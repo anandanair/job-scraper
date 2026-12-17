@@ -1,80 +1,52 @@
-import { getJobById } from "@/lib/supabase/queries";
-import { Job } from "@/types";
-import { notFound } from "next/navigation";
-import JobDetailsClient from "@/components/jobs/JobDetailsClient"; // Import the new client component
-import { AlertTriangle } from "lucide-react";
 import Link from "next/link";
+import { SearchX, TriangleAlert } from "lucide-react";
+import { getJobById } from "@/lib/supabase/queries";
+import JobDetailsClient from "@/components/jobs/JobDetailsClient";
+import StatusScreen from "@/components/shared/StatusScreen";
 
 type PageProps = {
   params: Promise<{ job_id: string }>;
 };
 
+const pill =
+  "inline-flex h-9 items-center rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90";
+
 export default async function JobDetailPage({ params }: PageProps) {
   const { job_id } = await params;
 
-  if (!job_id) {
-    // This case should ideally be handled by Next.js routing if job_id is missing in URL
-    console.error("Job ID is missing from params.");
-    notFound(); // Or return a more specific error component
-  }
-
+  let job;
   try {
-    const jobDetails: Job | null = await getJobById(job_id);
-
-    if (!jobDetails) {
-      return (
-        <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] text-center p-8">
-          <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">
-            Job Not Found
-          </h1>
-          <p className="text-gray-600">
-            The job you are looking for with ID:{" "}
-            <span className="font-mono bg-gray-100 px-1 rounded">{job_id}</span>{" "}
-            could not be found.
-          </p>
-          <Link
-            href="/jobs/top-matches"
-            className="mt-6 inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors"
-          >
-            Back to Top Matches
-          </Link>
-        </div>
-      );
-    }
-
-    return (
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <JobDetailsClient initialJob={jobDetails} />
-      </div>
-    );
+    job = await getJobById(job_id);
   } catch (error) {
     console.error(`Error fetching job details for ID ${job_id}:`, error);
-    // Render a more user-friendly error page or component
     return (
-      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-200px)] text-center p-8">
-        <AlertTriangle className="w-16 h-16 text-red-500 mb-4" />
-        <h1 className="text-2xl font-bold text-gray-800 mb-2">
-          Error Loading Job
-        </h1>
-        <p className="text-gray-600 mb-4">
-          There was an error trying to load the job details. Please try again
-          later.
-        </p>
-        <p className="text-sm text-gray-500">
-          If the issue persists, contact support with Job ID:{" "}
-          <span className="font-mono bg-gray-100 px-1 rounded">{job_id}</span>.
-        </p>
-        <Link
-          href="/jobs/top-matches"
-          className="mt-6 inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700 transition-colors"
-        >
-          Back to Top Matches
-        </Link>
-      </div>
+      <StatusScreen
+        icon={<TriangleAlert className="size-6" />}
+        title="Couldn't load this job"
+        body="Something went wrong while loading it. Please try again in a moment."
+        actions={
+          <Link href={`/jobs/${job_id}`} className={pill}>
+            Try again
+          </Link>
+        }
+      />
     );
   }
-}
 
-// Optional: Add revalidation if job data can change frequently
-// export const revalidate = 3600; // Revalidate every hour
+  if (!job) {
+    return (
+      <StatusScreen
+        icon={<SearchX className="size-6" />}
+        title="This job isn't here any more"
+        body="It may have been removed, or the link is wrong."
+        actions={
+          <Link href="/jobs" className={pill}>
+            Browse jobs
+          </Link>
+        }
+      />
+    );
+  }
+
+  return <JobDetailsClient initialJob={job} />;
+}

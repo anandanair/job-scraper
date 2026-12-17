@@ -33,6 +33,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useState, useEffect, ChangeEvent } from "react";
+import { toast } from "sonner";
 
 interface ProfileClientProps {
   initialData: Resume;
@@ -42,7 +43,6 @@ import {
   SectionCard,
   SkillTag,
   TimelineItem,
-  Toast,
 } from "../resume/ResumeFormUI";
 import { ResumeFormFields } from "../resume/ResumeFormFields";
 import { normalizeLinkHref, normalizeLinksList } from "@/lib/resume-sections";
@@ -54,10 +54,6 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   const [formData, setFormData] = useState<Resume>(initialData);
   const [isSaving, setIsSaving] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
 
   // Reset form when exiting edit mode
   const handleCancel = () => {
@@ -146,13 +142,10 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
         throw new Error(err?.error || `Save failed (${response.status})`);
       }
 
-      setToast({ message: "Profile saved successfully!", type: "success" });
+      toast.success("Profile saved successfully!");
       setIsEditing(false);
     } catch (err) {
-      setToast({
-        message: err instanceof Error ? err.message : "Failed to save profile",
-        type: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to save profile");
     } finally {
       setIsSaving(false);
     }
@@ -191,12 +184,9 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      setToast({ message: "Resume PDF downloaded!", type: "success" });
+      toast.success("Resume PDF downloaded!");
     } catch (err) {
-      setToast({
-        message: err instanceof Error ? err.message : "Failed to generate PDF",
-        type: "error",
-      });
+      toast.error(err instanceof Error ? err.message : "Failed to generate PDF");
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -206,23 +196,15 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   if (!isEditing) {
     return (
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Toast */}
-        {toast && (
-          <Toast
-            message={toast.message}
-            type={toast.type}
-            onClose={() => setToast(null)}
-          />
-        )}
 
         {/* Hero Header */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-          <div className="h-16 bg-gradient-to-r from-navy-700 via-navy-600 to-navy-500 mb-4" />
+        <div className="bg-card rounded-xl border border-border shadow-sm overflow-hidden">
+          <div className="h-16 border-b border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end mb-4" />
           <div className="px-6 pb-6 -mt-8">
             <div className="flex items-end justify-between">
               <div className="flex items-end gap-4">
-                <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-navy-500 to-navy-700 flex items-center justify-center shadow-lg border-4 border-white">
-                  <span className="text-white text-2xl font-bold">
+                <div className="w-20 h-20 rounded-xl bg-linear-to-br from-primary to-violet flex items-center justify-center shadow-lg border-4 border-card">
+                  <span className="text-primary-foreground text-2xl font-bold">
                     {formData.name
                       ?.split(" ")
                       .map((n) => n[0])
@@ -232,10 +214,10 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
                   </span>
                 </div>
                 <div className="pb-1">
-                  <h1 className="text-2xl font-bold text-slate-900">
+                  <h1 className="text-2xl font-bold text-foreground">
                     {formData.name}
                   </h1>
-                  <div className="flex items-center gap-4 mt-1 text-sm text-slate-500">
+                  <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
                     {formData.email && (
                       <span className="flex items-center gap-1">
                         <Mail size={13} /> {formData.email}
@@ -257,14 +239,14 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
               <div className="flex items-center gap-2 pb-1">
                 <button
                   onClick={() => setIsEditing(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-all shadow-sm"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-foreground-secondary bg-card border border-border rounded-lg hover:bg-muted hover:border-border-strong transition-all shadow-sm"
                 >
                   <Pencil size={14} /> Edit
                 </button>
                 <button
                   onClick={handleDownloadPdf}
                   disabled={isGeneratingPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-navy-600 rounded-lg hover:bg-navy-700 transition-all shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-all shadow-sm disabled:opacity-50"
                 >
                   {isGeneratingPdf ? (
                     <Loader2 size={14} className="animate-spin" />
@@ -290,7 +272,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
                         href={normalizeLinkHref(item.url)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg hover:bg-slate-100 border border-slate-200 transition-all"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground bg-muted rounded-lg hover:bg-surface-raised border border-border transition-all"
                       >
                         {lower.includes("linkedin") ? (
                           <Linkedin size={13} />
@@ -315,7 +297,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
             icon={<Sparkles size={18} />}
             title="Professional Summary"
           >
-            <p className="text-sm text-slate-600 leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               {formData.summary}
             </p>
           </SectionCard>
@@ -387,16 +369,16 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
               {formData.projects.map((proj, i) => (
                 <div key={i}>
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-800">
+                    <h3 className="text-sm font-semibold text-foreground-secondary">
                       {proj.name}
                       {proj.role && (
-                        <span className="ml-2 text-xs font-normal text-slate-500">
+                        <span className="ml-2 text-xs font-normal text-muted-foreground">
                           ({proj.role})
                         </span>
                       )}
                     </h3>
                     {proj.date && (
-                      <span className="text-xs text-slate-400 font-medium">
+                      <span className="text-xs text-subtle-foreground font-medium">
                         {proj.date}
                       </span>
                     )}
@@ -410,7 +392,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
                       }
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs text-indigo-600 hover:underline block mt-0.5"
+                      className="text-xs text-primary hover:underline block mt-0.5"
                     >
                       {proj.url}
                     </a>
@@ -420,7 +402,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
                       {proj.technologies.map((tech) => (
                         <span
                           key={tech}
-                          className="px-2 py-0.5 text-xs font-medium text-slate-500 bg-slate-100 rounded"
+                          className="px-2 py-0.5 text-xs font-medium text-muted-foreground bg-surface-raised rounded"
                         >
                           {tech}
                         </span>
@@ -429,7 +411,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
                   )}
                   {(proj.description ||
                     (proj.bullets && proj.bullets.length > 0)) && (
-                    <p className="text-sm text-slate-600 mt-2 leading-relaxed whitespace-pre-line">
+                    <p className="text-sm text-muted-foreground mt-2 leading-relaxed whitespace-pre-line">
                       {proj.description || proj.bullets?.join("\n")}
                     </p>
                   )}
@@ -446,17 +428,17 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
               {formData.certifications.map((cert, i) => (
                 <div key={i} className="flex items-start justify-between">
                   <div>
-                    <h3 className="text-sm font-semibold text-slate-800">
+                    <h3 className="text-sm font-semibold text-foreground-secondary">
                       {cert.name}
                     </h3>
                     {cert.issuer && (
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {cert.issuer}
                       </p>
                     )}
                   </div>
                   {cert.year && (
-                    <span className="text-xs text-slate-400 font-medium shrink-0">
+                    <span className="text-xs text-subtle-foreground font-medium shrink-0">
                       {cert.year}
                     </span>
                   )}
@@ -473,7 +455,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
               {formData.languages.map((lang, i) => (
                 <span
                   key={i}
-                  className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-slate-600 bg-slate-50 rounded-lg border border-slate-200"
+                  className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-muted-foreground bg-muted rounded-lg border border-border"
                 >
                   {lang}
                 </span>
@@ -483,7 +465,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
         )}
 
         {/* Metadata */}
-        <div className="text-xs text-slate-400 text-center pb-4 space-x-3">
+        <div className="text-xs text-subtle-foreground text-center pb-4 space-x-3">
           {formData.created_at && (
             <span>
               Created {new Date(formData.created_at).toLocaleDateString()}
@@ -507,33 +489,25 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
   // --- Edit Mode ---
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
-      {/* Toast */}
-      {toast && (
-        <Toast
-          message={toast.message}
-          type={toast.type}
-          onClose={() => setToast(null)}
-        />
-      )}
 
       {/* Edit Header */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6">
+      <div className="bg-card rounded-xl border border-border shadow-sm p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-2">
-            <Pencil size={18} className="text-navy-600" />
-            <h1 className="text-xl font-bold text-slate-900">Edit Profile</h1>
+            <Pencil size={18} className="text-primary" />
+            <h1 className="text-xl font-bold text-foreground">Edit Profile</h1>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={handleCancel}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-muted-foreground bg-card border border-border rounded-lg hover:bg-muted transition-all"
             >
               <X size={14} /> Cancel
             </button>
             <button
               onClick={handleDownloadPdf}
               disabled={isGeneratingPdf}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-navy-700 bg-navy-50 border border-navy-200 rounded-lg hover:bg-navy-100 transition-all disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-primary-soft-foreground bg-primary-soft border border-primary-border rounded-lg hover:bg-primary/12 transition-all disabled:opacity-50"
             >
               {isGeneratingPdf ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -545,7 +519,7 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
             <button
               onClick={handleSave}
               disabled={isSaving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-navy-600 rounded-lg hover:bg-navy-700 transition-all shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-all shadow-sm disabled:opacity-50"
             >
               {isSaving ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -569,22 +543,22 @@ export default function ProfileClient({ initialData }: ProfileClientProps) {
       />
 
       {/* Bottom action bar — fixed at bottom of viewport */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-card/95 backdrop-blur-sm border-t border-border shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-subtle-foreground">
             Changes are not saved until you click &quot;Save&quot;
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={handleCancel}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-muted-foreground bg-card border border-border rounded-lg hover:bg-muted transition-all"
             >
               <X size={14} /> Cancel
             </button>
             <button
               onClick={handleSave}
               disabled={isSaving}
-              className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium text-white bg-navy-600 rounded-lg hover:bg-navy-700 transition-all shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-medium text-primary-foreground bg-primary rounded-lg hover:bg-primary/90 transition-all shadow-sm disabled:opacity-50"
             >
               {isSaving ? (
                 <Loader2 size={14} className="animate-spin" />

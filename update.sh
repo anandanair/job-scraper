@@ -36,13 +36,10 @@ fi
 if [ -f "scripts/updater.mjs" ]; then
     TMP_UPDATER="$(mktemp /tmp/jobtrack-updater-XXXXXX.mjs)"
     cp "scripts/updater.mjs" "$TMP_UPDATER"
+    # The updater prints the steps and the result (and rolls back on failure).
+    set +e
     node "$TMP_UPDATER" --repo-root "$REPO_ROOT" --cleanup-self "$@"
-    echo ""
-    echo -e "${GREEN}============================================================${NC}"
-    echo -e "${GREEN}  [SUCCESS] JobTrack has been updated and built!${NC}"
-    echo -e "${GREEN}============================================================${NC}"
-    echo ""
-    exit 0
+    exit $?
 fi
 
 echo -e "${RED}[ERROR] scripts/updater.mjs is missing. Re-run ./install.sh to repair your installation.${NC}"

@@ -24,6 +24,10 @@ export interface Job {
   next_event_at?: string | null;
   next_event_label?: string | null;
   status_history?: StatusHistoryEntry[] | null;
+  /** Interview/contact steps for an application (see lib/applied-status.ts) */
+  application_steps?: ApplicationStep[] | null;
+  /** How a closed application ended (reason chips, note, furthest step reached) */
+  application_outcome?: ApplicationOutcome | null;
   cover_letters?: CoverLetter | { id: string; updated_at?: string } | null;
   salary_min?: number | null;
   salary_max?: number | null;
@@ -37,6 +41,8 @@ export interface Job {
   job_interview_prep?: JobInterviewPrep | null;
   score_attempts?: number;
   last_score_error?: string | null;
+  snoozed_until?: string | null;
+  last_surfaced_at?: string | null;
 }
 
 export interface ScoreBreakdown {
@@ -170,6 +176,48 @@ export interface StatusHistoryEntry {
   to: string;
   at: string;
   note?: string;
+}
+
+export type ApplicationStepType =
+  | "recruiter_call"
+  | "hiring_manager"
+  | "technical"
+  | "take_home"
+  | "panel"
+  | "final_round"
+  | "reference_check"
+  | "offer_call"
+  | "follow_up"
+  | "other";
+
+export type StepFeeling = "good" | "unsure" | "bad";
+
+export interface StepContact {
+  name?: string;
+  email?: string;
+  url?: string;
+}
+
+/** One thing that happened (or is planned) in an application's journey. */
+export interface ApplicationStep {
+  id: string;
+  type: ApplicationStepType;
+  /** When it happens / happened (ISO). Future + not done = upcoming. */
+  at: string;
+  /** True once it has happened (or the user confirmed how it went). */
+  done: boolean;
+  feeling?: StepFeeling | null;
+  note?: string | null;
+  contact?: StepContact | null;
+  created_at: string;
+}
+
+export interface ApplicationOutcome {
+  reasons?: string[];
+  note?: string | null;
+  /** Furthest step type reached before closing (for "Rejected after Technical round"). */
+  reached_step?: ApplicationStepType | null;
+  closed_at?: string;
 }
 
 // --- Resume Related Interfaces ---
@@ -444,6 +492,79 @@ export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
 export type LinkedInSortBy = "relevance" | "recent";
 export type AutomationMode = "local" | "github" | "manual";
 
+export interface HabitState {
+  current_streak: number;
+  longest_streak: number;
+  last_completed_date: string | null; // YYYY-MM-DD in schedule_timezone
+  lives: number; // Default 1, max 2; earned via 3+ reviews/day
+  life_earned_date?: string | null; // YYYY-MM-DD when today's extra life was earned
+  streak_freezes_left?: number; // Legacy mirror kept for backwards compatibility
+  freeze_week_key?: string | null;
+  frozen_dates?: string[]; // recent auto-protected YYYY-MM-DD dates
+  triage_date: string | null; // YYYY-MM-DD
+  triage_count_today: number; // 3+ reviews/day earns +1 Life
+  locked_date?: string | null; // YYYY-MM-DD
+  locked_count_today?: number; // resets daily in schedule_timezone
+  lock_prompt_dismissed_date?: string | null; // suppresses re-prompting today after Keep Triaging
+  goal_completed_date?: string | null; // YYYY-MM-DD when full dailyApplyGoal was met
+  xp?: number;
+  total_applies?: number;
+  total_reviews?: number;
+  badges?: string[];
+}
+
+export type GameEvent =
+  | { type: "sync" }
+  | { type: "apply_submitted" }
+  | { type: "triage_reviewed"; count?: number; locked?: boolean }
+  | { type: "goal_updated"; dailyGoal: number }
+  | { type: "dismiss_lock_prompt" };
+
+export interface GameTransitionReward {
+  streakAdvanced: boolean;
+  livesEarned: number;
+  livesConsumed: number;
+  xpEarned: number;
+  dailyGoalJustCompleted: boolean;
+  unlockedBadges: string[];
+}
+
+export interface GameEvaluationResult {
+  state: HabitState;
+  rewards: GameTransitionReward;
+}
+
+export interface ScreeningSnippet {
+  id: string;
+  label: string;
+  value: string;
+}
+
+export interface ScreeningVault {
+  work_authorization?: string;
+  sponsorship_required?: string;
+  notice_period?: string;
+  salary_expectation?: string;
+  relocation_preference?: string;
+  years_of_experience?: string;
+  custom_snippets?: ScreeningSnippet[];
+}
+
+export interface AtsEffortInfo {
+  tier: "fast" | "standard" | "long";
+  label: string;
+  badge: string;
+}
+
+export interface ApplyProfileChips {
+  name: string;
+  email: string;
+  phone?: string;
+  location?: string;
+  professional_title?: string;
+  links: ResumeLinkItem[];
+}
+
 export interface AppSettings {
   id?: string;
   job_search_mode?: JobSearchMode;
@@ -481,6 +602,9 @@ export interface AppSettings {
   github_repo_name?: string | null;
   setup_step?: number;
   setup_completed?: boolean;
+  daily_apply_goal?: number;
+  habit_state?: HabitState | null;
+  screening_vault?: ScreeningVault | null;
   created_at?: string;
   updated_at?: string;
   /** Response-only (never stored): whether an API key is saved. The key itself is never sent to the browser. */

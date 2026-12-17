@@ -2,9 +2,19 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { readEnvKeyFromDisk } from "@/lib/env";
+import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
 
+let legacyMigrationChecked = false;
 
 function getCredentials() {
+  if (!legacyMigrationChecked) {
+    legacyMigrationChecked = true;
+    try {
+      migrateLegacyEnvIfNeeded();
+    } catch {
+      // Non-fatal
+    }
+  }
   const url =
     process.env.NEXT_PUBLIC_SUPABASE_URL ||
     process.env.SUPABASE_URL ||

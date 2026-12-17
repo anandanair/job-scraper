@@ -228,14 +228,14 @@ export function BulletListEditor({
       {/* Header with Title, Mode Switcher & Tools */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <label className="text-xs font-bold text-slate-800 tracking-wide uppercase">
+          <label className="text-xs font-semibold text-foreground-secondary">
             {label}
           </label>
           <span
             className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border transition-all ${
               nonEmptyCount > 0
-                ? "bg-blue-50 text-blue-700 border-blue-200"
-                : "bg-slate-100 text-slate-500 border-slate-200"
+                ? "bg-primary-soft text-primary-soft-foreground border-primary-border"
+                : "bg-surface-raised text-muted-foreground border-border"
             }`}
           >
             {nonEmptyCount} {nonEmptyCount === 1 ? "bullet" : "bullets"}
@@ -245,17 +245,17 @@ export function BulletListEditor({
         {/* Right Tools: Mode Switcher & Batch Paste */}
         <div className="flex items-center gap-1.5">
           {/* Mode Switcher */}
-          <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-[11px]">
+          <div className="flex items-center rounded-full border border-border/70 bg-muted/70 p-0.5 text-[11px]">
             <button
               type="button"
               onClick={() => {
                 setMode("list");
                 setIsTypingRaw(false);
               }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-all ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all cursor-pointer ${
                 mode === "list"
-                  ? "bg-white text-blue-700 shadow-xs font-semibold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/60 font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               title="Interactive list mode with keyboard shortcuts"
             >
@@ -272,10 +272,10 @@ export function BulletListEditor({
                 setRawText(formatted);
                 setMode("raw");
               }}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded-md font-medium transition-all ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all cursor-pointer ${
                 mode === "raw"
-                  ? "bg-white text-blue-700 shadow-xs font-semibold"
-                  : "text-slate-600 hover:text-slate-900"
+                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/60 font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
               title="Spacious freeform textarea for rapid writing & pasting"
             >
@@ -289,7 +289,7 @@ export function BulletListEditor({
             <button
               type="button"
               onClick={() => setShowBulkPaste(!showBulkPaste)}
-              className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:text-blue-800 font-medium py-1 px-2 rounded-lg hover:bg-blue-50 transition-colors border border-blue-100"
+              className="inline-flex items-center gap-1 text-[11px] text-primary hover:text-primary-soft-foreground font-medium py-1 px-2.5 rounded-full hover:bg-primary-soft transition-colors border border-primary-border"
             >
               <ClipboardCopy size={12} />
               <span>{showBulkPaste ? "Close Paste" : "Batch Paste"}</span>
@@ -300,13 +300,13 @@ export function BulletListEditor({
           <button
             type="button"
             onClick={copyAllBullets}
-            className="inline-flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-800 font-medium py-1 px-2 rounded-lg hover:bg-gray-100 transition-colors"
+            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground-secondary font-medium py-1 px-2.5 rounded-full hover:bg-surface-raised transition-colors"
             title="Copy all bullets to clipboard"
           >
             {copiedNotification ? (
               <>
-                <Check size={12} className="text-emerald-600" />
-                <span className="text-emerald-600">Copied!</span>
+                <Check size={12} className="text-success" />
+                <span className="text-success">Copied!</span>
               </>
             ) : (
               <>
@@ -318,17 +318,17 @@ export function BulletListEditor({
         </div>
       </div>
 
-      {helperText && <p className="text-xs text-slate-500">{helperText}</p>}
+      {helperText && <p className="text-xs text-muted-foreground">{helperText}</p>}
 
       {/* Batch Paste Drawer */}
       {showBulkPaste && mode === "list" && (
-        <div className="p-3.5 bg-blue-50/80 border border-blue-200 rounded-xl space-y-2.5 animate-fadeIn">
+        <div className="p-3.5 bg-primary-soft/40 border border-primary-border/70 rounded-xl space-y-2.5 animate-fadeIn">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-blue-900 font-semibold flex items-center gap-1.5">
-              <ClipboardCopy size={14} className="text-blue-600" />
+            <p className="text-xs text-primary-soft-foreground font-semibold flex items-center gap-1.5">
+              <ClipboardCopy size={14} className="text-primary" />
               Batch Paste
             </p>
-            <span className="text-[11px] text-blue-700">
+            <span className="text-[11px] text-primary-soft-foreground">
               One bullet per line
             </span>
           </div>
@@ -337,7 +337,7 @@ export function BulletListEditor({
             value={bulkText}
             onChange={(e) => setBulkText(e.target.value)}
             placeholder={`• Supported semiconductor manufacturing applications with 99.9% uptime\n• Promoted to Shift Lead within 1 year, coordinating incident triage\n• Automated licensing workflows using PowerShell and REST APIs`}
-            className="w-full px-3 py-2 text-xs border border-blue-200 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400/40"
+            className="w-full px-3 py-2 text-xs border border-primary-border rounded-lg bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-ring/25"
           />
           <div className="flex justify-end gap-2">
             <button
@@ -346,14 +346,14 @@ export function BulletListEditor({
                 setBulkText("");
                 setShowBulkPaste(false);
               }}
-              className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-800 font-medium"
+              className="px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground-secondary font-medium"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApplyBulkPaste}
-              className="px-3.5 py-1.5 text-xs font-semibold bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow-xs transition-colors"
+              className="px-3.5 py-1.5 text-xs font-semibold bg-primary text-primary-foreground rounded-full hover:bg-primary/90 shadow-xs transition-colors"
             >
               Insert All Bullets
             </button>
@@ -363,15 +363,15 @@ export function BulletListEditor({
 
       {/* MODE 1: STRUCTURED LIST VIEW */}
       {mode === "list" && (
-        <div className="border border-gray-200/90 rounded-xl bg-white shadow-xs overflow-hidden">
-          <div className="divide-y divide-gray-100">
+        <div className="border border-border/90 rounded-xl bg-card shadow-xs overflow-hidden">
+          <div className="divide-y divide-border">
             {safeBullets.map((bullet, idx) => (
               <div
                 key={idx}
-                className="group relative flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50/80 focus-within:bg-blue-50/30 transition-colors"
+                className="group relative flex items-start gap-2.5 px-3 py-2 hover:bg-muted/80 focus-within:bg-primary-soft/30 transition-colors"
               >
                 {/* Bullet Dot */}
-                <span className="w-5 shrink-0 text-center text-sm font-bold text-slate-400 pt-1 select-none group-focus-within:text-blue-600 transition-colors">
+                <span className="w-5 shrink-0 text-center text-sm font-bold text-subtle-foreground pt-1 select-none group-focus-within:text-primary transition-colors">
                   •
                 </span>
 
@@ -394,7 +394,7 @@ export function BulletListEditor({
                   onPaste={(e) => handlePasteOnBullet(e, idx)}
                   onBlur={() => handleBulletBlur(idx)}
                   placeholder={placeholder}
-                  className="flex-1 text-xs sm:text-sm text-slate-800 bg-transparent placeholder:text-slate-300 outline-none resize-none py-1 leading-relaxed border-none focus:ring-0 min-h-[36px]"
+                  className="flex-1 text-xs sm:text-sm text-foreground-secondary bg-transparent placeholder:text-subtle-foreground outline-none resize-none py-1 leading-relaxed border-none focus:ring-0 min-h-[36px]"
                 />
 
                 {/* Subtle Hover Action Controls */}
@@ -404,7 +404,7 @@ export function BulletListEditor({
                     onClick={() => handleMove(idx, "up")}
                     disabled={idx === 0}
                     title="Move bullet up"
-                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors rounded hover:bg-gray-200/70"
+                    className="p-1 text-subtle-foreground hover:text-foreground-secondary disabled:opacity-20 transition-colors rounded hover:bg-border/70"
                   >
                     <ArrowUp size={13} />
                   </button>
@@ -413,7 +413,7 @@ export function BulletListEditor({
                     onClick={() => handleMove(idx, "down")}
                     disabled={idx === safeBullets.length - 1}
                     title="Move bullet down"
-                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 transition-colors rounded hover:bg-gray-200/70"
+                    className="p-1 text-subtle-foreground hover:text-foreground-secondary disabled:opacity-20 transition-colors rounded hover:bg-border/70"
                   >
                     <ArrowDown size={13} />
                   </button>
@@ -421,7 +421,7 @@ export function BulletListEditor({
                     type="button"
                     onClick={() => handleRemove(idx)}
                     title="Remove bullet"
-                    className="p-1 text-slate-400 hover:text-red-600 transition-colors rounded hover:bg-red-50 ml-0.5"
+                    className="p-1 text-subtle-foreground hover:text-danger transition-colors rounded hover:bg-danger-soft ml-0.5"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -431,12 +431,12 @@ export function BulletListEditor({
           </div>
 
           {/* Bottom Interactive Bar */}
-          <div className="px-3.5 py-2.5 bg-slate-50/80 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="px-3.5 py-2.5 bg-muted/80 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => handleAddBullet()}
-                className="inline-flex items-center gap-1.5 font-semibold text-blue-600 hover:text-blue-800 py-1 px-2.5 rounded-lg hover:bg-blue-50 transition-colors"
+                className="inline-flex items-center gap-1.5 font-semibold text-primary hover:text-primary-soft-foreground py-1 px-2.5 rounded-full hover:bg-primary-soft transition-colors"
               >
                 <Plus size={14} /> Add Bullet
               </button>
@@ -445,7 +445,7 @@ export function BulletListEditor({
                   <button
                     type="button"
                     onClick={cleanEmptyBullets}
-                    className="text-[11px] text-slate-400 hover:text-slate-600 py-1 px-2 rounded hover:bg-gray-200/60 transition-colors"
+                    className="text-[11px] text-subtle-foreground hover:text-muted-foreground py-1 px-2 rounded hover:bg-border/60 transition-colors"
                   >
                     Clean Empty
                   </button>
@@ -458,7 +458,7 @@ export function BulletListEditor({
       {/* MODE 2: FREEFORM TEXTAREA (Multi-line Markdown style) */}
       {mode === "raw" && (
         <div className="space-y-2 animate-fadeIn">
-          <div className="p-2 bg-slate-100 rounded-lg border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+          <div className="p-2 bg-surface-raised rounded-lg border border-border text-xs text-muted-foreground flex items-center justify-between">
             <span>One bullet per line</span>
             <button
               type="button"
@@ -466,7 +466,7 @@ export function BulletListEditor({
                 setMode("list");
                 setIsTypingRaw(false);
               }}
-              className="text-xs font-semibold text-blue-600 hover:text-blue-800 shrink-0 ml-2 cursor-pointer"
+              className="text-xs font-semibold text-primary hover:text-primary-soft-foreground shrink-0 ml-2 cursor-pointer"
             >
               Done &rarr; List View
             </button>
@@ -477,7 +477,7 @@ export function BulletListEditor({
             onChange={handleRawChange}
             onBlur={handleRawBlur}
             placeholder={`• Supported 24/7 semiconductor manufacturing applications, maintaining 99.9% uptime\n• Promoted to Shift Lead within 1 year, coordinating incident triage\n• Automated licensing workflows using PowerShell and REST APIs`}
-            className="w-full px-4 py-3 text-xs sm:text-sm font-sans border border-gray-300 rounded-xl bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 leading-relaxed transition-all shadow-xs"
+            className="w-full px-4 py-3 text-xs sm:text-sm font-sans border border-border-strong rounded-xl bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:ring-2 focus:ring-ring/25 focus:border-primary leading-relaxed transition-all shadow-xs"
           />
         </div>
       )}

@@ -112,9 +112,12 @@ if /i not "%RUN_SCRIPT%"=="start" if /i not "%RUN_SCRIPT%"=="dev" (
 :: 4. Create Desktop Shortcut for daily usage
 echo.
 echo [*] Step 2/3: Creating Desktop Shortcut...
-set "DESKTOP_DIR=%USERPROFILE%\Desktop"
+:: Ask Windows for the real Desktop folder (OneDrive can redirect it away from %USERPROFILE%\Desktop)
+set "DESKTOP_DIR="
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"`) do set "DESKTOP_DIR=%%D"
+if not defined DESKTOP_DIR set "DESKTOP_DIR=%USERPROFILE%\Desktop"
 if exist "%DESKTOP_DIR%" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\JobTrack.lnk'); $s.TargetPath = '%TARGET_DIR%\start.bat'; $s.WorkingDirectory = '%TARGET_DIR%'; $s.Description = 'Launch JobTrack Dashboard'; $s.Save()" >nul 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\JobTrack.lnk'); $s.TargetPath = '%TARGET_DIR%\start.bat'; $s.WorkingDirectory = '%TARGET_DIR%'; $s.Description = 'Launch JobTrack Dashboard'; if (Test-Path '%TARGET_DIR%\assets\jobtrack.ico') { $s.IconLocation = '%TARGET_DIR%\assets\jobtrack.ico,0' }; $s.Save()" >nul 2>&1
     if exist "%DESKTOP_DIR%\JobTrack.lnk" (
         echo     Created 'JobTrack' shortcut on your Desktop!
     )

@@ -1,9 +1,16 @@
 import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
+import { getPackagedMode, getRuntimeRoot } from "@/lib/paths";
 
 export const UPSTREAM_OWNER = "anandanair";
 export const UPSTREAM_REPO = "job-scraper";
+
+export interface ReleaseAsset {
+  name: string;
+  downloadUrl: string;
+  size: number;
+}
 
 export interface ParsedReleaseNotes {
   highlights: string[];
@@ -22,11 +29,12 @@ export interface ReleaseInfo {
   parsed: ParsedReleaseNotes;
   zipballUrl?: string | null;
   tarballUrl?: string | null;
+  assets?: ReleaseAsset[];
 }
 
 export interface InstallEnvironment {
   repoRoot: string;
-  installMode: "vercel" | "git" | "archive";
+  installMode: "vercel" | "git" | "archive" | "portable" | "electron";
   hasGit: boolean;
   gitDirty: boolean;
   originOwner: string | null;
@@ -55,23 +63,37 @@ const RELEASE_CACHE_TTL_MS = 10 * 60 * 1000;
 let releaseCache: CachedRelease | null = null;
 
 /**
- * Resolves the monorepo root directory regardless of whether process.cwd()
- * is the repository root or `web/`.
+ * Resolves the monorepo or packaged runtime root directory.
  */
 export function resolveRepoRoot(): string {
-  const cwd = process.cwd();
-  const candidates = [cwd, path.resolve(cwd, "..")];
-  for (const dir of candidates) {
-    if (
-      fs.existsSync(path.join(dir, "web", "package.json")) &&
-      (fs.existsSync(path.join(dir, "package.json")) ||
-        fs.existsSync(path.join(dir, "start.bat")) ||
-        fs.existsSync(path.join(dir, "start.sh")))
-    ) {
-      return dir;
-    }
+  return getRuntimeRoot();
+}
+
+export function getPortableAssetName(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): string | null {
+  if (platform === "win32" && arch === "x64") {
+    return "JobTrack-portable-win-x64.zip";
   }
-  return cwd;
+  if (platform === "darwin") {
+    if (arch === "arm64") return "JobTrack-portable-mac-arm64.zip";
+    if (arch === "x64") return "JobTrack-portable-mac-x64.zip";
+  }
+  return null;
+}
+
+export function findPortableAsset(
+  assets: ReleaseAsset[] | undefined,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): ReleaseAsset | null {
+  if (!Array.isArray(assets) || assets.length === 0) return null;
+  const expected = getPortableAssetName(platform, arch);
+  if (!expected) return null;
+  return (
+    assets.find((a) => a.name.toLowerCase() === expected.toLowerCase()) || null
+  );
 }
 
 /**
@@ -89,9 +111,9 @@ export function getLocalAppVersion(): {
 
   let version = "0.0.0";
   for (const pkgPath of packagePaths) {
-    if (fs.existsSync(pkgPath)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ pkgPath)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+        const parsed = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ pkgPath, "utf-8"));
         if (typeof parsed.version === "string" && parsed.version.trim()) {
           version = parsed.version.trim().replace(/^v/i, "");
           break;
@@ -159,7 +181,7 @@ export function parseReleaseMarkdown(body: string): ParsedReleaseNotes {
 
     if (/^#{1,4}\s+/i.test(line)) {
       const heading = line.replace(/^#{1,4}\s+/, "").toLowerCase();
-      if (heading.includes("highlight") || heading.includes("new") || heading.includes("feature")) {
+      if (/highlight|new|feature|added|improv/.test(heading)) {
         currentBucket = "highlights";
       } else if (heading.includes("fix") || heading.includes("bug")) {
         currentBucket = "fixes";
@@ -189,9 +211,17 @@ export function detectInstallEnvironment(
 ): InstallEnvironment {
   const repoRoot = resolveRepoRoot();
   const isVercel = process.env.VERCEL === "1";
-  const hasGit = !isVercel && fs.existsSync(path.join(repoRoot, ".git"));
+  const packagedMode = isVercel ? null : getPackagedMode();
+  const hasGit =
+    !isVercel &&
+    !packagedMode &&
+    fs.existsSync(path.join(repoRoot, ".git"));
   const installMode: InstallEnvironment["installMode"] = isVercel
     ? "vercel"
+    : packagedMode === "electron"
+    ? "electron"
+    : packagedMode === "portable"
+    ? "portable"
     : hasGit
     ? "git"
     : "archive";
@@ -302,6 +332,15 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
     const tag = String(data.tag_name || "").trim();
     const version = tag.replace(/^v/i, "");
     const body = String(data.body || "");
+    const assets: ReleaseAsset[] = Array.isArray(data.assets)
+      ? data.assets
+          .filter((a: any) => a?.name && a?.browser_download_url)
+          .map((a: any) => ({
+            name: String(a.name),
+            downloadUrl: String(a.browser_download_url),
+            size: Number(a.size || 0),
+          }))
+      : [];
 
     const release: ReleaseInfo = {
       version,
@@ -316,6 +355,7 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
       parsed: parseReleaseMarkdown(body),
       zipballUrl: data.zipball_url || null,
       tarballUrl: data.tarball_url || null,
+      assets,
     };
 
     releaseCache = { fetchedAt: Date.now(), release };
@@ -326,6 +366,95 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
         ? "Timed out checking GitHub for updates."
         : err?.message || "Could not reach GitHub.";
     return { release: releaseCache?.release ?? null, error };
+  }
+}
+
+interface CachedReleaseList {
+  fetchedAt: number;
+  releases: ReleaseInfo[];
+  error?: string;
+}
+
+let releaseListCache: CachedReleaseList | null = null;
+
+/**
+ * Fetches the most recent published GitHub Releases (newest first), so the
+ * What's New page can show every version a user hasn't installed yet.
+ */
+export async function fetchRecentReleases(forceRefresh = false): Promise<{
+  releases: ReleaseInfo[];
+  error?: string;
+}> {
+  if (
+    !forceRefresh &&
+    releaseListCache &&
+    Date.now() - releaseListCache.fetchedAt < RELEASE_CACHE_TTL_MS
+  ) {
+    return { releases: releaseListCache.releases, error: releaseListCache.error };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      `https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases?per_page=15`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "JobTrack-UpdateChecker",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const error = `GitHub API returned HTTP ${res.status}`;
+      releaseListCache = { fetchedAt: Date.now(), releases: releaseListCache?.releases ?? [], error };
+      return { releases: releaseListCache.releases, error };
+    }
+
+    const data = (await res.json()) as any[];
+    const releases: ReleaseInfo[] = (Array.isArray(data) ? data : [])
+      .filter((r) => !r.draft && !r.prerelease && r.tag_name)
+      .map((r) => {
+        const tag = String(r.tag_name).trim();
+        const body = String(r.body || "");
+        return {
+          version: tag.replace(/^v/i, ""),
+          tag,
+          name: String(r.name || tag),
+          publishedAt: r.published_at || null,
+          url: String(
+            r.html_url ||
+              `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases/tag/${tag}`
+          ),
+          body,
+          parsed: parseReleaseMarkdown(body),
+          zipballUrl: r.zipball_url || null,
+          tarballUrl: r.tarball_url || null,
+          assets: Array.isArray(r.assets)
+            ? r.assets
+                .filter((a: any) => a?.name && a?.browser_download_url)
+                .map((a: any) => ({
+                  name: String(a.name),
+                  downloadUrl: String(a.browser_download_url),
+                  size: Number(a.size || 0),
+                }))
+            : [],
+        };
+      });
+
+    releaseListCache = { fetchedAt: Date.now(), releases };
+    return { releases };
+  } catch (err: any) {
+    const error =
+      err?.name === "AbortError"
+        ? "Timed out checking GitHub for updates."
+        : err?.message || "Could not reach GitHub.";
+    return { releases: releaseListCache?.releases ?? [], error };
   }
 }
 

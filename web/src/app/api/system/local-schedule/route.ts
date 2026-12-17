@@ -5,8 +5,24 @@ import {
   triggerPipelineBackground,
   unregisterLocalSchedule,
 } from "@/lib/system/local-scheduler";
+import { getPackagedMode } from "@/lib/paths";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+
+async function notifyDesktopControl(pathname: string) {
+  if (getPackagedMode() !== "electron") return;
+  const controlUrl = process.env.JOBTRACK_DESKTOP_CONTROL_URL;
+  const token = process.env.JOBTRACK_DESKTOP_TOKEN;
+  if (!controlUrl || !token) return;
+  try {
+    await fetch(`${controlUrl}${pathname}`, {
+      method: "POST",
+      headers: { "x-jobtrack-token": token },
+    });
+  } catch {
+    // non-fatal
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -79,6 +95,7 @@ export async function POST(request: Request) {
       if (isSupabaseConfigured()) {
         await updateAppSettings({ automation_mode: "local" }).catch(() => {});
       }
+      await notifyDesktopControl("/scheduler/enable");
       return NextResponse.json({
         success: true,
         automationMode: "local",
@@ -92,6 +109,7 @@ export async function POST(request: Request) {
       if (isSupabaseConfigured()) {
         await updateAppSettings({ automation_mode: nextMode }).catch(() => {});
       }
+      await notifyDesktopControl("/scheduler/disable");
       return NextResponse.json({
         success: true,
         automationMode: nextMode,
@@ -111,6 +129,7 @@ export async function POST(request: Request) {
         if (isSupabaseConfigured()) {
           await updateAppSettings({ automation_mode: "local" }).catch(() => {});
         }
+        await notifyDesktopControl("/scheduler/enable");
         return NextResponse.json({
           success: true,
           automationMode: "local",
@@ -122,6 +141,7 @@ export async function POST(request: Request) {
       if (isSupabaseConfigured()) {
         await updateAppSettings({ automation_mode: body.mode }).catch(() => {});
       }
+      await notifyDesktopControl("/scheduler/disable");
       return NextResponse.json({
         success: true,
         automationMode: body.mode,

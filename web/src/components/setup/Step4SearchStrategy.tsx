@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { toast } from "sonner";
 import {
   Target,
   Zap,
@@ -72,7 +73,6 @@ export function Step4SearchStrategy({
     initialSettings?.job_search_mode || "get_hired_fast"
   );
   const [isSaving, setIsSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Dream Job Profile State
   const rawProfile = (initialSettings?.dream_job_profile || {}) as Partial<DreamJobProfile>;
@@ -138,7 +138,6 @@ export function Step4SearchStrategy({
 
   const handleContinue = async () => {
     setIsSaving(true);
-    setErrorMsg(null);
     try {
       const payload: Partial<AppSettings> = {
         job_search_mode: mode,
@@ -162,7 +161,7 @@ export function Step4SearchStrategy({
       onNextStep();
     } catch (err: any) {
       console.error("Error saving search strategy:", err);
-      setErrorMsg(err.message || "Failed to save settings. Please try again.");
+      toast.error(err.message || "Failed to save settings. Please try again.");
     } finally {
       setIsSaving(false);
     }
@@ -171,17 +170,13 @@ export function Step4SearchStrategy({
   return (
     <div className="flex flex-col space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-indigo-50/80 via-white to-purple-50/50 border border-indigo-100 rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/70">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-100/70 text-indigo-800 text-[11px] font-bold uppercase tracking-wider mb-1">
-            <Target className="w-3.5 h-3.5 text-indigo-600" />
-            Step 4: Search Strategy &amp; Objective
-          </div>
-          <h2 className="text-base font-bold text-slate-900 tracking-tight">
-            Choose Your Primary Job Search Objective
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            How should JobTrack pick jobs for you?
           </h2>
-          <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
-            Configure how JobTrack evaluates opportunities and tailors resumes based on your current career situation. You can change this at any time in Settings.
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Choose what fits your situation. You can change it any time in Settings.
           </p>
         </div>
 
@@ -189,7 +184,7 @@ export function Step4SearchStrategy({
           <button
             type="button"
             onClick={onBack}
-            className="px-3.5 py-2 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition flex items-center gap-1.5"
+            className="px-3.5 py-2 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back
@@ -198,7 +193,7 @@ export function Step4SearchStrategy({
             type="button"
             onClick={handleContinue}
             disabled={isSaving}
-            className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-600/20 transition flex items-center gap-1.5"
+            className="px-5 py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold rounded-xl text-xs shadow-md shadow-primary/20 transition flex items-center gap-1.5"
           >
             {isSaving ? (
               <>
@@ -215,11 +210,6 @@ export function Step4SearchStrategy({
         </div>
       </div>
 
-      {errorMsg && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-xs font-medium">
-          {errorMsg}
-        </div>
-      )}
 
       {/* Mode Selection Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -228,8 +218,8 @@ export function Step4SearchStrategy({
           onClick={() => setMode("get_hired_fast")}
           className={`cursor-pointer rounded-2xl p-5 border-2 transition-all relative ${
             mode === "get_hired_fast"
-              ? "border-emerald-600 bg-emerald-50/50 shadow-md ring-4 ring-emerald-50"
-              : "border-gray-200 hover:border-gray-300 bg-white"
+              ? "border-success bg-success-soft/50 shadow-md ring-4 ring-success-border"
+              : "border-border hover:border-border-strong bg-card"
           }`}
         >
           <div className="flex items-start justify-between">
@@ -237,40 +227,40 @@ export function Step4SearchStrategy({
               <div
                 className={`p-2.5 rounded-xl ${
                   mode === "get_hired_fast"
-                    ? "bg-emerald-600 text-white"
-                    : "bg-gray-100 text-gray-600"
+                    ? "bg-success text-success-foreground"
+                    : "bg-surface-raised text-muted-foreground"
                 }`}
               >
                 <Zap className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900">Get Hired Fast</h3>
-                <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-                  Recommended &bull; Maximize Callbacks
+                <h3 className="text-base font-bold text-foreground">Get Hired Fast</h3>
+                <span className="text-[11px] font-bold text-success-soft-foreground">
+                  Recommended · Apply to more jobs
                 </span>
               </div>
             </div>
             {mode === "get_hired_fast" && (
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-6 h-6 text-success shrink-0" />
             )}
           </div>
 
-          <p className="text-xs text-gray-600 mt-3.5 leading-relaxed">
-            <strong>100% Qualification &amp; ATS Match.</strong> Evaluates postings purely against your resume skills and experience. Never penalizes or hides opportunities for missing perks, vague compensation, or strict filters.
+          <p className="text-xs text-muted-foreground mt-3.5 leading-relaxed">
+            <strong>Matches on your skills and experience only.</strong> Jobs are never hidden for missing perks, unclear pay or other extras.
           </p>
 
-          <ul className="mt-4 space-y-2 text-xs text-gray-600 border-t border-gray-100 pt-3">
-            <li className="flex items-center gap-2 text-emerald-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Auto-tailors resumes for any match &ge; 60% ATS fit</span>
+          <ul className="mt-4 space-y-2 text-xs text-muted-foreground border-t border-border pt-3">
+            <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-success shrink-0" />
+              <span>Tailors a resume for every job that is a 60% match or better</span>
             </li>
-            <li className="flex items-center gap-2 text-emerald-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Faster AI scoring with zero unnecessary prompt overhead</span>
+            <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-success shrink-0" />
+              <span>Faster scoring, uses less of your AI allowance</span>
             </li>
-            <li className="flex items-center gap-2 text-emerald-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Instant setup &mdash; zero extra fields required</span>
+            <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-success shrink-0" />
+              <span>Nothing else to fill in</span>
             </li>
           </ul>
         </div>
@@ -280,8 +270,8 @@ export function Step4SearchStrategy({
           onClick={() => setMode("dream_hunter")}
           className={`cursor-pointer rounded-2xl p-5 border-2 transition-all relative ${
             mode === "dream_hunter"
-              ? "border-indigo-600 bg-indigo-50/50 shadow-md ring-4 ring-indigo-50"
-              : "border-gray-200 hover:border-gray-300 bg-white"
+              ? "border-primary bg-primary-soft/50 shadow-md ring-4 ring-primary-border"
+              : "border-border hover:border-border-strong bg-card"
           }`}
         >
           <div className="flex items-start justify-between">
@@ -289,40 +279,40 @@ export function Step4SearchStrategy({
               <div
                 className={`p-2.5 rounded-xl ${
                   mode === "dream_hunter"
-                    ? "bg-indigo-600 text-white"
-                    : "bg-gray-100 text-gray-600"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-surface-raised text-muted-foreground"
                 }`}
               >
                 <Flame className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-gray-900">Dream Hunter</h3>
-                <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">
-                  Selective &bull; Strict Dream Gating
+                <h3 className="text-base font-bold text-foreground">Dream Hunter</h3>
+                <span className="text-[11px] font-bold text-primary-soft-foreground">
+                  Fewer, better-fitting jobs
                 </span>
               </div>
             </div>
             {mode === "dream_hunter" && (
-              <CheckCircle2 className="w-6 h-6 text-indigo-600 shrink-0" />
+              <CheckCircle2 className="w-6 h-6 text-primary shrink-0" />
             )}
           </div>
 
-          <p className="text-xs text-gray-600 mt-3.5 leading-relaxed">
-            <strong>Dual Evaluation (ATS + Dream Checklist).</strong> Enforces strict salary floors, remote/hybrid preferences, favorite technologies, and company dealbreakers.
+          <p className="text-xs text-muted-foreground mt-3.5 leading-relaxed">
+            <strong>Matches on your skills and your wish list.</strong> Uses your minimum salary, remote or hybrid preference, favourite tools and companies to avoid.
           </p>
 
-          <ul className="mt-4 space-y-2 text-xs text-gray-600 border-t border-gray-100 pt-3">
-            <li className="flex items-center gap-2 text-indigo-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>Overall score combines ATS match &amp; dream alignment (50/50)</span>
+          <ul className="mt-4 space-y-2 text-xs text-muted-foreground border-t border-border pt-3">
+            <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Score is half skills match, half wish-list fit</span>
             </li>
-            <li className="flex items-center gap-2 text-indigo-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>Auto-tailoring gated by both qualification and dream score</span>
+            <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Only tailors resumes for jobs that fit both</span>
             </li>
-            <li className="flex items-center gap-2 text-indigo-950 font-medium">
-              <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span>Ideal for employed candidates holding out for high-tier offers</span>
+            <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
+              <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>Good if you already have a job and can be choosy</span>
             </li>
           </ul>
         </div>
@@ -330,35 +320,35 @@ export function Step4SearchStrategy({
 
       {/* Dynamic Section based on mode */}
       {mode === "get_hired_fast" ? (
-        <div className="bg-emerald-50/60 border border-emerald-200 rounded-2xl p-5 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+        <div className="bg-success-soft/60 border border-success-border rounded-2xl p-5 flex items-center gap-3">
+          <div className="w-8 h-8 rounded-full bg-success/12 text-success-soft-foreground flex items-center justify-center shrink-0">
             <Check className="w-4 h-4" />
           </div>
           <div>
-            <h4 className="text-sm font-bold text-emerald-950">
-              Ready to Proceed to Resume Studio
+            <h4 className="text-sm font-bold text-success-soft-foreground">
+              You're all set for this step
             </h4>
-            <p className="text-xs text-emerald-800 mt-0.5 leading-relaxed">
-              You have chosen <strong>Get Hired Fast</strong>. Click <strong>&quot;Continue to Resume Studio&quot;</strong> above to review your parsed master profile and calibrate your preferred ATS typesetting style.
+            <p className="text-xs text-success-soft-foreground mt-0.5 leading-relaxed">
+              Next, you&apos;ll check the details we read from your resume and pick how it looks.
             </p>
           </div>
         </div>
       ) : (
-        <div className="space-y-5 bg-white border border-gray-200 rounded-2xl p-6 shadow-xs">
+        <div className="space-y-5 bg-card border border-border rounded-2xl p-6 shadow-xs">
           <div>
-            <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
-              <Flame className="w-4 h-4 text-amber-600" />
-              Dream Job Checklist Configuration (Optional)
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <Flame className="w-4 h-4 text-warning" />
+              Your dream job wish list (optional)
             </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Set your target preferences below. All fields are optional and can be refined later in Settings.
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Fill in what matters to you. Everything here is optional and you can change it later in Settings.
             </p>
           </div>
 
           {/* Workplace Preference */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-              <Laptop className="w-3.5 h-3.5 text-gray-500" />
+            <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+              <Laptop className="w-3.5 h-3.5 text-muted-foreground" />
               Workplace Model
             </label>
             <div className="flex flex-wrap gap-2">
@@ -371,8 +361,8 @@ export function Step4SearchStrategy({
                     onClick={() => toggleWorkplace(opt.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                       isSelected
-                        ? "bg-indigo-600 text-white border-indigo-600"
-                        : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted text-foreground-secondary border-border hover:bg-surface-raised"
                     }`}
                   >
                     {opt.label}
@@ -384,8 +374,8 @@ export function Step4SearchStrategy({
 
           {/* Seniority */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-gray-500" />
+            <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-muted-foreground" />
               Seniority Levels
             </label>
             <div className="flex flex-wrap gap-2">
@@ -398,8 +388,8 @@ export function Step4SearchStrategy({
                     onClick={() => toggleSeniority(opt.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
                       isSelected
-                        ? "bg-indigo-600 text-white border-indigo-600"
-                        : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-muted text-foreground-secondary border-border hover:bg-surface-raised"
                     }`}
                   >
                     {opt.label}
@@ -411,8 +401,8 @@ export function Step4SearchStrategy({
 
           {/* Salary Floor */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-              <DollarSign className="w-3.5 h-3.5 text-gray-500" />
+            <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
+              <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
               Target Compensation Floor
             </label>
             <div className="flex flex-wrap items-center gap-2 max-w-lg">
@@ -421,7 +411,7 @@ export function Step4SearchStrategy({
                 onChange={(e) =>
                   setProfile((p) => ({ ...p, salary_floor_currency: e.target.value }))
                 }
-                className="px-3 py-2 text-xs border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="px-3 py-2 text-xs border border-border-strong rounded-xl bg-card focus:ring-2 focus:ring-primary focus:outline-none"
               >
                 {CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>
@@ -440,7 +430,7 @@ export function Step4SearchStrategy({
                   }))
                 }
                 placeholder="e.g. 10000"
-                className="w-36 px-3 py-2 text-xs border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-36 px-3 py-2 text-xs border border-border-strong rounded-xl focus:ring-2 focus:ring-primary focus:outline-none"
               />
 
               <select
@@ -451,7 +441,7 @@ export function Step4SearchStrategy({
                     salary_floor_period: e.target.value as "month" | "year",
                   }))
                 }
-                className="px-3 py-2 text-xs border border-gray-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="px-3 py-2 text-xs border border-border-strong rounded-xl bg-card focus:ring-2 focus:ring-primary focus:outline-none"
               >
                 <option value="month">per month</option>
                 <option value="year">per year</option>
@@ -463,8 +453,8 @@ export function Step4SearchStrategy({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
             {/* Tech Love */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              <label className="text-xs font-bold text-success-soft-foreground flex items-center gap-1.5">
+                <Check className="w-3.5 h-3.5 text-success" />
                 Favorite Tech Stack
               </label>
               <div className="flex gap-2">
@@ -479,12 +469,12 @@ export function Step4SearchStrategy({
                     }
                   }}
                   placeholder="e.g. Next.js, Rust"
-                  className="flex-1 px-3 py-2 text-xs border border-emerald-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  className="flex-1 px-3 py-2 text-xs border border-success-border rounded-xl focus:ring-2 focus:ring-success focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddLoveTech}
-                  className="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition"
+                  className="px-3 py-2 bg-success text-success-foreground rounded-xl text-xs font-semibold hover:bg-success/90 transition"
                 >
                   Add
                 </button>
@@ -493,13 +483,13 @@ export function Step4SearchStrategy({
                 {profile.favorite_tech_stack.map((tech) => (
                   <span
                     key={tech}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-medium"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-success-soft text-success-soft-foreground border border-success-border text-xs font-medium"
                   >
                     {tech}
                     <button
                       type="button"
                       onClick={() => handleRemoveLoveTech(tech)}
-                      className="hover:text-emerald-950"
+                      className="hover:text-success-soft-foreground"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -510,8 +500,8 @@ export function Step4SearchStrategy({
 
             {/* Tech Dealbreakers */}
             <div className="space-y-2">
-              <label className="text-xs font-bold text-red-800 flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5 text-red-600" />
+              <label className="text-xs font-bold text-danger-soft-foreground flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-danger" />
                 Dealbreaker Tech Stack
               </label>
               <div className="flex gap-2">
@@ -526,12 +516,12 @@ export function Step4SearchStrategy({
                     }
                   }}
                   placeholder="e.g. PHP, WordPress"
-                  className="flex-1 px-3 py-2 text-xs border border-red-200 rounded-xl focus:ring-2 focus:ring-red-500 focus:outline-none"
+                  className="flex-1 px-3 py-2 text-xs border border-danger-border rounded-xl focus:ring-2 focus:ring-danger focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleAddHateTech}
-                  className="px-3 py-2 bg-red-600 text-white rounded-xl text-xs font-semibold hover:bg-red-700 transition"
+                  className="px-3 py-2 bg-danger text-danger-foreground rounded-xl text-xs font-semibold hover:bg-danger/90 transition"
                 >
                   Add
                 </button>
@@ -540,13 +530,13 @@ export function Step4SearchStrategy({
                 {profile.dealbreaker_tech_stack.map((tech) => (
                   <span
                     key={tech}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 text-red-800 border border-red-200 text-xs font-medium"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-danger-soft text-danger-soft-foreground border border-danger-border text-xs font-medium"
                   >
                     {tech}
                     <button
                       type="button"
                       onClick={() => handleRemoveHateTech(tech)}
-                      className="hover:text-red-950"
+                      className="hover:text-danger-soft-foreground"
                     >
                       <X className="w-3 h-3" />
                     </button>

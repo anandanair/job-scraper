@@ -1,22 +1,15 @@
+import "./load-env";
 import fs from "fs";
 import path from "path";
-import dotenv from "dotenv";
 import { spawnSync } from "child_process";
 
-const webDir = process.cwd();
-const repoRoot = fs.existsSync(path.resolve(webDir, "..", "package.json"))
-  ? path.resolve(webDir, "..")
-  : webDir;
-
-// Load environment variables before importing Supabase clients
-const webEnv = path.resolve(webDir, ".env.local");
-const rootEnv = path.resolve(repoRoot, ".env");
-if (fs.existsSync(webEnv)) dotenv.config({ path: webEnv });
-if (fs.existsSync(rootEnv)) dotenv.config({ path: rootEnv });
-
+import { getDataDir, getWebDir } from "../src/lib/paths";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
 import { AppSettings } from "../src/types";
+
+const webDir = getWebDir();
+const dataDir = getDataDir();
 
 interface LockPayload {
   pid: number;
@@ -69,11 +62,19 @@ function releaseLock(lockPath: string) {
 }
 
 function runWorkerScript(scriptRelPath: string, args: string[], triggerType: string): number {
+  const baseName = path.basename(scriptRelPath, path.extname(scriptRelPath));
+  const compiledWorker = path.join(webDir, "dist-workers", `${baseName}.cjs`);
   const tsxCli = path.join(webDir, "node_modules", "tsx", "dist", "cli.mjs");
-  const cmd = fs.existsSync(tsxCli) ? process.execPath : "npx";
-  const cmdArgs = fs.existsSync(tsxCli)
-    ? [tsxCli, scriptRelPath, ...args]
-    : ["tsx", scriptRelPath, ...args];
+
+  let cmd = "npx";
+  let cmdArgs: string[] = ["tsx", scriptRelPath, ...args];
+  if (fs.existsSync(compiledWorker)) {
+    cmd = process.execPath;
+    cmdArgs = [compiledWorker, ...args];
+  } else if (fs.existsSync(tsxCli)) {
+    cmd = process.execPath;
+    cmdArgs = [tsxCli, scriptRelPath, ...args];
+  }
 
   console.log(`\n[Pipeline] Running ${scriptRelPath} ${args.join(" ")}...`);
   const res = spawnSync(cmd, cmdArgs, {
@@ -81,6 +82,9 @@ function runWorkerScript(scriptRelPath: string, args: string[], triggerType: str
     env: {
       ...process.env,
       TRIGGER_TYPE: triggerType,
+      ...(process.env.JOBTRACK_PACKAGED === "electron"
+        ? { ELECTRON_RUN_AS_NODE: "1" }
+        : {}),
     },
     stdio: "inherit",
     shell: process.platform === "win32" && cmd === "npx",
@@ -107,7 +111,7 @@ async function main() {
     return;
   }
 
-  const lockPath = path.join(repoRoot, ".jobtrack", "pipeline.lock");
+  const lockPath = path.join(dataDir, ".jobtrack", "pipeline.lock");
   if (!acquireLock(lockPath)) {
     console.log("[Pipeline] Another pipeline instance is already running. Exiting.");
     return;
@@ -140,6 +144,26 @@ async function main() {
       if (settings.automation_mode === "github" || settings.automation_mode === "manual") {
         console.log(
           `[Pipeline] automation_mode is '${settings.automation_mode}'. Skipping local scheduled run.`
+        );
+        return;
+      }
+    }
+
+    // The file lock only covers this install. A second install sharing the same
+    // database (e.g. an old Git install's OS schedule next to the Desktop app's tray
+    // scheduler) has its own lock, so also skip when the database shows a run in flight.
+    if (!isForced) {
+      const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+      const { data: running, error: runningErr } = await supabase
+        .from("automation_runs")
+        .select("id, workflow_name, started_at")
+        .eq("status", "running")
+        .gte("started_at", since)
+        .limit(1);
+      if (!runningErr && running && running.length > 0) {
+        console.log(
+          `[Pipeline] '${running[0].workflow_name}' is already running (started ${running[0].started_at}), ` +
+            "possibly from another JobTrack install on this database. Skipping this run."
         );
         return;
       }

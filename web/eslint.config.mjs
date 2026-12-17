@@ -28,6 +28,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Vendored / generated assets
     "public/**",
+    "dist-workers/**",
   ]),
 ]);
 

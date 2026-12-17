@@ -36,26 +36,26 @@ export function Step2BudgetCalculator({
     (costCalc.monthlyOutputTokens / 1e6) * glmFlashDef.paidOutputCostPerM;
 
   return (
-    <div className="bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 rounded-2xl border border-indigo-100/80 p-5 shadow-sm space-y-4">
+    <div className="bg-gradient-to-br from-primary-soft/60 via-card to-muted rounded-2xl border border-primary-border/80 p-5 shadow-sm space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-indigo-100/60">
+      <div className="flex items-center justify-between pb-3 border-b border-primary-border/60">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 bg-indigo-600 text-white rounded-xl shadow-sm shadow-indigo-600/30">
+          <div className="p-2 bg-primary text-primary-foreground rounded-xl shadow-sm shadow-primary/30">
             <Calculator className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
-              Budget & Quota Simulator
+            <h3 className="text-xs font-bold text-foreground">
+              How much AI you will use
             </h3>
-            <p className="text-[11px] text-slate-500">
-              Live simulation for <span className="font-semibold text-slate-800">{model.name}</span> (
+            <p className="text-[11px] text-muted-foreground">
+              Live simulation for <span className="font-semibold text-foreground-secondary">{model.name}</span> (
               <span
                 className={
                   costCalc.isCustomPricing
-                    ? "text-slate-700 font-bold"
+                    ? "text-foreground-secondary font-bold"
                     : tier === "free"
-                    ? "text-emerald-700 font-bold"
-                    : "text-indigo-700 font-bold"
+                    ? "text-success-soft-foreground font-bold"
+                    : "text-primary-soft-foreground font-bold"
                 }
               >
                 {costCalc.isCustomPricing ? "Custom Model" : tier === "free" ? "Free Tier" : "Paid Tier"}
@@ -68,10 +68,10 @@ export function Step2BudgetCalculator({
       {/* Sliders (Stable - Won't reset when models or tiers change) */}
       <div className="space-y-3.5">
         {/* Slider 1: Jobs Scored */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+        <div className="bg-card p-3.5 rounded-xl border border-border/80 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-foreground-secondary mb-1.5">
             <span>Jobs Scored / Day</span>
-            <span className="font-bold text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded text-xs">
+            <span className="font-bold text-primary font-mono bg-primary-soft px-2 py-0.5 rounded text-xs">
               {jobsPerDay} jobs/day
             </span>
           </div>
@@ -82,9 +82,9 @@ export function Step2BudgetCalculator({
             step={1}
             value={jobsPerDay}
             onChange={(e) => onChangeJobsPerDay(Number(e.target.value))}
-            className="w-full accent-indigo-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+            className="w-full accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
           />
-          <div className="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+          <div className="flex justify-between text-[10px] text-subtle-foreground mt-1 font-mono">
             <span>1 job</span>
             <span>10 (Default)</span>
             <span>60 jobs/day</span>
@@ -92,10 +92,10 @@ export function Step2BudgetCalculator({
         </div>
 
         {/* Slider 2: Resumes Tailored */}
-        <div className="bg-white p-3.5 rounded-xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1.5">
+        <div className="bg-card p-3.5 rounded-xl border border-border/80 shadow-xs">
+          <div className="flex items-center justify-between text-xs font-semibold text-foreground-secondary mb-1.5">
             <span>Resumes Tailored / Day</span>
-            <span className="font-bold text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded text-xs">
+            <span className="font-bold text-primary font-mono bg-primary-soft px-2 py-0.5 rounded text-xs">
               {resumesPerDay} resumes/day
             </span>
           </div>
@@ -106,59 +106,59 @@ export function Step2BudgetCalculator({
             step={1}
             value={resumesPerDay}
             onChange={(e) => onChangeResumesPerDay(Number(e.target.value))}
-            className="w-full accent-indigo-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+            className="w-full accent-primary cursor-pointer h-1.5 bg-border rounded-lg"
           />
-          <div className="flex justify-between text-[10px] text-slate-400 mt-1 font-mono">
+          <div className="flex justify-between text-[10px] text-subtle-foreground mt-1 font-mono">
             <span>1 resume</span>
             <span>2 (Default)</span>
             <span>10 resumes/day</span>
           </div>
-          <p className="text-[10px] text-slate-400 mt-1.5 leading-snug">
-            💡 Each tailored resume consumes <strong>3 LLM requests</strong> (1. Strategy Curation + 2. Deep Tailoring + 3. ATS Match Rescore).
+          <p className="text-[10px] text-subtle-foreground mt-1.5 leading-snug">
+            💡 Each tailored resume uses <strong>3 AI requests</strong>: plan, write, then score again.
           </p>
         </div>
       </div>
 
       {/* Warnings & Buffer Status */}
       {costCalc.isOverRpdQuota ? (
-        <div className="p-3 bg-rose-50 border border-rose-200 text-rose-900 rounded-xl text-xs flex items-start gap-2">
-          <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+        <div className="p-3 bg-danger-soft border border-danger-border text-danger-soft-foreground rounded-xl text-xs flex items-start gap-2">
+          <AlertOctagon className="w-4 h-4 text-danger shrink-0 mt-0.5" />
           <p className="text-[11px] leading-snug">
             <strong>Daily Quota Exceeded ({costCalc.dailyCalls} / {costCalc.rpdCap} RPD)!</strong> Planned requests exceed the daily limit by {costCalc.dailyCalls - (costCalc.rpdCap || 0)} calls. Automated runs will encounter 429 quota exhaustion. Switch to the Paid Tier or lower daily jobs.
           </p>
         </div>
       ) : costCalc.isBufferLow ? (
-        <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-3 bg-warning-soft border border-warning-border text-warning-soft-foreground rounded-xl text-xs flex items-start gap-2">
+          <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
           <p className="text-[11px] leading-snug">
-            <strong>Low Safety Buffer ({costCalc.bufferRemaining} calls left):</strong> We recommend keeping at least 5 requests unused in your daily quota for error retries and manual resume tailoring from the web dashboard.
+            <strong>Close to your daily limit ({costCalc.bufferRemaining} {costCalc.bufferRemaining === 1 ? "request" : "requests"} left).</strong> Keep at least 5 spare for retries and for tailoring resumes yourself.
           </p>
         </div>
       ) : costCalc.rpdCap !== null ? (
-        <div className="p-2.5 bg-emerald-50 border border-emerald-200/80 text-emerald-900 rounded-xl text-[11px] flex items-center justify-between">
+        <div className="p-2.5 bg-success-soft border border-success-border/80 text-success-soft-foreground rounded-xl text-[11px] flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <ShieldCheck className="w-4 h-4 text-success shrink-0" />
             <span>Safe: {costCalc.bufferRemaining} reserve calls left for retries & web tailoring</span>
           </div>
-          <span className="font-bold text-emerald-700">🟢 Safe</span>
+          <span className="font-bold text-success-soft-foreground">🟢 Safe</span>
         </div>
       ) : null}
 
       {/* Metrics Cards */}
       <div className="space-y-2.5">
         {/* Estimated Monthly Cost */}
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between">
+        <div className="p-3.5 bg-card rounded-xl border border-border/80 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+            <span className="text-[10px] font-bold text-subtle-foreground block">
               Estimated Monthly Cost
             </span>
             <span
               className={`font-black font-mono mt-0.5 block ${
                 costCalc.isCustomPricing
-                  ? "text-sm text-slate-800"
+                  ? "text-sm text-foreground-secondary"
                   : tier === "free"
-                  ? "text-xl text-emerald-600"
-                  : "text-xl text-indigo-600"
+                  ? "text-xl text-success"
+                  : "text-xl text-primary"
               }`}
             >
               {costCalc.formattedCost}
@@ -166,42 +166,42 @@ export function Step2BudgetCalculator({
           </div>
           <span className={`text-[10px] font-bold px-2 py-1 rounded-full border ${
             costCalc.isCustomPricing
-              ? "bg-slate-100 text-slate-700 border-slate-200"
+              ? "bg-surface-raised text-foreground-secondary border-border"
               : tier === "free"
-              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-              : "bg-indigo-50 text-indigo-700 border-indigo-200"
+              ? "bg-success-soft text-success-soft-foreground border-success-border"
+              : "bg-primary-soft text-primary-soft-foreground border-primary-border"
           }`}>
             {costCalc.isCustomPricing ? "Provider-Billed" : tier === "free" ? "Unbilled Free Tier" : "Pay-As-You-Go"}
           </span>
         </div>
 
         {/* Daily Quota Meter */}
-        <div className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-2">
+        <div className="p-3 bg-card rounded-xl border border-border/80 space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-subtle-foreground">
               Daily Request Calculation
             </span>
-            <span className="font-mono text-xs font-semibold text-slate-700">
+            <span className="font-mono text-xs font-semibold text-foreground-secondary">
               {costCalc.rpdCap
                 ? `${costCalc.dailyCalls} / ${costCalc.rpdCap} RPD (${costCalc.rpdUsagePercent}%)`
                 : `${costCalc.dailyCalls} calls / day`}
             </span>
           </div>
 
-          <div className="text-[11px] text-slate-600 font-mono bg-slate-50 p-2 rounded-lg border border-slate-100 flex flex-wrap items-center justify-between gap-1">
+          <div className="text-[11px] text-muted-foreground font-mono bg-muted p-2 rounded-lg border border-border flex flex-wrap items-center justify-between gap-1">
             <span>~{costCalc.triageCalls} triage + {costCalc.scoringCalls} scoring + {costCalc.tailoringCalls} tailoring</span>
-            <span className="font-bold text-slate-800">= ~{costCalc.dailyCalls} calls/day</span>
+            <span className="font-bold text-foreground-secondary">= ~{costCalc.dailyCalls} calls/day</span>
           </div>
 
           {costCalc.rpdCap && (
-            <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+            <div className="w-full bg-surface-raised h-2 rounded-full overflow-hidden">
               <div
                 className={`h-full transition-all duration-300 ${
                   costCalc.rpdUsagePercent > 100
-                    ? "bg-rose-500"
+                    ? "bg-danger"
                     : costCalc.isBufferLow
-                    ? "bg-amber-500"
-                    : "bg-emerald-500"
+                    ? "bg-warning"
+                    : "bg-success"
                 }`}
                 style={{ width: `${Math.min(100, costCalc.rpdUsagePercent)}%` }}
               />
@@ -210,50 +210,50 @@ export function Step2BudgetCalculator({
         </div>
 
         {/* RPM Throttling Delay Recommendation */}
-        <div className="p-3 bg-white rounded-xl border border-slate-200/80">
+        <div className="p-3 bg-card rounded-xl border border-border/80">
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-subtle-foreground">
               Recommended Delay Between Requests
             </span>
-            <span className="font-mono text-xs font-bold text-indigo-600">
+            <span className="font-mono text-xs font-bold text-primary">
               {costCalc.recommendedDelaySeconds} seconds
             </span>
           </div>
-          <p className="text-[11px] text-slate-500 leading-snug">
+          <p className="text-[11px] text-muted-foreground leading-snug">
             {costCalc.recommendedDelayNote}
           </p>
         </div>
       </div>
 
       {/* Side-by-Side Quick Comparison Chips */}
-      <div className="pt-2 border-t border-indigo-100/60">
-        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-2">
+      <div className="pt-2 border-t border-primary-border/60">
+        <span className="text-[10px] font-bold text-subtle-foreground block mb-2">
           Monthly Cost at {jobsPerDay} jobs + {resumesPerDay} resumes/day ({costCalc.dailyCalls} calls/day):
         </span>
         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-          <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200/80">
-            <span className="text-[10px] text-emerald-800 font-bold block">Gemini 3.8 Flash</span>
-            <span className="font-mono font-extrabold text-emerald-900">$0.00 / mo</span>
-            <span className="text-[9px] text-emerald-700 block mt-0.5">20 RPD Free</span>
+          <div className="p-2 rounded-lg bg-success-soft border border-success-border/80">
+            <span className="text-[10px] text-success-soft-foreground font-bold block">Gemini 3.8 Flash</span>
+            <span className="font-mono font-extrabold text-success-soft-foreground">$0.00 / mo</span>
+            <span className="text-[9px] text-success-soft-foreground block mt-0.5">20 RPD Free</span>
           </div>
-          <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200/80">
-            <span className="text-[10px] text-emerald-800 font-bold block">Gemini 3.5 Flash-Lite</span>
-            <span className="font-mono font-extrabold text-emerald-900">$0.00 / mo</span>
-            <span className="text-[9px] text-emerald-700 block mt-0.5">500 RPD Free</span>
+          <div className="p-2 rounded-lg bg-success-soft border border-success-border/80">
+            <span className="text-[10px] text-success-soft-foreground font-bold block">Gemini 3.5 Flash-Lite</span>
+            <span className="font-mono font-extrabold text-success-soft-foreground">$0.00 / mo</span>
+            <span className="text-[9px] text-success-soft-foreground block mt-0.5">500 RPD Free</span>
           </div>
-          <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
-            <span className="text-[10px] text-blue-800 font-bold block">Claude Haiku 5.5</span>
-            <span className="font-mono font-extrabold text-blue-900">
+          <div className="p-2 rounded-lg bg-blue-soft border border-blue-border/80">
+            <span className="text-[10px] text-blue-soft-foreground font-bold block">Claude Haiku 5.5</span>
+            <span className="font-mono font-extrabold text-blue-soft-foreground">
               ~${haikuCost.toFixed(2)}/mo
             </span>
-            <span className="text-[9px] text-blue-700 block mt-0.5">Paid ($0.10/$0.50)</span>
+            <span className="text-[9px] text-blue-soft-foreground block mt-0.5">Paid ($0.10/$0.50)</span>
           </div>
-          <div className="p-2 rounded-lg bg-blue-50 border border-blue-200/80">
-            <span className="text-[10px] text-blue-800 font-bold block">Fireworks GLM-5.3 Flash</span>
-            <span className="font-mono font-extrabold text-blue-900">
+          <div className="p-2 rounded-lg bg-blue-soft border border-blue-border/80">
+            <span className="text-[10px] text-blue-soft-foreground font-bold block">Fireworks GLM-5.3 Flash</span>
+            <span className="font-mono font-extrabold text-blue-soft-foreground">
               ~${glmFlashCost.toFixed(2)}/mo
             </span>
-            <span className="text-[9px] text-blue-700 block mt-0.5">Paid ($0.15/$0.60)</span>
+            <span className="text-[9px] text-blue-soft-foreground block mt-0.5">Paid ($0.15/$0.60)</span>
           </div>
         </div>
       </div>

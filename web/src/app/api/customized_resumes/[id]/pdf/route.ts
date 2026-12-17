@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCustomizedResumeById, getActiveResumeStyle } from "@/lib/supabase/queries";
 import { buildPdfBuffer } from "@/lib/pdf";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
+import { sanitizePdfFilename } from "@/lib/daily-sprint";
 
 export const dynamic = "force-dynamic";
 
@@ -40,8 +41,11 @@ export async function GET(
     const pdfBuffer = await buildPdfBuffer(cleanData, themeConfig);
 
     const isDownload = request.nextUrl.searchParams.get("download") === "true";
+    const requestedFilename = request.nextUrl.searchParams.get("filename");
     const rawName = resumeData.name?.trim().replace(/\s+/g, "_") || "resume";
-    const filename = `${rawName}.pdf`;
+    const filename = requestedFilename
+      ? sanitizePdfFilename(requestedFilename)
+      : sanitizePdfFilename(rawName);
 
     return new NextResponse(new Uint8Array(pdfBuffer), {
       status: 200,

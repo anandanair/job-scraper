@@ -10,32 +10,32 @@ interface FilterOption {
 }
 
 const PROVIDER_OPTIONS: FilterOption[] = [
-  { value: "all", label: "All Providers" },
+  { value: "all", label: "All sources" },
   { value: "linkedin", label: "LinkedIn" },
-  { value: "careers_future", label: "Careers Future" },
+  { value: "careers_future", label: "MyCareersFuture" },
   { value: "greenhouse", label: "Greenhouse" },
   { value: "lever", label: "Lever" },
   { value: "ashby", label: "Ashby" },
   { value: "remote_ok", label: "RemoteOK" },
-  { value: "imported", label: "Imported / Manual" },
+  { value: "imported", label: "Added by you" },
 ];
 
 const WORKPLACE_OPTIONS: FilterOption[] = [
-  { value: "all", label: "All Workplaces" },
+  { value: "all", label: "Anywhere" },
   { value: "remote", label: "100% Remote" },
   { value: "hybrid", label: "Hybrid" },
   { value: "onsite", label: "On-site" },
 ];
 
 const INTEREST_OPTIONS: FilterOption[] = [
-  { value: "all", label: "All Statuses" },
+  { value: "all", label: "Any" },
   { value: "true", label: "Interested" },
-  { value: "false", label: "Not Interested" },
-  { value: "null", label: "Not Marked" },
+  { value: "false", label: "Not for me" },
+  { value: "null", label: "Not marked yet" },
 ];
 
 const APPLICATION_STATUS_OPTIONS: FilterOption[] = [
-  { value: "all", label: "All Application Statuses" },
+  { value: "all", label: "Any stage" },
   { value: "applied", label: "Applied" },
   { value: "interviewing", label: "Interviewing" },
   { value: "offer", label: "Offer" }, // Matched to SQL function
@@ -64,7 +64,7 @@ export default function FilterButton({
   const [selectedInterest, setSelectedInterest] = useState("all");
   const [selectedApplicationStatus, setSelectedApplicationStatus] =
     useState("all"); // New state
-  const [minScore, setMinScore] = useState<string>("50");
+  const [minScore, setMinScore] = useState<string>("0");
   const [maxScore, setMaxScore] = useState<string>("100");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -83,10 +83,10 @@ export default function FilterButton({
     setSelectedApplicationStatus(status);
 
     const urlMinScore = searchParams.get("minScore");
-    if (urlMinScore) setMinScore(urlMinScore);
+    setMinScore(urlMinScore || "0");
 
     const urlMaxScore = searchParams.get("maxScore");
-    if (urlMaxScore) setMaxScore(urlMaxScore);
+    setMaxScore(urlMaxScore || "100");
   }, [searchParams]);
 
   // Close dropdown when clicking outside
@@ -140,30 +140,15 @@ export default function FilterButton({
       params.set("applicationStatus", selectedApplicationStatus);
     }
 
-    // Score filter
-    const min = parseInt(minScore);
-    const max = parseInt(maxScore);
-
-    if (!isNaN(min) && min >= 0 && min <= 100) {
-      if (min === 50 && params.get("maxScore") === "100") {
-        if (max === 100 || !params.has("maxScore")) params.delete("minScore");
-        else params.set("minScore", min.toString());
-      } else {
-        params.set("minScore", min.toString());
-      }
-    } else {
+    // Score filter: "Any" (0–100) means no score filter at all.
+    const min = Math.max(0, Math.min(100, parseInt(minScore) || 0));
+    const max = Math.max(0, Math.min(100, parseInt(maxScore) || 100));
+    if (min <= 0 && max >= 100) {
       params.delete("minScore");
-    }
-
-    if (!isNaN(max) && max >= 0 && max <= 100) {
-      if (max === 100 && params.get("minScore") === "50") {
-        if (min === 50 || !params.has("minScore")) params.delete("maxScore");
-        else params.set("maxScore", max.toString());
-      } else {
-        params.set("maxScore", max.toString());
-      }
-    } else {
       params.delete("maxScore");
+    } else {
+      params.set("minScore", String(min));
+      params.set("maxScore", String(max));
     }
 
     // Reset to page 1 when filtering
@@ -180,7 +165,7 @@ export default function FilterButton({
     setSelectedProvider("all");
     setSelectedInterest("all");
     setSelectedApplicationStatus("all"); // New: Reset application status
-    setMinScore("50");
+    setMinScore("0");
     setMaxScore("100");
 
     const params = new URLSearchParams(searchParams.toString());
@@ -258,8 +243,7 @@ export default function FilterButton({
   const hasActiveApplicationStatusFilter =
     currentApplicationStatus && currentApplicationStatus !== "all"; // New
   const hasActiveScoreFilter =
-    (currentMinScore && currentMinScore !== "50") ||
-    (currentMaxScore && currentMaxScore !== "100");
+    Boolean(currentMinScore) || Boolean(currentMaxScore && currentMaxScore !== "100");
 
   const isActive =
     hasActiveProviderFilter ||
@@ -309,19 +293,19 @@ export default function FilterButton({
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         disabled={disabled}
-        className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`inline-flex h-9 items-center gap-1.5 px-3.5 text-xs sm:text-sm font-semibold rounded-full border transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50 disabled:cursor-not-allowed ${
           isActive
-            ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-xs"
-            : "bg-white border-zinc-200/90 text-zinc-700 hover:bg-zinc-50 hover:border-zinc-300"
+            ? "bg-primary-soft border-primary/50 text-primary-soft-foreground shadow-xs"
+            : "bg-card border-border/70 text-foreground-secondary hover:bg-surface-raised"
         } ${className}`}
       >
-        <Filter className={`h-3.5 w-3.5 ${isActive ? "text-indigo-600" : "text-zinc-500"}`} />
+        <Filter className={`h-3.5 w-3.5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
         <span>{buttonText}</span>
-        {isActive && <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>}
+        {isActive && <div className="w-1.5 h-1.5 bg-primary rounded-full"></div>}
         <ChevronDown
           className={`h-3.5 w-3.5 transition-transform duration-200 ${
             isOpen ? "rotate-180" : ""
-          } ${isActive ? "text-indigo-600" : "text-zinc-400"}`}
+          } ${isActive ? "text-primary" : "text-subtle-foreground"}`}
         />
       </button>
 
@@ -337,17 +321,17 @@ export default function FilterButton({
           {/* Responsive dropdown */}
           <div
             ref={dropdownRef}
-            className="fixed z-50 bg-white border border-zinc-200 rounded-xl shadow-xl overflow-hidden"
+            className="fixed z-50 overflow-hidden rounded-2xl border border-border bg-popover shadow-xl"
             style={getDropdownStyles()}
           >
             {/* Header */}
-            <div className="px-4 sm:px-6 py-3.5 border-b border-zinc-100 bg-indigo-50/30 flex-shrink-0">
+            <div className="px-4 sm:px-5 py-3 border-b border-border/70 flex-shrink-0">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-zinc-900">Filters</h3>
+                <h3 className="text-sm font-bold text-foreground">Filters</h3>
                 {isActive && (
                   <button
                     onClick={handleClearFilters}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors cursor-pointer"
+                    className="text-xs font-semibold text-primary hover:text-primary-soft-foreground transition-colors cursor-pointer"
                   >
                     Reset all
                   </button>
@@ -372,24 +356,24 @@ export default function FilterButton({
             >
               {/* Provider Filter Section */}
               {providerOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
-                    Platform / Provider
+                <div className="px-4 py-3.5 sm:px-5 border-b border-border/70">
+                  <h4 className="mb-2 text-xs font-semibold text-foreground-secondary">
+                    Where it's from
                   </h4>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {PROVIDER_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         onClick={() => handleProviderSelect(option.value)}
-                        className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           selectedProvider === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "border border-border/70 text-foreground-secondary hover:bg-surface-raised"
                         }`}
                       >
-                        <span className="truncate">{option.label}</span>
+                        <span>{option.label}</span>
                         {selectedProvider === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                         )}
                       </button>
                     ))}
@@ -399,24 +383,24 @@ export default function FilterButton({
 
               {/* Interest Filter Section */}
               {interestOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
-                    Interest Status
+                <div className="px-4 py-3.5 sm:px-5 border-b border-border/70">
+                  <h4 className="mb-2 text-xs font-semibold text-foreground-secondary">
+                    Your interest
                   </h4>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {INTEREST_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         onClick={() => handleInterestSelect(option.value)}
-                        className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           selectedInterest === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "border border-border/70 text-foreground-secondary hover:bg-surface-raised"
                         }`}
                       >
-                        <span className="truncate">{option.label}</span>
+                        <span>{option.label}</span>
                         {selectedInterest === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                         )}
                       </button>
                     ))}
@@ -426,26 +410,26 @@ export default function FilterButton({
 
               {/* Application Status Filter Section (New) */}
               {applicationStatusOptions && (
-                <div className="p-4 sm:p-5 border-b border-zinc-100">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
-                    Application Status
+                <div className="px-4 py-3.5 sm:px-5 border-b border-border/70">
+                  <h4 className="mb-2 text-xs font-semibold text-foreground-secondary">
+                    Application stage
                   </h4>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     {APPLICATION_STATUS_OPTIONS.map((option) => (
                       <button
                         key={option.value}
                         onClick={() =>
                           handleApplicationStatusSelect(option.value)
                         }
-                        className={`text-left px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center justify-between group cursor-pointer ${
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                           selectedApplicationStatus === option.value
-                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold"
-                            : "text-zinc-700 hover:bg-zinc-100/70 border border-transparent"
+                            ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                            : "border border-border/70 text-foreground-secondary hover:bg-surface-raised"
                         }`}
                       >
-                        <span className="truncate">{option.label}</span>
+                        <span>{option.label}</span>
                         {selectedApplicationStatus === option.value && (
-                          <Check className="h-3.5 w-3.5 text-indigo-600 flex-shrink-0 ml-2" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
                         )}
                       </button>
                     ))}
@@ -455,15 +439,42 @@ export default function FilterButton({
 
               {/* Score Filter Section */}
               {scoreOptions && (
-                <div className="p-4 sm:p-5">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-indigo-900/80 mb-2.5">
-                    Resume Score Range (0 - 100)
+                <div className="px-4 py-3.5 sm:px-5">
+                  <h4 className="mb-2 text-xs font-semibold text-foreground-secondary">
+                    Match score
                   </h4>
                   <div className="space-y-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        { label: "Any", min: "0" },
+                        { label: "50% or more", min: "50" },
+                        { label: "70% or more", min: "70" },
+                        { label: "85% or more", min: "85" },
+                      ].map((preset) => {
+                        const active = minScore === preset.min && (maxScore === "100" || maxScore === "");
+                        return (
+                          <button
+                            key={preset.label}
+                            type="button"
+                            onClick={() => {
+                              setMinScore(preset.min);
+                              setMaxScore("100");
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              active
+                                ? "bg-primary-soft text-primary-soft-foreground border border-primary-border font-semibold"
+                                : "border border-border/70 text-foreground-secondary hover:bg-surface-raised"
+                            }`}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-600 mb-1">
-                          Minimum
+                        <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                          From
                         </label>
                         <input
                           type="number"
@@ -471,13 +482,13 @@ export default function FilterButton({
                           max="100"
                           value={minScore}
                           onChange={(e) => setMinScore(e.target.value)}
-                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-lg focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm"
+                          className="w-full rounded-full border border-input bg-card px-3 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
                           placeholder="0"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-zinc-600 mb-1">
-                          Maximum
+                        <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                          To
                         </label>
                         <input
                           type="number"
@@ -485,7 +496,7 @@ export default function FilterButton({
                           max="100"
                           value={maxScore}
                           onChange={(e) => setMaxScore(e.target.value)}
-                          className="w-full px-3 py-1.5 border border-zinc-200 rounded-lg focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 text-xs sm:text-sm"
+                          className="w-full rounded-full border border-input bg-card px-3 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 sm:text-sm"
                           placeholder="100"
                         />
                       </div>
@@ -496,19 +507,19 @@ export default function FilterButton({
             </div>
 
             {/* Footer */}
-            <div className="px-4 sm:px-6 py-3 border-t border-zinc-100 bg-zinc-50/60 flex-shrink-0">
+            <div className="px-4 sm:px-5 py-3 border-t border-border/70 flex-shrink-0">
               <div className="flex gap-2">
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="flex-1 px-3 py-2 text-xs font-medium text-zinc-700 bg-white border border-zinc-200 rounded-lg hover:bg-zinc-50 transition-colors cursor-pointer"
+                  className="flex-1 h-9 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleApplyFilters}
-                  className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors shadow-xs cursor-pointer"
+                  className="flex-1 h-9 rounded-full bg-primary px-3 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 cursor-pointer"
                 >
-                  Apply Filters
+                  Show jobs
                 </button>
               </div>
             </div>

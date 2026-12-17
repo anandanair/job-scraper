@@ -12,7 +12,6 @@ import {
   XCircle,
   Clock,
   Terminal,
-  Activity,
   Layers,
   ArrowDown,
   RefreshCw,
@@ -20,6 +19,14 @@ import {
 } from "lucide-react";
 import { AutomationRun } from "@/types";
 import { createClient } from "@/utils/supabase/client";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogSubHeader,
+  type DialogTone,
+} from "@/components/ui/app-dialog";
 
 interface ExecutionLogModalProps {
   run: AutomationRun;
@@ -38,15 +45,27 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     }
     return [];
   });
-  const [isLive, setIsLive] = useState<boolean>(() => run.status === "running" || run.id.startsWith("live-"));
-  const [liveStatus, setLiveStatus] = useState<string>(run.id.startsWith("live-") ? "running" : run.status);
-  const [liveSummary, setLiveSummary] = useState<string | undefined>(run.summary || undefined);
-  const [liveMetrics, setLiveMetrics] = useState<Record<string, any>>(run.metrics || {});
-  const [durationSeconds, setDurationSeconds] = useState<number | null>(run.duration_seconds ?? null);
+  const [isLive, setIsLive] = useState<boolean>(
+    () => run.status === "running" || run.id.startsWith("live-")
+  );
+  const [liveStatus, setLiveStatus] = useState<string>(
+    run.id.startsWith("live-") ? "running" : run.status
+  );
+  const [liveSummary, setLiveSummary] = useState<string | undefined>(
+    run.summary || undefined
+  );
+  const [liveMetrics, setLiveMetrics] = useState<Record<string, any>>(
+    run.metrics || {}
+  );
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(
+    run.duration_seconds ?? null
+  );
 
   const terminalEndRef = useRef<HTMLDivElement>(null);
   const sseActiveRef = useRef<boolean>(false);
-  const resolvedRunIdRef = useRef<string | null>(run.id.startsWith("live-") ? null : run.id);
+  const resolvedRunIdRef = useRef<string | null>(
+    run.id.startsWith("live-") ? null : run.id
+  );
   const liveStatusRef = useRef<string>(liveStatus);
   liveStatusRef.current = liveStatus;
 
@@ -71,10 +90,19 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
   useEffect(() => {
     let isMounted = true;
     if (!isLive && liveLogs.length === 0) {
-      fetch(`/api/system/trigger-workflow?workflow_id=${encodeURIComponent(run.workflow_id)}&logs=true`)
+      fetch(
+        `/api/system/trigger-workflow?workflow_id=${encodeURIComponent(
+          run.workflow_id
+        )}&logs=true`
+      )
         .then((res) => res.json())
         .then((data) => {
-          if (isMounted && data.success && Array.isArray(data.logs) && data.logs.length > 0) {
+          if (
+            isMounted &&
+            data.success &&
+            Array.isArray(data.logs) &&
+            data.logs.length > 0
+          ) {
             setLiveLogs(data.logs);
             if (data.isRunning === false && !run.status) {
               setLiveStatus("success");
@@ -101,7 +129,10 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
         return candidate.id === resolvedRunIdRef.current;
       }
       const candidateStartMs = new Date(candidate.started_at).getTime();
-      const isMatch = isNaN(candidateStartMs) || isNaN(runStartMs) || candidateStartMs >= runStartMs - 10000;
+      const isMatch =
+        isNaN(candidateStartMs) ||
+        isNaN(runStartMs) ||
+        candidateStartMs >= runStartMs - 10000;
       if (isMatch && candidate.id) {
         resolvedRunIdRef.current = candidate.id;
       }
@@ -236,14 +267,13 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     };
   }, [isLive, run.id, run.workflow_id, run.started_at, run.trigger_type]);
 
-  // Auto-scroll to bottom as new log lines stream in
+  // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
     if (autoScroll && terminalEndRef.current) {
       terminalEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [liveLogs.length, autoScroll]);
 
-  // Format date and duration
   const startTime = new Date(run.started_at);
   const formattedStart = startTime.toLocaleString(undefined, {
     dateStyle: "medium",
@@ -262,7 +292,6 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     return isLive ? "Running..." : "Completed";
   }, [durationSeconds, isLive]);
 
-  // Filter logs by search term
   const filteredLogs = useMemo<string[]>(() => {
     if (liveLogs.length === 0) return [];
     if (!searchTerm.trim()) return liveLogs;
@@ -270,7 +299,6 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     return liveLogs.filter((l: string) => l.toLowerCase().includes(lower));
   }, [liveLogs, searchTerm]);
 
-  // Copy full logs to clipboard
   const handleCopy = async () => {
     try {
       const fullText = liveLogs.join("\n") || "No logs available.";
@@ -282,249 +310,260 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
     }
   };
 
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
   const isSuccess = liveStatus === "success";
   const isWarning = liveStatus === "warning";
   const isFailed = liveStatus === "failed";
   const isStopped = liveStatus === "stopped";
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-900/70 backdrop-blur-sm animate-in fade-in duration-200"
-      onClick={onClose}
+  const headerTone: DialogTone = isSuccess
+    ? "success"
+    : isWarning
+      ? "warning"
+      : isFailed
+        ? "danger"
+        : isStopped
+          ? "neutral"
+          : "brand";
+
+  const statusIcon = isSuccess ? (
+    <CheckCircle2 className="size-5" />
+  ) : isWarning ? (
+    <AlertTriangle className="size-5" />
+  ) : isFailed ? (
+    <XCircle className="size-5" />
+  ) : isStopped ? (
+    <Square className="size-4" />
+  ) : (
+    <RefreshCw className="size-5 animate-spin" />
+  );
+
+  const statusBadge = isLive ? (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success-soft-foreground animate-pulse">
+      <span className="size-1.5 rounded-full bg-success" />
+      LIVE STREAMING
+    </span>
+  ) : (
+    <span
+      className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
+        isSuccess
+          ? "border-success-border bg-success-soft text-success-soft-foreground"
+          : isWarning
+            ? "border-warning-border bg-warning-soft text-warning-soft-foreground"
+            : isFailed
+              ? "border-danger-border bg-danger-soft text-danger-soft-foreground"
+              : isStopped
+                ? "border-border bg-surface-raised text-muted-foreground"
+                : "border-info-border bg-info-soft text-info-soft-foreground"
+      }`}
     >
-      <div
-        className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header Bar */}
-        <div className="flex items-center justify-between px-5 py-4 bg-slate-900 border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-3">
-            <div
-              className={`p-2 rounded-xl flex items-center justify-center ${
-                isSuccess
-                  ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-                  : isWarning
-                  ? "bg-amber-500/10 text-amber-400 border border-amber-500/20"
-                  : isFailed
-                  ? "bg-rose-500/10 text-rose-400 border border-rose-500/20"
-                  : isStopped
-                  ? "bg-slate-500/10 text-slate-400 border border-slate-500/20"
-                  : "bg-sky-500/10 text-sky-400 border border-sky-500/20"
-              }`}
-            >
-              {isSuccess && <CheckCircle2 className="w-5 h-5" />}
-              {isWarning && <AlertTriangle className="w-5 h-5" />}
-              {isFailed && <XCircle className="w-5 h-5" />}
-              {isStopped && <Square className="w-4 h-4 text-slate-400" />}
-              {isLive && <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />}
-            </div>
+      {liveStatus}
+    </span>
+  );
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-white">{run.workflow_name}</h3>
-                <span className="text-xs px-2 py-0.5 rounded-md font-mono bg-slate-800 text-slate-300 border border-slate-700">
-                  {run.workflow_id}
-                </span>
-
-                {isLive ? (
-                  <span className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    <span>LIVE STREAMING</span>
-                  </span>
-                ) : (
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider ${
-                      isSuccess
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : isWarning
-                        ? "bg-amber-500/20 text-amber-300"
-                        : isFailed
-                        ? "bg-rose-500/20 text-rose-300"
-                        : isStopped
-                        ? "bg-slate-700/60 text-slate-300 border border-slate-600"
-                        : "bg-sky-500/20 text-sky-300"
-                    }`}
-                  >
-                    {liveStatus}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-3 text-xs text-slate-400 mt-1">
-                <span>{formattedStart}</span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  {durationText}
-                </span>
-                <span>•</span>
-                <span className="capitalize">{run.trigger_type.replace("_", " ")}</span>
-              </div>
-            </div>
+  return (
+    <AppDialog
+      open={true}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      size="xl"
+    >
+      <AppDialogHeader
+        icon={statusIcon}
+        tone={headerTone}
+        title={run.workflow_name}
+        badge={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-md border border-border bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+              {run.workflow_id}
+            </span>
+            {statusBadge}
           </div>
+        }
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+            <span>{formattedStart}</span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="size-3.5" />
+              {durationText}
+            </span>
+            <span>·</span>
+            <span className="capitalize">{run.trigger_type.replace("_", " ")}</span>
+          </span>
+        }
+        actions={
+          run.github_run_url ? (
+            <a
+              href={run.github_run_url}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground-secondary transition-colors hover:bg-muted"
+            >
+              <span>GitHub Action</span>
+              <ExternalLink className="size-3.5" />
+            </a>
+          ) : undefined
+        }
+      />
 
-          <div className="flex items-center gap-2">
-            {run.github_run_url && (
-              <a
-                href={run.github_run_url}
-                target="_blank"
-                rel="noreferrer"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white rounded-lg border border-slate-700 transition-colors"
-              >
-                <span>GitHub Action</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+      {/* Light Telemetry Summary & Terminal Controls */}
+      <AppDialogSubHeader className="space-y-3 py-3">
+        {(liveSummary || isLive || (liveMetrics && Object.keys(liveMetrics).length > 0)) && (
+          <div className="space-y-2 border-b border-border/80 pb-3">
+            {(liveSummary || isLive) && (
+              <div className="text-xs sm:text-sm text-foreground-secondary">
+                <span className="mr-1.5 font-semibold text-foreground">Summary:</span>
+                <span>
+                  {liveSummary ||
+                    (isLive ? "Worker executing locally..." : "Completed execution.")}
+                </span>
+              </div>
             )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-              title="Close (Esc)"
-            >
-              <X className="w-5 h-5" />
-            </button>
+
+            {liveMetrics && Object.keys(liveMetrics).length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  <Layers className="size-3.5" />
+                  Metrics:
+                </span>
+                {Object.entries(liveMetrics)
+                  .filter(
+                    ([, val]) =>
+                      val === null || typeof val !== "object" || Array.isArray(val)
+                  )
+                  .map(([key, val]) => {
+                    const rawStr = Array.isArray(val) ? val.join(", ") : String(val);
+                    const displayVal =
+                      rawStr.length > 64 ? `${rawStr.slice(0, 61)}...` : rawStr;
+                    return (
+                      <span
+                        key={key}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-foreground-secondary"
+                      >
+                        <span className="text-muted-foreground">{key}:</span>
+                        <span className="font-semibold text-foreground">{displayVal}</span>
+                      </span>
+                    );
+                  })}
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
-        {/* Telemetry Summary & Highlights */}
-        <div className="px-5 py-3.5 bg-slate-900/60 border-b border-slate-800/80 space-y-2 shrink-0">
-          {(liveSummary || isLive) && (
-            <div className="text-xs sm:text-sm text-slate-200">
-              <span className="text-slate-400 font-semibold mr-1.5">Summary:</span>
-              <span>{liveSummary || (isLive ? "Worker executing locally..." : "Completed execution.")}</span>
-            </div>
-          )}
-
-          {/* Metrics Pills */}
-          {liveMetrics && Object.keys(liveMetrics).length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-medium text-slate-400 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5" />
-                Metrics:
-              </span>
-              {Object.entries(liveMetrics)
-                .filter(([, val]) => val === null || typeof val !== "object" || Array.isArray(val))
-                .map(([key, val]) => {
-                  const rawStr = Array.isArray(val) ? val.join(", ") : String(val);
-                  const displayVal = rawStr.length > 64 ? `${rawStr.slice(0, 61)}...` : rawStr;
-                  return (
-                    <span
-                      key={key}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-xs font-mono bg-slate-800/80 text-indigo-300 border border-slate-700"
-                    >
-                      <span className="text-slate-400">{key}:</span>
-                      <span className="font-semibold text-slate-200">{displayVal}</span>
-                    </span>
-                  );
-                })}
-            </div>
-          )}
-        </div>
-
-        {/* Terminal Controls Toolbar */}
-        <div className="flex items-center justify-between px-5 py-2.5 bg-slate-950 border-b border-slate-800 shrink-0">
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-            <Terminal className="w-4 h-4 text-emerald-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+            <Terminal className="size-4 text-primary" />
             <span>live_stream.log</span>
-            <span className="text-slate-500">({filteredLogs.length} lines)</span>
+            <span className="text-subtle-foreground">({filteredLogs.length} lines)</span>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Auto-scroll toggle */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setAutoScroll(!autoScroll)}
-              className={`px-2 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition ${
+              className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
                 autoScroll
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                  : "bg-slate-800 text-slate-400 hover:text-white"
+                  ? "border-success-border bg-success-soft text-success-soft-foreground"
+                  : "border-border bg-card text-muted-foreground hover:bg-surface-raised"
               }`}
               title="Automatically follow new output"
             >
-              <ArrowDown className={`w-3 h-3 ${autoScroll ? "text-emerald-400" : "text-slate-500"}`} />
+              <ArrowDown
+                className={`size-3 ${autoScroll ? "text-success" : "text-subtle-foreground"}`}
+              />
               <span>Auto-Scroll {autoScroll ? "ON" : "OFF"}</span>
             </button>
 
-            {/* Log Search */}
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-subtle-foreground" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Filter logs..."
-                className="w-32 sm:w-44 pl-8 pr-2 py-1 text-xs bg-slate-900 border border-slate-700 rounded-md text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                className="w-32 rounded-lg border border-border bg-card py-1 pr-6 pl-8 text-xs text-foreground-secondary placeholder-subtle-foreground focus:border-primary focus:outline-none sm:w-44"
               />
               {searchTerm && (
                 <button
                   type="button"
                   onClick={() => setSearchTerm("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 text-subtle-foreground hover:text-foreground-secondary cursor-pointer"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="size-3" />
                 </button>
               )}
             </div>
 
-            {/* Copy Button */}
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white rounded-md border border-slate-700 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  <span className="text-emerald-400">Copied</span>
+                  <Check className="size-3.5 text-success" />
+                  <span className="text-success-soft-foreground">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="size-3.5" />
                   <span>Copy Logs</span>
                 </>
               )}
             </button>
           </div>
         </div>
+      </AppDialogSubHeader>
 
-        {/* Dark Terminal Output Body */}
-        <div className="flex-1 min-h-[260px] max-h-[520px] overflow-y-auto p-4 bg-slate-950 font-mono text-[11px] sm:text-xs leading-relaxed text-slate-300 select-text">
+      {/* Terminal viewport: always dark (.dark scope), in both themes */}
+      <AppDialogBody padded={false} className="bg-surface-raised/70 p-4 sm:p-5">
+        <div className="min-h-[260px] max-h-[50vh] overflow-y-auto dark rounded-xl border border-border bg-background p-4 font-mono text-[11px] leading-relaxed text-foreground-secondary select-text sm:text-xs custom-scrollbar">
           {filteredLogs.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-slate-500 py-12">
-              {searchTerm ? "No log lines match your search filter." : (
+            <div className="flex h-full items-center justify-center py-12 text-muted-foreground">
+              {searchTerm ? (
+                "No log lines match your search filter."
+              ) : (
                 <div className="flex flex-col items-center gap-2">
-                  <RefreshCw className="w-5 h-5 animate-spin text-indigo-400" />
+                  <RefreshCw className="size-5 animate-spin text-primary" />
                   <span>Waiting for worker process stdout output...</span>
                 </div>
               )}
             </div>
           ) : (
             filteredLogs.map((line: string, idx: number) => {
-              // Syntax colorize log lines based on keywords
-              let lineClass = "text-slate-300";
-              if (line.includes("[ERROR]") || line.includes("✗") || line.includes("Fatal error") || line.includes("[stderr]")) {
-                lineClass = "text-rose-400 font-semibold";
-              } else if (line.includes("[WARN]") || line.includes("⚠") || line.includes("429")) {
-                lineClass = "text-amber-300";
+              let lineClass = "text-foreground-secondary";
+              if (
+                line.includes("[ERROR]") ||
+                line.includes("✗") ||
+                line.includes("Fatal error") ||
+                line.includes("[stderr]")
+              ) {
+                lineClass = "text-danger font-semibold";
+              } else if (
+                line.includes("[WARN]") ||
+                line.includes("⚠") ||
+                line.includes("429")
+              ) {
+                lineClass = "text-warning-soft-foreground";
               } else if (line.includes("✓") || line.includes("[SUCCESS]")) {
-                lineClass = "text-emerald-400";
-              } else if (line.includes("[INFO]") || line.includes("[CLI]") || line.includes("[Schedule]") || line.includes("[FORCE BYPASS]")) {
-                lineClass = "text-sky-300";
+                lineClass = "text-success";
+              } else if (
+                line.includes("[INFO]") ||
+                line.includes("[CLI]") ||
+                line.includes("[Schedule]") ||
+                line.includes("[FORCE BYPASS]")
+              ) {
+                lineClass = "text-info-soft-foreground";
               } else if (line.startsWith("===") || line.startsWith("---")) {
-                lineClass = "text-slate-500";
+                lineClass = "text-muted-foreground";
               }
 
               return (
-                <div key={idx} className={`hover:bg-slate-900/60 px-1 py-0.5 rounded transition-colors whitespace-pre-wrap ${lineClass}`}>
+                <div
+                  key={idx}
+                  className={`rounded px-1 py-0.5 whitespace-pre-wrap transition-colors hover:bg-card ${lineClass}`}
+                >
                   {line}
                 </div>
               );
@@ -532,7 +571,17 @@ export function ExecutionLogModal({ run, onClose }: ExecutionLogModalProps) {
           )}
           <div ref={terminalEndRef} />
         </div>
-      </div>
-    </div>
+      </AppDialogBody>
+
+      <AppDialogFooter meta={`${liveLogs.length} total log lines`}>
+        <button
+          type="button"
+          onClick={onClose}
+          className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
+        >
+          Close
+        </button>
+      </AppDialogFooter>
+    </AppDialog>
   );
 }

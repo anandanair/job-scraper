@@ -47,61 +47,26 @@ export interface CollapsibleCardProps {
 const THEME_ACCENTS: Record<
   CardThemeColor,
   {
-    leftBorder: string;
-    expandedBorder: string;
-    expandedRing: string;
-    chevronBg: string;
-    chevronColor: string;
     metaBadge: string;
   }
 > = {
   indigo: {
-    leftBorder: "border-l-[4px] border-l-indigo-600",
-    expandedBorder: "border-indigo-300",
-    expandedRing: "ring-2 ring-indigo-50/80",
-    chevronBg: "bg-indigo-100/80",
-    chevronColor: "text-indigo-700",
-    metaBadge: "bg-indigo-50 text-indigo-700 border-indigo-200/90",
+    metaBadge: "bg-primary-soft text-primary-soft-foreground border-primary-border/90",
   },
   purple: {
-    leftBorder: "border-l-[4px] border-l-purple-600",
-    expandedBorder: "border-purple-300",
-    expandedRing: "ring-2 ring-purple-50/80",
-    chevronBg: "bg-purple-100/80",
-    chevronColor: "text-purple-700",
-    metaBadge: "bg-purple-50 text-purple-700 border-purple-200/90",
+    metaBadge: "bg-purple-soft text-purple-soft-foreground border-purple-border/90",
   },
   blue: {
-    leftBorder: "border-l-[4px] border-l-blue-600",
-    expandedBorder: "border-blue-300",
-    expandedRing: "ring-2 ring-blue-50/80",
-    chevronBg: "bg-blue-100/80",
-    chevronColor: "text-blue-700",
-    metaBadge: "bg-blue-50 text-blue-700 border-blue-200/90",
+    metaBadge: "bg-blue-soft text-blue-soft-foreground border-blue-border/90",
   },
   rose: {
-    leftBorder: "border-l-[4px] border-l-rose-500",
-    expandedBorder: "border-rose-300",
-    expandedRing: "ring-2 ring-rose-50/80",
-    chevronBg: "bg-rose-100/80",
-    chevronColor: "text-rose-700",
-    metaBadge: "bg-rose-50 text-rose-700 border-rose-200/90",
+    metaBadge: "bg-danger-soft text-danger-soft-foreground border-danger-border/90",
   },
   teal: {
-    leftBorder: "border-l-[4px] border-l-teal-600",
-    expandedBorder: "border-teal-300",
-    expandedRing: "ring-2 ring-teal-50/80",
-    chevronBg: "bg-teal-100/80",
-    chevronColor: "text-teal-700",
-    metaBadge: "bg-teal-50 text-teal-700 border-teal-200/90",
+    metaBadge: "bg-teal-soft text-teal-soft-foreground border-teal-border/90",
   },
   slate: {
-    leftBorder: "border-l-[4px] border-l-slate-500",
-    expandedBorder: "border-slate-300",
-    expandedRing: "ring-2 ring-slate-100/80",
-    chevronBg: "bg-slate-200/80",
-    chevronColor: "text-slate-700",
-    metaBadge: "bg-slate-100 text-slate-700 border-slate-200",
+    metaBadge: "bg-surface-raised text-foreground-secondary border-border",
   },
 };
 
@@ -147,20 +112,18 @@ export function CollapsibleCard({
 
   return (
     <div
-      className={`rounded-2xl transition-all overflow-hidden border ${accents.leftBorder} ${
+      className={`rounded-xl transition-all overflow-hidden border ${
         isHidden
-          ? "border-dashed border-slate-300 bg-slate-50/70 opacity-70"
+          ? "border-dashed border-border-strong bg-muted/70 opacity-70"
           : isExpanded
-            ? `${accents.expandedBorder} ${accents.expandedRing} bg-white shadow-md`
-            : "border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs"
+            ? "border-border-strong bg-card shadow-sm"
+            : "border-border/70 bg-card hover:border-border-strong"
       }`}
     >
       {/* Header Bar */}
       <div
-        className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 select-none transition-colors ${
-          isExpanded
-            ? "bg-slate-50/90 border-b border-slate-100"
-            : "bg-white hover:bg-slate-50/70"
+        className={`px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 select-none transition-colors ${
+          isExpanded ? "bg-muted/50 border-b border-border/70" : "bg-card hover:bg-muted/50"
         }`}
       >
         <button
@@ -169,56 +132,56 @@ export function CollapsibleCard({
           className="flex-1 flex items-center gap-3 text-left min-w-0 group cursor-pointer"
         >
           <span
-            className={`p-1.5 rounded-lg transition-colors ${
+            className={`p-1 rounded-md transition-colors ${
               isExpanded
-                ? `${accents.chevronBg} ${accents.chevronColor}`
-                : "text-slate-400 group-hover:text-slate-800 bg-slate-100 group-hover:bg-slate-200/70"
+                ? "text-foreground-secondary bg-surface-raised"
+                : "text-subtle-foreground group-hover:text-foreground-secondary group-hover:bg-surface-raised"
             }`}
           >
-            {isExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+            {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </span>
 
           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span
-              className={`text-sm sm:text-base font-bold truncate ${
+              className={`text-sm font-semibold truncate ${
                 isHidden
-                  ? "line-through text-slate-500"
+                  ? "line-through text-muted-foreground"
                   : isExpanded
-                    ? "text-slate-900"
-                    : "text-slate-800"
+                    ? "text-foreground"
+                    : "text-foreground-secondary"
               }`}
             >
               {displayTitle}
             </span>
             {isPinned && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-warning/12 text-warning-soft-foreground border border-warning-border">
                 <Pin size={10} /> Pinned
               </span>
             )}
             {isHidden && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-border text-muted-foreground">
                 Hidden from PDF
               </span>
             )}
             {subtitle && (
-              <span className="text-xs sm:text-sm text-slate-500 font-medium truncate">
+              <span className="text-xs sm:text-sm text-muted-foreground truncate">
                 &bull; {subtitle}
               </span>
             )}
             {dateBadge && (
-              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-100/90 text-slate-700 border border-slate-200/90 shadow-2xs">
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-raised text-muted-foreground tabular-nums">
                 {dateBadge}
               </span>
             )}
             {metaBadge && (
               <span
-                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border shadow-2xs ${accents.metaBadge}`}
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${accents.metaBadge}`}
               >
                 {metaBadge}
               </span>
             )}
             {techBadges && techBadges.length > 0 && (
-              <span className="hidden md:inline-flex text-xs text-slate-400 font-normal">
+              <span className="hidden md:inline-flex text-xs text-subtle-foreground font-normal">
                 ({techBadges.slice(0, 3).join(", ")}
                 {techBadges.length > 3 ? ` +${techBadges.length - 3}` : ""})
               </span>
@@ -239,8 +202,8 @@ export function CollapsibleCard({
               }
               className={`p-1.5 transition-colors rounded-lg cursor-pointer ${
                 isPinned
-                  ? "text-amber-600 bg-amber-50 hover:bg-amber-100"
-                  : "text-slate-400 hover:text-amber-600 hover:bg-amber-50/70"
+                  ? "text-warning bg-warning-soft hover:bg-warning/12"
+                  : "text-subtle-foreground hover:text-warning hover:bg-warning-soft/70"
               }`}
             >
               <Pin size={14} />
@@ -257,8 +220,8 @@ export function CollapsibleCard({
               }
               className={`p-1.5 transition-colors rounded-lg cursor-pointer ${
                 isHidden
-                  ? "text-slate-500 bg-slate-200/70 hover:bg-slate-200"
-                  : "text-slate-400 hover:text-blue-600 hover:bg-blue-50"
+                  ? "text-muted-foreground bg-border/70 hover:bg-border"
+                  : "text-subtle-foreground hover:text-blue hover:bg-blue-soft"
               }`}
             >
               {isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -269,7 +232,7 @@ export function CollapsibleCard({
               type="button"
               onClick={onResetToMaster}
               title="Reset this item back to Master Resume"
-              className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors rounded-lg cursor-pointer"
+              className="p-1.5 text-subtle-foreground hover:text-primary hover:bg-primary-soft transition-colors rounded-lg cursor-pointer"
             >
               <RotateCcw size={14} />
             </button>
@@ -280,7 +243,7 @@ export function CollapsibleCard({
               onClick={onMoveUp}
               disabled={!canMoveUp}
               title="Move item up"
-              className="p-1.5 text-slate-400 hover:text-slate-800 disabled:opacity-20 transition-colors rounded-lg hover:bg-slate-100 cursor-pointer"
+              className="p-1.5 text-subtle-foreground hover:text-foreground-secondary disabled:opacity-20 transition-colors rounded-lg hover:bg-surface-raised cursor-pointer"
             >
               <ArrowUp size={15} />
             </button>
@@ -291,7 +254,7 @@ export function CollapsibleCard({
               onClick={onMoveDown}
               disabled={!canMoveDown}
               title="Move item down"
-              className="p-1.5 text-slate-400 hover:text-slate-800 disabled:opacity-20 transition-colors rounded-lg hover:bg-slate-100 cursor-pointer"
+              className="p-1.5 text-subtle-foreground hover:text-foreground-secondary disabled:opacity-20 transition-colors rounded-lg hover:bg-surface-raised cursor-pointer"
             >
               <ArrowDown size={15} />
             </button>
@@ -300,7 +263,7 @@ export function CollapsibleCard({
             type="button"
             onClick={onRemove}
             title="Delete entry"
-            className="p-1.5 text-slate-400 hover:text-red-600 transition-colors rounded-lg hover:bg-red-50 ml-0.5 cursor-pointer"
+            className="p-1.5 text-subtle-foreground hover:text-danger transition-colors rounded-lg hover:bg-danger-soft ml-0.5 cursor-pointer"
           >
             <Trash2 size={15} />
           </button>
@@ -309,7 +272,7 @@ export function CollapsibleCard({
 
       {/* Expanded Content with Generous Breathing Room */}
       {isExpanded && (
-        <div className="p-4 sm:p-6 space-y-5 bg-white animate-fadeIn">
+        <div className="p-4 sm:p-5 space-y-4 bg-card animate-fadeIn">
           {children}
         </div>
       )}

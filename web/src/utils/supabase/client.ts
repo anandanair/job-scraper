@@ -1,14 +1,32 @@
 import { createBrowserClient } from "@supabase/ssr";
 
+declare global {
+  interface Window {
+    __JOBTRACK_RUNTIME__?: {
+      supabaseUrl?: string;
+      supabaseAnonKey?: string;
+    };
+  }
+}
+
 /**
  * Browser Supabase client (anon key only), used for Realtime subscriptions.
+ * Reads runtime-injected config first (for CI-built prebuilt binaries where NEXT_PUBLIC_*
+ * env vars were absent at build time), falling back to Next.js build-time env vars.
  * Throws when the anon key is not configured; callers catch this and disable live updates.
  */
 export function createClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const runtime =
+    typeof window !== "undefined" ? window.__JOBTRACK_RUNTIME__ : undefined;
+  const url =
+    runtime?.supabaseUrl?.trim() || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey =
+    runtime?.supabaseAnonKey?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) {
-    throw new Error("Supabase anon key is not configured; live updates are disabled.");
+    throw new Error(
+      "Supabase anon key is not configured; live updates are disabled."
+    );
   }
   return createBrowserClient(url, anonKey);
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Resume,
   ResumeThemeConfig,
@@ -11,33 +12,31 @@ import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import {
   DEFAULT_TAILORING_PREFERENCES,
   TAILORING_TONE_OPTIONS,
-  computeAutoFitThemeForOnePage,
   hydrateResumeSectionFields,
 } from "@/lib/resume-sections";
-import {
-  ONE_PAGE_TOLERANCE_PX,
-} from "@/lib/resume-preview";
 import { ResumeFormFields } from "@/components/resume/ResumeFormFields";
-import ResumePreviewCanvas from "@/components/resume/ResumePreviewCanvas";
+import PreviewPane from "@/components/resume/PreviewPane";
 import ResumeStyleSidebar from "./ResumeStyleSidebar";
 import {
   Download,
   Save,
-  RotateCcw,
   Palette,
   FileText,
   Loader2,
-  Info,
   Columns,
-  Edit3,
   Eye,
-  ZoomIn,
-  ZoomOut,
-  Minimize2,
-  SlidersHorizontal,
+  PanelLeft,
   Sparkles,
-  X,
 } from "lucide-react";
+import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
+import {
+  AppDialog,
+  AppDialogBody,
+  AppDialogFooter,
+  AppDialogHeader,
+} from "@/components/ui/app-dialog";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface ResumeStudioClientProps {
   initialBaseResume: Resume | null;
@@ -132,6 +131,8 @@ export default function ResumeStudioClient({
   // Tab Mode: Content editing vs Design & Style
   const [activeTab, setActiveTab] = useState<"content" | "style">(defaultTab);
 
+  const confirm = useConfirm();
+
   // Content state (Base Resume)
   const initialHydratedResume = hydrateResumeSectionFields(
     initialBaseResume?.name ? initialBaseResume : SAMPLE_RESUME_DATA,
@@ -160,6 +161,7 @@ export default function ResumeStudioClient({
   );
 
   const [isSavingPreset, setIsSavingPreset] = useState(false);
+  const [savedVersion, setSavedVersion] = useState(0);
 
   const selectedPersona = savedPresets.find((p) => p.id === selectedPersonaId);
 
@@ -172,15 +174,7 @@ export default function ResumeStudioClient({
   const [isSavingAiDefaults, setIsSavingAiDefaults] = useState(false);
   const [isSavingAll, setIsSavingAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [pageCount, setPageCount] = useState<number>(1);
-  const [isSyncingPreview, setIsSyncingPreview] = useState<boolean>(false);
-  const [previewScale, setPreviewScale] = useState<number>(1.0);
   const activePdfDataRef = useRef<Uint8Array | null>(null);
-  const paperRef = useRef<HTMLDivElement>(null);
-  const [toast, setToast] = useState<{
-    message: string;
-    type: "success" | "error";
-  } | null>(null);
 
   // Sync internal state if initialBaseResume updates asynchronously
   useEffect(() => {
@@ -291,13 +285,10 @@ export default function ResumeStudioClient({
             is_active: p.id === presetRecord.id,
           }))
         );
-        setToast({
-          message: `✓ Persona "${presetRecord.name}" is now the active default!`,
-          type: "success",
-        });
+        toast.success(`Persona "${presetRecord.name}" is now the active default!`);
       }
     } catch {
-      setToast({ message: "Failed to switch active persona", type: "error" });
+      toast.error("Failed to switch active persona");
     }
   };
 
@@ -325,22 +316,27 @@ export default function ResumeStudioClient({
         setSavedPresets((prev) => [newRecord, ...prev]);
         setSelectedPersonaId(newRecord.id || null);
         baselineThemeRef.current = JSON.parse(JSON.stringify(newRecord.theme_config));
-        setToast({
-          message: `Saved and selected new persona "${finalName}"!`,
-          type: "success",
-        });
+        setSavedVersion((v) => v + 1);
+        toast.success(`Saved and selected new persona "${finalName}"!`);
       }
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to save new persona",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to save new persona");
     } finally {
       setIsSavingPreset(false);
     }
   };
 
   const handleDeleteSavedPreset = async (id: string, name: string) => {
+    const confirmed = await confirm({
+      title: `Delete "${name}" persona?`,
+      description:
+        "This removes the saved style persona from your studio. Existing tailored resumes keep their snapshots.",
+      tone: "danger",
+      confirmLabel: "Delete persona",
+      cancelLabel: "Keep persona",
+    });
+    if (!confirmed) return;
+
     try {
       const res = await fetch("/api/resume-style", {
         method: "POST",
@@ -361,13 +357,10 @@ export default function ResumeStudioClient({
             setSelectedPersonaId(null);
           }
         }
-        setToast({
-          message: `Deleted persona "${name}".`,
-          type: "success",
-        });
+        toast.success(`Deleted persona "${name}".`);
       }
     } catch {
-      setToast({ message: "Failed to delete persona", type: "error" });
+      toast.error("Failed to delete persona");
     }
   };
 
@@ -381,17 +374,13 @@ export default function ResumeStudioClient({
     const personaName =
       savedPresets.find((p) => p.id === selectedPersonaId)?.name ||
       (theme.preset !== "custom" ? theme.preset : "your saved style");
-    setToast({
-      message: `Reverted unsaved changes. Style restored to "${personaName}" and content restored to your last saved profile.`,
-      type: "success",
-    });
+    toast.success("Changes discarded", { description: `Back to your last save (style: ${personaName}).` });
   };
 
   // --- UNIFIED SAVE: Saves BOTH base resume content AND style settings ---
   // Style is saved specifically to the SELECTED persona!
   const handleSaveAll = async () => {
     setIsSavingAll(true);
-    setToast(null);
     try {
       const {
         id,
@@ -461,6 +450,7 @@ export default function ResumeStudioClient({
       // Update baselines
       baselineFormDataRef.current = JSON.parse(JSON.stringify(formData));
       baselineThemeRef.current = JSON.parse(JSON.stringify(theme));
+      setSavedVersion((v) => v + 1);
 
       if (styleData.record) {
         const updatedRecord: ResumeStyleSetting = styleData.record;
@@ -478,16 +468,10 @@ export default function ResumeStudioClient({
         }
       }
 
-      const targetPersonaName = selectedPersona?.name || "Selected Persona";
-      setToast({
-        message: `Saved all changes! Profile content updated, and design saved to "${targetPersonaName}".`,
-        type: "success",
-      });
+      const targetPersonaName = selectedPersona?.name || "your style";
+      toast.success("Resume saved", { description: `Design saved to "${targetPersonaName}".` });
     } catch (err: any) {
-      setToast({
-        message: err.message || "Failed to save changes",
-        type: "error",
-      });
+      toast.error(err.message || "Failed to save changes");
     } finally {
       setIsSavingAll(false);
     }
@@ -514,10 +498,7 @@ export default function ResumeStudioClient({
           document.body.removeChild(a);
           setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-          setToast({
-            message: "✓ Resume PDF downloaded successfully (exact match with preview)!",
-            type: "success",
-          });
+          toast.success("PDF downloaded");
           return;
         }
       }
@@ -553,16 +534,10 @@ export default function ResumeStudioClient({
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      setToast({
-        message: "✓ Resume PDF generated and downloaded successfully!",
-        type: "success",
-      });
+      toast.success("PDF downloaded");
     } catch (err: any) {
       console.error("Error downloading PDF:", err);
-      setToast({
-        message: err.message || "Error generating PDF",
-        type: "error",
-      });
+      toast.error(err.message || "Error generating PDF");
     } finally {
       setIsDownloading(false);
     }
@@ -578,7 +553,6 @@ export default function ResumeStudioClient({
 
   const handleSaveAiDefaults = async () => {
     setIsSavingAiDefaults(true);
-    setToast(null);
     try {
       // Persist against the saved baseline record so half-finished form edits aren't silently committed
       const sourceRecord =
@@ -615,16 +589,11 @@ export default function ResumeStudioClient({
         ...baselineFormDataRef.current,
         tailoring_preferences: draftAiPrefs,
       };
+      setSavedVersion((v) => v + 1);
       setShowAiDefaultsModal(false);
-      setToast({
-        message: "Saved Default AI Tailoring Preferences for future tailored resumes.",
-        type: "success",
-      });
+      toast.success("Tailoring settings saved", { description: "New tailored resumes will use them." });
     } catch (err: any) {
-      setToast({
-        message: err?.message || "Failed to save AI tailoring defaults",
-        type: "error",
-      });
+      toast.error(err?.message || "Failed to save AI tailoring defaults");
     } finally {
       setIsSavingAiDefaults(false);
     }
@@ -645,153 +614,121 @@ export default function ResumeStudioClient({
     "Balanced"
   }`;
 
+  // Unsaved changes = content or design differs from the last saved version.
+  // savedVersion bumps whenever the baselines (refs) change so this recomputes.
+  const isDirty = useMemo(
+    () =>
+      JSON.stringify(formData) !== JSON.stringify(baselineFormDataRef.current) ||
+      JSON.stringify(theme) !== JSON.stringify(baselineThemeRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [formData, theme, savedVersion],
+  );
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [isDirty]);
+
   return (
     <div className="h-full flex flex-col min-h-0">
-      {/* Toast Alert */}
-      {toast && (
-        <div
-          className={`shrink-0 mb-2 p-3 rounded-xl flex items-center justify-between text-xs sm:text-sm shadow-sm transition-all ${
-            toast.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
-          }`}
-        >
-          <span className="font-medium">{toast.message}</span>
-          <button
-            onClick={() => setToast(null)}
-            className="text-xs font-semibold underline ml-4 hover:opacity-80"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Top Controls Bar: Tabs, View Modes & Quick Actions */}
-      <div className="shrink-0 mb-3 flex flex-wrap items-center justify-between gap-3 bg-white p-2.5 sm:px-4 rounded-2xl border border-gray-200/90 shadow-xs">
-        {/* Left: Tab Switcher */}
-        <div className="flex rounded-xl bg-gray-100 p-1 border border-gray-200/80 shadow-xs">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("content");
-              if (viewMode === "preview") setViewMode("split");
-            }}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeTab === "content"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Resume Content</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("style");
-              if (viewMode === "editor") setViewMode("split");
-            }}
-            className={`flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              activeTab === "style"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-          >
-            <Palette className="w-3.5 h-3.5" />
-            <span>Design &amp; Style</span>
-          </button>
+      {/* Header: title, view controls and main actions (fixed; only the panes scroll) */}
+      <header className="shrink-0 pb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Resume Studio</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Your main resume. Every tailored resume starts from this one.
+          </p>
         </div>
 
-        {/* Center: Layout View Mode Toggle */}
-        <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl border border-gray-200/80 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setViewMode("editor")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              viewMode === "editor"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-            title="Focus on editing with maximum width and zero distraction"
-          >
-            <Edit3 className="w-3.5 h-3.5" />
-            <span>Editor Focus (Wide)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("split")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              viewMode === "split"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-            title="Split view (50% Editor / 50% Live Preview)"
-          >
-            <Columns className="w-3.5 h-3.5" />
-            <span>Split 50/50</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("preview")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
-              viewMode === "preview"
-                ? "bg-white text-blue-700 shadow-xs"
-                : "text-gray-600 hover:text-gray-900"
-            }`}
-            title="Expand live preview to full width"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>Preview Only</span>
-          </button>
-        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={segmentTrack} role="group" aria-label="What to edit">
+            {(
+              [
+                { id: "content", label: "Content", icon: FileText },
+                { id: "style", label: "Design", icon: Palette },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={activeTab === id}
+                onClick={() => {
+                  setActiveTab(id);
+                  if (viewMode === "preview") setViewMode("split");
+                }}
+                className={segmentItem(activeTab === id && viewMode !== "preview")}
+              >
+                <Icon className={`size-3.5 ${activeTab === id && viewMode !== "preview" ? "text-primary" : ""}`} />
+                {label}
+              </button>
+            ))}
+          </div>
 
-        {/* Right: AI Tailoring Defaults & Download PDF */}
-        <div className="flex items-center gap-2">
+          <div className="hidden lg:block">
+          <div className={segmentTrack} role="group" aria-label="Layout">
+            {(
+              [
+                { id: "editor", label: "Edit only", icon: PanelLeft },
+                { id: "split", label: "Side by side", icon: Columns },
+                { id: "preview", label: "Preview only", icon: Eye },
+              ] as const
+            ).map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                title={label}
+                aria-label={label}
+                aria-pressed={viewMode === id}
+                onClick={() => setViewMode(id)}
+                className={segmentItem(viewMode === id)}
+              >
+                <Icon className={`size-3.5 ${viewMode === id ? "text-primary" : ""}`} />
+              </button>
+            ))}
+          </div>
+          </div>
+
           <button
             type="button"
             onClick={openAiDefaultsModal}
-            className="flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 rounded-lg shadow-xs transition-all cursor-pointer"
-            title="Configure Default AI Tailoring Preferences (Target Length, Tone & Guidance)"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+            title="How the AI tailors this resume for each job"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>AI Defaults</span>
-            <span className="hidden xl:inline-block ml-0.5 px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-medium text-purple-600 border border-purple-200/70">
-              {aiPrefsBadge}
-            </span>
+            <Sparkles className="size-3.5 text-primary" />
+            <span>Tailoring</span>
+            <span className="hidden xl:inline font-medium text-muted-foreground">· {aiPrefsBadge}</span>
           </button>
 
           <button
             type="button"
             disabled={isDownloading}
             onClick={handleDownloadPdf}
-            className="flex py-1.5 px-3.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-lg shadow-xs transition-all items-center gap-1.5 cursor-pointer"
-            title="Download ATS-compliant PDF matching current preview"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-60 cursor-pointer"
+            title="Download the PDF shown in the preview"
           >
-            {isDownloading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Download className="w-3.5 h-3.5" />
-            )}
+            {isDownloading ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}
             <span>Download PDF</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Split Pane: Left controls and Right preview */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch lg:overflow-hidden">
-        {/* LEFT COLUMN: Dual-Mode Sidebar */}
+      {/* Panes */}
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch overflow-y-auto lg:overflow-hidden">
+        {/* Editor */}
         <div
           className={`${
             viewMode === "preview"
               ? "hidden"
               : viewMode === "editor"
-              ? "lg:col-span-12 max-w-5xl mx-auto w-full"
-              : "lg:col-span-6 xl:col-span-7"
-          } lg:h-full flex flex-col min-h-0 bg-slate-100/70 rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden`}
+                ? "lg:col-span-12 max-w-4xl mx-auto w-full"
+                : "lg:col-span-6 xl:col-span-7"
+          } max-lg:h-[75dvh] lg:h-full flex flex-col min-h-0 rounded-2xl border border-border/70 bg-muted/40 overflow-hidden`}
         >
-          {/* Scrollable Form Content */}
-          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 sm:p-5 space-y-4">
-            {/* TAB 1: RESUME CONTENT MODE */}
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-3 pb-24">
             {activeTab === "content" && (
               <ResumeFormFields
                 formData={formData}
@@ -805,7 +742,6 @@ export default function ResumeStudioClient({
               />
             )}
 
-            {/* TAB 2: DESIGN & STYLE MODE */}
             {activeTab === "style" && (
               <ResumeStyleSidebar
                 theme={theme}
@@ -821,298 +757,146 @@ export default function ResumeStudioClient({
               />
             )}
           </div>
-
-          {/* Pinned Bottom Action Dock (ALWAYS at the EXACT BOTTOM of the editor panel) */}
-          <div className="shrink-0 p-3 sm:px-5 bg-white border-t border-slate-200 shadow-sm flex items-center justify-between gap-3 z-10">
-            <button
-              type="button"
-              onClick={handleResetToBaseline}
-              disabled={isSavingAll}
-              className="py-2 px-3.5 text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 border border-slate-200 rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
-              title="Undo unsaved changes since last save"
-            >
-              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-              <span>Reset Changes</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isSavingAll}
-              onClick={handleSaveAll}
-              className="py-2 px-5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 rounded-xl shadow-xs transition-all flex items-center gap-2 cursor-pointer"
-            >
-              {isSavingAll ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving All Changes...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-3.5 h-3.5" />
-                  <span>Save All Changes</span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
-        {/* RIGHT COLUMN: Live Document Canvas Viewport */}
+        {/* Live preview */}
         <div
           className={`${
             viewMode === "editor"
               ? "hidden"
               : viewMode === "preview"
-              ? "lg:col-span-12"
-              : "lg:col-span-6 xl:col-span-5"
-          } lg:h-full flex flex-col bg-slate-200/80 rounded-2xl border border-slate-300/80 shadow-inner overflow-hidden min-h-0`}
+                ? "lg:col-span-12"
+                : "lg:col-span-6 xl:col-span-5"
+          } max-lg:h-[80dvh] lg:h-full flex flex-col min-h-0 rounded-2xl border border-border/70 bg-surface-raised/70 overflow-hidden`}
         >
-          {/* Pinned Canvas Header */}
-          <div className="bg-white/95 backdrop-blur-md border-b border-gray-200 p-3 shadow-xs flex items-center justify-between shrink-0 z-20">
-            <div className="flex items-center gap-2.5">
-              <span
-                className={`w-2.5 h-2.5 rounded-full transition-colors ${
-                  isSyncingPreview ? "bg-amber-400 animate-ping" : "bg-emerald-500"
-                }`}
-              />
-              <span className="text-xs font-semibold text-gray-800">
-                Live ATS Preview
-              </span>
-              <div className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 shadow-xs">
-                Master Vault &bull; {pageCount} {pageCount === 1 ? "Page" : "Pages"}
-              </div>
-
-              {pageCount > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const res = computeAutoFitThemeForOnePage(theme);
-                    if (res.changed) {
-                      setTheme(res.nextTheme);
-                      setToast({
-                        message: `Auto-Fit applied: ${res.summary}`,
-                        type: "success",
-                      });
-                    } else {
-                      setToast({
-                        message: res.summary,
-                        type: "error",
-                      });
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
-                  title="Tighten margins, line spacing, or font scale to help fit on 1 page"
-                >
-                  <Minimize2 className="w-3 h-3" />
-                  <span>Auto-Fit 1 Page</span>
-                </button>
-              )}
-
-              {isSyncingPreview && (
-                <div className="flex items-center gap-1 text-[10px] text-gray-400 font-medium animate-pulse">
-                  <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
-                  <span>Syncing...</span>
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* Zoom Controls */}
-              <div className="hidden sm:flex items-center gap-1 bg-gray-100 rounded-lg p-0.5 border border-gray-200">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewScale((s) => Math.max(0.7, Number((s - 0.1).toFixed(1))))
-                  }
-                  disabled={previewScale <= 0.7}
-                  className="p-1 text-gray-600 hover:text-gray-900 disabled:opacity-40 transition-opacity"
-                  title="Zoom Out"
-                >
-                  <ZoomOut size={13} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewScale(1.0)}
-                  className="px-1.5 py-0.5 text-[10px] font-semibold text-gray-700 hover:text-gray-900 transition-colors"
-                  title="Reset to 100%"
-                >
-                  {Math.round(previewScale * 100)}%
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPreviewScale((s) => Math.min(1.3, Number((s + 0.1).toFixed(1))))
-                  }
-                  disabled={previewScale >= 1.3}
-                  className="p-1 text-gray-600 hover:text-gray-900 disabled:opacity-40 transition-opacity"
-                  title="Zoom In"
-                >
-                  <ZoomIn size={13} />
-                </button>
-              </div>
-
-              {viewMode === "preview" && (
-                <button
-                  type="button"
-                  onClick={() => setViewMode("split")}
-                  className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
-                >
-                  <Columns size={13} />
-                  <span>Exit Fullscreen</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Scrollable Canvas Viewport */}
-          <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 flex flex-col items-center w-full">
-            <ResumePreviewCanvas
-              ref={paperRef}
-              resume={formData}
-              theme={theme}
-              scale={previewScale}
-              onPageCountChange={setPageCount}
-              onSyncingChange={setIsSyncingPreview}
-              onPdfReady={(data) => {
-                activePdfDataRef.current = data;
-              }}
-            />
-            <div className="pb-4 mt-4 text-[10px] text-gray-400 select-none">
-              — End of Preview Document —
-            </div>
-          </div>
+          <PreviewPane
+            className="flex-1"
+            resume={formData}
+            theme={theme}
+            onThemeChange={setTheme}
+            onPdfReady={(data) => {
+              activePdfDataRef.current = data;
+            }}
+          />
         </div>
       </div>
 
+      <UnsavedChangesBar
+        isDirty={isDirty}
+        isSaving={isSavingAll}
+        onReset={handleResetToBaseline}
+        onSave={handleSaveAll}
+      />
+
       {/* Default AI Tailoring Preferences Modal */}
-      {showAiDefaultsModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ai-defaults-modal-title"
-        >
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-purple-50/80 to-indigo-50/50">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3
-                    id="ai-defaults-modal-title"
-                    className="text-sm font-bold text-gray-900"
-                  >
-                    Default AI Tailoring Preferences
-                  </h3>
-                  <p className="text-[11px] text-gray-500">
-                    Guides automated &amp; 1-click resume generation from your Master Resume
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAiDefaultsModal(false)}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
-                aria-label="Close AI tailoring defaults dialog"
+      <AppDialog
+        open={showAiDefaultsModal}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) setShowAiDefaultsModal(false);
+        }}
+        size="md"
+        dismissible={!isSavingAiDefaults}
+      >
+        <AppDialogHeader
+          icon={<Sparkles className="size-4.5" />}
+          tone="brand"
+          title="Default AI Tailoring Preferences"
+          description="Guides automated & 1-click resume generation from your Master Resume"
+        />
+
+        <AppDialogBody className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block font-semibold text-foreground-secondary">
+                Target Page Length
+              </label>
+              <select
+                value={draftAiPrefs.target_length}
+                onChange={(e) =>
+                  setDraftAiPrefs((prev) => ({
+                    ...prev,
+                    target_length: e.target
+                      .value as TailoringPreferences["target_length"],
+                  }))
+                }
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <option value="1_page">Strict 1-Page (High Impact)</option>
+                <option value="2_page">Balanced 2-Page (Default)</option>
+                <option value="auto">Auto (1–2 Pages)</option>
+              </select>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1.5">
-                    Target Page Length
-                  </label>
-                  <select
-                    value={draftAiPrefs.target_length}
-                    onChange={(e) =>
-                      setDraftAiPrefs((prev) => ({
-                        ...prev,
-                        target_length: e.target
-                          .value as TailoringPreferences["target_length"],
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                  >
-                    <option value="1_page">Strict 1-Page (High Impact)</option>
-                    <option value="2_page">Balanced 2-Page (Default)</option>
-                    <option value="auto">Auto (1–2 Pages)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-gray-700 mb-1.5">
-                    Emphasis &amp; Tone
-                  </label>
-                  <select
-                    value={draftAiPrefs.focus_tone}
-                    onChange={(e) =>
-                      setDraftAiPrefs((prev) => ({
-                        ...prev,
-                        focus_tone: e.target
-                          .value as TailoringPreferences["focus_tone"],
-                      }))
-                    }
-                    className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                  >
-                    {TAILORING_TONE_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-gray-700 mb-1.5">
-                  Default Custom AI Guidance (optional)
-                </label>
-                <textarea
-                  rows={3}
-                  value={draftAiPrefs.custom_guidance || ""}
-                  onChange={(e) =>
-                    setDraftAiPrefs((prev) => ({
-                      ...prev,
-                      custom_guidance: e.target.value,
-                    }))
-                  }
-                  placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
-                  className="w-full px-3 py-2 border border-gray-200 rounded-xl bg-white text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-200 focus:border-purple-400"
-                />
-                <p className="mt-1.5 text-[11px] text-gray-500">
-                  You can always override length, tone, and instructions per job in any Tailored Resume.
-                </p>
-              </div>
-            </div>
-
-            <div className="px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowAiDefaultsModal(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200/70 rounded-xl transition-colors cursor-pointer"
+            <div>
+              <label className="mb-1.5 block font-semibold text-foreground-secondary">
+                Emphasis &amp; Tone
+              </label>
+              <select
+                value={draftAiPrefs.focus_tone}
+                onChange={(e) =>
+                  setDraftAiPrefs((prev) => ({
+                    ...prev,
+                    focus_tone: e.target
+                      .value as TailoringPreferences["focus_tone"],
+                  }))
+                }
+                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAiDefaults}
-                disabled={isSavingAiDefaults}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-60 rounded-xl shadow-xs transition-all cursor-pointer"
-              >
-                {isSavingAiDefaults ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Save className="w-3.5 h-3.5" />
-                )}
-                <span>Save Defaults</span>
-              </button>
+                {TAILORING_TONE_OPTIONS.map((opt) => (
+                  <option key={opt.id} value={opt.id}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-      )}
+
+          <div>
+            <label className="mb-1.5 block font-semibold text-foreground-secondary">
+              Default Custom AI Guidance (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={draftAiPrefs.custom_guidance || ""}
+              onChange={(e) =>
+                setDraftAiPrefs((prev) => ({
+                  ...prev,
+                  custom_guidance: e.target.value,
+                }))
+              }
+              placeholder="e.g. Emphasize backend architecture & measurable impact; keep roles older than 5 years concise..."
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary placeholder:text-subtle-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              You can always override length, tone, and instructions per job in any Tailored Resume.
+            </p>
+          </div>
+        </AppDialogBody>
+
+        <AppDialogFooter>
+          <button
+            type="button"
+            disabled={isSavingAiDefaults}
+            onClick={() => setShowAiDefaultsModal(false)}
+            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSaveAiDefaults}
+            disabled={isSavingAiDefaults}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-60 cursor-pointer"
+          >
+            {isSavingAiDefaults ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            <span>Save Defaults</span>
+          </button>
+        </AppDialogFooter>
+      </AppDialog>
     </div>
   );
 }

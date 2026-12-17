@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import { toast } from "sonner";
 import {
   Cpu,
   CheckCircle2,
@@ -83,8 +84,6 @@ export function Step2AiEngine({
 
   // Testing & saving state
   const [isTestingAi, setIsTestingAi] = useState(false);
-  const [testLatencyMs, setTestLatencyMs] = useState<number | null>(null);
-  const [aiTestSuccess, setAiTestSuccess] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
 
   const activeProviderMeta = useMemo(() => {
@@ -196,7 +195,6 @@ export function Step2AiEngine({
 
     setStep2Error(null);
     setIsTestingAi(true);
-    setTestLatencyMs(null);
 
     try {
       // 1. Perform lightweight ping test through unified LLM Gateway
@@ -218,7 +216,7 @@ export function Step2AiEngine({
         );
       }
 
-      setTestLatencyMs(testData.latencyMs || 250);
+      const latencyMs: number = testData.latencyMs || 250;
 
       // 2. Persist AI configuration to Supabase app_settings
       const saveRes = await fetch("/api/setup/ai", {
@@ -242,7 +240,10 @@ export function Step2AiEngine({
         console.warn("Failed to persist AI settings to Supabase:", saveData.error);
       }
 
-      setAiTestSuccess(true);
+      toast.success(
+        `${resolvedModel.name} connection verified & saved (${latencyMs}ms latency)`,
+        { description: "Proceeding to preferences..." },
+      );
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       onSuccess({
@@ -257,7 +258,7 @@ export function Step2AiEngine({
         resumesPerDay: calcResumesPerDay,
       });
     } catch (err: any) {
-      setStep2Error(err.message || "Failed to connect to AI provider.");
+      toast.error(err.message || "Failed to connect to AI provider.");
     } finally {
       setIsTestingAi(false);
     }
@@ -274,22 +275,22 @@ export function Step2AiEngine({
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-indigo-50 rounded-xl text-indigo-600 border border-indigo-100">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
           <Cpu className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Connect Your AI Engine</h2>
-          <p className="text-xs text-slate-500">
-            Choose your AI provider first, then select a model or connect any OpenAI-compatible endpoint.
+          <h2 className="text-xl font-bold tracking-tight text-foreground">Connect your AI</h2>
+          <p className="text-xs text-muted-foreground">
+            Pick the AI service JobTrack uses to score jobs and tailor resumes, then choose a model.
           </p>
         </div>
       </div>
 
       {/* Step 1 Completion Notice */}
       {supabaseConnected && (
-        <div className="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs flex items-center justify-between">
+        <div className="mb-4 p-3 rounded-xl bg-muted border border-border text-foreground-secondary text-xs flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
             <span>
               <strong>Step 1 Complete:</strong> Supabase database connected
               {connectedSupabaseUrl ? ` (${connectedSupabaseUrl})` : ""}.
@@ -298,7 +299,7 @@ export function Step2AiEngine({
           <button
             type="button"
             onClick={onBack}
-            className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 underline"
+            className="text-[11px] font-bold text-primary hover:text-primary-soft-foreground underline"
           >
             Change Database
           </button>
@@ -307,12 +308,12 @@ export function Step2AiEngine({
 
       {/* Already Configured Callout */}
       {aiConnected && (
-        <div className="mb-5 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+        <div className="mb-5 p-4 rounded-xl bg-success-soft border border-success-border text-success-soft-foreground text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
             <div>
-              <p className="font-bold text-sm text-emerald-950">AI Engine Already Configured &amp; Verified!</p>
-              <p className="text-emerald-800 text-[11px] mt-0.5">
+              <p className="font-bold text-sm text-success-soft-foreground">AI Engine Already Configured &amp; Verified!</p>
+              <p className="text-success-soft-foreground text-[11px] mt-0.5">
                 Configured with <strong>{savedModel || resolvedModel.name}</strong> ({savedTier || effectiveTier} tier). You can update your provider or key below, or continue directly to Step 3.
               </p>
             </div>
@@ -320,7 +321,7 @@ export function Step2AiEngine({
           <button
             type="button"
             onClick={onNextStep}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
+            className="px-4 py-2 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
           >
             <span>Continue to Step 3</span>
             <ArrowRight className="w-4 h-4" />
@@ -329,8 +330,8 @@ export function Step2AiEngine({
       )}
 
       {step2Error && (
-        <div className="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+        <div className="mb-6 p-4 rounded-xl bg-danger-soft border border-danger-border text-danger-soft-foreground text-xs flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-danger shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold">AI Connection Notice</p>
             <p className="mt-0.5">{step2Error}</p>
@@ -338,15 +339,6 @@ export function Step2AiEngine({
         </div>
       )}
 
-      {aiTestSuccess && (
-        <div className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <p className="font-medium">
-            {resolvedModel.name} connection verified &amp; saved successfully
-            {testLatencyMs ? ` (${testLatencyMs}ms latency)` : ""}! Proceeding to preferences...
-          </p>
-        </div>
-      )}
 
       {/* RESPONSIVE SIDE-BY-SIDE LAYOUT */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -372,12 +364,12 @@ export function Step2AiEngine({
           />
 
           {/* Dynamic API Key Input */}
-          <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+          <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold text-slate-800">
+              <label className="block text-xs font-bold text-foreground-secondary">
                 3. {activeProviderMeta.keyName}
                 {isLocalhostOpenAICompatible && (
-                  <span className="ml-1.5 text-[11px] font-medium text-emerald-700">(Optional for localhost)</span>
+                  <span className="ml-1.5 text-[11px] font-medium text-success-soft-foreground">(Optional for localhost)</span>
                 )}
               </label>
               {activeProviderMeta.keyUrl && (
@@ -385,7 +377,7 @@ export function Step2AiEngine({
                   href={activeProviderMeta.keyUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-soft-foreground font-semibold"
                 >
                   <span>Get API Key at {activeProviderMeta.shortName}</span>
                   <ExternalLink className="w-3 h-3" />
@@ -394,7 +386,7 @@ export function Step2AiEngine({
             </div>
 
             <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-subtle-foreground">
                 <Key className="w-4 h-4" />
               </div>
               <input
@@ -408,18 +400,18 @@ export function Step2AiEngine({
                     ? "Optional for localhost servers (e.g. Ollama)"
                     : activeProviderMeta.keyPlaceholder
                 }
-                className="block w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono"
+                className="block w-full pl-10 pr-10 py-2.5 bg-muted border border-border-strong rounded-lg text-sm text-foreground focus:bg-card focus:ring-2 focus:ring-primary focus:border-primary font-mono"
               />
               <button
                 type="button"
                 onClick={() => setShowAiApiKey(!showAiApiKey)}
-                className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-subtle-foreground hover:text-muted-foreground"
               >
                 {showAiApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
 
-            <p className="mt-1.5 text-[11px] text-slate-500">
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
               {effectiveTier === "free" && resolvedModel.supportsFreeTier
                 ? `Free tier key. Safe rate-limit delay will be set to ${resolvedModel.recommendedFreeDelaySeconds}s to prevent 429s.`
                 : "Pay-as-you-go / custom key. Request delay will be set to 1s."}
@@ -441,11 +433,11 @@ export function Step2AiEngine({
       </div>
 
       {/* ACTION BUTTONS */}
-      <div className="mt-8 pt-5 border-t border-slate-200 flex items-center gap-3">
+      <div className="mt-8 pt-5 border-t border-border flex items-center gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="px-5 py-3 border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-50 transition"
+          className="px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition"
         >
           Back to Step 1
         </button>
@@ -454,7 +446,7 @@ export function Step2AiEngine({
           <button
             type="button"
             onClick={onNextStep}
-            className="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2 text-xs"
+            className="flex-1 py-3 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-xs"
           >
             <span>Continue to Step 3 (Preferences)</span>
             <ArrowRight className="w-4 h-4" />
@@ -464,7 +456,7 @@ export function Step2AiEngine({
             type="button"
             onClick={handleTestAndSaveAi}
             disabled={!canSubmitTest}
-            className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2 text-xs"
+            className="flex-1 py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-xs"
           >
             {isTestingAi ? (
               <>

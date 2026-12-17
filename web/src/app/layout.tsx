@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
 import Footer from "@/components/Footer";
-import AppUpdateBanner from "@/components/AppUpdateBanner";
+import UpdateNotifier from "@/components/UpdateNotifier";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
-import RealtimeUpdateBanner from "@/components/realtime/RealtimeUpdateBanner";
+import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
+import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
+import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvider";
+import { Toaster } from "@/components/ui/sonner";
+import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
+import { readEnvFiles } from "@/lib/env";
+import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// App font (mapped to Tailwind's font-sans in globals.css).
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
 });
 
@@ -19,8 +27,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Job Application Tracker", // Updated title
-  description: "Track and manage job applications scraped from LinkedIn.", // Updated description
+  title: "JobTrack",
+  applicationName: "JobTrack",
+  description: "Track and manage job applications scraped from LinkedIn.",
+  appleWebApp: { title: "JobTrack" },
 };
 
 export default function RootLayout({
@@ -28,22 +38,55 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  try {
+    migrateLegacyEnvIfNeeded();
+  } catch {
+    // Non-fatal
+  }
+  const diskEnv = readEnvFiles();
+  const runtimeConfig = {
+    supabaseUrl:
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      diskEnv.NEXT_PUBLIC_SUPABASE_URL ||
+      "",
+    supabaseAnonKey:
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      diskEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+      "",
+  };
+  const runtimeConfigScript = `window.__JOBTRACK_RUNTIME__=${JSON.stringify(
+    runtimeConfig
+  ).replace(/</g, "\\u003c")};`;
+
   return (
-    <html lang="en">
+    <html lang="en" data-palette={DEFAULT_PALETTE} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved color theme before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
+        {/* Exposes public Supabase Realtime config for prebuilt packaged runtimes. */}
+        <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
+      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-gray-50 overflow-hidden`} // Added h-screen and overflow-hidden
+        className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden
       >
-        <Navbar /> {/* Fixed at top */}
-        <AppUpdateBanner />
-        <SchemaUpdateBanner />
-        <RealtimeJobsProvider>
-          <RealtimeUpdateBanner />
-          {/* Main content area with overflow scrolling */}
-          <main className="flex-grow container mx-auto p-4 overflow-auto">
-            {children}
-          </main>
-        </RealtimeJobsProvider>
-        <Footer />
+        <ThemeProvider>
+        <ConfirmDialogProvider>
+        <CoverLetterProvider>
+          <Navbar /> {/* Fixed at top */}
+          <UpdateNotifier />
+          <SchemaUpdateBanner />
+          <RealtimeJobsProvider>
+            <RealtimeUpdateToast />
+            {/* Main content area with overflow scrolling */}
+            <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
+              {children}
+            </main>
+          </RealtimeJobsProvider>
+          <Footer />
+          <Toaster />
+        </CoverLetterProvider>
+        </ConfirmDialogProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

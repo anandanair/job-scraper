@@ -1,0 +1,179 @@
+name: Build Release Packages
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v3.1.0)"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach packages to (e.g. v3.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build_portable:
+    if: github.repository == 'anandanair/job-scraper'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32
+            arch: x64
+            artifact_name: JobTrack-portable-win-x64.zip
+          - os: macos-14
+            platform: darwin
+            arch: arm64
+            artifact_name: JobTrack-portable-mac-arm64.zip
+          - os: macos-15-intel
+            platform: darwin
+            arch: x64
+            artifact_name: JobTrack-portable-mac-x64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Build portable package (${{ matrix.artifact_name }})
+        run: node scripts/build-portable.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --zip
+
+      - name: Upload portable package to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+          ASSET_PATH: dist/${{ matrix.artifact_name }}
+        run: gh release upload "$TAG_NAME" "$ASSET_PATH" --clobber
+
+  build_desktop:
+    if: github.repository == 'anandanair/job-scraper'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            arch: x64
+          - os: macos-14
+            platform: mac
+            arch: arm64
+          - os: macos-15-intel
+            platform: mac
+            arch: x64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "web/package-lock.json"
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Install desktop shell dependencies
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Stage standalone resources for Electron
+        run: node scripts/build-desktop-resources.mjs
+
+      - name: Build Electron desktop installer (${{ matrix.platform }}-${{ matrix.arch }})
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          npm run build:main
+          if [ "${{ matrix.platform }}" = "win" ]; then
+            npx electron-builder --win --x64 --publish never
+          else
+            npx electron-builder --mac --${{ matrix.arch }} --publish never
+          fi
+        shell: bash
+
+      - name: Upload desktop installers & updater metadata to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        shell: bash
+        run: |
+          shopt -s nullglob
+          # latest-mac.yml is per-arch here; merge_mac_updater uploads one combined copy.
+          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap desktop/dist/latest.yml)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No desktop installer artifacts found in desktop/dist"
+            exit 1
+          fi
+          gh release upload "$TAG_NAME" "${files[@]}" --clobber
+
+      - name: Keep this arch's Mac updater metadata for merging
+        if: matrix.platform == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-mac-${{ matrix.arch }}
+          path: desktop/dist/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 1
+
+  merge_mac_updater:
+    # The arm64 and x64 Mac builds run on separate runners and each writes its own
+    # latest-mac.yml. Uploading both would let the last one overwrite the other and
+    # strand one architecture on its old version, so merge them into one file.
+    needs: build_desktop
+    if: github.repository == 'anandanair/job-scraper'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Download per-arch Mac updater metadata
+        uses: actions/download-artifact@v4
+        with:
+          pattern: latest-mac-*
+          path: mac-meta
+
+      - name: Merge and upload latest-mac.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/merge-latest-mac.mjs latest-mac.yml \
+            mac-meta/latest-mac-arm64/latest-mac.yml \
+            mac-meta/latest-mac-x64/latest-mac.yml
+          gh release upload "$TAG_NAME" latest-mac.yml --clobber

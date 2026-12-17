@@ -120,6 +120,7 @@ Comment=Launch JobTrack Job Scraper & AI Studio
 Exec=bash -lc 'cd "$TARGET_DIR" && ./start.sh'
 Terminal=true
 Categories=Office;Utility;
+Icon=$TARGET_DIR/web/public/web-app-manifest-512x512.png
 EOF
     chmod +x "$DESKTOP_ENTRY"
     if [ -d "$HOME/Desktop" ]; then

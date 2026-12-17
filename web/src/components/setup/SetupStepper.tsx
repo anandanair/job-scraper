@@ -41,9 +41,9 @@ export function SetupStepper({
   return (
     <div className="mb-8">
       <div className="flex items-center justify-between relative max-w-3xl mx-auto px-4">
-        <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-slate-200 z-0" />
+        <div className="absolute left-6 right-6 top-1/2 -translate-y-1/2 h-1 bg-border z-0" />
         <div
-          className="absolute left-6 top-1/2 -translate-y-1/2 h-1 bg-indigo-600 transition-all duration-500 z-0"
+          className="absolute left-6 top-1/2 -translate-y-1/2 h-1 bg-primary transition-all duration-500 z-0"
           style={{ width: `calc(${getProgressWidth()} * 0.88)` }}
         />
 
@@ -57,15 +57,15 @@ export function SetupStepper({
               isStepClickable(1) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep > 1
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-100"
+                ? "bg-success text-success-foreground shadow-md shadow-success"
                 : currentStep === 1
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             {currentStep > 1 ? <CheckCircle2 className="w-5 h-5" /> : <Database className="w-4 h-4" />}
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 1 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 1 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             1. Database
           </span>
         </div>
@@ -80,15 +80,15 @@ export function SetupStepper({
               isStepClickable(2) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep > 2
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-100"
+                ? "bg-success text-success-foreground shadow-md shadow-success"
                 : currentStep === 2
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             {currentStep > 2 ? <CheckCircle2 className="w-5 h-5" /> : <Cpu className="w-4 h-4" />}
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 2 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 2 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             2. AI Engine
           </span>
         </div>
@@ -103,15 +103,15 @@ export function SetupStepper({
               isStepClickable(3) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep > 3
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-100"
+                ? "bg-success text-success-foreground shadow-md shadow-success"
                 : currentStep === 3
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             {currentStep > 3 ? <CheckCircle2 className="w-5 h-5" /> : <Briefcase className="w-4 h-4" />}
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 3 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 3 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             3. Preferences
           </span>
         </div>
@@ -126,15 +126,15 @@ export function SetupStepper({
               isStepClickable(4) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep > 4
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-100"
+                ? "bg-success text-success-foreground shadow-md shadow-success"
                 : currentStep === 4
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             {currentStep > 4 ? <CheckCircle2 className="w-5 h-5" /> : <Target className="w-4 h-4" />}
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 4 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 4 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             4. Strategy
           </span>
         </div>
@@ -149,15 +149,15 @@ export function SetupStepper({
               isStepClickable(5) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep > 5
-                ? "bg-emerald-600 text-white shadow-md shadow-emerald-100"
+                ? "bg-success text-success-foreground shadow-md shadow-success"
                 : currentStep === 5
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             {currentStep > 5 ? <CheckCircle2 className="w-5 h-5" /> : <Sparkles className="w-4 h-4" />}
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 5 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 5 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             5. Resume Studio
           </span>
         </div>
@@ -172,13 +172,13 @@ export function SetupStepper({
               isStepClickable(6) ? "cursor-pointer hover:scale-105" : "cursor-default"
             } ${
               currentStep === 6
-                ? "bg-indigo-600 text-white ring-4 ring-indigo-100 shadow-md shadow-indigo-100"
-                : "bg-white border-2 border-slate-300 text-slate-500"
+                ? "bg-primary text-primary-foreground ring-4 ring-primary-border shadow-md shadow-primary"
+                : "bg-card border-2 border-border-strong text-muted-foreground"
             }`}
           >
             <Bot className="w-4 h-4" />
           </button>
-          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 6 ? "text-indigo-600 font-bold" : "text-slate-600"}`}>
+          <span className={`text-[11px] font-semibold mt-2 ${currentStep === 6 ? "text-primary font-bold" : "text-muted-foreground"}`}>
             6. Automation
           </span>
         </div>

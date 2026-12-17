@@ -728,6 +728,122 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261216_01_retire_deepseek_v4p1_flash')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261217_01_daily_apply_sprint_and_habits",
+    title: "Daily Apply Sprint & Habit Engine",
+    description:
+      "Adds snoozed_until and last_surfaced_at columns on jobs plus daily_apply_goal, habit_state, and screening_vault on app_settings.",
+    sql: `-- 1. Snooze and feed rotation columns on jobs
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "snoozed_until" timestamp with time zone;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "last_surfaced_at" timestamp with time zone;
+
+CREATE INDEX IF NOT EXISTS "idx_jobs_sprint_snooze"
+    ON "public"."jobs" ("snoozed_until")
+    WHERE "is_active" = true AND "job_state" = 'new';
+
+-- 2. Daily goal, streak habit state, and screening answers vault on app_settings
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "daily_apply_goal" integer NOT NULL DEFAULT 3;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "habit_state" jsonb DEFAULT '{}'::jsonb;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "screening_vault" jsonb DEFAULT '{}'::jsonb;
+
+-- 3. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261217_01_daily_apply_sprint_and_habits')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261217_02_application_journey",
+    title: "Application Journey Tracking",
+    description:
+      "Adds application_steps and application_outcome to jobs, turns existing scheduled events into steps, and includes the new Accepted / Withdrawn / No response stages in the applied jobs list.",
+    sql: `-- 1. Steps (interviews, follow-ups) and closing outcome per application
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "application_steps" jsonb DEFAULT '[]'::jsonb;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "application_outcome" jsonb;
+
+COMMENT ON COLUMN "public"."jobs"."application_steps" IS 'Application journey steps: [{id, type, at, done, feeling, note, contact, created_at}]';
+COMMENT ON COLUMN "public"."jobs"."application_outcome" IS 'How a closed application ended: {reasons, note, reached_step, closed_at}';
+
+-- 2. Turn existing scheduled events into steps (past events count as done)
+UPDATE "public"."jobs"
+SET "application_steps" = jsonb_build_array(jsonb_build_object(
+      'id', 'migrated_' || "job_id",
+      'type', 'other',
+      'at', to_jsonb("next_event_at"),
+      'done', "next_event_at" < now(),
+      'note', "next_event_label",
+      'created_at', to_jsonb(now())
+    ))
+WHERE "next_event_at" IS NOT NULL
+  AND ("application_steps" IS NULL OR "application_steps" = '[]'::jsonb)
+  AND "status" IN ('applied', 'interviewing', 'offer', 'rejected');
+
+-- 3. Applied jobs list includes the new closed stages
+CREATE OR REPLACE FUNCTION "public"."get_applied_jobs_sorted"("p_page_number" integer, "p_page_size" integer, "p_provider" "text" DEFAULT NULL::"text", "p_search_query" "text" DEFAULT NULL::"text", "p_application_status" "text" DEFAULT NULL::"text", "p_sort_by" "text" DEFAULT NULL::"text", "p_sort_order" "text" DEFAULT 'desc'::"text") RETURNS SETOF "public"."jobs"
+    LANGUAGE "plpgsql"
+    AS $$
+BEGIN
+  RETURN QUERY
+  SELECT *
+  FROM jobs j
+  WHERE
+    j.is_active = TRUE AND
+    j.job_state = 'new' AND
+    (
+      p_application_status IS NULL AND j.status IN ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'withdrawn', 'no_response') OR
+      j.status = p_application_status
+    )
+    AND (p_provider IS NULL OR j.provider = p_provider)
+    AND (
+      p_search_query IS NULL OR
+      j.job_title ILIKE '%' || p_search_query || '%' OR
+      j.company ILIKE '%' || p_search_query || '%'
+    )
+  ORDER BY
+    CASE
+      WHEN p_sort_by = 'application_date' AND p_sort_order = 'asc' THEN j.application_date
+      ELSE NULL
+    END ASC NULLS LAST,
+    CASE
+      WHEN p_sort_by = 'application_date' AND p_sort_order = 'desc' THEN j.application_date
+      ELSE NULL
+    END DESC NULLS LAST,
+    CASE
+      WHEN p_sort_by = 'resume_score' AND p_sort_order = 'asc' THEN j.resume_score
+      ELSE NULL
+    END ASC NULLS LAST,
+    CASE
+      WHEN p_sort_by = 'resume_score' AND p_sort_order = 'desc' THEN j.resume_score
+      ELSE NULL
+    END DESC NULLS LAST,
+    CASE
+      WHEN p_sort_by = 'follow_up_at' AND p_sort_order = 'asc' THEN j.follow_up_at
+      ELSE NULL
+    END ASC NULLS LAST,
+    CASE
+      WHEN p_sort_by = 'follow_up_at' AND p_sort_order = 'desc' THEN j.follow_up_at
+      ELSE NULL
+    END DESC NULLS LAST,
+    CASE j.status
+      WHEN 'offer' THEN 1
+      WHEN 'interviewing' THEN 2
+      WHEN 'applied' THEN 3
+      WHEN 'accepted' THEN 4
+      ELSE 5
+    END ASC,
+    j.application_date DESC
+  LIMIT p_page_size
+  OFFSET (p_page_number - 1) * p_page_size;
+END;
+$$;
+
+ALTER FUNCTION "public"."get_applied_jobs_sorted"("p_page_number" integer, "p_page_size" integer, "p_provider" "text", "p_search_query" "text", "p_application_status" "text", "p_sort_by" "text", "p_sort_order" "text") OWNER TO "postgres";
+-- Existing grants are kept by CREATE OR REPLACE (no new browser grants).
+
+-- 4. Record migration
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261217_02_application_journey')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

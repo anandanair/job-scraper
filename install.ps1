@@ -132,6 +132,8 @@ try {
         $shortcut.TargetPath = "$targetDir\start.bat"
         $shortcut.WorkingDirectory = $targetDir
         $shortcut.Description = "Launch JobTrack Job Scraper & AI Studio"
+        $iconPath = Join-Path $targetDir "assets\jobtrack.ico"
+        if (Test-Path $iconPath) { $shortcut.IconLocation = "$iconPath,0" }
         $shortcut.Save()
         Write-Host "    Created 'JobTrack' shortcut on your Desktop!" -ForegroundColor Green
     }

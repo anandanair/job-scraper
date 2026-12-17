@@ -4,6 +4,7 @@ import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { isSameLLMTarget, redactAppSettings } from "@/lib/security/settings-secrets";
 import { isValidTimezone } from "@/lib/schedule-utils";
+import { clampDailyApplyGoal, sanitizeScreeningVault } from "@/lib/daily-sprint";
 import { AppSettings } from "@/types";
 
 function errorMessage(err: unknown): string {
@@ -107,6 +108,14 @@ export async function POST(request: Request) {
       if (!resolved.name.toLowerCase().includes("singapore") && Array.isArray(body.scraping_sources)) {
         body.scraping_sources = body.scraping_sources.filter((s: string) => s !== "careers_future");
       }
+    }
+
+    if (body.daily_apply_goal !== undefined) {
+      body.daily_apply_goal = clampDailyApplyGoal(body.daily_apply_goal);
+    }
+
+    if (body.screening_vault !== undefined) {
+      body.screening_vault = sanitizeScreeningVault(body.screening_vault);
     }
 
     const updated = await updateAppSettings(body);

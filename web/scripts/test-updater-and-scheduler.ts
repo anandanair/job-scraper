@@ -2,6 +2,8 @@ import assert from "assert";
 import fs from "fs";
 import os from "os";
 import path from "path";
+import http from "http";
+import { spawnSync } from "child_process";
 import { pathToFileURL } from "url";
 
 import { compareSemver, parseReleaseMarkdown } from "../src/lib/system/releases";
@@ -105,7 +107,169 @@ async function run() {
   const cron = buildLinuxCronLine("/home/test/JobTrack/web", "/home/test/JobTrack/.jobtrack/scheduler.log", "/usr/local/bin");
   assert(cron.includes("15 * * * *"));
   assert(cron.includes("# JobTrack-Hourly-Pipeline"));
+
+  const compiledVbs = buildWindowsVbsScript(
+    "C:\\JobTrack\\app\\web",
+    "C:\\AppData\\JobTrack\\.jobtrack\\scheduler.log",
+    '"C:\\JobTrack\\runtime\\node.exe" "C:\\JobTrack\\app\\web\\dist-workers\\run-scheduled-pipeline.cjs"',
+    { JOBTRACK_PACKAGED: "portable", JOBTRACK_DATA_DIR: "C:\\AppData\\JobTrack" }
+  );
+  assert(compiledVbs.includes("run-scheduled-pipeline.cjs"));
+  assert(compiledVbs.includes("JOBTRACK_PACKAGED=portable"));
   console.log("  OK: OS scheduler template builders passed");
+
+  console.log("=== Testing Portable Snapshot Apply & Rollback ===");
+  const portTmp = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-portable-snap-"));
+  try {
+    const portableRoot = path.join(portTmp, "install");
+    const dataDir = path.join(portTmp, "appdata");
+    const incomingRoot = path.join(portTmp, "incoming");
+    fs.mkdirSync(path.join(portableRoot, "app", "web"), { recursive: true });
+    fs.mkdirSync(path.join(incomingRoot, "app", "web"), { recursive: true });
+    fs.writeFileSync(path.join(portableRoot, "app", "web", "server.js"), "old-server", "utf-8");
+    fs.writeFileSync(path.join(incomingRoot, "app", "web", "server.js"), "new-server", "utf-8");
+
+    const snap = updaterMod.createPortableSnapshot(portableRoot, dataDir, {
+      info() {},
+      warn() {},
+      error() {},
+    });
+    snap.apply(incomingRoot);
+    assert.strictEqual(
+      fs.readFileSync(path.join(portableRoot, "app", "web", "server.js"), "utf-8"),
+      "new-server"
+    );
+
+    const restored = snap.restore();
+    assert.strictEqual(restored, true);
+    assert.strictEqual(
+      fs.readFileSync(path.join(portableRoot, "app", "web", "server.js"), "utf-8"),
+      "old-server"
+    );
+    snap.discard();
+  } finally {
+    fs.rmSync(portTmp, { recursive: true, force: true });
+  }
+  console.log("  OK: portable snapshot apply & rollback passed");
+
+  const quietLog = { info() {}, warn() {}, error() {} };
+
+  console.log("=== Testing ZIP Install Snapshot Rollback ===");
+  const zipTmp = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-zip-snap-"));
+  try {
+    const root = path.join(zipTmp, "install");
+    const incoming = path.join(zipTmp, "incoming");
+    fs.mkdirSync(path.join(root, "web", ".next"), { recursive: true });
+    fs.mkdirSync(path.join(incoming, "web"), { recursive: true });
+    fs.writeFileSync(path.join(root, "web", "package.json"), '{"version":"3.0.0"}');
+    fs.writeFileSync(path.join(root, "a.txt"), "old");
+    fs.writeFileSync(path.join(root, "web", ".next", "BUILD_ID"), "old-build");
+    fs.writeFileSync(path.join(incoming, "a.txt"), "new");
+    fs.writeFileSync(path.join(incoming, "b.txt"), "added");
+
+    const snap = updaterMod.createSnapshot(root, false, quietLog);
+    updaterMod.overlayExtractedFiles(incoming, root, "", (rel: string, existed: boolean) =>
+      snap.beforeWrite(rel, existed)
+    );
+    snap.setBuildAside();
+    fs.mkdirSync(path.join(root, "web", ".next"), { recursive: true });
+    fs.writeFileSync(path.join(root, "web", ".next", "BUILD_ID"), "half-built");
+    assert.strictEqual(fs.readFileSync(path.join(root, "a.txt"), "utf-8"), "new");
+
+    assert.strictEqual(snap.restore(), true);
+    assert.strictEqual(fs.readFileSync(path.join(root, "a.txt"), "utf-8"), "old");
+    assert.strictEqual(fs.existsSync(path.join(root, "b.txt")), false);
+    assert.strictEqual(fs.readFileSync(path.join(root, "web", ".next", "BUILD_ID"), "utf-8"), "old-build");
+    snap.discard();
+    assert.strictEqual(fs.existsSync(path.join(root, ".jobtrack", "rollback")), false);
+  } finally {
+    fs.rmSync(zipTmp, { recursive: true, force: true });
+  }
+  console.log("  OK: ZIP install snapshot rollback passed");
+
+  console.log("=== Testing Git Install Snapshot Rollback ===");
+  const gitTmp = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-git-snap-"));
+  try {
+    const git = (...args: string[]) => {
+      const res = spawnSync("git", args, { cwd: gitTmp, encoding: "utf-8" });
+      if (res.status !== 0) throw new Error(`git ${args.join(" ")}: ${res.stderr}`);
+      return res.stdout.trim();
+    };
+    git("init", "-q", "-b", "main");
+    git("config", "user.email", "test@example.com");
+    git("config", "user.name", "Test");
+    fs.mkdirSync(path.join(gitTmp, "web"), { recursive: true });
+    fs.writeFileSync(path.join(gitTmp, "web", "package.json"), '{"version":"3.0.0"}');
+    fs.writeFileSync(path.join(gitTmp, "a.txt"), "v1");
+    git("add", "-A");
+    git("commit", "-q", "-m", "v1");
+    const v1 = git("rev-parse", "HEAD");
+    git("checkout", "-q", "-b", "up");
+    fs.writeFileSync(path.join(gitTmp, "a.txt"), "v2");
+    git("commit", "-q", "-am", "v2");
+    git("checkout", "-q", "main");
+
+    // Nothing applied yet: restore must not touch the working tree (keeps local edits).
+    fs.writeFileSync(path.join(gitTmp, "a.txt"), "local edit");
+    const untouched = updaterMod.createSnapshot(gitTmp, true, quietLog);
+    assert.strictEqual(untouched.restore(), true);
+    assert.strictEqual(fs.readFileSync(path.join(gitTmp, "a.txt"), "utf-8"), "local edit");
+    untouched.discard();
+    git("checkout", "-q", "--", "a.txt");
+
+    const snap = updaterMod.createSnapshot(gitTmp, true, quietLog);
+    snap.markCodeChanged();
+    git("merge", "-q", "--ff-only", "up");
+    assert.strictEqual(fs.readFileSync(path.join(gitTmp, "a.txt"), "utf-8"), "v2");
+    assert.strictEqual(snap.restore(), true);
+    assert.strictEqual(git("rev-parse", "HEAD"), v1);
+    assert.strictEqual(git("symbolic-ref", "--short", "HEAD"), "main");
+    assert.strictEqual(fs.readFileSync(path.join(gitTmp, "a.txt"), "utf-8"), "v1");
+    snap.discard();
+  } finally {
+    fs.rmSync(gitTmp, { recursive: true, force: true });
+  }
+  console.log("  OK: Git install snapshot rollback passed");
+
+  console.log("=== Testing Update Progress Server ===");
+  const statusTmp = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-status-"));
+  try {
+    const status = updaterMod.createStatus(statusTmp, { id: "run-1", from: "3.0.0", interactive: true });
+    status.setStep("download", "done");
+    status.setStep("install", "active");
+    const onDisk = JSON.parse(
+      fs.readFileSync(path.join(statusTmp, ".jobtrack", "update-status.json"), "utf-8")
+    );
+    assert.strictEqual(onDisk.id, "run-1");
+    assert.strictEqual(onDisk.step, "install");
+
+    const server = await updaterMod.startStatusServer(0, status, quietLog);
+    assert(server, "status server should start");
+    const port = (server.address() as { port: number }).port;
+    const get = (p: string, host = `127.0.0.1:${port}`) =>
+      new Promise<{ code: number; body: string }>((resolve, reject) => {
+        http
+          .get({ host: "127.0.0.1", port, path: p, headers: { host } }, (res) => {
+            let body = "";
+            res.on("data", (c) => (body += c));
+            res.on("end", () => resolve({ code: res.statusCode || 0, body }));
+          })
+          .on("error", reject);
+      });
+
+    const json = await get("/api/system/update-status");
+    assert.strictEqual(json.code, 200);
+    assert.strictEqual(JSON.parse(json.body).steps[1].state, "active");
+    assert.strictEqual((await get("/api/system/health")).code, 503);
+    const page = await get("/jobs");
+    assert.strictEqual(page.code, 200);
+    assert(page.body.includes("Updating JobTrack"));
+    assert.strictEqual((await get("/api/system/update-status", "evil.example:80")).code, 403);
+    await updaterMod.stopStatusServer(server);
+  } finally {
+    fs.rmSync(statusTmp, { recursive: true, force: true });
+  }
+  console.log("  OK: update progress server passed");
 
   console.log("\nALL TESTS PASSED!");
 }

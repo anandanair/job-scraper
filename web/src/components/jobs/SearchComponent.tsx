@@ -39,15 +39,15 @@ export default function SearchComponent() {
     <div className="w-full sm:w-60 lg:w-72">
       <form onSubmit={handleSearch} className="relative">
         <div
-          className={`relative flex items-center bg-white border rounded-lg transition-all shadow-2xs ${
+          className={`relative flex h-9 items-center bg-card border rounded-full transition-all ${
             isFocused
-              ? "border-indigo-600 ring-1 ring-indigo-500/20"
-              : "border-zinc-200/90 hover:border-zinc-300"
+              ? "border-primary ring-2 ring-ring/30"
+              : "border-border/70 hover:border-border-strong"
           }`}
         >
           {/* Search Icon */}
           <div className={`absolute left-3 flex items-center pointer-events-none transition-colors ${
-            isFocused ? "text-indigo-600" : "text-zinc-400"
+            isFocused ? "text-primary" : "text-subtle-foreground"
           }`}>
             <Search size={15} />
           </div>
@@ -60,7 +60,7 @@ export default function SearchComponent() {
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             placeholder="Search title, company, skills..."
-            className="w-full pl-9 pr-8 py-2 bg-transparent text-zinc-900 placeholder-zinc-400 text-xs sm:text-sm font-normal border-none outline-none"
+            className="w-full pl-9 pr-8 py-1.5 bg-transparent text-foreground placeholder-subtle-foreground text-xs sm:text-sm font-normal border-none outline-none"
           />
 
           {/* Clear Button */}
@@ -68,7 +68,7 @@ export default function SearchComponent() {
             <button
               type="button"
               onClick={handleClear}
-              className="absolute right-2.5 p-1 text-zinc-400 hover:text-indigo-600 rounded-md transition-colors cursor-pointer"
+              className="absolute right-2.5 p-1 text-subtle-foreground hover:text-primary rounded-full transition-colors cursor-pointer"
               title="Clear search"
             >
               <X size={14} />
