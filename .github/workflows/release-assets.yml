@@ -144,7 +144,10 @@ jobs:
         run: |
           shopt -s nullglob
           # latest-mac.yml is per-arch here; merge_mac_updater uploads one combined copy.
-          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap desktop/dist/latest.yml)
+          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap)
+          # latest.yml is the Windows updater metadata; Mac builds don't write it. nullglob only
+          # drops unmatched patterns, not literal paths, so add it only when it exists.
+          if [ -f desktop/dist/latest.yml ]; then files+=(desktop/dist/latest.yml); fi
           if [ ${#files[@]} -eq 0 ]; then
             echo "No desktop installer artifacts found in desktop/dist"
             exit 1
