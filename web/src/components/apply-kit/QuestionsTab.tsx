@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, Loader2, Plus, SlidersHorizontal } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, ChevronDown, Loader2, Plus, SlidersHorizontal, X } from "lucide-react";
 import { toast } from "sonner";
-import type { Job, JobScreeningQuestion, ScreeningVault } from "@/types";
+import type { AnswerLibraryEntry, Job, JobScreeningQuestion, ScreeningVault } from "@/types";
 import { detectCharLimit } from "@/lib/screening/answer";
+import { rankLibraryMatches } from "@/lib/screening/match";
+import { createLibraryEntryApi, updateLibraryEntryApi, useAnswerLibrary } from "./library";
 import { sectionLabel } from "@/components/shared/surfaces";
 import { CopyRow, copyToClipboard } from "./CopyRow";
 import { filledFacts } from "./facts";
 import { QuestionCard, type CardState, type TweakMode } from "./QuestionCard";
-import { SavedAnswersDialog } from "./SavedAnswersDialog";
+import { SavedAnswersDialog, type SavedAnswersTab } from "./SavedAnswersDialog";
 
 const SAVE_DELAY_MS = 800;
 
@@ -67,7 +69,10 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
   const [busy, setBusy] = useState<Record<string, TweakMode | undefined>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [factsOpen, setFactsOpen] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogTab, setDialogTab] = useState<SavedAnswersTab | null>(null);
+  const [savingToLibrary, setSavingToLibrary] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<Record<string, string[]>>({});
+  const { entries: library } = useAnswerLibrary();
   const [focusKey, setFocusKey] = useState<string | null>(null);
 
   const cardsRef = useRef<CardState[]>([]);
@@ -267,6 +272,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
           maxLength: card.max_length ?? undefined,
           currentAnswer: revising ? card.answer : undefined,
           instruction: revising ? (mode === "custom" ? instruction : TWEAKS[mode as "shorter" | "casual"]) : undefined,
+          excludeLibraryId: card.library_id ?? undefined,
         }),
       });
       const data = await res.json();
@@ -297,6 +303,56 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
     }
   };
 
+  const saveToLibrary = async (key: string) => {
+    const card = cardsRef.current.find((c) => c.key === key);
+    if (!card || savingToLibrary) return;
+    if (!card.question.trim()) {
+      toast.error("Add the question first");
+      return;
+    }
+    if (!card.answer.trim() && !card.notes.trim()) {
+      toast.error("Write an answer or your take first");
+      return;
+    }
+    setSavingToLibrary(key);
+    try {
+      const fields = { question: card.question.trim(), notes: card.notes.trim() || null, answer: card.answer.trim() };
+      if (card.library_id) {
+        await updateLibraryEntryApi(card.library_id, fields);
+        toast.success("Saved answer updated");
+      } else {
+        const t = timers.current.get(key);
+        if (t) clearTimeout(t);
+        timers.current.delete(key);
+        await saveNow(key);
+        const questionId = idByKey.current.get(key) ?? null;
+        const entry = await createLibraryEntryApi({
+          ...fields,
+          source_job_id: job.job_id,
+          source_company: job.company,
+          question_id: questionId,
+        });
+        commit((prev) => prev.map((c) => (c.key === key ? { ...c, library_id: entry.id } : c)));
+        toast.success("Saved for future applications", {
+          description: "Similar questions will reuse it.",
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save the answer");
+    } finally {
+      setSavingToLibrary(null);
+    }
+  };
+
+  const ignoreWords = [job.company, ...library.map((e) => e.source_company || "")];
+  const matchesFor = (card: CardState) =>
+    card.question.trim()
+      ? rankLibraryMatches(card.question, library, { excludeIds: [card.library_id], ignoreWords })
+          .map((m) => m.entry)
+          .filter((e) => !(dismissed[card.key] || []).includes(e.id))
+          .filter((e) => e.answer.trim() !== card.answer.trim())
+      : [];
+
   const facts = filledFacts(screeningVault);
 
   return (
@@ -323,7 +379,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
           </button>
           <button
             type="button"
-            onClick={() => setDialogOpen(true)}
+            onClick={() => setDialogTab("facts")}
             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary-soft cursor-pointer"
           >
             <SlidersHorizontal className="size-3" />
@@ -368,6 +424,46 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
               onGenerate={(mode, instruction) => generate(card.key, mode, instruction)}
               onCopy={() => copy(`answer_${card.key}`, card.answer)}
               onDelete={() => removeCard(card.key)}
+              headerActions={
+                <button
+                  type="button"
+                  onClick={() => saveToLibrary(card.key)}
+                  disabled={savingToLibrary === card.key}
+                  title={
+                    card.library_id
+                      ? "Saved for future applications. Click to update it with this version."
+                      : "Save for future applications"
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
+                    card.library_id
+                      ? "text-primary hover:bg-primary-soft"
+                      : "text-muted-foreground hover:bg-surface-raised hover:text-foreground"
+                  }`}
+                >
+                  {savingToLibrary === card.key ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : card.library_id ? (
+                    <BookmarkCheck className="size-3.5" />
+                  ) : (
+                    <BookmarkPlus className="size-3.5" />
+                  )}
+                  {card.library_id ? "Saved" : "Save"}
+                </button>
+              }
+              suggestions={
+                <LibrarySuggestions
+                  matches={matchesFor(card)}
+                  onUseNotes={(e) => {
+                    const take = e.notes?.trim() || e.answer;
+                    updateCard(card.key, { notes: card.notes.trim() ? `${card.notes.trim()}\n${take}` : take });
+                  }}
+                  onUseAnswer={(e) => updateCard(card.key, { answer: e.answer })}
+                  onDismiss={(e) =>
+                    setDismissed((d) => ({ ...d, [card.key]: [...(d[card.key] || []), e.id] }))
+                  }
+                  onBrowse={() => setDialogTab("library")}
+                />
+              }
             />
           ))}
           <button
@@ -382,11 +478,69 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
       )}
 
       <SavedAnswersDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        open={dialogTab !== null}
+        onOpenChange={(open) => !open && setDialogTab(null)}
+        initialTab={dialogTab ?? "facts"}
         vault={screeningVault}
         onSaveVault={onSaveVault}
       />
+    </div>
+  );
+}
+
+/** "You answered something like this before": saved answers that match the question. */
+function LibrarySuggestions({
+  matches,
+  onUseNotes,
+  onUseAnswer,
+  onDismiss,
+  onBrowse,
+}: {
+  matches: AnswerLibraryEntry[];
+  onUseNotes: (e: AnswerLibraryEntry) => void;
+  onUseAnswer: (e: AnswerLibraryEntry) => void;
+  onDismiss: (e: AnswerLibraryEntry) => void;
+  onBrowse: () => void;
+}) {
+  if (!matches.length) return null;
+  const chip =
+    "rounded-full px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary-soft cursor-pointer";
+  return (
+    <div className="rounded-xl border border-primary-border/70 bg-primary-soft/40 px-3 py-2">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-[11px] font-semibold text-primary-soft-foreground">
+          You answered something like this before
+        </span>
+        <button type="button" onClick={onBrowse} className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer">
+          See all
+        </button>
+      </div>
+      <ul className="space-y-1">
+        {matches.map((e) => (
+          <li key={e.id} className="flex items-center gap-1.5">
+            <span className="min-w-0 flex-1 truncate text-xs text-foreground-secondary" title={e.answer || e.notes || ""}>
+              {e.question}
+              {e.source_company && <span className="text-subtle-foreground"> · {e.source_company}</span>}
+            </span>
+            <button type="button" onClick={() => onUseNotes(e)} className={chip} title="Add it to your take so the AI builds on it">
+              Use as my take
+            </button>
+            {e.answer.trim() && (
+              <button type="button" onClick={() => onUseAnswer(e)} className={chip} title="Put this exact answer in">
+                Use exact
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onDismiss(e)}
+              aria-label="Hide suggestion"
+              className="rounded-full p-1 text-subtle-foreground hover:bg-surface-raised hover:text-foreground cursor-pointer"
+            >
+              <X className="size-3" />
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

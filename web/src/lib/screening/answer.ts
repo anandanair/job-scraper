@@ -13,6 +13,8 @@ export interface ScreeningLibraryReference {
   question: string;
   notes?: string | null;
   answer: string;
+  /** Company the answer was written for, so the AI knows what to leave out. */
+  company?: string | null;
 }
 
 export interface ScreeningPromptInput {
@@ -149,7 +151,7 @@ export function buildScreeningAnswerPrompt(input: ScreeningPromptInput): string 
 <saved_answers_from_earlier_applications>
 ${library
   .map(
-    (l, i) => `[${i + 1}] Question: ${l.question.slice(0, 300)}
+    (l, i) => `[${i + 1}]${l.company ? ` (written for ${l.company})` : ""} Question: ${l.question.slice(0, 300)}
 ${l.notes?.trim() ? `Candidate's notes: ${l.notes.trim().slice(0, 1200)}\n` : ""}Answer they used: ${l.answer.slice(0, 1500)}`,
   )
   .join("\n\n")}

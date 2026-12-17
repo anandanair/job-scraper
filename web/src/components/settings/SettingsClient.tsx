@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { AppSettings, LLMTier } from "@/types";
+import { AppSettings, LLMTier, ScreeningVault } from "@/types";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import {
   SettingsSidebar,
@@ -16,6 +16,7 @@ import { DreamJobSettings } from "./DreamJobSettings";
 import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { SavedAnswersSettings } from "./SavedAnswersSettings";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -216,6 +217,21 @@ export default function SettingsClient({
     }
   };
 
+  // Saved answers save on their own (not through the unsaved-changes bar). Keep both copies
+  // in step so a later settings save doesn't write back an old vault.
+  const handleSaveVault = async (vault: ScreeningVault) => {
+    const res = await fetch("/api/home/habit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save_vault", screeningVault: vault }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || "Couldn't save your answers");
+    const saved = data.screeningVault as ScreeningVault;
+    setSettings((prev) => ({ ...prev, screening_vault: saved }));
+    setInitialSnapshot((prev) => ({ ...prev, screening_vault: saved }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -284,6 +300,13 @@ export default function SettingsClient({
 
           {activeTab === "dream" && (
             <DreamJobSettings settings={settings} onChange={handleFieldChange} />
+          )}
+
+          {activeTab === "answers" && (
+            <SavedAnswersSettings
+              vault={settings.screening_vault || {}}
+              onSaveVault={handleSaveVault}
+            />
           )}
 
           {activeTab === "ai" && (

@@ -7,6 +7,8 @@ import {
 import { generateScreeningAnswerWithLLM } from "@/lib/llm";
 import { cleanCompanyName } from "@/lib/company-intel";
 import { sanitizeScreeningVault } from "@/lib/daily-sprint";
+import { listLibrary } from "@/lib/screening/store";
+import { rankLibraryMatches } from "@/lib/screening/match";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import type { CompanyProfile } from "@/types";
 
@@ -28,6 +30,7 @@ export async function POST(
       notes?: unknown;
       currentAnswer?: unknown;
       instruction?: unknown;
+      excludeLibraryId?: unknown;
     } | null;
     const optionalText = (v: unknown, max: number) =>
       typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
@@ -41,10 +44,11 @@ export async function POST(
       );
     }
 
-    const [job, baseResume, appSettings] = await Promise.all([
+    const [job, baseResume, appSettings, library] = await Promise.all([
       getJobById(job_id),
       getUserProfileByEmail(),
       getAppSettings().catch(() => null),
+      listLibrary().catch(() => []),
     ]);
 
     if (!job) {
@@ -85,6 +89,17 @@ export async function POST(
         ? Math.min(4000, Math.round(body.maxLength))
         : undefined;
 
+    // Similar answers saved from earlier applications (company names ignored when matching).
+    const libraryMatches = rankLibraryMatches(question, library, {
+      excludeIds: [typeof body?.excludeLibraryId === "string" ? body.excludeLibraryId : null],
+      ignoreWords: [job.company, ...library.map((e) => e.source_company || "")],
+    }).map(({ entry }) => ({
+      question: entry.question,
+      notes: entry.notes,
+      answer: entry.answer,
+      company: entry.source_company,
+    }));
+
     const answer = await generateScreeningAnswerWithLLM(
       baseResume,
       {
@@ -101,10 +116,11 @@ export async function POST(
         notes: optionalText(body?.notes, 2500),
         currentAnswer: optionalText(body?.currentAnswer, 4000),
         instruction: optionalText(body?.instruction, 400),
+        library: libraryMatches,
       },
     );
 
-    return NextResponse.json({ answer });
+    return NextResponse.json({ answer, usedSavedAnswers: libraryMatches.length });
   } catch (err) {
     console.error("POST /api/jobs/[job_id]/screening-answer error:", err);
     return NextResponse.json(
