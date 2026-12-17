@@ -111,9 +111,9 @@ export function getLocalAppVersion(): {
 
   let version = "0.0.0";
   for (const pkgPath of packagePaths) {
-    if (fs.existsSync(pkgPath)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ pkgPath)) {
       try {
-        const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+        const parsed = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ pkgPath, "utf-8"));
         if (typeof parsed.version === "string" && parsed.version.trim()) {
           version = parsed.version.trim().replace(/^v/i, "");
           break;

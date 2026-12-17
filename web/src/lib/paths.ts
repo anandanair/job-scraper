@@ -4,14 +4,27 @@ import path from "path";
 
 export type PackagedMode = "portable" | "electron";
 
+/**
+ * The server's working directory, opaque to Next.js build-time file tracing.
+ *
+ * Tracing folds `process.cwd()` into the project root, so every fs call built on it
+ * (including the ".." candidates in getRuntimeRoot) made the build trace the whole repo,
+ * including gitignored dist/ and desktop/ build output, and run out of memory. Runtime
+ * files the server needs are listed in next.config.ts outputFileTracingIncludes instead.
+ * Use this instead of process.cwd() anywhere in server code that touches the filesystem.
+ */
+export function currentDir(): string {
+  return path.resolve(/*turbopackIgnore: true*/ process.cwd());
+}
+
 function hasRuntimeMarkers(dir: string): boolean {
   return (
-    fs.existsSync(path.join(dir, ".jobtrack-portable")) ||
-    fs.existsSync(path.join(dir, "supabase_setup", "init.sql")) ||
-    (fs.existsSync(path.join(dir, "web", "package.json")) &&
-      (fs.existsSync(path.join(dir, "package.json")) ||
-        fs.existsSync(path.join(dir, "start.bat")) ||
-        fs.existsSync(path.join(dir, "start.sh"))))
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, ".jobtrack-portable")) ||
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "supabase_setup", "init.sql")) ||
+    (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "web", "package.json")) &&
+      (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "package.json")) ||
+        fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "start.bat")) ||
+        fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "start.sh"))))
   );
 }
 
@@ -19,7 +32,7 @@ function hasRuntimeMarkers(dir: string): boolean {
  * Resolves the root containing JobTrack's runtime files (package.json,
  * supabase_setup/, release-notes/, dist-workers/, etc.).
  */
-export function getRuntimeRoot(cwd: string = process.cwd()): string {
+export function getRuntimeRoot(cwd: string = currentDir()): string {
   const explicit = process.env.JOBTRACK_RUNTIME_DIR?.trim();
   if (explicit) return path.resolve(explicit);
 
@@ -37,19 +50,19 @@ export function getRuntimeRoot(cwd: string = process.cwd()): string {
 /**
  * Detects whether JobTrack is running as a packaged Portable or Electron build.
  */
-export function getPackagedMode(cwd: string = process.cwd()): PackagedMode | null {
+export function getPackagedMode(cwd: string = currentDir()): PackagedMode | null {
   const raw = (process.env.JOBTRACK_PACKAGED || "").trim().toLowerCase();
   if (raw === "electron") return "electron";
   if (raw === "portable" || raw === "1" || raw === "true") return "portable";
 
   const runtimeRoot = getRuntimeRoot(cwd);
-  if (fs.existsSync(path.join(runtimeRoot, ".jobtrack-portable"))) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ path.join(runtimeRoot, ".jobtrack-portable"))) {
     return "portable";
   }
   return null;
 }
 
-export function isPackagedRuntime(cwd: string = process.cwd()): boolean {
+export function isPackagedRuntime(cwd: string = currentDir()): boolean {
   return getPackagedMode(cwd) !== null;
 }
 
@@ -75,7 +88,7 @@ export function getDefaultAppDataDir(): string {
  * Resolves the writable directory for user credentials (.env.local) and logs (.jobtrack/).
  * Packaged builds use OS App Data (or JOBTRACK_DATA_DIR); dev/Git installs use the repo root.
  */
-export function getDataDir(cwd: string = process.cwd()): string {
+export function getDataDir(cwd: string = currentDir()): string {
   const explicit = process.env.JOBTRACK_DATA_DIR?.trim();
   if (explicit) return path.resolve(explicit);
 
@@ -89,18 +102,18 @@ export function getDataDir(cwd: string = process.cwd()): string {
  * Resolves the web/ directory (containing dist-workers/, scripts/, .next/) for both
  * dev/Git checkouts and standalone packaged layouts.
  */
-export function getWebDir(cwd: string = process.cwd()): string {
+export function getWebDir(cwd: string = currentDir()): string {
   const resolvedCwd = path.resolve(cwd);
   if (
-    fs.existsSync(path.join(resolvedCwd, "next.config.ts")) ||
-    fs.existsSync(path.join(resolvedCwd, "next.config.js")) ||
-    fs.existsSync(path.join(resolvedCwd, "dist-workers")) ||
-    fs.existsSync(path.join(resolvedCwd, "server.js"))
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(/*turbopackIgnore: true*/ resolvedCwd, "next.config.ts")) ||
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(resolvedCwd, "next.config.js")) ||
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(resolvedCwd, "dist-workers")) ||
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(resolvedCwd, "server.js"))
   ) {
     return resolvedCwd;
   }
   const runtimeWeb = path.join(getRuntimeRoot(cwd), "web");
-  if (fs.existsSync(runtimeWeb)) return runtimeWeb;
+  if (fs.existsSync(/*turbopackIgnore: true*/ runtimeWeb)) return runtimeWeb;
   return resolvedCwd;
 }
 
@@ -117,7 +130,7 @@ export function migrateLegacyEnvIfNeeded(
 
   const dataDir = getDataDir();
   const targetEnv = path.join(dataDir, ".env.local");
-  if (fs.existsSync(targetEnv)) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ targetEnv)) {
     return { migrated: false };
   }
 
@@ -133,16 +146,16 @@ export function migrateLegacyEnvIfNeeded(
 
   for (const src of candidates) {
     try {
-      if (!src || !fs.existsSync(src)) continue;
-      const content = fs.readFileSync(src, "utf-8");
+      if (!src || !fs.existsSync(/*turbopackIgnore: true*/ src)) continue;
+      const content = fs.readFileSync(/*turbopackIgnore: true*/ src, "utf-8");
       if (!content.trim()) continue;
       if (!content.includes("SUPABASE_URL") && !content.includes("SUPABASE_SERVICE_ROLE_KEY")) {
         continue;
       }
-      fs.mkdirSync(dataDir, { recursive: true });
+      fs.mkdirSync(/*turbopackIgnore: true*/ dataDir, { recursive: true });
       const tmp = `${targetEnv}.${process.pid}.${Date.now()}.tmp`;
-      fs.writeFileSync(tmp, content, { encoding: "utf-8", mode: 0o600 });
-      fs.renameSync(tmp, targetEnv);
+      fs.writeFileSync(/*turbopackIgnore: true*/ tmp, content, { encoding: "utf-8", mode: 0o600 });
+      fs.renameSync(/*turbopackIgnore: true*/ tmp, targetEnv);
       return { migrated: true, source: src, target: targetEnv };
     } catch {
       // ignore unreadable candidate

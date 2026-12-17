@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { getDataDir, isPackagedRuntime } from "@/lib/paths";
+import { currentDir, getDataDir, isPackagedRuntime } from "@/lib/paths";
 
 /**
  * Minimal, dependency-free .env reader/writer shared by the server, proxy and setup routes.
@@ -91,7 +91,7 @@ export function writeFileAtomic(filePath: string, content: string): void {
 }
 
 /** Resolves the web/.env.local and repo-root .env paths (or App Data env paths when packaged). */
-export function getEnvFilePaths(cwd: string = process.cwd()): { webEnvPath: string; rootEnvPath: string } {
+export function getEnvFilePaths(cwd: string = currentDir()): { webEnvPath: string; rootEnvPath: string } {
   if (process.env.JOBTRACK_DATA_DIR?.trim() || isPackagedRuntime(cwd)) {
     const dataDir = getDataDir(cwd);
     return {
@@ -101,7 +101,7 @@ export function getEnvFilePaths(cwd: string = process.cwd()): { webEnvPath: stri
   }
 
   const isWebCwd =
-    fs.existsSync(path.resolve(cwd, "next.config.ts")) || fs.existsSync(path.resolve(cwd, "next.config.js"));
+    fs.existsSync(/*turbopackIgnore: true*/ path.resolve(cwd, "next.config.ts")) || fs.existsSync(/*turbopackIgnore: true*/ path.resolve(cwd, "next.config.js"));
   return {
     webEnvPath: isWebCwd ? path.resolve(cwd, ".env.local") : path.resolve(cwd, "web", ".env.local"),
     rootEnvPath: isWebCwd ? path.resolve(cwd, "..", ".env") : path.resolve(cwd, ".env"),
@@ -109,12 +109,12 @@ export function getEnvFilePaths(cwd: string = process.cwd()): { webEnvPath: stri
 }
 
 /** Reads and merges web/.env.local (wins) and root .env. Missing or unreadable files are ignored. */
-export function readEnvFiles(cwd: string = process.cwd()): Record<string, string> {
+export function readEnvFiles(cwd: string = currentDir()): Record<string, string> {
   const { webEnvPath, rootEnvPath } = getEnvFilePaths(cwd);
   const merged: Record<string, string> = {};
   for (const p of [rootEnvPath, webEnvPath]) {
     try {
-      if (fs.existsSync(p)) Object.assign(merged, parseEnv(fs.readFileSync(p, "utf-8")));
+      if (fs.existsSync(/*turbopackIgnore: true*/ p)) Object.assign(merged, parseEnv(fs.readFileSync(/*turbopackIgnore: true*/ p, "utf-8")));
     } catch {
       // Non-fatal: treat as missing
     }
@@ -123,7 +123,7 @@ export function readEnvFiles(cwd: string = process.cwd()): Record<string, string
 }
 
 /** Reads one key from the env files on disk (not process.env). Returns "" if absent. */
-export function readEnvKeyFromDisk(key: string, cwd: string = process.cwd()): string {
+export function readEnvKeyFromDisk(key: string, cwd: string = currentDir()): string {
   return (readEnvFiles(cwd)[key] || "").trim();
 }
 
@@ -131,7 +131,7 @@ export function readEnvKeyFromDisk(key: string, cwd: string = process.cwd()): st
  * Supabase server credentials: process.env first, then the env files on disk (covers the
  * first run after the setup wizard writes .env.local, before the server restarts).
  */
-export function getSupabaseEnvCredentials(cwd: string = process.cwd()): { url: string; serviceKey: string } {
+export function getSupabaseEnvCredentials(cwd: string = currentDir()): { url: string; serviceKey: string } {
   let url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
   let serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
   if (!url || !serviceKey) {

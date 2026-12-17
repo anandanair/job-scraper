@@ -3,6 +3,7 @@ import { redactAppSettings } from "@/lib/security/settings-secrets";
 import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
+import { currentDir } from "@/lib/paths";
 import { getSupabaseEnvCredentials } from "@/lib/env";
 import { getSetupState } from "@/lib/setup/setupState";
 
@@ -93,11 +94,11 @@ export async function GET() {
           hasResume = true;
         } else {
           // Check if resume.json exists in filesystem
-          const isWebCwd = fs.existsSync(path.resolve(process.cwd(), "next.config.ts")) || 
-                           fs.existsSync(path.resolve(process.cwd(), "next.config.js"));
+          const isWebCwd = fs.existsSync(/*turbopackIgnore: true*/ path.resolve(currentDir(), "next.config.ts")) || 
+                           fs.existsSync(/*turbopackIgnore: true*/ path.resolve(currentDir(), "next.config.js"));
           const rootResume = isWebCwd
-            ? path.resolve(process.cwd(), "..", "resume.json")
-            : path.resolve(process.cwd(), "resume.json");
+            ? path.resolve(currentDir(), "..", "resume.json")
+            : path.resolve(currentDir(), "resume.json");
           if (fs.existsSync(rootResume)) {
             hasResume = true;
           }

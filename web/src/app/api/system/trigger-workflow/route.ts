@@ -392,10 +392,10 @@ export async function POST(request: NextRequest) {
     const scriptPath = path.resolve(webDir, scriptRelative);
 
     const args: string[] = [];
-    if (fs.existsSync(compiledWorkerPath)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ compiledWorkerPath)) {
       args.push(compiledWorkerPath);
     } else {
-      if (!fs.existsSync(scriptPath)) {
+      if (!fs.existsSync(/*turbopackIgnore: true*/ scriptPath)) {
         return NextResponse.json(
           {
             success: false,

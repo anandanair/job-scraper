@@ -302,7 +302,7 @@ export function registerLocalSchedule(): {
   }
 
   const nodeBinDir = path.dirname(process.execPath);
-  const useCompiled = fs.existsSync(compiledPipelinePath);
+  const useCompiled = fs.existsSync(/*turbopackIgnore: true*/ compiledPipelinePath);
   const commandLine = useCompiled
     ? `"${process.execPath}" "${compiledPipelinePath}"`
     : "npm run pipeline";
@@ -480,7 +480,7 @@ export function triggerPipelineBackground(force = false): {
 
   let cmd = "npx";
   let args: string[] = ["tsx", scriptPath, ...(force ? ["--force"] : [])];
-  if (fs.existsSync(compiledPipelinePath)) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ compiledPipelinePath)) {
     cmd = process.execPath;
     args = [compiledPipelinePath, ...(force ? ["--force"] : [])];
   } else {
@@ -493,9 +493,9 @@ export function triggerPipelineBackground(force = false): {
     }
   }
 
-  const outFd = fs.openSync(logPath, "a");
+  const outFd = fs.openSync(/*turbopackIgnore: true*/ logPath, "a");
 
-  const child = spawn(cmd, args, {
+  const child = spawn(/*turbopackIgnore: true*/ cmd, args, {
     cwd: webDir,
     env: {
       ...process.env,

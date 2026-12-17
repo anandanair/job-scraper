@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
+import { currentDir } from "@/lib/paths";
 import { execFileSync } from "child_process";
 import { seal } from "tweetsodium";
 import { getSupabaseEnvCredentials, readEnvFiles } from "@/lib/env";
@@ -33,13 +34,13 @@ function detectGitRemote(): { owner?: string; repo?: string; isUpstream: boolean
 
     // 2. Fallback to reading git remote config
     const candidatePaths = [
-      path.resolve(process.cwd(), ".git", "config"),
-      path.resolve(process.cwd(), "..", ".git", "config"),
+      path.resolve(currentDir(), ".git", "config"),
+      path.resolve(currentDir(), "..", ".git", "config"),
     ];
 
     for (const configPath of candidatePaths) {
-      if (fs.existsSync(configPath)) {
-        const content = fs.readFileSync(configPath, "utf-8");
+      if (fs.existsSync(/*turbopackIgnore: true*/ configPath)) {
+        const content = fs.readFileSync(/*turbopackIgnore: true*/ configPath, "utf-8");
         const match = content.match(/url\s*=\s*.*github\.com[:/]([^/]+)\/([^/.]+)(\.git)?/i);
         if (match) {
           const owner = match[1];
@@ -369,11 +370,11 @@ export async function POST(req: Request) {
     let localRemoteUpdated = false;
     try {
       const forkGitUrl = `https://github.com/${targetOwner}/${targetRepo}.git`;
-      const repoRoot = fs.existsSync(path.resolve(process.cwd(), ".git"))
-        ? process.cwd()
-        : fs.existsSync(path.resolve(process.cwd(), "..", ".git"))
-        ? path.resolve(process.cwd(), "..")
-        : process.cwd();
+      const repoRoot = fs.existsSync(path.resolve(currentDir(), ".git"))
+        ? currentDir()
+        : fs.existsSync(path.resolve(currentDir(), "..", ".git"))
+        ? path.resolve(currentDir(), "..")
+        : currentDir();
 
       // Argument array (no shell): owner/repo can never be interpreted as shell syntax.
       execFileSync("git", ["remote", "set-url", "origin", forkGitUrl], { cwd: repoRoot, stdio: "ignore" });
