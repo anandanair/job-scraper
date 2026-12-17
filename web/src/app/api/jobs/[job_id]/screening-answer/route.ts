@@ -6,6 +6,7 @@ import {
 } from "@/lib/supabase/queries";
 import { generateScreeningAnswerWithLLM } from "@/lib/llm";
 import { cleanCompanyName } from "@/lib/company-intel";
+import { sanitizeScreeningVault } from "@/lib/daily-sprint";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import type { CompanyProfile } from "@/types";
 
@@ -24,7 +25,12 @@ export async function POST(
     const body = (await request.json().catch(() => null)) as {
       question?: unknown;
       maxLength?: unknown;
+      notes?: unknown;
+      currentAnswer?: unknown;
+      instruction?: unknown;
     } | null;
+    const optionalText = (v: unknown, max: number) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null;
 
     const question =
       typeof body?.question === "string" ? body.question.trim() : "";
@@ -76,7 +82,7 @@ export async function POST(
 
     const maxLength =
       typeof body?.maxLength === "number" && body.maxLength > 0
-        ? Math.min(2000, Math.round(body.maxLength))
+        ? Math.min(4000, Math.round(body.maxLength))
         : undefined;
 
     const answer = await generateScreeningAnswerWithLLM(
@@ -89,12 +95,12 @@ export async function POST(
       },
       question,
       {
-        screeningVault: (appSettings?.screening_vault ?? null) as Record<
-          string,
-          unknown
-        > | null,
+        screeningVault: sanitizeScreeningVault(appSettings?.screening_vault),
         companyIntel,
         maxLength,
+        notes: optionalText(body?.notes, 2500),
+        currentAnswer: optionalText(body?.currentAnswer, 4000),
+        instruction: optionalText(body?.instruction, 400),
       },
     );
 
