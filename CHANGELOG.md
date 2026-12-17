@@ -2,6 +2,20 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.1.0](https://github.com/anandanair/job-scraper/compare/v3.0.1...v3.1.0) (2026-12-17)
+
+
+### Added
+
+* **apply-kit:** answer library with suggestions, reuse in prompts and Settings access ([ccf7941](https://github.com/anandanair/job-scraper/commit/ccf7941a279ddaa231d5176358196b69abb0d4b9))
+* **apply-kit:** human-sounding screening answers with notes, limits and revisions ([d8e180a](https://github.com/anandanair/job-scraper/commit/d8e180a7ebda8e058e435f8641a103d3fe731ee7))
+* **apply-kit:** saved per-job question cards with your take, limits and quick edits ([caa5fe2](https://github.com/anandanair/job-scraper/commit/caa5fe2b2706c8ad280844208eb59c5bd7d9b83c))
+
+
+### Fixed
+
+* **llm:** reserve thinking headroom on top of answer token budgets ([782aa0d](https://github.com/anandanair/job-scraper/commit/782aa0dd41a1dcf380be69504769f618639bdb90))
+
 ## [3.0.1](https://github.com/anandanair/job-scraper/compare/v3.0.0...v3.0.1) (2026-12-17)
 
 
