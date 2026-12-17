@@ -57,6 +57,44 @@ const EFFORT_SCALE: readonly ReasoningEffortLevel[] = [
 ];
 
 /**
+ * Extra output tokens reserved for thinking, per effort level. Thinking models count their
+ * reasoning tokens against max_tokens, so a caller's maxTokens (sized for the visible answer)
+ * would otherwise be eaten by reasoning and come back empty (finish_reason=length).
+ */
+export const REASONING_HEADROOM: Record<ReasoningEffortLevel, number> = {
+  none: 0,
+  minimal: 1024,
+  low: 4096,
+  medium: 8192,
+  high: 16384,
+  xhigh: 24576,
+  max: 32768,
+};
+
+/** Adds thinking headroom to a caller's answer budget, capped at the model's output limit. */
+export function withReasoningHeadroom(
+  maxTokens: number | undefined,
+  effort: ReasoningEffortLevel | undefined,
+  modelMaxOutput: number,
+): number | undefined {
+  if (maxTokens === undefined || !effort || effort === "none") return maxTokens;
+  return Math.min(modelMaxOutput, maxTokens + REASONING_HEADROOM[effort]);
+}
+
+/** Answer budget plus Gemini thinking headroom (fixed budget, dynamic, or thinking level). */
+function geminiMaxOutputTokens(req: AdapterRequest, config?: ThinkingConfig): number | undefined {
+  if (req.maxTokens === undefined || !config) return req.maxTokens;
+  const cap = req.capabilities.maxOutputTokens;
+  if (typeof config.thinkingBudget === "number") {
+    if (config.thinkingBudget === 0) return req.maxTokens;
+    const extra = config.thinkingBudget > 0 ? config.thinkingBudget : REASONING_HEADROOM.medium;
+    return Math.min(cap, req.maxTokens + extra);
+  }
+  const level = String(config.thinkingLevel || "").toLowerCase() as ReasoningEffortLevel;
+  return withReasoningHeadroom(req.maxTokens, EFFORT_SCALE.includes(level) ? level : "medium", cap);
+}
+
+/**
  * Maps a requested reasoning effort level onto the closest supported level for a model.
  */
 export function resolveSupportedEffort(
@@ -223,7 +261,9 @@ async function geminiAdapter(req: AdapterRequest): Promise<LLMResult> {
       ...(req.systemPrompt ? { systemInstruction: req.systemPrompt } : {}),
       ...(allowSamplingParams ? { temperature: req.temperature } : {}),
       ...(allowSamplingParams && req.topP !== undefined ? { topP: req.topP } : {}),
-      ...(req.maxTokens !== undefined ? { maxOutputTokens: req.maxTokens } : {}),
+      ...(req.maxTokens !== undefined
+        ? { maxOutputTokens: geminiMaxOutputTokens(req, thinkingConfig) }
+        : {}),
       ...(req.stopSequences?.length ? { stopSequences: req.stopSequences } : {}),
       ...(thinkingConfig ? { thinkingConfig } : {}),
       ...(req.jsonMode ? { responseMimeType: "application/json" } : {}),
@@ -418,7 +458,15 @@ async function openaiAdapter(req: AdapterRequest): Promise<LLMResult> {
     input: req.prompt,
     ...(allowSamplingParams ? { temperature: req.temperature } : {}),
     ...(allowSamplingParams && req.topP !== undefined ? { top_p: req.topP } : {}),
-    ...(req.maxTokens !== undefined ? { max_output_tokens: req.maxTokens } : {}),
+    ...(req.maxTokens !== undefined
+      ? {
+          max_output_tokens: withReasoningHeadroom(
+            req.maxTokens,
+            resolvedEffort,
+            req.capabilities.maxOutputTokens,
+          ),
+        }
+      : {}),
     ...(resolvedEffort ? { reasoning: { effort: resolvedEffort as OpenAI.Reasoning["effort"] } } : {}),
     ...(req.jsonMode
       ? {
@@ -512,7 +560,9 @@ function createOpenAIChatAdapter(mode: "fireworks" | "openai_compatible"): Provi
     });
 
     const initialEffort = resolveOpenAIReasoningEffort(req);
-    const maxTokens = req.maxTokens ?? Math.min(8192, req.capabilities.maxOutputTokens);
+    const maxTokens =
+      withReasoningHeadroom(req.maxTokens, initialEffort, req.capabilities.maxOutputTokens) ??
+      Math.min(8192, req.capabilities.maxOutputTokens);
 
     let useResponseFormat = req.jsonMode;
     let useReasoningEffort = initialEffort;

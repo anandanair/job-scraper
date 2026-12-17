@@ -20,3 +20,7 @@
 ### Before you update
 
 - The app updates its database on start: it adds tables for your questions and saved answers, and moves your existing custom saved answers into the new list.
+
+### Fixed
+
+- AI answers from thinking models no longer come back empty when the model spends its whole reply on thinking.
