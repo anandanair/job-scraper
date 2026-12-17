@@ -162,14 +162,11 @@ describe("compatibility with the v2.x in-app parser", () => {
   });
 
   it("shows every v3.0.0 card and fix to users still on v2.x", () => {
-    const fragment = fs.readFileSync(
-      path.resolve(__dirname, "../../../../release-notes/next/feat-daily-apply-sprint.md"),
+    // The published file, not the branch fragment: release CI deletes fragments once filed.
+    const file = fs.readFileSync(
+      path.resolve(__dirname, "../../../../release-notes/3.0.0.md"),
       "utf-8"
     );
-    const file = mergeNoteFragments([{ name: "a.md", text: fragment }], {
-      version: "3.0.0",
-      date: "2026-12-20",
-    });
     const old = parseReleaseMarkdown(renderReleaseBody(file));
     const v3 = parseReleaseNotes(file);
     const newCards = v3.sections.find((s) => s.kind === "new")!.cards.length;
