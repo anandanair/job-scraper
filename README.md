@@ -10,13 +10,13 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20Realtime-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
 
-**Self-hosted, 100% TypeScript job discovery, grounded company intelligence, 3-stage AI resume tailoring, and 1:1 ATS PDF typesetting — running for \$0 hosting on Vercel + Supabase + GitHub Actions (or locally with a 1-line install).**
+**Self-hosted, 100% TypeScript job discovery, daily apply workflow, grounded company intelligence, 3-stage AI resume tailoring, and 1:1 ATS PDF typesetting — available as a 1-click Desktop App for Windows & Mac (no Node.js or Git required), Portable ZIP, or \$0 cloud deploy on Vercel + Supabase.**
 
-[Walkthrough](#-screenshots--walkthrough) • [Core Features](#-core-features) • [Quick Start](#-quick-start) • [Architecture](#-architecture) • [Setup Wizard](#-6-step-setup-wizard-setup) • [CLI & Workflows](#-commands--scripts) • [Contributing](CONTRIBUTING.md)
+[Quick Start](#-quick-start) • [Screenshots](#-screenshots--walkthrough) • [Core Features](#-core-features) • [Daily Usage & Updates](#-daily-usage--updates) • [Architecture](#-architecture) • [Setup Wizard](#-6-step-setup-wizard-setup) • [CLI & Scripts](#-commands--scripts) • [Contributing](CONTRIBUTING.md)
 
 <br />
 
-[![Download ZIP](https://img.shields.io/badge/⬇️%20Download-JobTrack%20(.zip)-2563EB?style=for-the-badge)](https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip)
+[![Download Desktop App](https://img.shields.io/badge/⬇️%20Download-Desktop%20%26%20Portable%20App-2563EB?style=for-the-badge)](https://github.com/anandanair/job-scraper/releases/latest)
 [![Deploy with Vercel](https://img.shields.io/badge/▲%20Deploy-with%20Vercel-black?style=for-the-badge)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
 <br />
@@ -25,7 +25,7 @@
 
 </div>
 
-> **Forking to run GitHub Actions automation?** Please consider leaving a **⭐ Star** on this repository — it helps other job seekers and open-source contributors discover JobTrack!
+> **Using JobTrack or forking for GitHub Actions?** Please consider leaving a **⭐ Star** on this repository — it helps other job seekers and open-source contributors discover JobTrack!
 
 ---
 
@@ -33,10 +33,52 @@
 
 Most job tools either wrap a single ChatGPT prompt around a resume or require brittle Python/Selenium browsers. **JobTrack** is an end-to-end, self-hosted career operating system built in pure TypeScript:
 
+- **Zero coding setup on Windows & Mac** — Download the **Desktop Installer** (`.exe` / `.dmg`) or **Portable ZIP** with Node.js and all dependencies bundled inside.
 - **No Python, Selenium, or Puppeteer bloat** — Native Chrome TLS (`JA3/JA4`) impersonation via `impit` + fast `cheerio` parsing + local `node-html-markdown` conversion.
 - **No Supabase Storage buckets required** — ATS PDFs are compiled in-memory on demand via `PDFKit` in ~25ms directly from PostgreSQL.
 - **Bring Your Own AI — Cloud or 100% Local** — Official SDK gateway for **Google Gemini**, **OpenAI** (Responses API), **Anthropic Claude**, **Fireworks AI**, and **OpenAI-Compatible** endpoints (**Ollama**, **OpenRouter**, **DeepSeek**, **Together AI**).
 - **Grounded, Anti-Hallucination Tailoring** — A 3-stage pipeline preserves your exact career timeline while rewriting bullets using Google's XYZ formula without leaking target company names.
+
+---
+
+## 🚀 Quick Start
+
+> **Before you start, you'll only need two free things** (the in-app setup wizard walks you through both):
+> 1. A free **[Supabase](https://supabase.com)** account *(stores your jobs, resume, and settings — JobTrack sets up the tables for you automatically)*.
+> 2. An **AI API key** *(such as a free [Google AI Studio](https://aistudio.google.com/) Gemini key, OpenAI, Anthropic, Fireworks, or local **Ollama**)*.
+
+### Option 1: Desktop App & Portable ZIP *(Recommended — No Node.js, Git, or Terminal Required)*
+
+Download the latest release for your computer from **[GitHub Releases](https://github.com/anandanair/job-scraper/releases/latest)**:
+
+- **Desktop App (Recommended — Native Window + System Tray, No Terminal Window):**
+  - **Windows:** Download and run `JobTrack-Setup-<version>.exe`
+  - **macOS:** Download `JobTrack-<version>-arm64.dmg` (Apple Silicon) or `JobTrack-<version>-x64.dmg` (Intel) and drag **JobTrack** to **Applications**
+- **Portable App (Zero-Install ZIP, Opens in Your Browser):**
+  - **Windows:** Extract `JobTrack-portable-win-x64.zip` and double-click `JobTrack.bat`
+  - **macOS:** Extract `JobTrack-portable-mac-arm64.zip` (or `mac-x64.zip`) and double-click `JobTrack.command`
+
+> **First-launch security prompt (unsigned builds):** Because releases are currently unsigned, Windows may show *"Windows protected your PC"* (click **More info → Run anyway**) and macOS may show *"Apple could not verify..."* (right-click the app → **Open**, or allow it under **System Settings → Privacy & Security**).
+
+### Option 2: 1-Line Terminal Install *(Linux / Node.js Local Install)*
+
+- **Windows (PowerShell):**
+  ```powershell
+  irm https://raw.githubusercontent.com/anandanair/job-scraper/main/install.ps1 | iex
+  ```
+- **macOS / Linux (Terminal):**
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
+  ```
+*Checks Node.js, installs JobTrack into `~/JobTrack`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
+
+### Option 3: 1-Click Serverless Cloud Deploy *(Free Tier Friendly)*
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
+
+- **UI & APIs:** Vercel
+- **Database & Realtime:** Supabase (PostgreSQL — zero storage buckets needed)
+- **Scheduled Workers:** GitHub Actions (on your fork)
 
 ---
 
@@ -118,16 +160,19 @@ Switch seamlessly between Gemini, OpenAI, Anthropic, Fireworks AI, or any OpenAI
 3. **Deterministic Validator & Rescorer**: Verifies timeline integrity (companies, titles, dates), caps length at 2 pages, strips formatting artifacts, and rescores fit.
 4. **Tailored Resume Studio (`/jobs/[job_id]/resumes/[id]`)**: Edit tailored copy or per-application visual styling inline with live 1:1 PDF verification.
 
-### 🤝 On-Demand Career Copilots
-- **Cover Letter Studio (`/jobs/[job_id]/cover-letter`)**: Configurable tones (`Confident Professional`, `Executive`, `Technical`, `Short Note`) with live word count and ATS PDF export.
+### 🤝 Daily Apply Workflow & On-Demand Career Copilots
+- **Daily Apply Sprint & Streak Habit (`/`)**: Triage fresh matches (`Quick Triage`), lock in today's batch, set a daily application goal with streak tracking and lives, and apply step-by-step with the **Apply Kit** (resume PDF, screening answers, and cover letter side-by-side).
+- **Application Journey Tracker (`/jobs/applied`)**: Track applications through `Applied → Interviewing → Offer` and outcomes (`Accepted`, `Rejected`, `Withdrawn`, `No response`), log interview steps and contacts, and get smart follow-up reminders.
+- **Cover Letter Side Panel**: Opens alongside any job, the Apply Kit, or the tailored resume editor with configurable tones (`Confident Professional`, `Executive`, `Technical`, `Short Note`), quick revisions, live word count, and ATS PDF export.
 - **Recruiter Outreach Copilot**: Generates a `<300`-char LinkedIn Connection Note, structured InMail/Cold Email, and Mutual Referral Request.
 - **AI Interview Prep Copilot**: Persisted 1:1 guides with a 30-second elevator pitch, technical questions + focus areas, tailored STAR behavioral answers, and smart reverse questions.
+- **Themes & Accessibility**: Light / Dark / System mode + 5 selectable color themes in **Settings → Appearance**.
 
-- **Real-Time & Self-Maintaining**:
-  - **Supabase Realtime Updates**: A live notification tells you the moment background scrapes or workflows finish, with a 1-click Refresh.
-  - **In-App Release Updates**: Non-blocking **What's New & Update** banner checks GitHub Releases and performs safe 1-click local updates & restarts for both Git and ZIP installs.
-  - **Hidden Local Background Scheduler**: Runs daily scraping, scoring, and tailoring silently via Windows Task Scheduler / macOS LaunchAgent / Linux cron by default—zero GitHub account required (with optional 24/7 GitHub Actions cloud mode).
-  - **Automatic Schema Migrations**: Versioned SQL migrations (`schema_migrations`) apply automatically on startup and before scheduled runs.
+### ⚡ Real-Time & Self-Maintaining
+- **Supabase Realtime Updates**: A live toast notifies you the moment background scrapes or workflows finish, with a 1-click Refresh.
+- **In-App Updates (`/whats-new`)**: Checks GitHub Releases, shows curated release notes, and updates in one click across **Desktop App**, **Portable ZIP**, **Git clones**, and **source ZIP installs** while keeping your credentials and data safe in OS App Data (`%APPDATA%\JobTrack` / `~/Library/Application Support/JobTrack`).
+- **Local Background Scheduler**: Runs silently via the **Desktop App system tray** (with optional **Launch at Login**) or hidden **Windows Task Scheduler / macOS LaunchAgent / Linux cron** — zero GitHub account required (with optional 24/7 GitHub Actions cloud mode).
+- **Automatic Schema Migrations**: Versioned SQL migrations (`schema_migrations`) apply automatically on startup and before scheduled runs.
 
 ---
 
@@ -141,70 +186,34 @@ graph TD
     end
 
     subgraph WebApp ["Fullstack Next.js 16 App (web/)"]
-        UI[App Router UI] -->|Pages| Pages["/setup, /jobs/*, /resume-studio, /settings"]
+        UI[App Router UI / Electron Window] -->|Pages| Pages["/, /setup, /jobs/*, /resume-studio, /analytics, /settings"]
         API[REST Route Handlers] -->|/api/*| DB
         LLM[Unified SDK LLM Gateway<br/>web/src/lib/llm/gateway.ts] -->|Gemini / OpenAI / Anthropic / Fireworks / Ollama| AI_OPS[Scoring, Intel, Tailoring & Copilots]
         PDF[ATS Typesetting Engine<br/>web/src/lib/pdf.ts] -->|In-Memory PDFKit 25ms| RES_PDF[ATS PDFs]
     end
 
-    subgraph Workers ["TypeScript Batch Workers (web/scripts/)"]
-        W1[score-jobs.ts] -->|Evaluate Fit 0-100| DB
-        W2[customize-resumes.ts] -->|3-Stage Tailor & Theme Snapshot| DB
-        W3[job-manager.ts] -->|Availability & Expiry| DB
-        W4[parse-resume.ts] -->|PDF to Master Vault JSON| DB
+    subgraph Workers ["TypeScript Batch Workers (web/scripts/ & dist-workers/)"]
+        W1[score-jobs] -->|Evaluate Fit 0-100| DB
+        W2[customize-resumes] -->|3-Stage Tailor & Theme Snapshot| DB
+        W3[job-manager] -->|Availability & Expiry| DB
+        W4[parse-resume] -->|PDF to Master Vault JSON| DB
     end
 
-    subgraph Automation ["Cloud & Local Automation"]
+    subgraph Automation ["Desktop, Local OS & Cloud Automation"]
+        TRAY[Electron Tray / OS Scheduler] -->|Compiled CJS or tsx| Workers
         GH[GitHub Actions Cron] -->|Auto-Migrate + Run| Workers
-        GH -->|Hourly Timezone Gatekeeper| S
     end
 ```
 
 ---
 
-## 🚀 Quick Start
-
-### Option 1: Desktop Installer & Portable App (Recommended — No Node.js, Git, or Terminal Required)
-
-Download the latest release for your computer from **[GitHub Releases](https://github.com/anandanair/job-scraper/releases/latest)**:
-
-- **Desktop App (Full Installer, No Terminal Window)**:
-  - **Windows**: `JobTrack-Setup-<version>.exe`
-  - **macOS**: `JobTrack-<version>-arm64.dmg` (Apple Silicon) or `JobTrack-<version>-x64.dmg` (Intel)
-- **Portable App (Zero-Install ZIP, Opens in Browser)**:
-  - **Windows**: `JobTrack-portable-win-x64.zip` → extract and double-click `JobTrack.bat`
-  - **macOS**: `JobTrack-portable-mac-arm64.zip` or `JobTrack-portable-mac-x64.zip` → extract and double-click `JobTrack.command`
-
-> **First-launch security prompt (unsigned builds):** Because releases are currently unsigned, Windows may show *"Windows protected your PC"* (click **More info → Run anyway**) and macOS may show *"Apple could not verify..."* (right-click the app → **Open**, or allow under **System Settings → Privacy & Security**).
-
-### Option 2: 1-Line Local Install (Linux / Developer Mode)
-
-- **Windows (PowerShell)**:
-  ```powershell
-  irm https://raw.githubusercontent.com/anandanair/job-scraper/main/install.ps1 | iex
-  ```
-- **macOS / Linux (Terminal)**:
-  ```bash
-  curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
-  ```
-*Checks Node.js, installs JobTrack into `~/JobTrack`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
-
-### Option 3: 1-Click Serverless Cloud Deploy (Free Tier Friendly)
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
-
-- **UI & APIs**: Vercel
-- **Database & Realtime**: Supabase (PostgreSQL — zero storage buckets needed)
-- **Scheduled Workers**: GitHub Actions (on your fork)
-
----
-
 ## ☀️ Daily Usage & Updates
 
-- **Launch locally**: Double-click the **JobTrack** Desktop shortcut / [`start.bat`](start.bat) (Windows) or [`start.sh`](start.sh) / `JobTrack.command` (macOS/Linux). Launchers reuse an already-running server on port `3000`, run a fast production build (`next start`), and open `http://localhost:3000` once healthy.
-- **In-App Updates ("What's New & Update")**: When a new GitHub Release is published, JobTrack displays a banner with curated release notes and a 1-click **Update Now & Restart** button that works for both **Git clones** and **ZIP archive installs** (preserving `.env.local`, resumes, and user data).
-- **Manual CLI updater**: Run [`update.bat`](update.bat) or [`./update.sh`](update.sh) anytime.
-- **Automatic schema migrations**: Pending database migrations apply automatically on app launch, setup completion, and before scheduled runs (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
+- **Desktop App (`.exe` / `.dmg`):** Open **JobTrack** from your Start Menu / Applications. Closing the window minimizes it to the system tray / menu bar so background job checks keep running; toggle **Launch at Login** or **Run Pipeline Now** anytime from the tray menu.
+- **Portable App (`.zip`):** Double-click `JobTrack.bat` (Windows) or `JobTrack.command` (macOS). It starts on an open localhost port (`3000+`) and opens your browser automatically.
+- **Local Git / CLI Install:** Double-click your Desktop shortcut / [`start.bat`](start.bat) (Windows) or [`start.sh`](start.sh) (macOS/Linux), or run [`update.bat`](update.bat) / [`./update.sh`](update.sh) from a terminal.
+- **In-App Updates (`/whats-new`):** When a new GitHub Release is published, JobTrack notifies you with a toast and footer badge. Click **Update** on `/whats-new` to download, apply, and restart automatically. Your Supabase credentials and logs stay preserved in OS App Data (`%APPDATA%\JobTrack` on Windows, `~/Library/Application Support/JobTrack` on macOS) for packaged builds.
+- **Automatic Schema Migrations:** Pending database migrations apply automatically on app launch, setup completion, and before scheduled runs (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
 
 ---
 
@@ -240,7 +249,7 @@ npm run install:web
 3. **Step 3 — Job Preferences**: Configure prioritized search queries, global locations (with automatic LinkedIn `geoId` resolution), job types, and active sources (`LinkedIn`, `CareersFuture`, `Direct ATS`, `RemoteOK`).
 4. **Step 4 — Search Strategy**: Choose **Get Hired Fast** or **Dream Hunter** (with stack preferences, dealbreakers, salary floor, and one-click auto-populate from your resume).
 5. **Step 5 — Master Resume Studio**: Upload `resume.pdf` for AI structured extraction into your Career Data Vault and pick an ATS visual theme.
-6. **Step 6 — Automation & Schedule**: Choose **Local Background Schedule** (1-click default via Windows Task Scheduler / macOS LaunchAgent / Linux cron — zero GitHub account needed) or optionally connect **GitHub Actions** (`repo` + `workflow` scopes) for 24/7 cloud execution.
+6. **Step 6 — Automation & Schedule**: Choose **On this computer** (runs automatically via the Desktop App system tray or Windows Task Scheduler / macOS LaunchAgent / Linux cron — zero GitHub account needed) or optionally connect **GitHub Actions** (`repo` + `workflow` scopes) for 24/7 cloud execution.
 
 ---
 
@@ -266,6 +275,15 @@ npm run dev              # Start Next.js dev server (http://localhost:3000)
 npm run build            # Build production bundle
 npm run start            # Start production server
 npm run install:web      # Install web/ dependencies
+npm run typecheck        # TypeScript check
+npm run lint             # ESLint + theme color token guard
+npm test                 # Run Vitest unit tests
+
+# Packaging & Desktop Builds
+npm run build:workers    # Compile background workers into web/dist-workers/*.cjs
+npm run build:portable   # Build zero-Node portable bundle (-- --zip for archive)
+npm run build:desktop-resources  # Stage standalone bundle for Electron
+npm --prefix desktop run dist:win  # Build Windows .exe installer (or dist:mac on macOS)
 
 # Job Scraper
 npm run scrape           # Scrape active sources from Supabase settings
