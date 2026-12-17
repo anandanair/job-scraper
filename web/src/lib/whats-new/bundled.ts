@@ -5,6 +5,7 @@ import {
   cleanAutoChangelog,
   extractChangelogSection,
   listChangelogVersions,
+  mergeNoteFragments,
   parseReleaseNotes,
   type ReleaseNotes,
 } from "./notes";
@@ -12,9 +13,12 @@ import {
 /** The in-app history starts here; older versions link to the GitHub changelog. */
 export const FIRST_WHATS_NEW_VERSION = "3.0.0";
 
+/** Version label used for notes fragments that aren't released yet. */
+export const NEXT_VERSION = "next";
+
 export interface WhatsNewEntry extends ReleaseNotes {
   version: string;
-  /** "curated" = hand-written release-notes file; "auto" = cleaned changelog. */
+  /** "curated" = hand-written notes; "auto" = cleaned changelog. */
   source: "curated" | "auto";
   url: string | null;
 }
@@ -37,12 +41,32 @@ function changelogDate(changelog: string, version: string): string | null {
   return null;
 }
 
+function readFragments(dir: string): { name: string; text: string }[] {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(".md") && f.toLowerCase() !== "readme.md")
+      .map((name) => ({ name, text: readText(path.join(dir, name)) || "" }))
+      .filter((f) => f.text.trim());
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Release notes shipped with this install: every version from v3.0.0 up to the
- * installed one, newest first. A hand-written release-notes/<version>.md wins;
- * otherwise the version's CHANGELOG.md section is cleaned up and used.
+ * Release notes shipped with this install, newest first.
+ *
+ * - Versions from v3.0.0 up to the installed one: release-notes/<version>.md,
+ *   else the version's CHANGELOG.md section cleaned up.
+ * - Fragments in release-notes/next/: in a release build they belong to the
+ *   installed version (CI files them under the version right after release),
+ *   so they fill in when it has no notes file yet. In development they are
+ *   returned as a "next" draft instead.
  */
-export function loadBundledNotes(currentVersion: string): WhatsNewEntry[] {
+export function loadBundledNotes(
+  currentVersion: string,
+  { drafts = false }: { drafts?: boolean } = {}
+): { entries: WhatsNewEntry[]; draft: WhatsNewEntry | null } {
   const root = resolveRepoRoot();
   const notesDir = path.join(root, "release-notes");
   const changelog = readText(path.join(root, "CHANGELOG.md")) || "";
@@ -57,6 +81,24 @@ export function loadBundledNotes(currentVersion: string): WhatsNewEntry[] {
     }
   } catch {
     // No notes folder (e.g. very old install): fall back to the changelog only.
+  }
+
+  const fragments = readFragments(path.join(notesDir, "next"));
+  let draft: WhatsNewEntry | null = null;
+  if (fragments.length) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (drafts) {
+      const merged = mergeNoteFragments(fragments, { version: NEXT_VERSION, date: today });
+      draft = { ...parseReleaseNotes(merged), version: NEXT_VERSION, date: null, source: "curated", url: null };
+    } else if (!curated.has(currentVersion)) {
+      curated.set(
+        currentVersion,
+        mergeNoteFragments(fragments, {
+          version: currentVersion,
+          date: changelogDate(changelog, currentVersion) || today,
+        })
+      );
+    }
   }
 
   const versions = new Set<string>([...curated.keys(), ...listChangelogVersions(changelog)]);
@@ -86,5 +128,6 @@ export function loadBundledNotes(currentVersion: string): WhatsNewEntry[] {
     });
   }
 
-  return entries.sort((a, b) => compareSemver(b.version, a.version));
+  entries.sort((a, b) => compareSemver(b.version, a.version));
+  return { entries, draft };
 }

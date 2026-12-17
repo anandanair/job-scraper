@@ -1,6 +1,5 @@
 ---
-version: 3.0.0
-date: 2026-12-17
+lead: true
 title: A calmer way to apply
 summary: JobTrack 3 is rebuilt around one habit, applying to a few good jobs every day. Home shows today's jobs, Applied follows each application to the end, and the whole app has a new look you can make your own.
 ---
@@ -30,6 +29,9 @@ summary: JobTrack 3 is rebuilt around one habit, applying to a few good jobs eve
 
 <!-- icon: sparkles -->
 - What's new, any time — Click the version number in the footer to see what changed in each update.
+
+<!-- icon: rocket -->
+- Calmer updates — A short note tells you when a new version is out, and the footer shows Update until you install it. Read what's new, update in one click, and land on a summary of what changed. If an update can't finish, JobTrack says so plainly.
 
 ### Improved
 

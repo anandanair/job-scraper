@@ -7,6 +7,7 @@ import {
   cleanAutoChangelog,
   extractChangelogSection,
   listChangelogVersions,
+  mergeNoteFragments,
   parseReleaseNotes,
   renderReleaseBody,
   renderReleaseTitle,
@@ -161,15 +162,48 @@ describe("compatibility with the v2.x in-app parser", () => {
   });
 
   it("shows every v3.0.0 card and fix to users still on v2.x", () => {
-    const file = fs.readFileSync(
-      path.resolve(__dirname, "../../../../release-notes/3.0.0.md"),
+    const fragment = fs.readFileSync(
+      path.resolve(__dirname, "../../../../release-notes/next/feat-daily-apply-sprint.md"),
       "utf-8"
     );
+    const file = mergeNoteFragments([{ name: "a.md", text: fragment }], {
+      version: "3.0.0",
+      date: "2026-12-20",
+    });
     const old = parseReleaseMarkdown(renderReleaseBody(file));
     const v3 = parseReleaseNotes(file);
     const newCards = v3.sections.find((s) => s.kind === "new")!.cards.length;
     expect(old.highlights.length).toBeGreaterThanOrEqual(newCards);
     expect(old.fixes.length).toBeGreaterThan(0);
     expect(old.highlights.some((h) => h.includes("<!--"))).toBe(false);
+  });
+});
+
+describe("mergeNoteFragments", () => {
+  const fixOnly = { name: "fix-filters.md", text: "### Fixed\n\n- Filters work again." };
+  const feature = {
+    name: "feat-sprint.md",
+    text: "---\ntitle: Sprint\nsummary: Big one.\n---\n\n### What's New\n\n<!-- icon: target -->\n- Sprint — Apply faster.\n\n### Bug fixes\n\n- Streaks count right.",
+  };
+  const lead = { name: "z-lead.md", text: "---\nlead: true\ntitle: Lead title\n---\n\n### Improved\n\n- Faster — Pages load quicker." };
+
+  it("combines sections in a fixed order and keeps icons", () => {
+    const merged = mergeNoteFragments([fixOnly, feature], { version: "3.1.0", date: "2027-01-01" });
+    const notes = parseReleaseNotes(merged);
+    expect(notes).toMatchObject({ version: "3.1.0", date: "2027-01-01", title: "Sprint", summary: "Big one." });
+    expect(notes.sections.map((s) => s.kind)).toEqual(["new", "fixed"]);
+    expect(notes.sections[0].cards[0]).toEqual({ title: "Sprint", body: "Apply faster.", icon: "target" });
+    expect(notes.sections[1].items).toEqual(["Streaks count right.", "Filters work again."]);
+  });
+
+  it("prefers the fragment marked lead for the headline", () => {
+    const merged = mergeNoteFragments([feature, lead], { version: "3.1.0", date: "2027-01-01" });
+    expect(parseReleaseNotes(merged).title).toBe("Lead title");
+  });
+
+  it("has no title when no fragment gives one", () => {
+    const merged = mergeNoteFragments([fixOnly], { version: "3.0.1", date: "2027-01-01" });
+    expect(parseReleaseNotes(merged).title).toBeNull();
+    expect(renderReleaseTitle("3.0.1", merged)).toBe("JobTrack v3.0.1");
   });
 });

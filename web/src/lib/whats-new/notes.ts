@@ -260,3 +260,80 @@ export function titleFromReleaseName(name: string | null | undefined): string | 
   const m = name.match(/·\s*(.+)$/);
   return m ? m[1].trim() : null;
 }
+
+// ---------------------------------------------------------------------------
+// Notes fragments: each branch/PR writes release-notes/next/<branch>.md while
+// the work happens (the version isn't known until release). At release time
+// all fragments are merged into one release-notes/<version>.md.
+// ---------------------------------------------------------------------------
+
+export interface NotesFragment {
+  /** File name, used for a stable order. */
+  name: string;
+  text: string;
+}
+
+const KIND_ORDER: NotesSectionKind[] = ["new", "improved", "fixed", "notes", "other"];
+const KIND_HEADING: Record<NotesSectionKind, string> = {
+  new: "What's New",
+  improved: "Improved",
+  fixed: "Fixed",
+  notes: "Before you update",
+  other: "Other changes",
+};
+
+/** Splits a markdown body into raw `### heading` blocks, keeping icon comments. */
+function rawSections(body: string): { kind: NotesSectionKind; lines: string[] }[] {
+  const out: { kind: NotesSectionKind; lines: string[] }[] = [];
+  let current: { kind: NotesSectionKind; lines: string[] } | null = null;
+  for (const line of body.split(/\r?\n/)) {
+    const heading = line.trim().match(/^#{1,4}\s+(.*)$/);
+    if (heading) {
+      current = { kind: classifyHeading(heading[1]), lines: [] };
+      out.push(current);
+      continue;
+    }
+    if (current) current.lines.push(line.trimEnd());
+  }
+  return out;
+}
+
+/**
+ * Merges fragments into one release notes file (with header). The headline
+ * (title + summary) comes from a fragment marked `lead: true`, else the first
+ * fragment that has a title. Sections are combined in a fixed order.
+ */
+export function mergeNoteFragments(
+  fragments: NotesFragment[],
+  meta: { version: string; date: string }
+): string {
+  const sorted = [...fragments].sort((a, b) => a.name.localeCompare(b.name));
+  const parsed = sorted.map((f) => ({ ...splitFrontmatter(f.text), name: f.name }));
+  const lead =
+    parsed.find((p) => /^(true|yes)$/i.test(p.data.lead || "") && p.data.title) ||
+    parsed.find((p) => p.data.title);
+
+  const byKind = new Map<NotesSectionKind, string[][]>();
+  for (const p of parsed) {
+    for (const s of rawSections(p.body)) {
+      const block = s.lines.join("\n").trim();
+      if (!block) continue;
+      byKind.set(s.kind, [...(byKind.get(s.kind) || []), [block]]);
+    }
+  }
+
+  const header = [
+    "---",
+    `version: ${meta.version.replace(/^v/i, "")}`,
+    `date: ${meta.date}`,
+    ...(lead?.data.title ? [`title: ${lead.data.title}`] : []),
+    ...(lead?.data.summary ? [`summary: ${lead.data.summary}`] : []),
+    "---",
+  ].join("\n");
+
+  const sections = KIND_ORDER.filter((k) => byKind.has(k)).map(
+    (k) => `### ${KIND_HEADING[k]}\n\n${byKind.get(k)!.map((b) => b.join("\n")).join("\n\n")}`
+  );
+
+  return `${header}\n\n${sections.join("\n\n")}\n`;
+}

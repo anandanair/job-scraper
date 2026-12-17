@@ -24,6 +24,13 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Keep entries strictly to one concise table row to preserve context window efficiency.
    - If you need historical context on past decisions or recent changes, consult [`memory/archive/`](memory/archive/).
 
+4. **Step 4: Write Release Notes for the Branch**:
+   - Every branch that will become a PR (`feat`, `fix`, `perf`, `chore` with user-visible effect, any size) keeps **one notes fragment**: `release-notes/next/<branch-name>.md` (slashes become dashes, e.g. `feat/daily-apply-sprint` → `feat-daily-apply-sprint.md`). Create it with the first user-visible commit and update it as the work grows, like `memory/progress_latest.md`.
+   - Write it for people who use JobTrack, not developers: plain words, what they can now do or what works now, no commit scopes, file names or jargon. Format and examples: [`release-notes/README.md`](release-notes/README.md).
+   - Only big releases set `title` / `summary` in the fragment header (add `lead: true` when it should headline the release). Small fixes need just a `### Fixed` bullet.
+   - Skip the fragment only for changes users can't notice (tests, CI, refactors, docs for contributors).
+   - Never write `release-notes/<version>.md` by hand for upcoming work: CI merges all fragments into it when the release is published, and the same notes appear on GitHub and in the app's **What's new** page.
+
 ---
 
 ## 2. Non-Negotiable Architectural Guardrails
@@ -61,7 +68,7 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Every short-lived message to the user (success, error, info, warning, undo, progress) **must** use `toast` from `sonner` (`import { toast } from "sonner"`). It renders through the single `<Toaster />` in `web/src/app/layout.tsx` (configured in `web/src/components/ui/sonner.tsx`). Never mount a second `<Toaster />`.
    - Do **not** build custom toast or notification components, `useState` message banners (`saveStatus`, `feedback`, `xxxError` text that only reports an action result), `setTimeout` auto-hide banners, or `window.alert`.
    - Use `toast.success` / `toast.error` / `toast.info` / `toast.warning`; add detail with `description`. For Undo or a follow-up step, use `action: { label, onClick }` (Undo toasts use `duration: 8000`). For long work, use `toast.loading(msg, { id })`, then `toast.success` / `toast.error` with the same `id`. Give a fixed `id` to toasts that must update in place (e.g. realtime updates).
-   - Inline messages are allowed **only** for: form field validation next to the input, error screens that replace page content (e.g. "Job not found", "Failed to load PDF" with retry), and lasting page state (the app/schema update bars, sticky unsaved-changes bars, empty states).
+   - Inline messages are allowed **only** for: form field validation next to the input, error screens that replace page content (e.g. "Job not found", "Failed to load PDF" with retry), and lasting page state (the schema update bar, sticky unsaved-changes bars, empty states).
 9. **Theming: Semantic Color Tokens Only (Light / Dark / System)**:
    - Two independent per-browser choices: **light / dark / system** via `next-themes` (`web/src/components/providers/ThemeProvider.tsx`, class `dark` on `<html>`) and a **color theme** (palette) via `data-palette` on `<html>` (`web/src/lib/theme/use-palette.ts`; default `jade` "Fresh Start"; others `lagoon`, `berry`, `periwinkle`, `classic`). Every color is a CSS variable token in `web/src/app/globals.css`, so components never need `dark:` variants or palette checks.
    - Palette colors (neutrals, primary, streak) are defined only in `web/src/lib/theme/palettes.ts`; run `npm run theme:css` after editing it (a unit test fails if `globals.css` is stale). Status/tag hues are shared by all palettes.
@@ -116,4 +123,4 @@ For in-depth details on database schemas, types, and component architectures, se
 - Every push to `main` updates a `chore(release): vX.Y.Z` PR (`.github/workflows/release-please.yml`): `feat` → minor, `fix` → patch. Only `feat`, `fix`, `perf` and `revert` appear in `CHANGELOG.md`.
 - Merging the release PR tags `vX.Y.Z` and publishes the GitHub Release, which every user's in-app updater installs. Never bump `package.json` or edit released `CHANGELOG.md` sections by hand.
 - To add upgrade notes or migration callouts, edit `CHANGELOG.md` inside the release PR just before merging.
-- For releases worth explaining, add hand-written notes as `release-notes/<version>.md` (format in `release-notes/README.md`) in the release PR. They become the GitHub Release body and the in-app **What's new** page (`/whats-new`); without one, the cleaned changelog section is used.
+- Release notes come from the notes fragments in `release-notes/next/` (see Step 4). When a release is published, CI merges them into the GitHub Release body, files them as `release-notes/<version>.md` on `main`, and the in-app **What's new** page (`/whats-new`) shows them. A release with no fragments falls back to its cleaned `CHANGELOG.md` section. Preview the merged notes any time with `npx tsx web/scripts/release-notes.ts next`.

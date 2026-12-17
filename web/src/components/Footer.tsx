@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bug, CircleCheck, Flame, Github, Target } from "lucide-react";
 import { HABIT_CHANGED_EVENT, type HabitSnapshot } from "@/lib/habit-events";
+import { hasPendingUpdate, useUpdateStatus } from "@/lib/app-update-client";
 
 const REPO_URL = "https://github.com/anandanair/job-scraper";
 
@@ -18,6 +19,8 @@ export default function Footer() {
 
   const [habit, setHabit] = useState<HabitSnapshot | null>(null);
   const [version, setVersion] = useState<string | null>(null);
+  const updateStatus = useUpdateStatus(!isSetup);
+  const updateReady = hasPendingUpdate(updateStatus);
 
   // Today's progress comes from the navbar's fetch (and Home's live updates).
   useEffect(() => {
@@ -69,10 +72,23 @@ export default function Footer() {
           {version && (
             <Link
               href="/whats-new"
-              title="See what's new"
-              className={`${linkClass} font-mono text-[11px] tabular-nums`}
+              title={
+                updateReady
+                  ? `JobTrack ${updateStatus?.latestRelease?.version} is ready to install`
+                  : "See what's new"
+              }
+              className={linkClass}
             >
-              v{version}
+              <span className="font-mono text-[11px] tabular-nums">v{version}</span>
+              {updateReady && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-1.5 py-px text-[11px] font-semibold text-primary-soft-foreground">
+                  <span className="relative flex size-1.5">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
+                    <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
+                  </span>
+                  Update
+                </span>
+              )}
             </Link>
           )}
           <a

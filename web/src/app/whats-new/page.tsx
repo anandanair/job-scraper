@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ArrowUpRight, CloudOff, GitFork } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, CloudOff, GitFork, PartyPopper } from "lucide-react";
 import { loadWhatsNew } from "@/lib/whats-new/load";
 import ReleaseEntry from "@/components/whats-new/ReleaseEntry";
 import {
   CheckForUpdatesButton,
   MarkWhatsNewSeen,
-  UpdateNowButton,
+  UpdatePanel,
 } from "@/components/whats-new/WhatsNewActions";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +19,13 @@ const CHANGELOG_URL = "https://github.com/anandanair/job-scraper/blob/main/CHANG
 export default async function WhatsNewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ refresh?: string }>;
+  searchParams: Promise<{ refresh?: string; updated?: string }>;
 }) {
-  const { refresh } = await searchParams;
+  const { refresh, updated } = await searchParams;
   const data = await loadWhatsNew(refresh === "1");
-  const { currentVersion, available, installed, unreleased, installMode } = data;
+  const { currentVersion, available, installed, unreleased, installMode, gitDirty } = data;
+  const justUpdated = updated === "1";
+  const shortVersion = currentVersion.replace(/\.0$/, "");
   const newest = available[0];
 
   const toc = [
@@ -66,9 +69,37 @@ export default async function WhatsNewPage({
           style={{ animation: "var(--animate-card-enter)" }}
         >
           <div className="min-w-0 space-y-10">
+            {justUpdated && (
+              <section
+                className="flex flex-col gap-4 rounded-3xl border border-hero-streak-border bg-linear-to-r from-hero-streak-start via-hero-streak-mid to-hero-streak-end p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6"
+                style={{ animation: "var(--animate-pop-in)" }}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-streak-soft text-streak">
+                    <PartyPopper className="size-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold tracking-tight text-foreground">
+                      You&apos;re on JobTrack {shortVersion}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                      Everything updated, and your jobs and settings are just as you left them. Here&apos;s what changed.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/"
+                  className="inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-full bg-inverse px-5 text-sm font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover sm:self-auto"
+                >
+                  Back to work
+                  <ArrowRight className="size-4" />
+                </Link>
+              </section>
+            )}
+
             {available.length > 0 && (
               <section className="relative overflow-hidden rounded-3xl border border-hero-primary-border bg-linear-to-br from-hero-primary-start via-hero-primary-mid to-hero-primary-end p-5 sm:p-7">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="mb-4">
                   <div>
                     <p className="text-xs font-semibold text-primary-soft-foreground">Update available</p>
                     <p className="mt-0.5 text-sm text-muted-foreground">
@@ -77,13 +108,19 @@ export default async function WhatsNewPage({
                         : `${available.length} updates since your version. Installing the newest brings them all.`}
                     </p>
                   </div>
+                </div>
+                <div className="mb-8">
                   {installMode === "vercel" ? (
-                    <div className="flex items-center gap-2 rounded-2xl border border-border/70 bg-card/80 px-3.5 py-2.5 text-xs text-muted-foreground">
+                    <Link
+                      href="/settings?tab=schedule"
+                      className="inline-flex items-center gap-2 rounded-2xl border border-border/70 bg-card/80 px-3.5 py-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    >
                       <GitFork className="size-4 shrink-0 text-primary" />
-                      Sync your fork on GitHub and Vercel will install it.
-                    </div>
+                      Sync your fork on GitHub and Vercel installs it for you. Open fork sync
+                      <ArrowRight className="size-3.5" />
+                    </Link>
                   ) : (
-                    <UpdateNowButton version={newest!.version} />
+                    <UpdatePanel version={newest!.version} gitDirty={gitDirty} />
                   )}
                 </div>
                 <div className="space-y-10">
@@ -144,7 +181,7 @@ export default async function WhatsNewPage({
                   >
                     <span className="min-w-0">
                       <span className="font-mono text-xs font-semibold tabular-nums text-foreground-secondary">
-                        v{item.version}
+                        {item.version === "next" ? "Next release" : `v${item.version}`}
                       </span>
                       {item.title && (
                         <span className="block truncate text-xs text-muted-foreground">{item.title}</span>

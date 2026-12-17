@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useMemo, useState, useEffect, useCallback } from "react";
 import {
   Play,
@@ -11,10 +12,8 @@ import {
   PauseCircle,
   MapPin,
   Download,
-  Loader2,
   ExternalLink,
   AlertTriangle,
-  Wrench,
   Clock,
   Globe,
   CheckCircle2,
@@ -27,7 +26,7 @@ import {
   AutomationRun,
   AutomationWorkflowId,
 } from "@/types";
-import type { AppUpdateStatusResponse } from "@/components/AppUpdateBanner";
+import type { AppUpdateStatusResponse } from "@/lib/app-update-client";
 import {
   ModelDefinition,
   calculateMonthlyCost,
@@ -47,7 +46,6 @@ import {
   SettingsSectionHeader,
 } from "./SettingsPrimitives";
 
-const UPDATE_TOAST_ID = "app-update-progress";
 const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
@@ -343,8 +341,6 @@ export function ScheduleAndLimitsSettings({
 
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateStatusResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
-  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
-  const [showReleaseNotes, setShowReleaseNotes] = useState(false);
   const [forkToken, setForkToken] = useState("");
   const [syncingFork, setSyncingFork] = useState(false);
 
@@ -511,54 +507,6 @@ export function ScheduleAndLimitsSettings({
       toast.error(err?.message || "Could not start pipeline.");
     } finally {
       setSchedLoading(false);
-    }
-  };
-
-  const handleApplyAppUpdate = async () => {
-    if (!appUpdateInfo?.latestRelease) return;
-    setIsApplyingUpdate(true);
-    toast.loading("Updating and restarting JobTrack...", {
-      id: UPDATE_TOAST_ID,
-      duration: Infinity,
-    });
-    try {
-      const res = await fetch("/api/system/app-update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetTag: appUpdateInfo.latestRelease.tag }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.started) {
-        setIsApplyingUpdate(false);
-        toast.error(data.error || "Failed to start update.", {
-          id: UPDATE_TOAST_ID,
-          duration: 5000,
-        });
-        return;
-      }
-      const start = Date.now();
-      await new Promise((r) => setTimeout(r, 2500));
-      while (Date.now() - start < 180000) {
-        try {
-          const h = await fetch("/api/system/health", { cache: "no-store" });
-          if (h.ok) {
-            window.location.reload();
-            return;
-          }
-        } catch {}
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-      setIsApplyingUpdate(false);
-      toast.error("Restart timed out. Please reopen JobTrack manually.", {
-        id: UPDATE_TOAST_ID,
-        duration: Infinity,
-      });
-    } catch (err: any) {
-      setIsApplyingUpdate(false);
-      toast.error(err?.message || "Update failed to start.", {
-        id: UPDATE_TOAST_ID,
-        duration: 5000,
-      });
     }
   };
 
@@ -912,72 +860,30 @@ export function ScheduleAndLimitsSettings({
             <button
               type="button"
               onClick={() => loadAppUpdateInfo(true)}
-              disabled={checkingUpdates || isApplyingUpdate}
+              disabled={checkingUpdates}
               className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground hover:bg-muted transition-colors disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`size-3.5 ${checkingUpdates ? "animate-spin" : ""}`} />
               <span>{checkingUpdates ? "Checking..." : "Check for updates"}</span>
             </button>
 
-            {appUpdateInfo?.updateAvailable && appUpdateInfo.latestRelease && (
-              <>
-                {appUpdateInfo.installMode !== "vercel" && (
-                  <button
-                    type="button"
-                    onClick={handleApplyAppUpdate}
-                    disabled={isApplyingUpdate}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-60 cursor-pointer"
-                  >
-                    {isApplyingUpdate ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : (
-                      <Download className="size-3.5" />
-                    )}
-                    <span>
-                      {isApplyingUpdate
-                        ? "Updating..."
-                        : `Update to v${appUpdateInfo.latestRelease.version}`}
-                    </span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowReleaseNotes((v) => !v)}
-                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
-                >
-                  {showReleaseNotes ? "Hide notes" : "What's new"}
-                </button>
-              </>
+            {appUpdateInfo?.updateAvailable && appUpdateInfo.latestRelease ? (
+              <Link
+                href="/whats-new"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors"
+              >
+                <Download className="size-3.5" />
+                <span>See v{appUpdateInfo.latestRelease.version} and update</span>
+              </Link>
+            ) : (
+              <Link
+                href="/whats-new"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                What&apos;s new
+              </Link>
             )}
           </div>
-
-          {showReleaseNotes && appUpdateInfo?.latestRelease && (
-            <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2 text-xs text-foreground-secondary">
-              {appUpdateInfo.latestRelease.parsed.highlights.length > 0 && (
-                <div>
-                  <p className="font-semibold text-foreground mb-1">Highlights</p>
-                  <ul className="list-disc space-y-0.5 pl-4">
-                    {appUpdateInfo.latestRelease.parsed.highlights.map((h, i) => (
-                      <li key={i}>{h.replace(/\*\*/g, "")}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              {appUpdateInfo.latestRelease.parsed.fixes.length > 0 && (
-                <div>
-                  <p className="font-semibold text-foreground mb-1 inline-flex items-center gap-1">
-                    <Wrench className="size-3" />
-                    <span>Fixes</span>
-                  </p>
-                  <ul className="list-disc space-y-0.5 pl-4">
-                    {appUpdateInfo.latestRelease.parsed.fixes.map((f, i) => (
-                      <li key={i}>{f.replace(/\*\*/g, "")}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
 
           {/* GitHub Repository & Fork Sync */}
           <SettingsDisclosure

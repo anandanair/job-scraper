@@ -52,7 +52,31 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes tsx@4 web/scripts/release-notes.ts "$VERSION" \
-            --title-file /tmp/release-title.txt --body-file /tmp/release-notes.md
+            --title-file /tmp/release-title.txt --body-file /tmp/release-notes.md --finalize
           gh release edit "$TAG_NAME" \
             --title "$(cat /tmp/release-title.txt)" \
             --notes-file /tmp/release-notes.md
+
+      # File this release's notes fragments (release-notes/next/*.md) under
+      # release-notes/<version>.md on main, so the next release starts empty.
+      # If main is protected against bot pushes, this step fails: move the
+      # fragments by hand with `npx tsx web/scripts/release-notes.ts <version> --finalize`.
+      - name: File notes fragments under the released version
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain release-notes)" ]; then
+            echo "No notes fragments to file."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git stash push --include-untracked -- release-notes
+          git fetch origin main
+          git checkout -B main origin/main
+          git stash pop
+          git add -A release-notes
+          git commit -m "chore(release-notes): file notes for v$VERSION"
+          git push origin main

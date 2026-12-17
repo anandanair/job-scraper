@@ -13,6 +13,20 @@ import {
   UPSTREAM_REPO,
 } from "@/lib/system/releases";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { titleFromReleaseName } from "@/lib/whats-new/notes";
+
+/** When the updater last ran here and whether it finished (from its log). */
+function readLastUpdate(repoRoot: string): { at: string; ok: boolean } | null {
+  const logPath = path.join(repoRoot, ".jobtrack", "last-update.log");
+  try {
+    const stat = fs.statSync(logPath);
+    const text = fs.readFileSync(logPath, "utf-8");
+    const ok = text.includes("Update & build check complete.") && !text.includes("[ERROR]");
+    return { at: stat.mtime.toISOString(), ok };
+  } catch {
+    return null;
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -74,9 +88,12 @@ export async function GET(request: NextRequest) {
       gitDirty: env.gitDirty,
       automationMode: saved.automationMode,
       upstreamUrl: `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}`,
-      latestRelease,
+      latestRelease: latestRelease
+        ? { ...latestRelease, title: titleFromReleaseName(latestRelease.name) }
+        : null,
       releaseError: releaseError || null,
       updateAvailable,
+      lastUpdate: env.installMode === "vercel" ? null : readLastUpdate(env.repoRoot),
       forkStatus,
     });
   } catch (err: any) {

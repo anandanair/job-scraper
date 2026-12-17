@@ -3,7 +3,7 @@ import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
 import Footer from "@/components/Footer";
-import AppUpdateBanner from "@/components/AppUpdateBanner";
+import UpdateNotifier from "@/components/UpdateNotifier";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
@@ -49,7 +49,7 @@ export default function RootLayout({
         <ConfirmDialogProvider>
         <CoverLetterProvider>
           <Navbar /> {/* Fixed at top */}
-          <AppUpdateBanner />
+          <UpdateNotifier />
           <SchemaUpdateBanner />
           <RealtimeJobsProvider>
             <RealtimeUpdateToast />

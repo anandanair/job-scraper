@@ -215,7 +215,7 @@ export default function ReleaseEntry({
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full bg-inverse px-2.5 py-0.5 font-mono font-semibold tabular-nums text-inverse-foreground">
-            v{entry.version}
+            {entry.version === "next" ? "Next release" : `v${entry.version}`}
           </span>
           <span className={`rounded-full border px-2.5 py-0.5 font-medium ${pill.className}`}>
             {pill.label}

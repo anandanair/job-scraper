@@ -10,11 +10,13 @@ import { parseReleaseNotes, titleFromReleaseName } from "./notes";
 export interface WhatsNewData {
   currentVersion: string;
   installMode: "git" | "archive" | "vercel";
+  /** Git install with local edits: the update must set them aside first. */
+  gitDirty: boolean;
   /** Versions newer than the install, from GitHub Releases (newest first). */
   available: WhatsNewEntry[];
   /** Versions shipped with the install, v3.0.0 and later (newest first). */
   installed: WhatsNewEntry[];
-  /** Notes in this checkout for a version not released yet (development only). */
+  /** Merged notes fragments for the next release (development only). */
   unreleased: WhatsNewEntry[];
   releaseError: string | null;
 }
@@ -39,22 +41,16 @@ export async function loadWhatsNew(forceRefresh = false): Promise<WhatsNewData> 
     })
     .sort((a, b) => compareSemver(b.version, a.version));
 
-  // Bundled notes for versions up to the install. In development, notes written
-  // ahead of a release are shown too, so they can be previewed while writing.
+  // Notes shipped with the install. In development, unreleased notes fragments
+  // (release-notes/next/) are shown as a draft so they can be previewed.
   const isDev = process.env.NODE_ENV !== "production";
-  const bundled = loadBundledNotes(isDev ? "999.999.999" : currentVersion);
-  const installed = bundled.filter((e) => compareSemver(e.version, currentVersion) <= 0);
-  const unreleased = isDev
-    ? bundled.filter(
-        (e) =>
-          compareSemver(e.version, currentVersion) > 0 &&
-          !available.some((a) => a.version === e.version)
-      )
-    : [];
+  const { entries: installed, draft } = loadBundledNotes(currentVersion, { drafts: isDev });
+  const unreleased = draft ? [draft] : [];
 
   return {
     currentVersion,
     installMode: env.installMode,
+    gitDirty: env.installMode === "git" && env.gitDirty,
     available,
     installed,
     unreleased,
