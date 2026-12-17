@@ -114,7 +114,7 @@ export function SectionCard({
 
   return (
     <section
-      className={`bg-card rounded-2xl border shadow-xs overflow-hidden transition-colors ${
+      className={`@container/section bg-card rounded-2xl border shadow-xs overflow-hidden transition-colors ${
         isExpanded ? "border-border" : "border-border/70"
       } ${className}`}
     >

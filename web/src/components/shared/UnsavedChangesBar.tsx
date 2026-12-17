@@ -8,6 +8,8 @@ interface UnsavedChangesBarProps {
   isSaving: boolean;
   onReset: () => void;
   onSave: () => void;
+  /** Stacking order; raise it when shown over a full-screen view. */
+  zClass?: string;
 }
 
 export function UnsavedChangesBar({
@@ -15,6 +17,7 @@ export function UnsavedChangesBar({
   isSaving,
   onReset,
   onSave,
+  zClass = "z-40",
 }: UnsavedChangesBarProps) {
   if (!isDirty && !isSaving) {
     return null;
@@ -24,7 +27,7 @@ export function UnsavedChangesBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="fixed bottom-5 left-1/2 z-40 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-border-strong bg-card/95 px-4 py-2.5 shadow-xl backdrop-blur-md"
+      className={`fixed bottom-5 left-1/2 ${zClass} w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-border-strong bg-card/95 px-4 py-2.5 shadow-xl backdrop-blur-md`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">

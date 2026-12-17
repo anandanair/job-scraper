@@ -675,7 +675,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllExp}
-                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+                  className="hidden @2xl/section:inline-flex items-center h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
                   {isAllExpExpanded ? "Collapse all" : "Expand all"}
                 </button>
@@ -699,7 +699,7 @@ export function ResumeFormFields({
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span className="max-sm:sr-only">Add Role</span>
+                <span className="sr-only @xl/section:not-sr-only">Add Role</span>
               </button>
             </div>
           }
@@ -1007,7 +1007,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllEdu}
-                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+                  className="hidden @2xl/section:inline-flex items-center h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
                   {isAllEduExpanded ? "Collapse all" : "Expand all"}
                 </button>
@@ -1027,7 +1027,7 @@ export function ResumeFormFields({
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span className="max-sm:sr-only">Add Education</span>
+                <span className="sr-only @xl/section:not-sr-only">Add Education</span>
               </button>
             </div>
           }
@@ -1198,7 +1198,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllProj}
-                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+                  className="hidden @2xl/section:inline-flex items-center h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
                   {isAllProjExpanded ? "Collapse all" : "Expand all"}
                 </button>
@@ -1221,7 +1221,7 @@ export function ResumeFormFields({
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span className="max-sm:sr-only">Add Project</span>
+                <span className="sr-only @xl/section:not-sr-only">Add Project</span>
               </button>
             </div>
           }
@@ -1508,7 +1508,7 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllCert}
-                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+                  className="hidden @2xl/section:inline-flex items-center h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
                   {isAllCertExpanded ? "Collapse all" : "Expand all"}
                 </button>
@@ -1526,7 +1526,7 @@ export function ResumeFormFields({
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span className="max-sm:sr-only">Add Certification</span>
+                <span className="sr-only @xl/section:not-sr-only">Add Certification</span>
               </button>
             </div>
           }
@@ -1715,7 +1715,7 @@ export function ResumeFormFields({
               className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
             >
               <Plus size={13} />
-              <span className="max-sm:sr-only">Add Entry</span>
+              <span className="sr-only @xl/section:not-sr-only">Add Entry</span>
             </button>
           ) : undefined
         }
@@ -2338,7 +2338,7 @@ export function ResumeFormFields({
                 className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span className="max-sm:sr-only">Add Link</span>
+                <span className="sr-only @xl/section:not-sr-only">Add Link</span>
               </button>
             }
             headerControls={

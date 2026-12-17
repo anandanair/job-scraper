@@ -12,12 +12,10 @@ import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import {
   DEFAULT_TAILORING_PREFERENCES,
   TAILORING_TONE_OPTIONS,
-  computeAutoFitThemeForOnePage,
   hydrateResumeSectionFields,
 } from "@/lib/resume-sections";
-import { PAGE_WIDTH_PX } from "@/lib/resume-preview";
 import { ResumeFormFields } from "@/components/resume/ResumeFormFields";
-import ResumePreviewCanvas from "@/components/resume/ResumePreviewCanvas";
+import PreviewPane from "@/components/resume/PreviewPane";
 import ResumeStyleSidebar from "./ResumeStyleSidebar";
 import {
   Download,
@@ -27,9 +25,6 @@ import {
   Loader2,
   Columns,
   Eye,
-  ZoomIn,
-  ZoomOut,
-  Minimize2,
   PanelLeft,
   Sparkles,
 } from "lucide-react";
@@ -179,29 +174,7 @@ export default function ResumeStudioClient({
   const [isSavingAiDefaults, setIsSavingAiDefaults] = useState(false);
   const [isSavingAll, setIsSavingAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [pageCount, setPageCount] = useState<number>(1);
-  const [isSyncingPreview, setIsSyncingPreview] = useState<boolean>(false);
-  // Preview scale = "fit the panel width" × the user's zoom.
-  const [zoom, setZoom] = useState<number>(1);
-  const [fitScale, setFitScale] = useState<number>(1);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const previewScale = Number((fitScale * zoom).toFixed(3));
   const activePdfDataRef = useRef<Uint8Array | null>(null);
-  const paperRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = viewportRef.current;
-    if (!el) return;
-    const measure = () => {
-      const style = getComputedStyle(el);
-      const inner = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      if (inner > 0) setFitScale(Math.min(1.4, Math.max(0.4, inner / PAGE_WIDTH_PX)));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [viewMode]);
 
   // Sync internal state if initialBaseResume updates asynchronously
   useEffect(() => {
@@ -796,86 +769,15 @@ export default function ResumeStudioClient({
                 : "lg:col-span-6 xl:col-span-5"
           } max-lg:h-[80dvh] lg:h-full flex flex-col min-h-0 rounded-2xl border border-border/70 bg-surface-raised/70 overflow-hidden`}
         >
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card/80 px-3 py-2 backdrop-blur-sm">
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className={`size-2 shrink-0 rounded-full ${isSyncingPreview ? "bg-warning animate-pulse" : "bg-success"}`}
-                aria-hidden
-              />
-              <span className="text-xs font-semibold text-foreground-secondary">
-                {isSyncingPreview ? "Updating preview…" : "Preview"}
-              </span>
-              <span className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-                {pageCount} {pageCount === 1 ? "page" : "pages"}
-              </span>
-              {pageCount > 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const res = computeAutoFitThemeForOnePage(theme);
-                    if (res.changed) {
-                      setTheme(res.nextTheme);
-                      toast.success("Tightened the layout to fit one page", { description: res.summary });
-                    } else {
-                      toast.error(res.summary);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card px-2 py-0.5 text-[11px] font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
-                  title="Tighten margins, spacing and font size to help fit on one page"
-                >
-                  <Minimize2 className="size-3" />
-                  Fit to 1 page
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 rounded-full border border-border/70 bg-card p-0.5">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.1).toFixed(1))))}
-                disabled={zoom <= 0.6}
-                className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground disabled:opacity-40 cursor-pointer"
-                title="Zoom out"
-                aria-label="Zoom out"
-              >
-                <ZoomOut className="size-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom(1)}
-                className="min-w-10 px-1 text-[11px] font-semibold tabular-nums text-foreground-secondary hover:text-foreground cursor-pointer"
-                title="Fit to panel"
-              >
-                {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(1.6, Number((z + 0.1).toFixed(1))))}
-                disabled={zoom >= 1.6}
-                className="rounded-full p-1 text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground disabled:opacity-40 cursor-pointer"
-                title="Zoom in"
-                aria-label="Zoom in"
-              >
-                <ZoomIn className="size-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div ref={viewportRef} className="flex-1 min-h-0 overflow-auto custom-scrollbar p-4 sm:p-6">
-            <div className="mx-auto w-fit">
-              <ResumePreviewCanvas
-                ref={paperRef}
-                resume={formData}
-                theme={theme}
-                scale={previewScale}
-                onPageCountChange={setPageCount}
-                onSyncingChange={setIsSyncingPreview}
-                onPdfReady={(data) => {
-                  activePdfDataRef.current = data;
-                }}
-              />
-            </div>
-          </div>
+          <PreviewPane
+            className="flex-1"
+            resume={formData}
+            theme={theme}
+            onThemeChange={setTheme}
+            onPdfReady={(data) => {
+              activePdfDataRef.current = data;
+            }}
+          />
         </div>
       </div>
 

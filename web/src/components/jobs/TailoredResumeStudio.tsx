@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Document, Page, pdfjs } from "react-pdf";
+import dynamic from "next/dynamic";
 import {
   Experience,
   Job,
@@ -16,44 +16,39 @@ import {
   TailoringPreferences,
 } from "@/types";
 import {
-  ONE_PAGE_TOLERANCE_PX,
-} from "@/lib/resume-preview";
-import {
   DEFAULT_TAILORING_PREFERENCES,
   TAILORING_TONE_OPTIONS,
-  computeAutoFitThemeForOnePage,
   hydrateResumeSectionFields,
   resolveResumeSectionConfig,
 } from "@/lib/resume-sections";
-import ResumePreviewCanvas from "@/components/resume/ResumePreviewCanvas";
+import PreviewPane from "@/components/resume/PreviewPane";
+import JobFitPanel from "@/components/jobs/tailored/JobFitPanel";
+import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
+import { iconPill, segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { getCompanyAvatarClass, getCompanyInitials, jobPostingUrl } from "@/lib/applied-status";
+import { targetPagesFor } from "@/lib/tailoring-fit";
 import ResumeStyleSidebar from "@/components/resume-studio/ResumeStyleSidebar";
 import {
   ResumeFormFields,
   type InlineAiAssistRequest,
 } from "@/components/resume/ResumeFormFields";
 import {
+  AlertTriangle,
+  ArrowLeft,
   Check,
   Download,
-  Save,
-  RotateCcw,
-  Palette,
+  ExternalLink,
   FileText,
-  Loader2,
   Info,
-  X,
+  Loader2,
+  Mail,
+  Palette,
   PanelLeftClose,
   Pencil,
-  AlertTriangle,
-  Mail,
   Sparkles,
   Target,
-  RefreshCw,
-  Plus,
-  Minimize2,
 } from "lucide-react";
 
-import "react-pdf/dist/Page/AnnotationLayer.css";
-import "react-pdf/dist/Page/TextLayer.css";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import {
   AppDialog,
@@ -63,7 +58,13 @@ import {
 } from "@/components/ui/app-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
+// pdfjs needs browser APIs, so the saved-PDF view is loaded on the client only.
+const SavedPdfView = dynamic(() => import("@/components/resume/SavedPdfView"), {
+  ssr: false,
+  loading: () => null,
+});
+
+const EDITOR_OPEN_KEY = "jobtrack-tailor-editor-open";
 
 interface TailoredResumeStudioProps {
   jobId: string;
@@ -102,12 +103,20 @@ export default function TailoredResumeStudio({
   const { markJobMutated } = useRealtimeJobs();
 
   // --- Viewer state ---
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // Editor starts closed (quick look + download); remember if the user prefers it open.
+  const [editorOpen, setEditorOpenState] = useState(false);
+  useEffect(() => {
+    if (window.localStorage.getItem(EDITOR_OPEN_KEY) === "1" && window.innerWidth >= 1024) {
+      setEditorOpenState(true);
+    }
+  }, []);
+  const setEditorOpen = useCallback((open: boolean) => {
+    setEditorOpenState(open);
+    window.localStorage.setItem(EDITOR_OPEN_KEY, open ? "1" : "0");
+  }, []);
   const [activeTab, setActiveTab] = useState<StudioTab>("content");
   const [viewMode, setViewMode] = useState<ViewMode>("preview");
-  const [numPages, setNumPages] = useState<number | null>(null);
   const [pdfTimestamp, setPdfTimestamp] = useState<number>(() => Date.now());
-  const [pdfError, setPdfError] = useState<string | null>(null);
 
   // --- Editable state (scoped to this customized resume) ---
   const initialHydratedResume = hydrateResumeSectionFields(
@@ -128,16 +137,12 @@ export default function TailoredResumeStudio({
   // --- UI status ---
   const [isSaving, setIsSaving] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [pageCount, setPageCount] = useState<number>(1);
-  const [isSyncingPreview, setIsSyncingPreview] = useState<boolean>(false);
   const activePdfDataRef = useRef<Uint8Array | null>(null);
-  const paperRef = useRef<HTMLDivElement>(null);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
 
   // --- Tailoring, Rescore & Inline AI Assistant state ---
-  const [liveScore, setLiveScore] = useState<number | null>(
-    initialJob?.resume_score ?? null,
-  );
+  const startScore = initialJob?.resume_score ?? null;
+  const [liveScore, setLiveScore] = useState<number | null>(startScore);
   const [isRescoring, setIsRescoring] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [showRegenerateModal, setShowRegenerateModal] = useState(false);
@@ -226,7 +231,7 @@ export default function TailoredResumeStudio({
   // --- Persona selection: apply a COPY of a global persona to this resume ---
   const handleSelectPersona = (preset: ResumeStyleSetting) => {
     setTheme(JSON.parse(JSON.stringify(preset.theme_config)));
-    toast.info(`Applied "${preset.name}" to this resume's live view. Save to persist it here — your global default is untouched.`);
+    toast.info(`Using "${preset.name}" for this resume`, { description: "Save to keep it. Your saved style is not changed." });
   };
 
   // --- Save: PATCH this customized resume only (content + theme snapshot) ---
@@ -266,7 +271,7 @@ export default function TailoredResumeStudio({
       // Bust the PDF cache so the true-PDF view reflects the new snapshot
       setPdfTimestamp(Date.now());
 
-      toast.success("Saved! This tailored resume has been updated.");
+      toast.success("Resume saved");
       return true;
     } catch (err: any) {
       toast.error(err.message || "Failed to save changes");
@@ -294,7 +299,7 @@ export default function TailoredResumeStudio({
       if (typeof data.resume_score === "number") {
         setLiveScore(data.resume_score);
       }
-      toast.success(`Draft rescored: ${data.resume_score}/100 ATS match!`);
+      toast.success(`Match score: ${data.resume_score}%`);
     } catch (err: any) {
       toast.error(err.message || "Failed to rescore draft");
     } finally {
@@ -336,7 +341,7 @@ export default function TailoredResumeStudio({
       }
       setPdfTimestamp(Date.now());
       setShowRegenerateModal(false);
-      toast.success(`Regenerated tailored resume (${typeof data.resume_score === "number" ? `ATS ${data.resume_score}/100` : "ready"})!`);
+      toast.success("Resume rewritten", { description: typeof data.resume_score === "number" ? `Match score: ${data.resume_score}%` : undefined });
     } catch (err: any) {
       toast.error(err.message || "Failed to regenerate resume");
     } finally {
@@ -458,7 +463,7 @@ export default function TailoredResumeStudio({
         }));
       }
 
-      toast.success("AI polish applied to draft (Save Changes to persist).");
+      toast.success("AI edit added", { description: "Save to keep it." });
     } catch (err: any) {
       toast.error(err.message || "AI polish failed");
     } finally {
@@ -469,7 +474,7 @@ export default function TailoredResumeStudio({
   const handleResetToBaseline = () => {
     setFormData(JSON.parse(JSON.stringify(baselineFormDataRef.current)));
     setTheme(JSON.parse(JSON.stringify(baselineThemeRef.current)));
-    toast.success("Reverted unsaved changes.");
+    toast.success("Changes discarded");
   };
 
   // --- Download the PDF (from active live preview if unsaved, or persisted snapshot) ---
@@ -496,7 +501,7 @@ export default function TailoredResumeStudio({
           document.body.removeChild(link);
           setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 
-          toast.success("Downloaded PDF with current live edits!");
+          toast.success("PDF downloaded", { description: "Includes your unsaved edits." });
           return;
         }
       }
@@ -520,7 +525,7 @@ export default function TailoredResumeStudio({
       document.body.removeChild(link);
       setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
 
-      toast.success("Resume PDF downloaded successfully!");
+      toast.success("PDF downloaded");
     } catch (err: any) {
       console.error("Error downloading PDF:", err);
       toast.error(err.message || "Error downloading PDF");
@@ -560,8 +565,8 @@ export default function TailoredResumeStudio({
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       if (showUnsavedDialog || showRegenerateModal) return;
-      if (isSidebarOpen) {
-        setIsSidebarOpen(false);
+      if (editorOpen) {
+        setEditorOpen(false);
       } else {
         requestClose();
       }
@@ -569,17 +574,7 @@ export default function TailoredResumeStudio({
     window.addEventListener("keydown", handleEsc);
     return () => window.removeEventListener("keydown", handleEsc);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isSidebarOpen, showUnsavedDialog, showRegenerateModal, requestClose]);
-
-  const onDocumentLoadSuccess = ({ numPages: next }: { numPages: number }) => {
-    setNumPages(next);
-    setPdfError(null);
-  };
-
-  const onDocumentLoadError = (error: Error) => {
-    console.error("Failed to load PDF:", error);
-    setPdfError(error.message);
-  };
+  }, [editorOpen, setEditorOpen, showUnsavedDialog, showRegenerateModal, requestClose]);
 
   const jobContext = (() => {
     const source = searchParams.get("source") || "";
@@ -590,221 +585,180 @@ export default function TailoredResumeStudio({
     return null;
   })();
 
+  const jobLink = initialJob ? initialJob.application_url || jobPostingUrl(initialJob) : null;
+  const targetPages = targetPagesFor(regenPrefs.target_length);
+  const tabs = [
+    { id: "content", label: "Content", icon: FileText },
+    { id: "style", label: "Design", icon: Palette },
+    { id: "fit", label: "Job fit", icon: Target },
+  ] as const;
+
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-gradient-to-br from-muted to-surface-raised">
-      {/* Top Toolbar */}
-      <div className="bg-card/80 backdrop-blur-xl border-b border-border py-3 px-4 sm:px-6 shadow-lg shrink-0">
-        <div className="flex justify-between items-center gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            {/* Sidebar Toggle — Prominent CTA when closed so users never miss tailoring controls */}
+    <div className="fixed inset-0 z-50 flex flex-col bg-background">
+      {/* Top bar */}
+      <header className="shrink-0 border-b border-border/70 bg-card/80 px-3 py-2.5 backdrop-blur-xl sm:px-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              title={
-                isSidebarOpen
-                  ? "Hide editor panel"
-                  : "Open editor to customize resume content, design, and job fit"
-              }
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 shrink-0 cursor-pointer ${
-                isSidebarOpen
-                  ? "bg-blue/12 text-blue-soft-foreground hover:bg-blue-soft/80 border border-blue-border"
-                  : "bg-blue text-blue-foreground hover:bg-blue/90 shadow-sm shadow-blue/20"
-              }`}
+              onClick={requestClose}
+              className={iconPill}
+              title={jobContext ? `Back to ${jobContext}` : "Back"}
+              aria-label={jobContext ? `Back to ${jobContext}` : "Back"}
             >
-              {isSidebarOpen ? (
-                <>
-                  <PanelLeftClose className="w-4 h-4" />
-                  <span>Hide Editor</span>
-                </>
-              ) : (
-                <>
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit Resume</span>
-                </>
-              )}
+              <ArrowLeft className="size-4" />
             </button>
-
+            {initialJob && (
+              <span
+                className={`hidden size-9 shrink-0 items-center justify-center rounded-full bg-linear-to-br text-[11px] font-bold sm:flex ${getCompanyAvatarClass(initialJob.company)}`}
+                aria-hidden
+              >
+                {getCompanyInitials(initialJob.company)}
+              </span>
+            )}
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm font-bold text-foreground truncate">
-                  Tailored Resume
+                <h1 className="truncate text-sm font-bold text-foreground">
+                  {initialJob?.job_title ?? "Tailored resume"}
                 </h1>
                 {isDirty && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-warning/12 text-warning-soft-foreground border border-warning-border shrink-0">
-                    Unsaved
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[10px] font-semibold text-warning-soft-foreground"
+                    title="You have unsaved changes"
+                  >
+                    <span className="size-1.5 rounded-full bg-warning" /> Unsaved
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
-                {jobContext ? `${jobContext} • ` : ""}
-                {isSidebarOpen
-                  ? "Edits apply to this application only"
-                  : "Click \"Edit Resume\" to customize content, design, or keywords for this application"}
+              <p className="truncate text-xs text-muted-foreground">
+                {initialJob ? `${initialJob.company} · ` : ""}Resume for this job only
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {liveScore !== null && (
-              <span
-                className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                  liveScore >= 80
-                    ? "bg-success-soft text-success-soft-foreground border-success-border"
-                    : liveScore >= 60
-                      ? "bg-blue-soft text-blue-soft-foreground border-blue-border"
-                      : "bg-warning-soft text-warning-soft-foreground border-warning-border"
-                }`}
-                title="Current ATS Fit Score"
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("fit");
+                  setEditorOpen(true);
+                }}
+                className="hidden items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 h-8 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised md:inline-flex cursor-pointer"
+                title="Match score: see keywords and details"
               >
-                <Target className="w-3.5 h-3.5" />
-                <span>ATS {liveScore}%</span>
-              </span>
+                <Target className={`size-3.5 ${liveScore >= 80 ? "text-success" : liveScore >= 60 ? "text-primary" : "text-warning"}`} />
+                <span className="tabular-nums">{liveScore}% match</span>
+                {startScore !== null && liveScore !== startScore && (
+                  <span className={`tabular-nums ${liveScore > startScore ? "text-success" : "text-danger"}`}>
+                    {liveScore > startScore ? "▲" : "▼"}
+                    {Math.abs(liveScore - startScore)}
+                  </span>
+                )}
+              </button>
             )}
 
             <button
               type="button"
               onClick={() => setShowRegenerateModal(true)}
               disabled={isRegenerating}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 border border-primary-border rounded-xl transition-all cursor-pointer disabled:opacity-50"
-              title="Regenerate this tailored resume from your Master Resume with custom length & focus"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
+              title="Have the AI rewrite this resume from your main resume"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Regenerate AI</span>
-            </button>
-
-            {/* View mode switch: live preview vs true PDF */}
-            <div className="hidden sm:flex rounded-lg bg-surface-raised/80 p-0.5 border border-border">
-              <button
-                onClick={() => setViewMode("preview")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                  viewMode === "preview"
-                    ? "bg-card text-blue-soft-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                Live Preview
-              </button>
-              <button
-                onClick={() => setViewMode("pdf")}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all ${
-                  viewMode === "pdf"
-                    ? "bg-card text-blue-soft-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                True PDF
-              </button>
-            </div>
-
-            <button
-              onClick={handleDownload}
-              disabled={isDownloading}
-              title="Download PDF"
-              className="p-2 text-foreground-secondary hover:bg-surface-raised/80 dark:hover:bg-black/50 rounded-xl transition-all duration-200 disabled:opacity-50"
-            >
-              {isDownloading ? (
-                <div className="w-5 h-5 border-2 border-border-strong border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <Download className="w-5 h-5" />
-              )}
+              <Sparkles className="size-3.5 text-primary" />
+              <span className="hidden lg:inline">Rewrite with AI</span>
             </button>
 
             <Link
               href={`/jobs/${jobId}/cover-letter?source=${encodeURIComponent(getSourcePath())}`}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-purple-soft-foreground bg-purple-soft hover:bg-purple/12 border border-purple-border rounded-xl transition-all"
-              title="Go to Cover Letter for this job"
+              className="hidden h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised sm:inline-flex"
+              title="Cover letter for this job"
             >
-              <Mail className="w-3.5 h-3.5" />
-              <span>Cover Letter</span>
+              <Mail className="size-3.5" />
+              <span className="hidden lg:inline">Cover letter</span>
             </Link>
 
             <button
-              onClick={requestClose}
-              className="px-4 py-2 bg-border/80 text-foreground-secondary rounded-xl hover:bg-border-strong/80 dark:hover:bg-muted-foreground/50 transition-all duration-200 font-medium text-sm"
+              type="button"
+              onClick={handleDownload}
+              disabled={isDownloading}
+              title={isDirty ? "Download (includes unsaved edits)" : "Download PDF"}
+              className={`${iconPill} lg:w-auto lg:gap-1.5 lg:px-3 lg:text-xs lg:font-semibold`}
             >
-              Close
+              {isDownloading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+              <span className="hidden lg:inline">Download</span>
             </button>
+
+            {jobLink && (
+              <a
+                href={jobLink}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+                title="Open the job posting to apply"
+              >
+                <span className="max-sm:sr-only">Apply</span>
+                <ExternalLink className="size-3.5" />
+              </a>
+            )}
           </div>
         </div>
-      </div>
+      </header>
 
-      <div className="flex flex-1 overflow-hidden min-h-0">
-        {/* EDITOR SIDEBAR (toggleable) */}
-        {isSidebarOpen && (
-          <div className="w-full lg:w-5/12 xl:w-5/12 flex-shrink-0 overflow-y-auto custom-scrollbar bg-muted border-r border-border">
-            <div className="p-3 sm:p-4 space-y-4 pb-6">
-              {/* Scoped-editing notice */}
-              <div className="bg-violet-soft/80 rounded-xl border border-violet-border p-3 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-violet shrink-0 mt-0.5" />
-                <p className="text-xs text-violet-soft-foreground leading-relaxed">
-                  You are editing the tailored resume for{" "}
-                  <strong>this application only</strong>. Your master profile
-                  and global style personas are never modified here.
-                </p>
-              </div>
-
-              {/* Dual-Mode Tab Switcher */}
-              <div className="sticky top-0 z-20 bg-muted/95 backdrop-blur-md pt-1 pb-2">
-                <div className="flex rounded-xl bg-border/80 p-1 border border-border-strong/80 shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("content")}
-                    className={`flex-1 flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg transition-all ${
-                      activeTab === "content"
-                        ? "bg-card text-blue-soft-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Resume Content</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("style")}
-                    className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-                      activeTab === "style"
-                        ? "bg-card text-blue-soft-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Palette className="w-3.5 h-3.5" />
-                    <span>Design</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("fit")}
-                    className={`flex-1 flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all ${
-                      activeTab === "fit"
-                        ? "bg-card text-blue-soft-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <Target className="w-3.5 h-3.5" />
-                    <span>Job Fit &amp; Master</span>
-                  </button>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {/* Editor */}
+        {editorOpen && (
+          <aside className="flex w-full min-h-0 shrink-0 flex-col border-r border-border/70 bg-muted/40 lg:w-[44%] xl:w-[40%]">
+            <div className="shrink-0 space-y-2 border-b border-border/70 bg-card/60 px-3 py-2.5 sm:px-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className={`${segmentTrack} flex-1 sm:flex-none`} role="tablist" aria-label="Editor sections">
+                  {tabs.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === id}
+                      onClick={() => setActiveTab(id)}
+                      className={`${segmentItem(activeTab === id)} flex-1 justify-center sm:flex-none`}
+                    >
+                      <Icon className={`size-3.5 ${activeTab === id ? "text-primary" : ""}`} />
+                      {label}
+                    </button>
+                  ))}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setEditorOpen(false)}
+                  className={iconPill}
+                  title="Hide editor"
+                  aria-label="Hide editor"
+                >
+                  <PanelLeftClose className="size-4" />
+                </button>
               </div>
+              <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <Info className="size-3 shrink-0" />
+                Changes here only affect this job&apos;s resume, not your main resume.
+              </p>
+            </div>
 
-              {/* TAB 1: CONTENT */}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto custom-scrollbar p-3 pb-24 sm:p-4 sm:pb-24">
               {activeTab === "content" && (
-                <div className="space-y-4">
-                  <ResumeFormFields
-                    formData={formData}
-                    updateField={updateField}
-                    updateNestedField={updateNestedField}
-                    updateLinkField={updateLinkField}
-                    addArrayItem={addArrayItem}
-                    removeArrayItem={removeArrayItem}
-                    moveArrayItem={moveArrayItem}
-                    editorMode="tailored"
-                    masterResume={masterResume}
-                    onAiAssist={handleInlineAiAssist}
-                    aiAssistBusyKey={aiAssistBusyKey}
-                  />
-                </div>
+                <ResumeFormFields
+                  formData={formData}
+                  updateField={updateField}
+                  updateNestedField={updateNestedField}
+                  updateLinkField={updateLinkField}
+                  addArrayItem={addArrayItem}
+                  removeArrayItem={removeArrayItem}
+                  moveArrayItem={moveArrayItem}
+                  editorMode="tailored"
+                  masterResume={masterResume}
+                  onAiAssist={handleInlineAiAssist}
+                  aiAssistBusyKey={aiAssistBusyKey}
+                />
               )}
 
-              {/* TAB 2: DESIGN & STYLE (personas are read-only sources here) */}
               {activeTab === "style" && (
                 <ResumeStyleSidebar
                   theme={theme}
@@ -820,443 +774,100 @@ export default function TailoredResumeStudio({
                 />
               )}
 
-              {/* TAB 3: JOB FIT HUD, AI RATIONALE & PULL FROM MASTER */}
-              {activeTab === "fit" && (() => {
-                const draftCorpus = JSON.stringify({
-                  summary: formData.summary,
-                  skills: formData.skills,
-                  experience: (formData.experience || []).filter((e) => !e?.hidden),
-                  projects: (formData.projects || []).filter((p) => !p?.hidden),
-                  certifications: (formData.certifications || []).filter((c) => !c?.hidden),
-                  custom_sections: formData.custom_sections || [],
-                }).toLowerCase();
-
-                const targetKeywords = Array.from(
-                  new Set([
-                    ...(initialJob?.score_breakdown?.matched_skills || []),
-                    ...(initialJob?.score_breakdown?.skill_gaps || []),
-                    ...(formData.curation_plan?.verified_bridge_keywords || []),
-                  ]),
-                ).filter(Boolean);
-
-                const existingProjNames = new Set(
-                  (formData.projects || []).map((p) => p.name.trim().toLowerCase()),
-                );
-                const missingMasterProjects = (masterResume?.projects || []).filter(
-                  (p) => !existingProjNames.has(p.name.trim().toLowerCase()),
-                );
-
-                const existingExpKeys = new Set(
-                  (formData.experience || []).map(
-                    (e) =>
-                      `${e.company.trim().toLowerCase()}::${e.job_title.trim().toLowerCase()}`,
-                  ),
-                );
-                const missingMasterExp = (masterResume?.experience || []).filter(
-                  (e) =>
-                    !existingExpKeys.has(
-                      `${e.company.trim().toLowerCase()}::${e.job_title.trim().toLowerCase()}`,
-                    ),
-                );
-
-                const existingCustomIds = new Set(
-                  (formData.custom_sections || []).map((c) => c.id),
-                );
-                const missingMasterCustom = (
-                  masterResume?.custom_sections || []
-                ).filter((c) => !existingCustomIds.has(c.id));
-
-                const { sectionOrder: currentOrder } =
-                  resolveResumeSectionConfig(formData);
-
-                return (
-                  <div className="space-y-4">
-                    {/* Live ATS Score & Rescore */}
-                    <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <div className="text-xs font-bold text-foreground">
-                            ATS Match Score
-                          </div>
-                          <div className="text-[11px] text-muted-foreground">
-                            {initialJob
-                              ? `${initialJob.job_title} at ${initialJob.company}`
-                              : "Score your current live draft against the JD"}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleRescoreDraft}
-                          disabled={isRescoring}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:opacity-50 rounded-xl shadow-2xs transition-colors cursor-pointer"
-                        >
-                          {isRescoring ? (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          ) : (
-                            <RefreshCw className="w-3.5 h-3.5" />
-                          )}
-                          <span>{isRescoring ? "Scoring..." : "Rescore Draft"}</span>
-                        </button>
-                      </div>
-
-                      {liveScore !== null && (
-                        <div className="flex items-center gap-3 pt-1">
-                          <div className="text-2xl font-extrabold text-foreground">
-                            {liveScore}%
-                          </div>
-                          <div className="flex-1 h-2 bg-surface-raised rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all ${
-                                liveScore >= 80
-                                  ? "bg-success"
-                                  : liveScore >= 60
-                                    ? "bg-blue"
-                                    : "bg-warning"
-                              }`}
-                              style={{ width: `${Math.min(100, Math.max(0, liveScore))}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Live Keyword Coverage */}
-                    {targetKeywords.length > 0 && (
-                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-2.5">
-                        <div className="text-xs font-bold text-foreground">
-                          Live Draft Keyword Coverage
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {targetKeywords.map((kw) => {
-                            const present = draftCorpus.includes(kw.toLowerCase());
-                            return (
-                              <span
-                                key={kw}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
-                                  present
-                                    ? "bg-success-soft text-success-soft-foreground border-success-border"
-                                    : "bg-muted text-muted-foreground border-border"
-                                }`}
-                              >
-                                {present ? "✓" : "○"} {kw}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Stage 1 AI Rationale */}
-                    {formData.curation_plan && (
-                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-2 text-xs">
-                        <div className="font-bold text-foreground flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-primary" />
-                          <span>AI Strategy Rationale</span>
-                        </div>
-                        <p className="text-muted-foreground leading-relaxed">
-                          <strong className="text-foreground-secondary">Identity Anchor:</strong>{" "}
-                          {formData.curation_plan.verified_primary_identity}
-                        </p>
-                        <p className="text-muted-foreground leading-relaxed">
-                          <strong className="text-foreground-secondary">Bridge Pitch:</strong>{" "}
-                          {formData.curation_plan.strategy_summary}
-                        </p>
-                        {formData.curation_plan.missing_skills_acknowledged
-                          ?.length > 0 && (
-                          <div className="pt-1">
-                            <span className="font-semibold text-danger-soft-foreground">
-                              Guarded Missing Skills (excluded):{" "}
-                            </span>
-                            <span className="text-muted-foreground">
-                              {formData.curation_plan.missing_skills_acknowledged.join(
-                                ", ",
-                              )}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Pull Omitted Items from Master Resume */}
-                    {masterResume && (
-                      <div className="bg-card rounded-2xl border border-border p-4 shadow-xs space-y-3 text-xs">
-                        <div>
-                          <div className="font-bold text-foreground">
-                            Pull from Master Resume
-                          </div>
-                          <p className="text-[11px] text-muted-foreground">
-                            Import roles, projects, or custom sections from your Master Vault that were omitted in this draft.
-                          </p>
-                        </div>
-
-                        {missingMasterExp.length === 0 &&
-                        missingMasterProjects.length === 0 &&
-                        missingMasterCustom.length === 0 ? (
-                          <div className="text-[11px] text-subtle-foreground italic">
-                            All Master Resume roles, projects, and custom sections are already in this draft.
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {missingMasterExp.map((exp, idx) => (
-                              <div
-                                key={`m-exp-${idx}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-semibold text-foreground-secondary truncate">
-                                    Role: {exp.job_title}
-                                  </div>
-                                  <div className="text-[11px] text-muted-foreground truncate">
-                                    {exp.company}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    addArrayItem("experience", {
-                                      ...exp,
-                                      hidden: false,
-                                    });
-                                    toast.success(`Imported "${exp.job_title}" from Master Resume.`);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-primary-soft text-primary-soft-foreground hover:bg-primary/12 border border-primary-border rounded-lg shrink-0 cursor-pointer"
-                                >
-                                  <Plus className="w-3 h-3" /> Pull
-                                </button>
-                              </div>
-                            ))}
-
-                            {missingMasterProjects.map((proj, idx) => (
-                              <div
-                                key={`m-proj-${idx}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-semibold text-foreground-secondary truncate">
-                                    Project: {proj.name}
-                                  </div>
-                                  {proj.role && (
-                                    <div className="text-[11px] text-muted-foreground truncate">
-                                      {proj.role}
-                                    </div>
-                                  )}
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    addArrayItem("projects", {
-                                      ...proj,
-                                      hidden: false,
-                                    });
-                                    toast.success(`Imported project "${proj.name}" from Master Resume.`);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-purple-soft text-purple-soft-foreground hover:bg-purple/12 border border-purple-border rounded-lg shrink-0 cursor-pointer"
-                                >
-                                  <Plus className="w-3 h-3" /> Pull
-                                </button>
-                              </div>
-                            ))}
-
-                            {missingMasterCustom.map((cs) => (
-                              <div
-                                key={`m-cs-${cs.id}`}
-                                className="flex items-center justify-between gap-2 p-2 rounded-xl bg-muted border border-border"
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-semibold text-foreground-secondary truncate">
-                                    Custom: {cs.title}
-                                  </div>
-                                  <div className="text-[11px] text-muted-foreground capitalize">
-                                    {cs.layout}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    updateField("custom_sections", [
-                                      ...(formData.custom_sections || []),
-                                      cs,
-                                    ]);
-                                    if (!currentOrder.includes(cs.id)) {
-                                      updateField("section_order", [
-                                        ...currentOrder,
-                                        cs.id,
-                                      ]);
-                                    }
-                                    toast.success(`Imported "${cs.title}" from Master Resume.`);
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-info-soft text-info-soft-foreground hover:bg-info/12 border border-info-border rounded-lg shrink-0 cursor-pointer"
-                                >
-                                  <Plus className="w-3 h-3" /> Pull
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Sticky Action Footer */}
-              <div className="sticky bottom-0 z-20 pt-3 pb-1 -mx-1 px-1 bg-gradient-to-t from-muted via-muted/95 to-transparent">
-                <div className="p-2.5 rounded-2xl bg-card/95 backdrop-blur-md border border-border shadow-lg flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResetToBaseline}
-                    disabled={isSaving || !isDirty}
-                    className="py-2.5 px-3 text-xs font-semibold text-foreground-secondary hover:text-foreground bg-surface-raised hover:bg-border dark:hover:bg-muted-foreground border border-border rounded-xl transition-all flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50"
-                    title="Undo unsaved changes since last save"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-muted-foreground" />
-                    <span>Reset</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isSaving || !isDirty}
-                    onClick={handleSave}
-                    className="flex-1 py-2.5 px-3 text-xs font-semibold text-blue-foreground bg-blue hover:bg-blue/90 disabled:bg-blue rounded-xl shadow-md transition-all flex items-center justify-center gap-2"
-                  >
-                    {isSaving ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Save className="w-3.5 h-3.5" />
-                        <span>Save Changes</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* DOCUMENT AREA */}
-        <div className="flex-1 overflow-hidden flex flex-col min-w-0">
-          {viewMode === "preview" ? (
-            <>
-              {/* Canvas header with page-fit indicator */}
-              <div className="bg-card/95 backdrop-blur-md border-b border-border p-3 shadow-xs flex items-center justify-between shrink-0 z-10">
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full transition-colors ${
-                      isSyncingPreview
-                        ? "bg-warning animate-ping"
-                        : "bg-success"
-                    }`}
-                  />
-                  <span className="text-xs font-semibold text-foreground-secondary">
-                    Live Interactive Preview
-                  </span>
-                  <div
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border transition-all ${
-                      pageCount === 1
-                        ? "bg-success-soft text-success-soft-foreground border-success-border"
-                        : pageCount === 2
-                        ? "bg-blue-soft text-blue-soft-foreground border-blue-border"
-                        : "bg-warning-soft text-warning-soft-foreground border-warning-border"
-                    }`}
-                  >
-                    {pageCount === 1
-                      ? "Length: 1 Page (ATS Optimal)"
-                      : pageCount === 2
-                      ? "Length: 2 Pages (ATS Standard)"
-                      : `Length: ${pageCount} Pages (Target: 1-2 Pages)`}
-                  </div>
-                  {pageCount > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const res = computeAutoFitThemeForOnePage(theme);
-                        if (res.changed) {
-                          setTheme(res.nextTheme);
-                          toast.success(`Auto-Fit applied: ${res.summary}`);
-                        } else {
-                          toast.error(res.summary);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning-soft text-warning-soft-foreground border border-warning-border hover:bg-warning/12 transition-colors cursor-pointer"
-                      title="Tighten margins, line spacing, or font scale to help fit on 1 page"
-                    >
-                      <Minimize2 className="w-3 h-3" />
-                      <span>Auto-Fit 1 Page</span>
-                    </button>
-                  )}
-                  {isSyncingPreview && (
-                    <div className="flex items-center gap-1 text-[10px] text-subtle-foreground font-medium animate-pulse">
-                      <Loader2 className="w-3 h-3 animate-spin text-blue" />
-                      <span>Syncing...</span>
-                    </div>
-                  )}
-                </div>
-                {isDirty && (
-                  <span className="text-[11px] text-warning font-medium">
-                    Preview shows unsaved edits
-                  </span>
-                )}
-              </div>
-
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 flex flex-col items-center w-full">
-                <ResumePreviewCanvas
-                  ref={paperRef}
-                  resume={formData}
-                  theme={theme}
-                  onPageCountChange={setPageCount}
-                  onSyncingChange={setIsSyncingPreview}
-                  onPdfReady={(data) => {
-                    activePdfDataRef.current = data;
+              {activeTab === "fit" && (
+                <JobFitPanel
+                  job={initialJob}
+                  draft={formData}
+                  masterResume={masterResume}
+                  score={liveScore}
+                  startScore={startScore}
+                  isRescoring={isRescoring}
+                  onRescore={handleRescoreDraft}
+                  onAddExperience={(exp) => {
+                    addArrayItem("experience", { ...exp, hidden: false });
+                    toast.success(`Added "${exp.job_title}"`);
+                  }}
+                  onAddProject={(proj) => {
+                    addArrayItem("projects", { ...proj, hidden: false });
+                    toast.success(`Added "${proj.name}"`);
+                  }}
+                  onAddCustomSection={(cs) => {
+                    const { sectionOrder } = resolveResumeSectionConfig(formData);
+                    updateField("custom_sections", [...(formData.custom_sections || []), cs]);
+                    if (!sectionOrder.includes(cs.id)) {
+                      updateField("section_order", [...sectionOrder, cs.id]);
+                    }
+                    toast.success(`Added "${cs.title}"`);
                   }}
                 />
-                <div className="pb-4 mt-4 text-[10px] text-subtle-foreground select-none">
-                  — End of Preview Document —
-                </div>
-              </div>
-            </>
-          ) : (
-            /* True PDF verification view (server-rendered PDFKit output) */
-            <div className="flex-1 overflow-auto custom-scrollbar p-4 sm:p-6 flex flex-col items-center bg-gradient-to-br from-muted to-surface-raised">
-              {pdfError ? (
-                <div className="max-w-lg p-8 bg-card/90 rounded-2xl shadow-2xl border border-danger-border text-center">
-                  <AlertTriangle className="w-10 h-10 text-danger mx-auto mb-3" />
-                  <p className="text-foreground-secondary font-medium">
-                    Failed to load PDF: {pdfError}
-                  </p>
-                </div>
-              ) : (
-                <div className="bg-card rounded-lg shadow-2xl p-2">
-                  <Document
-                    file={pdfUrl}
-                    onLoadSuccess={onDocumentLoadSuccess}
-                    onLoadError={onDocumentLoadError}
-                    loading={
-                      <div className="flex flex-col items-center p-12">
-                        <div className="w-12 h-12 border-4 border-blue-border border-t-blue rounded-full animate-spin" />
-                        <p className="mt-3 text-sm text-muted-foreground">
-                          Rendering true PDF...
-                        </p>
-                      </div>
-                    }
-                  >
-                    {Array.from({ length: numPages || 0 }, (_, i) => (
-                      <Page
-                        key={`pdf_page_${i + 1}_${pdfTimestamp}`}
-                        pageNumber={i + 1}
-                        className="mb-4 rounded shadow"
-                      />
-                    ))}
-                  </Document>
-                </div>
               )}
             </div>
-          )}
+          </aside>
+        )}
+
+        {/* Preview */}
+        <div className={`flex min-w-0 flex-1 flex-col bg-surface-raised/60 ${editorOpen ? "max-lg:hidden" : ""}`}>
+          <PreviewPane
+            className="flex-1"
+            resume={formData}
+            theme={theme}
+            onThemeChange={setTheme}
+            targetPages={targetPages}
+            onPdfReady={(data) => {
+              activePdfDataRef.current = data;
+            }}
+            note={
+              isDirty && viewMode === "preview" ? (
+                <span className="text-[11px] font-medium text-warning-soft-foreground">Showing unsaved edits</span>
+              ) : viewMode === "pdf" && isDirty ? (
+                <span className="text-[11px] font-medium text-warning-soft-foreground">Last saved version</span>
+              ) : null
+            }
+            toolbarExtra={
+              <>
+                {!editorOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setEditorOpen(true)}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-full bg-inverse px-3 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
+                  >
+                    <Pencil className="size-3.5" /> Edit
+                  </button>
+                )}
+                <div className={`${segmentTrack} hidden sm:inline-flex`} role="group" aria-label="Preview type">
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === "preview"}
+                    onClick={() => setViewMode("preview")}
+                    className={segmentItem(viewMode === "preview")}
+                    title="Updates as you edit"
+                  >
+                    Live
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === "pdf"}
+                    onClick={() => setViewMode("pdf")}
+                    className={segmentItem(viewMode === "pdf")}
+                    title="The saved PDF, exactly as it downloads"
+                  >
+                    Saved PDF
+                  </button>
+                </div>
+              </>
+            }
+            renderBody={viewMode === "pdf" ? (scale) => <SavedPdfView url={pdfUrl} scale={scale} /> : undefined}
+          />
         </div>
       </div>
+
+      <UnsavedChangesBar
+        isDirty={isDirty && !showUnsavedDialog && !showRegenerateModal}
+        isSaving={isSaving}
+        onReset={handleResetToBaseline}
+        onSave={handleSave}
+        zClass="z-[55]"
+      />
 
       {/* Regenerate with AI Modal */}
       <AppDialog
@@ -1270,15 +881,15 @@ export default function TailoredResumeStudio({
         <AppDialogHeader
           icon={<Sparkles className="size-4.5" />}
           tone="brand"
-          title="Regenerate Tailored Resume with AI"
-          description="Rebuild this resume fresh from your Master Career Vault using your chosen length, tone, and guidance."
+          title="Rewrite this resume with AI"
+          description="Builds a fresh version from your main resume. Your current edits to this one will be replaced."
         />
 
         <AppDialogBody className="space-y-4 text-xs">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block font-semibold text-foreground-secondary">
-                Target Length
+                Length
               </label>
               <select
                 value={regenPrefs.target_length}
@@ -1298,7 +909,7 @@ export default function TailoredResumeStudio({
             </div>
             <div>
               <label className="mb-1 block font-semibold text-foreground-secondary">
-                Focus &amp; Tone
+                Focus
               </label>
               <select
                 value={regenPrefs.focus_tone}
@@ -1357,12 +968,12 @@ export default function TailoredResumeStudio({
             {isRegenerating ? (
               <>
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Regenerating...</span>
+                <span>Rewriting…</span>
               </>
             ) : (
               <>
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Regenerate Resume</span>
+                <span>Rewrite resume</span>
               </>
             )}
           </button>
@@ -1376,7 +987,7 @@ export default function TailoredResumeStudio({
         tone="danger"
         icon={<AlertTriangle className="size-5 text-warning" />}
         title="Unsaved changes"
-        description="You have unsaved edits to this tailored resume. Closing now will discard them."
+        description="You have unsaved edits to this resume. Leaving now will throw them away."
         cancelLabel="Keep editing"
         isConfirming={isSaving}
         secondaryAction={{
