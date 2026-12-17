@@ -53,7 +53,9 @@ export async function checkForUpdatesInteractive(): Promise<void> {
   }
 }
 
-export async function downloadAndInstallDesktopUpdate(): Promise<UpdateResult> {
+export async function downloadAndInstallDesktopUpdate(
+  onProgress?: (p: { percent: number }) => void
+): Promise<UpdateResult> {
   if (!app.isPackaged) {
     return {
       ok: false,
@@ -62,8 +64,15 @@ export async function downloadAndInstallDesktopUpdate(): Promise<UpdateResult> {
   }
 
   try {
-    await autoUpdater.checkForUpdates();
-    await autoUpdater.downloadUpdate();
+    const report = (p: { percent: number }) => onProgress?.({ percent: p.percent });
+    autoUpdater.on("download-progress", report);
+    try {
+      await autoUpdater.checkForUpdates();
+      await autoUpdater.downloadUpdate();
+    } finally {
+      autoUpdater.off("download-progress", report);
+    }
+    onProgress?.({ percent: 100 });
     // Give renderer a moment to finish responding before quitting
     setTimeout(() => {
       autoUpdater.quitAndInstall(false, true);

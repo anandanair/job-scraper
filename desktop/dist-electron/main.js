@@ -200,7 +200,7 @@ async function checkForUpdatesInteractive() {
     await import_electron.dialog.showErrorBox("Update Check Failed", msg);
   }
 }
-async function downloadAndInstallDesktopUpdate() {
+async function downloadAndInstallDesktopUpdate(onProgress) {
   if (!import_electron.app.isPackaged) {
     return {
       ok: false,
@@ -208,8 +208,15 @@ async function downloadAndInstallDesktopUpdate() {
     };
   }
   try {
-    await import_electron_updater.autoUpdater.checkForUpdates();
-    await import_electron_updater.autoUpdater.downloadUpdate();
+    const report = (p) => onProgress?.({ percent: p.percent });
+    import_electron_updater.autoUpdater.on("download-progress", report);
+    try {
+      await import_electron_updater.autoUpdater.checkForUpdates();
+      await import_electron_updater.autoUpdater.downloadUpdate();
+    } finally {
+      import_electron_updater.autoUpdater.off("download-progress", report);
+    }
+    onProgress?.({ percent: 100 });
     setTimeout(() => {
       import_electron_updater.autoUpdater.quitAndInstall(false, true);
     }, 300);
@@ -512,7 +519,9 @@ async function boot() {
   mainWindow = createWindow(initialUrl, !startHidden);
   import_electron3.ipcMain.handle(
     "jobtrack:install-update",
-    () => downloadAndInstallDesktopUpdate()
+    (event) => downloadAndInstallDesktopUpdate((p) => {
+      if (!event.sender.isDestroyed()) event.sender.send("jobtrack:update-progress", p);
+    })
   );
   import_electron3.ipcMain.handle("jobtrack:scheduler-status", () => ({
     trayEnabled: scheduler?.isEnabled() ?? true,

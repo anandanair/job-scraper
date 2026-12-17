@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -206,6 +207,10 @@ export async function POST(request: Request) {
       args.push("--stash");
     }
 
+    // Lets the page follow this run in .jobtrack/update-status.json.
+    const updateId = crypto.randomUUID();
+    args.push("--update-id", updateId);
+
     const child = spawn(process.execPath, args, {
       cwd: os.tmpdir(),
       detached: true,
@@ -222,6 +227,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       started: true,
+      updateId,
       targetTag: rawTag,
       message: "Updating JobTrack and restarting server...",
     });

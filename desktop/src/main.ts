@@ -264,8 +264,10 @@ async function boot() {
   initDesktopUpdater();
   mainWindow = createWindow(initialUrl, !startHidden);
 
-  ipcMain.handle("jobtrack:install-update", () =>
-    downloadAndInstallDesktopUpdate()
+  ipcMain.handle("jobtrack:install-update", (event) =>
+    downloadAndInstallDesktopUpdate((p) => {
+      if (!event.sender.isDestroyed()) event.sender.send("jobtrack:update-progress", p);
+    })
   );
   ipcMain.handle("jobtrack:scheduler-status", () => ({
     trayEnabled: scheduler?.isEnabled() ?? true,

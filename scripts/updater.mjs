@@ -182,7 +182,7 @@ function createReporter(enabled) {
 // Status file (+ the status server that serves it while the app is down)
 // ---------------------------------------------------------------------------
 
-function createStatus(repoRoot, { id, from, interactive }) {
+export function createStatus(repoRoot, { id, from, interactive }) {
   const dir = path.join(repoRoot, ".jobtrack");
   const file = path.join(dir, "update-status.json");
   const data = {
@@ -236,7 +236,7 @@ function isLocalHost(hostHeader) {
 }
 
 /** Serves progress on the app's port while JobTrack itself is stopped. */
-function startStatusServer(port, status, log) {
+export function startStatusServer(port, status, log) {
   const server = http.createServer((req, res) => {
     if (!isLocalHost(req.headers.host)) {
       res.writeHead(403, { "Content-Type": "application/json" });
@@ -272,7 +272,7 @@ function startStatusServer(port, status, log) {
   });
 }
 
-function stopStatusServer(server) {
+export function stopStatusServer(server) {
   if (!server) return Promise.resolve();
   return new Promise((resolve) => {
     server.close(() => resolve());
@@ -821,7 +821,7 @@ function readInstalledVersion(repoRoot) {
  * back: the Git commit (or a copy of every file a ZIP update overwrites), the
  * installed dependency set, and the working production build.
  */
-function createSnapshot(repoRoot, hasGit, log) {
+export function createSnapshot(repoRoot, hasGit, log) {
   const rollbackDir = path.join(repoRoot, ".jobtrack", "rollback");
   const codeBackupDir = path.join(rollbackDir, "code");
   const nextBackupDir = path.join(rollbackDir, "next");

@@ -3,8 +3,28 @@
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, BellOff, Clock, Download, Loader2, RefreshCw } from "lucide-react";
-import { loadUpdateStatus, runAppUpdate, updatePrefs } from "@/lib/app-update-client";
+import {
+  AlertTriangle,
+  BellOff,
+  Check,
+  ChevronDown,
+  Clock,
+  Download,
+  Loader2,
+  Minus,
+  RefreshCw,
+  RotateCcw,
+  X,
+} from "lucide-react";
+import {
+  initialProgress,
+  loadUpdateStatus,
+  runAppUpdate,
+  updatePrefs,
+  type UpdateOutcome,
+  type UpdateProgress,
+  type UpdateStepState,
+} from "@/lib/app-update-client";
 
 /** Records that the notes for this version have been seen. */
 export function MarkWhatsNewSeen({ version }: { version: string }) {
@@ -60,31 +80,31 @@ export function UpdatePanel({
   gitDirty: boolean;
 }) {
   const [stash, setStash] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [phase, setPhase] = useState<"starting" | "installing">("starting");
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+  const [failure, setFailure] = useState<Extract<UpdateOutcome, { ok: false }> | null>(null);
 
   const start = async () => {
-    setRunning(true);
+    setFailure(null);
+    setProgress(initialProgress(Boolean(window.jobtrackDesktop?.installUpdate)));
     const outcome = await runAppUpdate({
       tag: `v${version}`,
       version,
       stashLocalChanges: stash,
-      onPhase: setPhase,
+      onProgress: setProgress,
     });
     if (outcome.ok) {
-      // Full reload: the restarted server serves a new build.
-      window.location.assign(new URL("/whats-new?updated=1", window.location.origin).href);
+      // The desktop app restarts itself; the browser reloads into the new build.
+      if (!window.jobtrackDesktop?.installUpdate) {
+        window.location.assign(new URL("/whats-new?updated=1", window.location.origin).href);
+      }
       return;
     }
-    setRunning(false);
-    toast.error(outcome.message, {
-      description:
-        outcome.reason === "start-failed"
-          ? undefined
-          : "Details are in .jobtrack/last-update.log in your JobTrack folder.",
-      duration: Infinity,
-      action: outcome.reason === "timeout" ? undefined : { label: "Try again", onClick: () => void start() },
-    });
+    if (outcome.reason === "start-failed") {
+      setProgress(null);
+      toast.error(outcome.message, { duration: 10000 });
+      return;
+    }
+    setFailure(outcome);
   };
 
   const blocked = gitDirty && !stash;
@@ -95,7 +115,7 @@ export function UpdatePanel({
         <button
           type="button"
           onClick={start}
-          disabled={blocked || running}
+          disabled={blocked || Boolean(progress)}
           className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
         >
           <Download className="size-4" />
@@ -113,18 +133,18 @@ export function UpdatePanel({
           Remind me tomorrow
         </button>
         <button
-            type="button"
-            onClick={() => {
-              updatePrefs.skip(version);
-              toast(`We won't remind you about v${version}.`, {
-                description: "You can still update from this page any time.",
-              });
-            }}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground cursor-pointer"
-          >
-            <BellOff className="size-3.5" />
-            Skip this version
-          </button>
+          type="button"
+          onClick={() => {
+            updatePrefs.skip(version);
+            toast(`We won't remind you about v${version}.`, {
+              description: "You can still update from this page any time.",
+            });
+          }}
+          className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-card/70 hover:text-foreground cursor-pointer"
+        >
+          <BellOff className="size-3.5" />
+          Skip this version
+        </button>
       </div>
 
       {gitDirty && (
@@ -149,13 +169,77 @@ export function UpdatePanel({
         </div>
       )}
 
-      {running && <UpdatingScreen version={version} phase={phase} />}
+      {progress && (
+        <UpdatingScreen
+          version={version}
+          progress={progress}
+          failure={failure}
+          onRetry={start}
+          onClose={() => {
+            setProgress(null);
+            setFailure(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-/** Full-screen view while JobTrack updates and restarts. */
-function UpdatingScreen({ version, phase }: { version: string; phase: "starting" | "installing" }) {
+function StepIcon({ state }: { state: UpdateStepState }) {
+  const base = "flex size-6 shrink-0 items-center justify-center rounded-full";
+  switch (state) {
+    case "done":
+      return (
+        <span className={`${base} bg-success text-success-foreground`}>
+          <Check className="size-3.5" strokeWidth={3} />
+        </span>
+      );
+    case "active":
+      return (
+        <span className={`${base} bg-primary-soft text-primary`}>
+          <Loader2 className="size-3.5 animate-spin" />
+        </span>
+      );
+    case "failed":
+      return (
+        <span className={`${base} bg-danger text-danger-foreground`}>
+          <X className="size-3.5" strokeWidth={3} />
+        </span>
+      );
+    case "warning":
+      return (
+        <span className={`${base} bg-warning text-warning-foreground`}>
+          <AlertTriangle className="size-3.5" />
+        </span>
+      );
+    case "skipped":
+      return (
+        <span className={`${base} border border-border text-subtle-foreground`}>
+          <Minus className="size-3.5" />
+        </span>
+      );
+    default:
+      return <span className={`${base} border-2 border-border`} />;
+  }
+}
+
+/** Full-screen view while JobTrack updates, and the result if it didn't apply. */
+function UpdatingScreen({
+  version,
+  progress,
+  failure,
+  onRetry,
+  onClose,
+}: {
+  version: string;
+  progress: UpdateProgress;
+  failure: Extract<UpdateOutcome, { ok: false }> | null;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  const [showDetails, setShowDetails] = useState(false);
+  const target = progress.to || version;
+
   return (
     <div
       role="status"
@@ -163,23 +247,85 @@ function UpdatingScreen({ version, phase }: { version: string; phase: "starting"
       className="fixed inset-0 z-100 flex items-center justify-center bg-background/90 p-6 backdrop-blur-md"
       style={{ animation: "var(--animate-pop-in)" }}
     >
-      <div className="flex max-w-sm flex-col items-center gap-5 text-center">
-        <div className="relative flex size-20 items-center justify-center">
-          <span className="absolute inset-0 animate-ping rounded-full bg-primary/15" />
-          <span className="absolute inset-2 rounded-full border-2 border-primary/20" />
-          <Loader2 className="size-9 animate-spin text-primary" />
+      <div className="w-full max-w-md rounded-3xl border border-border/70 bg-card p-6 shadow-lg sm:p-7">
+        <div className="flex items-center gap-3.5">
+          <div
+            className={`flex size-11 shrink-0 items-center justify-center rounded-2xl ${
+              failure ? "bg-warning-soft text-warning" : "bg-primary-soft text-primary"
+            }`}
+          >
+            {failure ? <RotateCcw className="size-5" /> : <Download className="size-5" />}
+          </div>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-foreground">
+              {failure ? "The update didn't apply" : `Updating to v${target}`}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {failure
+                ? failure.message.replace(/^The update didn't apply[.,]?\s*/i, "") || failure.message
+                : "Usually about a minute. Keep this window open."}
+            </p>
+          </div>
         </div>
-        <div className="space-y-1.5">
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Updating to v{version}</h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {phase === "starting"
-              ? "Getting the update ready…"
-              : "Downloading, installing and restarting JobTrack. This usually takes about a minute."}
-          </p>
-        </div>
-        <p className="text-xs text-subtle-foreground">
-          Keep this tab open. It reloads by itself when JobTrack is back.
-        </p>
+
+        <ol className="mt-6 space-y-3">
+          {progress.steps.map((step) => (
+            <li key={step.id} className="flex gap-3">
+              <StepIcon state={step.state} />
+              <div className="min-w-0 pt-0.5">
+                <p
+                  className={`text-sm font-semibold ${
+                    step.state === "pending" || step.state === "skipped"
+                      ? "text-muted-foreground"
+                      : "text-foreground"
+                  }`}
+                >
+                  {step.label}
+                </p>
+                {step.detail && (
+                  <p className="text-xs leading-relaxed text-muted-foreground">{step.detail}</p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {failure && (
+          <div className="mt-6 space-y-3">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer"
+              >
+                <RefreshCw className="size-3.5" />
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9 items-center rounded-full border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
+              >
+                Close
+              </button>
+              {failure.logTail && (
+                <button
+                  type="button"
+                  onClick={() => setShowDetails((v) => !v)}
+                  className="inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  {showDetails ? "Hide details" : "View details"}
+                  <ChevronDown className={`size-3.5 transition-transform ${showDetails ? "rotate-180" : ""}`} />
+                </button>
+              )}
+            </div>
+            {showDetails && failure.logTail && (
+              <pre className="dark max-h-48 overflow-auto rounded-xl bg-background p-3 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-foreground-secondary">
+                {failure.logTail}
+              </pre>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

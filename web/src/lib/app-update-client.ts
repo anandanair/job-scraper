@@ -10,6 +10,8 @@ declare global {
         ok: boolean;
         error?: string;
       }>;
+      /** Download progress of a desktop update; returns an unsubscribe function. */
+      onUpdateProgress?: (cb: (p: { percent: number }) => void) => () => void;
       getSchedulerStatus?: () => Promise<{
         trayEnabled: boolean;
         launchAtLogin: boolean;
@@ -161,52 +163,124 @@ export function hasPendingUpdate(status: AppUpdateStatusResponse | null): boolea
 // Running an update
 // ---------------------------------------------------------------------------
 
+export type UpdateStepState = "pending" | "active" | "done" | "skipped" | "warning" | "failed";
+
+export interface UpdateStep {
+  id: string;
+  label: string;
+  state: UpdateStepState;
+  detail: string | null;
+}
+
+/** Progress of an update, as written by scripts/updater.mjs (update-status.json). */
+export interface UpdateProgress {
+  id?: string;
+  state: "running" | "succeeded" | "rolled-back" | "failed" | "none";
+  from?: string;
+  to?: string | null;
+  step?: string | null;
+  message?: string | null;
+  logTail?: string | null;
+  steps: UpdateStep[];
+}
+
 export type UpdateOutcome =
   | { ok: true }
-  | { ok: false; reason: "start-failed" | "not-applied" | "timeout"; message: string };
+  | {
+      ok: false;
+      reason: "start-failed" | "not-applied" | "timeout";
+      message: string;
+      /** Label of the step that failed, when known. */
+      failedStep?: string | null;
+      logTail?: string | null;
+    };
+
+const DEFAULT_STEPS: UpdateStep[] = [
+  { id: "download", label: "Download", state: "pending", detail: null },
+  { id: "install", label: "Install", state: "pending", detail: null },
+  { id: "build", label: "Build", state: "pending", detail: null },
+  { id: "restart", label: "Restart", state: "pending", detail: null },
+  { id: "database", label: "Database", state: "pending", detail: null },
+];
+
+/** What the progress view shows before the updater reports anything. */
+export function initialProgress(desktop: boolean): UpdateProgress {
+  return {
+    state: "running",
+    steps: desktop
+      ? [
+          { id: "download", label: "Download", state: "active", detail: null },
+          { id: "restart", label: "Install and restart", state: "pending", detail: null },
+        ]
+      : DEFAULT_STEPS.map((s, i) => ({ ...s, state: i === 0 ? "active" : "pending" })),
+  };
+}
 
 function sleep(ms: number) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+async function readJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Desktop app: electron-updater downloads, then quits and reinstalls itself. */
+async function runDesktopUpdate(
+  version: string,
+  tag: string,
+  onProgress?: (p: UpdateProgress) => void
+): Promise<UpdateOutcome> {
+  const desktop = window.jobtrackDesktop!;
+  const progress = initialProgress(true);
+  onProgress?.(progress);
+  const off = desktop.onUpdateProgress?.(({ percent }) => {
+    progress.steps[0].detail = `${Math.round(percent)}%`;
+    onProgress?.({ ...progress, steps: [...progress.steps] });
+  });
+  try {
+    const res = await desktop.installUpdate!({ version, tag });
+    if (!res?.ok) {
+      return { ok: false, reason: "start-failed", message: res?.error || "The update couldn't be downloaded." };
+    }
+    progress.steps = [
+      { ...progress.steps[0], state: "done", detail: null },
+      { ...progress.steps[1], state: "active", detail: "JobTrack closes and reopens by itself" },
+    ];
+    onProgress?.({ ...progress });
+    updatePrefs.clear();
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, reason: "start-failed", message: err?.message || "The update couldn't be downloaded." };
+  } finally {
+    off?.();
+  }
+}
+
 /**
- * Starts the updater and waits for JobTrack to come back on the new version.
- * Success only counts when the restarted server reports the expected version.
+ * Starts the update and follows it step by step until JobTrack is back.
+ * Success only counts when the restarted server reports the expected version;
+ * on failure the updater has already rolled back to the previous version.
  */
 export async function runAppUpdate(opts: {
   tag: string;
   version: string;
   stashLocalChanges?: boolean;
-  onPhase?: (phase: "starting" | "installing") => void;
+  onProgress?: (progress: UpdateProgress) => void;
 }): Promise<UpdateOutcome> {
   const expected = opts.version.replace(/^v/i, "");
-  opts.onPhase?.("starting");
 
   if (typeof window !== "undefined" && window.jobtrackDesktop?.installUpdate) {
-    try {
-      opts.onPhase?.("installing");
-      const res = await window.jobtrackDesktop.installUpdate({
-        version: expected,
-        tag: opts.tag,
-      });
-      if (!res?.ok) {
-        return {
-          ok: false,
-          reason: "start-failed",
-          message: res?.error || "Desktop update could not start.",
-        };
-      }
-      updatePrefs.clear();
-      return { ok: true };
-    } catch (err: any) {
-      return {
-        ok: false,
-        reason: "start-failed",
-        message: err?.message || "Desktop update failed.",
-      };
-    }
+    return runDesktopUpdate(expected, opts.tag, opts.onProgress);
   }
 
+  opts.onProgress?.(initialProgress(false));
+
+  let updateId: string | null = null;
   try {
     const res = await fetch("/api/system/app-update", {
       method: "POST",
@@ -217,42 +291,47 @@ export async function runAppUpdate(opts: {
     if (!res.ok || !data.started) {
       return { ok: false, reason: "start-failed", message: data.error || "The update couldn't start." };
     }
+    updateId = data.updateId || null;
   } catch {
     return { ok: false, reason: "start-failed", message: "The update couldn't start." };
   }
 
-  opts.onPhase?.("installing");
-  await sleep(2500);
-
+  await sleep(1500);
   const start = Date.now();
-  let sawServerDown = false;
-  let oldVersionSince: number | null = null;
 
-  while (Date.now() - start < 6 * 60 * 1000) {
-    try {
-      const res = await fetch("/api/system/health", { cache: "no-store" });
-      const health = res.ok ? await res.json() : null;
-      const version = String(health?.version || "").replace(/^v/i, "");
-      if (health?.ok && version === expected) {
+  while (Date.now() - start < 10 * 60 * 1000) {
+    const status = await readJson<UpdateProgress>("/api/system/update-status");
+    const ours = status && status.steps && (!updateId || status.id === updateId);
+
+    if (ours) {
+      opts.onProgress?.(status);
+      if (status.state === "succeeded") {
         updatePrefs.clear();
         return { ok: true };
       }
-      if (health?.ok && sawServerDown) {
-        // Back up, but still on the old version: the updater gave up and
-        // restarted what was there. Allow a short grace period before saying so.
-        oldVersionSince ??= Date.now();
-        if (Date.now() - oldVersionSince > 15000) {
+      if (status.state === "rolled-back" || status.state === "failed") {
+        // Wait until the previous version answers again before showing the result.
+        const health = await readJson<{ ok?: boolean }>("/api/system/health");
+        if (health?.ok) {
+          const failed = status.steps.find((s) => s.state === "failed");
           return {
             ok: false,
             reason: "not-applied",
-            message: `The update didn't apply. You're still on v${version}, and nothing was lost.`,
+            message: status.message || "The update didn't apply, and nothing was lost.",
+            failedStep: failed?.label ?? null,
+            logTail: status.logTail ?? null,
           };
         }
       }
-    } catch {
-      sawServerDown = true;
+    } else if (!updateId) {
+      // Older updater without a status file: fall back to the version check.
+      const health = await readJson<{ ok?: boolean; version?: string }>("/api/system/health");
+      if (health?.ok && String(health.version || "").replace(/^v/i, "") === expected) {
+        updatePrefs.clear();
+        return { ok: true };
+      }
     }
-    await sleep(1500);
+    await sleep(1200);
   }
 
   return {

@@ -37,19 +37,9 @@ if exist "scripts\updater.mjs" (
     copy /Y "scripts\updater.mjs" "!TEMP_UPDATER!" >nul
     node "!TEMP_UPDATER!" --repo-root "%REPO_ROOT%" --cleanup-self %*
     set "EXIT_CODE=!errorlevel!"
-    if !EXIT_CODE! neq 0 (
-        echo.
-        echo [ERROR] Update failed. See .jobtrack\last-update.log for details.
-        pause
-        exit /b !EXIT_CODE!
-    )
-    echo.
-    echo ============================================================
-    echo  [SUCCESS] JobTrack has been updated and built!
-    echo ============================================================
-    echo.
+    rem The updater prints the steps and the result (and rolls back on failure).
     pause
-    exit /b 0
+    exit /b !EXIT_CODE!
 )
 
 echo [ERROR] scripts\updater.mjs is missing. Re-run install.bat to repair your installation.

@@ -31,7 +31,7 @@ summary: JobTrack 3 is rebuilt around one habit, applying to a few good jobs eve
 - What's new, any time — Click the version number in the footer to see what changed in each update.
 
 <!-- icon: rocket -->
-- Calmer updates — A short note tells you when a new version is out, and the footer shows Update until you install it. Read what's new, update in one click, and land on a summary of what changed. If an update can't finish, JobTrack says so plainly.
+- Calmer updates — A short note tells you when a new version is out, and the footer shows Update until you install it. Read what's new, update in one click, and watch each step as it happens. If an update can't finish, JobTrack puts your previous version back by itself, so nothing is lost.
 
 <!-- icon: download -->
 - Ready-to-run downloads (no Node.js or terminal needed) — Download JobTrack for Windows or Mac directly from GitHub Releases as an installer or portable app, with your settings safely stored in your computer's app data folder across updates.
