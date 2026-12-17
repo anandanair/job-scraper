@@ -270,7 +270,7 @@ export function ProviderModelSelector({
                               ? `Efforts: ${m.capabilities.supportedEfforts.join(", ")}`
                               : "Thinking supported"
                           }
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-violet-soft text-violet-soft-foreground border border-violet-border"
+                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary-soft text-primary-soft-foreground"
                         >
                           Thinking
                         </span>
@@ -309,7 +309,7 @@ export function ProviderModelSelector({
           /* OpenAI-Compatible Endpoint + Model */
           <div className="p-4 bg-muted border border-border rounded-xl space-y-4">
             <div>
-              <span className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider mb-2">
+              <span className="mb-2 block text-xs font-semibold text-foreground-secondary">
                 Quick Presets
               </span>
               <div className="flex flex-wrap gap-1.5">
