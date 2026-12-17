@@ -2,6 +2,14 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.0.1](https://github.com/anandanair/job-scraper/compare/v3.0.0...v3.0.1) (2026-12-17)
+
+
+### Fixed
+
+* **release:** repair portable, Windows installer, and Mac desktop builds ([fa23211](https://github.com/anandanair/job-scraper/commit/fa23211da72848772b1de7bc821a269818087ca1))
+* **release:** repair portable, Windows installer, and Mac desktop builds ([0420414](https://github.com/anandanair/job-scraper/commit/042041415e7cbec5458dc7894c1bb091753df7ec))
+
 ## [3.0.0](https://github.com/anandanair/job-scraper/compare/v2.3.1...v3.0.0) (2026-12-17)
 
 
