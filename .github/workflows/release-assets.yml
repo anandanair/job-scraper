@@ -116,6 +116,16 @@ jobs:
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # Unset secrets arrive as empty strings. electron-builder resolves an empty CSC_LINK
+          # to the working directory ("desktop not a file"), so drop empty signing vars and
+          # build unsigned instead.
+          for var in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!var}" ]; then unset "$var"; fi
+          done
+          if [ -z "${CSC_LINK:-}" ]; then
+            echo "No signing certificate configured; building unsigned."
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
           npm run build:main
           if [ "${{ matrix.platform }}" = "win" ]; then
             npx electron-builder --win --x64 --publish never

@@ -32,3 +32,6 @@ yarn-debug.log*
 yarn-error.log*
 .DS_Store
 *.pem
+
+# Cached Node.js runtimes downloaded by scripts/build-portable.mjs
+.cache/
