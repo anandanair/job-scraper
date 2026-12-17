@@ -116,3 +116,4 @@ For in-depth details on database schemas, types, and component architectures, se
 - Every push to `main` updates a `chore(release): vX.Y.Z` PR (`.github/workflows/release-please.yml`): `feat` → minor, `fix` → patch. Only `feat`, `fix`, `perf` and `revert` appear in `CHANGELOG.md`.
 - Merging the release PR tags `vX.Y.Z` and publishes the GitHub Release, which every user's in-app updater installs. Never bump `package.json` or edit released `CHANGELOG.md` sections by hand.
 - To add upgrade notes or migration callouts, edit `CHANGELOG.md` inside the release PR just before merging.
+- For releases worth explaining, add hand-written notes as `release-notes/<version>.md` (format in `release-notes/README.md`) in the release PR. They become the GitHub Release body and the in-app **What's new** page (`/whats-new`); without one, the cleaned changelog section is used.

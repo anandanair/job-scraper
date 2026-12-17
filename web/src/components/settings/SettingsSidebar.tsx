@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import {
   Briefcase,
   Target,
@@ -8,6 +9,7 @@ import {
   CalendarClock,
   Palette,
   History,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -106,6 +108,13 @@ export function SettingsSidebar({ activeTab, onChangeTab }: SettingsSidebarProps
             </button>
           );
         })}
+        <Link
+          href="/whats-new"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Sparkles className="size-3.5 text-subtle-foreground" />
+          <span>What&apos;s new</span>
+        </Link>
       </nav>
 
       {/* Desktop fixed vertical sidebar */}
@@ -146,6 +155,15 @@ export function SettingsSidebar({ activeTab, onChangeTab }: SettingsSidebarProps
                     </button>
                   );
                 })}
+                {group.label === "App" && (
+                  <Link
+                    href="/whats-new"
+                    className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                  >
+                    <Sparkles className="size-4 shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground-secondary" />
+                    <span>What&apos;s new</span>
+                  </Link>
+                )}
               </div>
             </div>
           ))}

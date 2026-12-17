@@ -3,6 +3,10 @@ import path from "path";
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.resolve(__dirname, ".."),
+  // The What's New page reads release notes that live outside web/.
+  outputFileTracingIncludes: {
+    "/whats-new": ["../release-notes/**/*.md", "../CHANGELOG.md"],
+  },
   turbopack: {
     root: path.resolve(__dirname, ".."),
     resolveAlias: {

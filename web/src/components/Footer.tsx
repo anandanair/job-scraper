@@ -67,15 +67,13 @@ export default function Footer() {
         {/* Links */}
         <div className="ml-auto flex items-center gap-0.5 md:ml-0">
           {version && (
-            <a
-              href={`${REPO_URL}/releases`}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/whats-new"
               title="See what's new"
               className={`${linkClass} font-mono text-[11px] tabular-nums`}
             >
               v{version}
-            </a>
+            </Link>
           )}
           <a
             href={`${REPO_URL}/issues/new`}

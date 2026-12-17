@@ -159,7 +159,7 @@ export function parseReleaseMarkdown(body: string): ParsedReleaseNotes {
 
     if (/^#{1,4}\s+/i.test(line)) {
       const heading = line.replace(/^#{1,4}\s+/, "").toLowerCase();
-      if (heading.includes("highlight") || heading.includes("new") || heading.includes("feature")) {
+      if (/highlight|new|feature|added|improv/.test(heading)) {
         currentBucket = "highlights";
       } else if (heading.includes("fix") || heading.includes("bug")) {
         currentBucket = "fixes";
@@ -326,6 +326,86 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
         ? "Timed out checking GitHub for updates."
         : err?.message || "Could not reach GitHub.";
     return { release: releaseCache?.release ?? null, error };
+  }
+}
+
+interface CachedReleaseList {
+  fetchedAt: number;
+  releases: ReleaseInfo[];
+  error?: string;
+}
+
+let releaseListCache: CachedReleaseList | null = null;
+
+/**
+ * Fetches the most recent published GitHub Releases (newest first), so the
+ * What's New page can show every version a user hasn't installed yet.
+ */
+export async function fetchRecentReleases(forceRefresh = false): Promise<{
+  releases: ReleaseInfo[];
+  error?: string;
+}> {
+  if (
+    !forceRefresh &&
+    releaseListCache &&
+    Date.now() - releaseListCache.fetchedAt < RELEASE_CACHE_TTL_MS
+  ) {
+    return { releases: releaseListCache.releases, error: releaseListCache.error };
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      `https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases?per_page=15`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          "User-Agent": "JobTrack-UpdateChecker",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(timer);
+
+    if (!res.ok) {
+      const error = `GitHub API returned HTTP ${res.status}`;
+      releaseListCache = { fetchedAt: Date.now(), releases: releaseListCache?.releases ?? [], error };
+      return { releases: releaseListCache.releases, error };
+    }
+
+    const data = (await res.json()) as any[];
+    const releases: ReleaseInfo[] = (Array.isArray(data) ? data : [])
+      .filter((r) => !r.draft && !r.prerelease && r.tag_name)
+      .map((r) => {
+        const tag = String(r.tag_name).trim();
+        const body = String(r.body || "");
+        return {
+          version: tag.replace(/^v/i, ""),
+          tag,
+          name: String(r.name || tag),
+          publishedAt: r.published_at || null,
+          url: String(
+            r.html_url ||
+              `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases/tag/${tag}`
+          ),
+          body,
+          parsed: parseReleaseMarkdown(body),
+          zipballUrl: r.zipball_url || null,
+          tarballUrl: r.tarball_url || null,
+        };
+      });
+
+    releaseListCache = { fetchedAt: Date.now(), releases };
+    return { releases };
+  } catch (err: any) {
+    const error =
+      err?.name === "AbortError"
+        ? "Timed out checking GitHub for updates."
+        : err?.message || "Could not reach GitHub.";
+    return { releases: releaseListCache?.releases ?? [], error };
   }
 }
 
