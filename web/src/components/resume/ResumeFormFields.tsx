@@ -1724,7 +1724,7 @@ export function ResumeFormFields({
           {/* Custom section settings strip: Interactive Layout Switcher + Always Include toggle */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-muted border border-border/80 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
+              <span className="font-semibold text-muted-foreground text-[10px]">
                 Section Type
               </span>
               <div className="inline-flex items-center bg-card p-0.5 rounded-lg border border-border shadow-2xs">
@@ -2071,7 +2071,7 @@ export function ResumeFormFields({
 
           {removedOptionalKeys.length > 0 && (
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="text-[11px] font-semibold text-muted-foreground">
                 Restore Removed Optional Sections
               </div>
               <div className="flex flex-wrap gap-2">
@@ -2099,7 +2099,7 @@ export function ResumeFormFields({
           )}
 
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="text-[11px] font-semibold text-muted-foreground">
               Quick-Start Custom Sections
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
@@ -2129,7 +2129,7 @@ export function ResumeFormFields({
           </div>
 
           <div className="pt-3 border-t border-border space-y-3">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="text-[11px] font-semibold text-muted-foreground">
               Or Create Blank Custom Section
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

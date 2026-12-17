@@ -227,11 +227,11 @@ const ResumePreviewCanvas = forwardRef<
           style={{ width: `${pageWidth}px`, minHeight: `${pageHeight}px` }}
         >
           <div className="w-10 h-10 border-3 border-blue-border border-t-blue rounded-full animate-spin mb-4" />
-          <p className="text-xs font-semibold text-foreground-secondary tracking-wide uppercase">
-            Loading Document Preview...
+          <p className="text-xs font-semibold text-foreground-secondary">
+            Loading preview…
           </p>
           <p className="text-[11px] text-subtle-foreground mt-1">
-            Standard US Letter (8.5&quot; &times; 11&quot;) &bull; 1:1 ATS Engine
+            US Letter page, exactly as the PDF will look
           </p>
         </div>
       )}
