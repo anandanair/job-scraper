@@ -12,7 +12,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Loader2,
-  Sparkles,
   ShieldCheck,
   AlertCircle,
   Calendar,
@@ -182,16 +181,12 @@ export function Step6Automation(props: Step6AutomationProps) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="border-b border-border pb-4">
-        <div className="flex items-center gap-2 text-primary text-xs font-bold uppercase tracking-wider mb-1">
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Step 6 of 6 • Daily Automation</span>
-        </div>
-        <h2 className="text-xl sm:text-2xl font-extrabold text-foreground">
-          Choose How JobTrack Runs Automatically
+      <div className="border-b border-border/70 pb-5">
+        <h2 className="text-xl font-bold tracking-tight text-foreground">
+          Run JobTrack every day
         </h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Run daily scraping, AI scoring, and resume tailoring silently on your own computer—no GitHub account required—or opt into 24/7 cloud runs via GitHub Actions.
+          JobTrack can look for new jobs, score them and tailor resumes for you each day, on this computer or in the cloud.
         </p>
       </div>
 
@@ -214,11 +209,11 @@ export function Step6Automation(props: Step6AutomationProps) {
               <Laptop className="w-5 h-5" />
             </div>
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-success/12 text-success-soft-foreground border border-success-border">
-              Recommended • Zero GitHub
+              Recommended · No account needed
             </span>
           </div>
           <h3 className="text-base font-bold text-foreground">
-            Local Background Schedule
+            On this computer
           </h3>
           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
             Runs silently in the background on this computer (even when JobTrack is closed) and automatically catches up if your laptop was asleep.
@@ -239,11 +234,11 @@ export function Step6Automation(props: Step6AutomationProps) {
               <GitFork className="w-5 h-5" />
             </div>
             <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-surface-raised text-foreground-secondary border border-border">
-              Optional • 24/7 Cloud
+              Optional · Runs 24/7
             </span>
           </div>
           <h3 className="text-base font-bold text-foreground">
-            GitHub Actions (Cloud Fork)
+            In the cloud (GitHub)
           </h3>
           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
             Runs on GitHub&apos;s servers even when your computer is completely off. Requires a free GitHub account and Personal Access Token.
@@ -266,7 +261,7 @@ export function Step6Automation(props: Step6AutomationProps) {
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-bold text-foreground">
-                  Daily Run Time ({taskLabel})
+                  When should it run?
                 </h3>
               </div>
               <button
@@ -281,7 +276,7 @@ export function Step6Automation(props: Step6AutomationProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground-secondary uppercase tracking-wider flex items-center gap-1.5">
+                <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
                   <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                   <span>Timezone</span>
                 </label>
@@ -302,9 +297,9 @@ export function Step6Automation(props: Step6AutomationProps) {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-foreground-secondary uppercase tracking-wider flex items-center gap-1.5">
+                <label className="text-xs font-bold text-foreground-secondary flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span>Preferred Daily Run Time</span>
+                  <span>Daily run time</span>
                 </label>
                 <select
                   value={`${scheduleHour}:${scheduleMinute}`}
@@ -331,7 +326,7 @@ export function Step6Automation(props: Step6AutomationProps) {
               </div>
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-                <span>Scrapes → Scores → Tailors automatically</span>
+                <span>Finds, scores and tailors jobs for you</span>
               </div>
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-primary shrink-0" />
@@ -359,7 +354,7 @@ export function Step6Automation(props: Step6AutomationProps) {
                 disabled={isSaving}
                 className="px-4 py-2.5 rounded-xl text-muted-foreground hover:text-foreground font-semibold text-sm cursor-pointer"
               >
-                Skip (Manual Runs Only)
+                Skip, I'll run it myself
               </button>
 
               <button
@@ -375,7 +370,7 @@ export function Step6Automation(props: Step6AutomationProps) {
                   </>
                 ) : (
                   <>
-                    <span>Enable Local Schedule &amp; Finish</span>
+                    <span>Turn on and finish</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}

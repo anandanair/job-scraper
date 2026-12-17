@@ -331,7 +331,7 @@ export function Step5GitHub({
     <div className="space-y-6">
       {/* 1. Header Banner */}
       <div>
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-primary-soft-foreground text-[11px] font-bold uppercase tracking-wider mb-2">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-primary-soft-foreground text-[11px] font-bold mb-2">
           <Bot className="w-3.5 h-3.5" />
           Step 6: Cloud Scheduling & Rate-Limit Quotas
         </div>
@@ -351,7 +351,7 @@ export function Step5GitHub({
               <Sliders className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
+              <h3 className="text-xs font-bold text-foreground">
                 Daily Workload & Rate-Limit Guardrails
               </h3>
               <p className="text-[11px] text-muted-foreground">

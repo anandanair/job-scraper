@@ -448,13 +448,13 @@ export function Step1Database({
   return (
     <div>
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-success-soft rounded-xl text-success border border-success-border">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
           <Database className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-foreground">Connect your Supabase Database</h2>
+          <h2 className="text-xl font-bold tracking-tight text-foreground">Connect your database</h2>
           <p className="text-xs text-muted-foreground">
-            Stores your scraped jobs, structured resume data, and custom ATS PDFs securely.
+            JobTrack keeps your jobs, resume and settings in your own free Supabase database.
           </p>
         </div>
       </div>
@@ -535,7 +535,7 @@ export function Step1Database({
           {/* Instructions Card (shown when token is not yet validated) */}
           {!tokenValidated && (
             <div className="bg-muted rounded-xl p-5 border border-border">
-              <h3 className="text-xs font-bold text-foreground-secondary uppercase tracking-wider mb-3">
+              <h3 className="text-xs font-bold text-foreground-secondary mb-3">
                 How to generate your token in 30 seconds:
               </h3>
 
@@ -1025,7 +1025,7 @@ export function Step1Database({
 
                     {/* Cheat-Sheet Values */}
                     <div className="bg-card p-3 rounded-lg text-xs space-y-2 border border-border">
-                      <p className="font-semibold text-foreground-secondary text-[11px] uppercase tracking-wider">
+                      <p className="font-semibold text-foreground-secondary text-[11px]">
                         Recommended settings for your project:
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-foreground-secondary font-mono text-xs">

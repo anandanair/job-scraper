@@ -230,15 +230,15 @@ export default function SetupWizard({
       <div className="max-w-7xl mx-auto w-full">
         {/* Wizard Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-soft border border-primary-border text-primary-soft-foreground text-xs font-semibold uppercase tracking-wider mb-3">
-            <Sparkles className="w-3.5 h-3.5" />
-            Quick Setup Wizard
-          </div>
-          <h1 className="text-3xl font-extrabold text-foreground tracking-tight sm:text-4xl">
-            Welcome to JobTrack
+          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
+            <Sparkles className="size-5" />
+          </span>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Let&apos;s get you set up
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground max-w-xl mx-auto">
-            Configure your autonomous scraper, Supabase database, and AI resume studio in under 2 minutes.
+          <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
+            A few quick steps, then JobTrack finds jobs, scores them against your resume and helps you apply.
+            <span className="font-medium text-foreground-secondary"> Step {currentStep} of 6.</span>
           </p>
         </div>
 
@@ -250,7 +250,7 @@ export default function SetupWizard({
         />
 
         {/* Main Step Card Container */}
-        <div className="bg-card rounded-2xl shadow-xl border border-border/80 p-6 sm:p-8">
+        <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-xs sm:p-8">
           {currentStep === 1 && (
             <Step1Database
               supabaseConnected={supabaseConnected}

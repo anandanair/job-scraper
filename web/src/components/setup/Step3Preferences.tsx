@@ -362,13 +362,13 @@ export function Step3Preferences({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <div className="p-3 bg-primary-soft rounded-xl text-primary border border-primary-border">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
           <Briefcase className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-foreground">Job Preferences & Master Resume</h2>
+          <h2 className="text-xl font-bold tracking-tight text-foreground">What jobs are you looking for?</h2>
           <p className="text-xs text-muted-foreground">
-            Customize the job titles you want to track, your target location, and upload your baseline resume.
+            Add the job titles and place you want, pick the job sites to search, and upload your resume.
           </p>
         </div>
       </div>
@@ -543,14 +543,14 @@ export function Step3Preferences({
             </label>
           </div>
 
-          {/* Direct ATS Boards */}
+          {/* Company career sites */}
           <div className="p-3.5 rounded-xl border border-purple-border bg-purple-soft/30 flex items-center justify-between transition animate-in fade-in duration-200">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-purple text-purple-foreground flex items-center justify-center font-bold text-xs">
                 <Building className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-xs font-bold text-foreground">Direct ATS Boards</p>
+                <p className="text-xs font-bold text-foreground">Company career sites</p>
                 <p className="text-[11px] text-muted-foreground">Greenhouse, Lever, Ashby targets</p>
               </div>
             </div>
@@ -641,7 +641,7 @@ export function Step3Preferences({
             Master Resume (PDF)
           </label>
           <p className="text-[11px] text-muted-foreground">
-            Upload your baseline resume. Your AI engine will parse it and use it to score job matches.
+            Upload your resume. JobTrack reads it and uses it to score every job.
           </p>
         </div>
 

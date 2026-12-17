@@ -170,17 +170,13 @@ export function Step4SearchStrategy({
   return (
     <div className="flex flex-col space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-primary-soft/80 via-card to-purple-soft/50 border border-primary-border rounded-2xl shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/70">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft/70 text-primary-soft-foreground text-[11px] font-bold uppercase tracking-wider mb-1">
-            <Target className="w-3.5 h-3.5 text-primary" />
-            Step 4: Search Strategy &amp; Objective
-          </div>
-          <h2 className="text-base font-bold text-foreground tracking-tight">
-            Choose Your Primary Job Search Objective
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            How should JobTrack pick jobs for you?
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
-            Configure how JobTrack evaluates opportunities and tailors resumes based on your current career situation. You can change this at any time in Settings.
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Choose what fits your situation. You can change it any time in Settings.
           </p>
         </div>
 
@@ -239,8 +235,8 @@ export function Step4SearchStrategy({
               </div>
               <div>
                 <h3 className="text-base font-bold text-foreground">Get Hired Fast</h3>
-                <span className="text-[11px] font-bold text-success-soft-foreground uppercase tracking-wider">
-                  Recommended &bull; Maximize Callbacks
+                <span className="text-[11px] font-bold text-success-soft-foreground">
+                  Recommended · Apply to more jobs
                 </span>
               </div>
             </div>
@@ -250,21 +246,21 @@ export function Step4SearchStrategy({
           </div>
 
           <p className="text-xs text-muted-foreground mt-3.5 leading-relaxed">
-            <strong>100% Qualification &amp; ATS Match.</strong> Evaluates postings purely against your resume skills and experience. Never penalizes or hides opportunities for missing perks, vague compensation, or strict filters.
+            <strong>Matches on your skills and experience only.</strong> Jobs are never hidden for missing perks, unclear pay or other extras.
           </p>
 
           <ul className="mt-4 space-y-2 text-xs text-muted-foreground border-t border-border pt-3">
             <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-success shrink-0" />
-              <span>Auto-tailors resumes for any match &ge; 60% ATS fit</span>
+              <span>Tailors a resume for every job that is a 60% match or better</span>
             </li>
             <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-success shrink-0" />
-              <span>Faster AI scoring with zero unnecessary prompt overhead</span>
+              <span>Faster scoring, uses less of your AI allowance</span>
             </li>
             <li className="flex items-center gap-2 text-success-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-success shrink-0" />
-              <span>Instant setup &mdash; zero extra fields required</span>
+              <span>Nothing else to fill in</span>
             </li>
           </ul>
         </div>
@@ -291,8 +287,8 @@ export function Step4SearchStrategy({
               </div>
               <div>
                 <h3 className="text-base font-bold text-foreground">Dream Hunter</h3>
-                <span className="text-[11px] font-bold text-primary-soft-foreground uppercase tracking-wider">
-                  Selective &bull; Strict Dream Gating
+                <span className="text-[11px] font-bold text-primary-soft-foreground">
+                  Fewer, better-fitting jobs
                 </span>
               </div>
             </div>
@@ -302,21 +298,21 @@ export function Step4SearchStrategy({
           </div>
 
           <p className="text-xs text-muted-foreground mt-3.5 leading-relaxed">
-            <strong>Dual Evaluation (ATS + Dream Checklist).</strong> Enforces strict salary floors, remote/hybrid preferences, favorite technologies, and company dealbreakers.
+            <strong>Matches on your skills and your wish list.</strong> Uses your minimum salary, remote or hybrid preference, favourite tools and companies to avoid.
           </p>
 
           <ul className="mt-4 space-y-2 text-xs text-muted-foreground border-t border-border pt-3">
             <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>Overall score combines ATS match &amp; dream alignment (50/50)</span>
+              <span>Score is half skills match, half wish-list fit</span>
             </li>
             <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>Auto-tailoring gated by both qualification and dream score</span>
+              <span>Only tailors resumes for jobs that fit both</span>
             </li>
             <li className="flex items-center gap-2 text-primary-soft-foreground font-medium">
               <Check className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>Ideal for employed candidates holding out for high-tier offers</span>
+              <span>Good if you already have a job and can be choosy</span>
             </li>
           </ul>
         </div>
@@ -330,10 +326,10 @@ export function Step4SearchStrategy({
           </div>
           <div>
             <h4 className="text-sm font-bold text-success-soft-foreground">
-              Ready to Proceed to Resume Studio
+              You're all set for this step
             </h4>
             <p className="text-xs text-success-soft-foreground mt-0.5 leading-relaxed">
-              You have chosen <strong>Get Hired Fast</strong>. Click <strong>&quot;Continue to Resume Studio&quot;</strong> above to review your parsed master profile and calibrate your preferred ATS typesetting style.
+              Next, you&apos;ll check the details we read from your resume and pick how it looks.
             </p>
           </div>
         </div>
@@ -342,10 +338,10 @@ export function Step4SearchStrategy({
           <div>
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Flame className="w-4 h-4 text-warning" />
-              Dream Job Checklist Configuration (Optional)
+              Your dream job wish list (optional)
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Set your target preferences below. All fields are optional and can be refined later in Settings.
+              Fill in what matters to you. Everything here is optional and you can change it later in Settings.
             </p>
           </div>
 

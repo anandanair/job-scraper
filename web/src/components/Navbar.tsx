@@ -166,23 +166,29 @@ export default function Navbar() {
             <span className="text-[17px] font-bold tracking-tight text-foreground">JobTrack</span>
           </Link>
 
-          {/* Desktop navigation */}
-          <div className="hidden flex-1 justify-center md:flex">
-            <DesktopNav pathname={pathname} badges={{ "/jobs/applied": needsActionCount }} />
-          </div>
+          {/* Desktop navigation (hidden during first-time setup) */}
+          {!isSetup && (
+            <div className="hidden flex-1 justify-center md:flex">
+              <DesktopNav pathname={pathname} badges={{ "/jobs/applied": needsActionCount }} />
+            </div>
+          )}
 
           {/* Right side */}
-          <div className="ml-auto flex items-center gap-1 md:ml-0">
-            <TodayWidget habit={habit} celebrateKey={celebrateKey} />
-            <ModeBadge mode={searchMode} />
-            <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
+          <div className="ml-auto flex items-center gap-1">
+            {!isSetup && (
+              <>
+                <TodayWidget habit={habit} celebrateKey={celebrateKey} />
+                <ModeBadge mode={searchMode} />
+                <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
+              </>
+            )}
             <ThemeToggle />
             <Link
               href="/settings"
               aria-label="Settings"
               title="Settings"
               aria-current={isSettingsActive ? "page" : undefined}
-              className={`${iconButton} hidden md:inline-flex ${
+              className={`${iconButton} hidden ${isSetup ? "" : "md:inline-flex"} ${
                 isSettingsActive ? "bg-surface-raised text-foreground" : ""
               }`}
             >
@@ -191,7 +197,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsMenuOpen((v) => !v)}
-              className={`${iconButton} inline-flex md:hidden`}
+              className={`${iconButton} ${isSetup ? "hidden" : "inline-flex"} md:hidden`}
               aria-label={isMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMenuOpen}
               aria-controls="mobile-nav"

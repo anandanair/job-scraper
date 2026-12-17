@@ -44,8 +44,8 @@ export function Step2BudgetCalculator({
             <Calculator className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
-              Budget & Quota Simulator
+            <h3 className="text-xs font-bold text-foreground">
+              How much AI you will use
             </h3>
             <p className="text-[11px] text-muted-foreground">
               Live simulation for <span className="font-semibold text-foreground-secondary">{model.name}</span> (
@@ -114,7 +114,7 @@ export function Step2BudgetCalculator({
             <span>10 resumes/day</span>
           </div>
           <p className="text-[10px] text-subtle-foreground mt-1.5 leading-snug">
-            💡 Each tailored resume consumes <strong>3 LLM requests</strong> (1. Strategy Curation + 2. Deep Tailoring + 3. ATS Match Rescore).
+            💡 Each tailored resume uses <strong>3 AI requests</strong>: plan, write, then score again.
           </p>
         </div>
       </div>
@@ -131,7 +131,7 @@ export function Step2BudgetCalculator({
         <div className="p-3 bg-warning-soft border border-warning-border text-warning-soft-foreground rounded-xl text-xs flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
           <p className="text-[11px] leading-snug">
-            <strong>Low Safety Buffer ({costCalc.bufferRemaining} calls left):</strong> We recommend keeping at least 5 requests unused in your daily quota for error retries and manual resume tailoring from the web dashboard.
+            <strong>Close to your daily limit ({costCalc.bufferRemaining} {costCalc.bufferRemaining === 1 ? "request" : "requests"} left).</strong> Keep at least 5 spare for retries and for tailoring resumes yourself.
           </p>
         </div>
       ) : costCalc.rpdCap !== null ? (
@@ -149,7 +149,7 @@ export function Step2BudgetCalculator({
         {/* Estimated Monthly Cost */}
         <div className="p-3.5 bg-card rounded-xl border border-border/80 flex items-center justify-between">
           <div>
-            <span className="text-[10px] font-bold text-subtle-foreground uppercase tracking-wider block">
+            <span className="text-[10px] font-bold text-subtle-foreground block">
               Estimated Monthly Cost
             </span>
             <span
@@ -178,7 +178,7 @@ export function Step2BudgetCalculator({
         {/* Daily Quota Meter */}
         <div className="p-3 bg-card rounded-xl border border-border/80 space-y-2">
           <div className="flex items-center justify-between text-xs">
-            <span className="text-[10px] font-bold text-subtle-foreground uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-subtle-foreground">
               Daily Request Calculation
             </span>
             <span className="font-mono text-xs font-semibold text-foreground-secondary">
@@ -212,7 +212,7 @@ export function Step2BudgetCalculator({
         {/* RPM Throttling Delay Recommendation */}
         <div className="p-3 bg-card rounded-xl border border-border/80">
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-[10px] font-bold text-subtle-foreground uppercase tracking-wider">
+            <span className="text-[10px] font-bold text-subtle-foreground">
               Recommended Delay Between Requests
             </span>
             <span className="font-mono text-xs font-bold text-primary">
@@ -227,7 +227,7 @@ export function Step2BudgetCalculator({
 
       {/* Side-by-Side Quick Comparison Chips */}
       <div className="pt-2 border-t border-primary-border/60">
-        <span className="text-[10px] font-bold text-subtle-foreground uppercase tracking-wider block mb-2">
+        <span className="text-[10px] font-bold text-subtle-foreground block mb-2">
           Monthly Cost at {jobsPerDay} jobs + {resumesPerDay} resumes/day ({costCalc.dailyCalls} calls/day):
         </span>
         <div className="grid grid-cols-2 gap-1.5 text-[11px]">

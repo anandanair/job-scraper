@@ -325,7 +325,7 @@ export function LocationCombobox({
 
               <div className="space-y-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-foreground-secondary uppercase">
+                  <label className="block text-[11px] font-bold text-foreground-secondary">
                     Location Name
                   </label>
                   <input
@@ -339,7 +339,7 @@ export function LocationCombobox({
 
                 <div>
                   <div className="flex items-center justify-between">
-                    <label className="block text-[11px] font-bold text-foreground-secondary uppercase">
+                    <label className="block text-[11px] font-bold text-foreground-secondary">
                       LinkedIn Geo ID
                     </label>
                     <a

@@ -275,13 +275,13 @@ export function Step2AiEngine({
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-3 bg-primary-soft rounded-xl text-primary border border-primary-border">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
           <Cpu className="w-6 h-6" />
         </div>
         <div>
-          <h2 className="text-xl font-bold text-foreground">Connect Your AI Engine</h2>
+          <h2 className="text-xl font-bold tracking-tight text-foreground">Connect your AI</h2>
           <p className="text-xs text-muted-foreground">
-            Choose your AI provider first, then select a model or connect any OpenAI-compatible endpoint.
+            Pick the AI service JobTrack uses to score jobs and tailor resumes, then choose a model.
           </p>
         </div>
       </div>

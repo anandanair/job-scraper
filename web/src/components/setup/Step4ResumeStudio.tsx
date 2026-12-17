@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { Sparkles, Loader2, ArrowRight, ArrowLeft, RefreshCw } from "lucide-react";
+import { Loader2, ArrowRight, ArrowLeft, RefreshCw } from "lucide-react";
 import { Resume, ResumeThemeConfig, ResumeStyleSetting } from "@/types";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import ResumeStudioClient from "@/components/resume-studio/ResumeStudioClient";
@@ -62,17 +62,13 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
   return (
     <div className="flex flex-col space-y-4">
       {/* Studio Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 bg-gradient-to-r from-primary-soft/80 via-card to-purple-soft/50 border border-primary-border rounded-2xl shadow-sm">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-border/70">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft/70 text-primary-soft-foreground text-[11px] font-bold uppercase tracking-wider mb-1">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
-            Step 5: Master Resume Studio & Typography
-          </div>
-          <h2 className="text-base font-bold text-foreground tracking-tight">
-            Verify Parsed Details & Set Preferred ATS Style
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
+            Check your resume
           </h2>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">
-            Review your extracted baseline profile below. Feel free to polish any text, adjust font sizes, margins, or color palettes. All settings saved here automatically calibrate future AI job-tailored resumes.
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            We read your resume. Fix anything that looks wrong and pick a look you like. Every tailored resume starts from this one.
           </p>
         </div>
 
@@ -102,10 +98,10 @@ export function Step4ResumeStudio({ onBack, onNextStep }: Step4ResumeStudioProps
         <div className="h-[600px] flex flex-col items-center justify-center bg-muted/50 rounded-2xl border border-border">
           <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
           <p className="text-sm font-semibold text-foreground-secondary">
-            Loading your Master Resume & ATS Typography Studio...
+            Loading your resume…
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Preparing your profile fields, active ATS style, and live canvas preview.
+            Getting your details and preview ready.
           </p>
         </div>
       ) : (
