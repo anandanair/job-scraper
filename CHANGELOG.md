@@ -2,6 +2,64 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.0.0](https://github.com/anandanair/job-scraper/compare/v2.3.1...v3.0.0) (2026-12-17)
+
+
+### Added
+
+* add zero-node portable ZIP and Electron desktop app packaging ([5f33633](https://github.com/anandanair/job-scraper/commit/5f33633ad7cfe823e65480c3ac795f2a5ba6caf0))
+* **analytics:** redesign Analytics as a habit-first progress page ([9845e5c](https://github.com/anandanair/job-scraper/commit/9845e5cb1372ee14f8fe1c3ded885c24d9f7e41b))
+* **analytics:** simplify analytics header and add plain UI copy rule ([7e7312c](https://github.com/anandanair/job-scraper/commit/7e7312c3c3d603b149a8ba564e768e28769ff747))
+* **applied:** calm Applied page with status pills, one-list rows and pill toolbar ([6159397](https://github.com/anandanair/job-scraper/commit/615939709d5ffb8624e5ecf26f25dc4100c07e39))
+* **applied:** keep header and filters fixed, scroll only the applications list ([dbe631e](https://github.com/anandanair/job-scraper/commit/dbe631e987ab6cd534e1bedbfc286c2e93bab88d))
+* **brand:** add new JobTrack logo and app icons ([10515a5](https://github.com/anandanair/job-scraper/commit/10515a5b4a3dcc9030d5f641ab411ee62f8b9f91))
+* **cover-letter:** replace the cover letter page with a side panel ([2639268](https://github.com/anandanair/job-scraper/commit/263926847c1c7553eafbbf01bf9d80be466791f7))
+* **home:** add Daily Apply Sprint, Quick Triage, and Gamification Engine ([52515db](https://github.com/anandanair/job-scraper/commit/52515db8aa050d1a24875e89e205294ab0764179))
+* **home:** calmer one-row header with today slots, goal editor, streak details and up-next chips ([05dce2c](https://github.com/anandanair/job-scraper/commit/05dce2cb876698916c90cc9de280025ea45ce99a))
+* **home:** drop the 'need you' pill; the navbar Applied badge covers it ([153ded4](https://github.com/anandanair/job-scraper/commit/153ded44ab88c4f65a248218e74a81c4fb8742d7))
+* **home:** neutral job card with pinned 3-step action bar and tabbed Apply Kit (phone bottom sheet) ([0ce9d8d](https://github.com/anandanair/job-scraper/commit/0ce9d8d8690845dc77c3be6ff54961b7d8fd58c4))
+* **home:** short goal-reached celebration, calm win screen, restyled notices and empty state ([6d45591](https://github.com/anandanair/job-scraper/commit/6d455913dae688de9b46ea04d4ea3ea79473faa2))
+* **home:** triage view matches sprint with pinned action bar and one calm side panel ([c5c25f5](https://github.com/anandanair/job-scraper/commit/c5c25f57a5675655169e3611e8ff540bfbce1075))
+* **install:** use the JobTrack logo as the desktop shortcut icon ([288a46a](https://github.com/anandanair/job-scraper/commit/288a46aba382b65c28b70b341ac8138bbfc4f7d5))
+* **job-details:** redesign the job details page around applying ([c1f67be](https://github.com/anandanair/job-scraper/commit/c1f67beed5e7c7e0d095fd27078b42e01cb2de24))
+* **jobs:** redesign the Jobs page around applying ([fa87f8f](https://github.com/anandanair/job-scraper/commit/fa87f8fb64ea77c3c5402dbdec42182af8712867))
+* **resume-studio:** redesign Resume Studio to match the navbar ([130e1c2](https://github.com/anandanair/job-scraper/commit/130e1c282fe041d40e3f799182ed2c009e735cc0))
+* **settings:** modernize settings layout with fixed sidebar and scoped scroll ([6fff5d5](https://github.com/anandanair/job-scraper/commit/6fff5d5840633cb38f1ef9199280f20c97220313))
+* **setup:** calmer, plain-language setup wizard with a minimal navbar ([f7b1828](https://github.com/anandanair/job-scraper/commit/f7b1828986415a7f02fbd5424a2973c54b133600))
+* **tailored-resume:** redesign the tailored resume editor ([c0a889c](https://github.com/anandanair/job-scraper/commit/c0a889c2dca7ac3f3a85612d05f40f1fc75290b2))
+* **theme:** add selectable color themes, softer dark mode and one-click theme toggle ([507c7b9](https://github.com/anandanair/job-scraper/commit/507c7b9cd0d26f24ca246ba2d3a6c803e6baf36b))
+* **theme:** add semantic theme tokens, next-themes provider, and themed UI primitives ([73d4a6c](https://github.com/anandanair/job-scraper/commit/73d4a6cc630c80f78beee8e6fb0eb59dc2c7c2bd))
+* **theme:** add theme switcher in navbar and Settings, theme the app shell ([b17838c](https://github.com/anandanair/job-scraper/commit/b17838c1fc827672149e74e4f85f936477f30510))
+* **theme:** theme Analytics dashboard and charts ([22d00bd](https://github.com/anandanair/job-scraper/commit/22d00bd34ee61934a6c95f508c3942f65294abe3))
+* **theme:** theme Home (sprint, triage, momentum bar, apply kit) ([0630f2a](https://github.com/anandanair/job-scraper/commit/0630f2a61ae52ca3a25b33ff63fce193034a0dcc))
+* **theme:** theme Jobs area (lists, details, applied tracker, modals, studios) ([bb82e46](https://github.com/anandanair/job-scraper/commit/bb82e46890c93ca81e2832eb2493b3a990af111f))
+* **theme:** theme Profile, Resume Studio and resume editors ([7ffbacb](https://github.com/anandanair/job-scraper/commit/7ffbacbf73250342fcb68b9a3be15b8ff0e3ed39))
+* **theme:** theme Settings and Setup wizard ([fd6d6ce](https://github.com/anandanair/job-scraper/commit/fd6d6ce2d37b6609ee847bb2ba5eca053e5bbdf6))
+* **tracking:** application journey model — stages, steps, waiting rules, steps API and DB migration ([eecff72](https://github.com/anandanair/job-scraper/commit/eecff7210a83406c245be23141ad02139edc8e4d))
+* **tracking:** Applied split view with journey panel, smart next action, steps, follow-ups and closing ([04282b9](https://github.com/anandanair/job-scraper/commit/04282b9dedbdf05eb9745fd4c7403879049684dc))
+* **tracking:** count closed applications in Analytics and daily totals; drop unused applied queries ([c50034d](https://github.com/anandanair/job-scraper/commit/c50034dc86d75ca278433c8fa5dae63fc5921f91))
+* **tracking:** needs-action badge on the Applied nav tab and a 'need you' line on Home ([093c5b1](https://github.com/anandanair/job-scraper/commit/093c5b11f86280a1d30f899ef90d6c0ec0c390fc))
+* **ui:** plain wording and pill tabs in company, outreach and interview dialogs ([5f20e72](https://github.com/anandanair/job-scraper/commit/5f20e724475e8cd2bac71d1d7d514ca827acc256))
+* **ui:** redesign footer to match navbar with daily goal nudge ([314efb0](https://github.com/anandanair/job-scraper/commit/314efb05b403eb37070294dfb4f5f81054066e10))
+* **ui:** redesign navbar with sliding pill nav and daily goal/streak widget ([482f73d](https://github.com/anandanair/job-scraper/commit/482f73d98755db16c95a7e5881d350e04e623946))
+* **ui:** styled not found and error pages; plain Add a job dialog ([dad278b](https://github.com/anandanair/job-scraper/commit/dad278bfd7ed7d460a517f0213801a9a2ec87d9f))
+* **ui:** unify all dialogs with themed AppDialog and ConfirmDialog system ([9a9f334](https://github.com/anandanair/job-scraper/commit/9a9f334f1a2e71f800bb9fcb449e4fd2712402ba))
+* **ui:** unify all user feedback on Sonner toasts ([27ebd3e](https://github.com/anandanair/job-scraper/commit/27ebd3e31210eb7b67ae5f2b62e26d5b48e899f9))
+* **updates:** quiet update notices, update panel and per-branch release notes ([6234020](https://github.com/anandanair/job-scraper/commit/623402080ffc4eff6946da101d4f390a7f158229))
+* **updates:** step-by-step update progress with automatic rollback ([a928491](https://github.com/anandanair/job-scraper/commit/a928491ff4a8aff27465be1fadee549d5b2b93d8))
+* **updates:** What's New page and user-facing release notes ([550bae9](https://github.com/anandanair/job-scraper/commit/550bae90db4b2477c5b1cda65c6e1c1192285c6c))
+
+
+### Fixed
+
+* **build:** production build no longer runs out of memory ([c5ae125](https://github.com/anandanair/job-scraper/commit/c5ae12562d8ca57abf94c6880d52fb324826691d))
+* **install:** place the desktop shortcut on the real (OneDrive-aware) Desktop in install.bat ([2093076](https://github.com/anandanair/job-scraper/commit/2093076f3169dd9277153458d2737bf9469bbbf5))
+* **jobs:** filter menu chips and no hidden 50% score filter when applying filters ([aade82c](https://github.com/anandanair/job-scraper/commit/aade82c74b9722be2cb0020f7e49c343bb5626c8))
+* load the saved PDF view client-only so server rendering no longer ([c0a889c](https://github.com/anandanair/job-scraper/commit/c0a889c2dca7ac3f3a85612d05f40f1fc75290b2))
+* pre-merge audit fixes for v3 ([d5691f2](https://github.com/anandanair/job-scraper/commit/d5691f2217242c248b94709772216e46d0761a16))
+* **release:** ship as v3.0.0 with matching desktop version and Mac updater metadata ([f526c6d](https://github.com/anandanair/job-scraper/commit/f526c6dca4bea1701e144ba3a921b61787a4b310))
+* **ui:** eliminate dialog open/close screen flicker ([093648f](https://github.com/anandanair/job-scraper/commit/093648f2b80d50bc16ff30854d1ff04a320b4b21))
+
 ## [2.3.1](https://github.com/anandanair/job-scraper/compare/v2.3.0...v2.3.1) (2026-12-16)
 
 
