@@ -131,9 +131,49 @@ jobs:
         shell: bash
         run: |
           shopt -s nullglob
-          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap desktop/dist/latest*.yml)
+          # latest-mac.yml is per-arch here; merge_mac_updater uploads one combined copy.
+          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap desktop/dist/latest.yml)
           if [ ${#files[@]} -eq 0 ]; then
             echo "No desktop installer artifacts found in desktop/dist"
             exit 1
           fi
           gh release upload "$TAG_NAME" "${files[@]}" --clobber
+
+      - name: Keep this arch's Mac updater metadata for merging
+        if: matrix.platform == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-mac-${{ matrix.arch }}
+          path: desktop/dist/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 1
+
+  merge_mac_updater:
+    # The arm64 and x64 Mac builds run on separate runners and each writes its own
+    # latest-mac.yml. Uploading both would let the last one overwrite the other and
+    # strand one architecture on its old version, so merge them into one file.
+    needs: build_desktop
+    if: github.repository == 'anandanair/job-scraper'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Download per-arch Mac updater metadata
+        uses: actions/download-artifact@v4
+        with:
+          pattern: latest-mac-*
+          path: mac-meta
+
+      - name: Merge and upload latest-mac.yml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/merge-latest-mac.mjs latest-mac.yml \
+            mac-meta/latest-mac-arm64/latest-mac.yml \
+            mac-meta/latest-mac-x64/latest-mac.yml
+          gh release upload "$TAG_NAME" latest-mac.yml --clobber

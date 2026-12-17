@@ -22,6 +22,7 @@ web/out/
 web/dist-workers/
 dist/
 desktop/dist/
+desktop/dist-electron/
 web/*.tsbuildinfo
 web/.installed-lock-hash
 .jobtrack/
