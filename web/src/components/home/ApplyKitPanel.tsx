@@ -184,9 +184,9 @@ export function ApplyKitPanel({
       }
     >
       {/* Header + tabs */}
-      <div className={`shrink-0 ${isSheet ? "px-4 pt-3" : "px-4 pt-4 sm:px-5"}`}>
+      <div className={`shrink-0 ${isSheet ? "px-4 pt-3" : "px-4 pt-5 sm:px-5"}`}>
         {!isSheet && (
-          <div className="mb-3 flex items-center gap-2.5">
+          <div className="mb-4 flex items-center gap-3">
             <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary">
               <ClipboardList className="size-4" />
             </span>
@@ -220,7 +220,13 @@ export function ApplyKitPanel({
         </div>
       </div>
 
-      <div className={`custom-scrollbar ${isSheet ? "px-4 py-4" : "px-4 py-4 sm:px-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"}`}>
+      <div
+        className={`custom-scrollbar ${
+          isSheet
+            ? "px-4 py-4"
+            : "px-4 pb-5 pt-4 sm:px-5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto"
+        }`}
+      >
         {/* Copy details */}
         {tab === "details" &&
           (profileChips.length > 0 ? (
@@ -406,7 +412,7 @@ export function ApplyKitPanel({
 
         {/* Cover letter */}
         {tab === "letter" && (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-4 lg:min-h-0 lg:flex-1">
             {isLoadingCoverLetter ? (
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" />
@@ -414,25 +420,39 @@ export function ApplyKitPanel({
               </div>
             ) : coverLetterContent ? (
               <>
-                <p className="line-clamp-[10] whitespace-pre-wrap rounded-xl border border-border/70 bg-muted/40 p-3 text-xs leading-relaxed text-foreground-secondary">
-                  {coverLetterContent}
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className={`custom-scrollbar overflow-y-auto rounded-xl border border-border/70 bg-muted/30 px-4 py-3.5 ${
+                    isSheet ? "max-h-72" : "max-h-96 lg:max-h-none lg:min-h-0 lg:flex-1"
+                  }`}
+                >
+                  <p className="whitespace-pre-wrap text-[13px] leading-6 text-foreground-secondary">
+                    {coverLetterContent}
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => copyText("cover_letter", coverLetterContent)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
                   >
                     {copiedId === "cover_letter" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     {copiedId === "cover_letter" ? "Copied" : "Copy text"}
                   </button>
                   <a
                     href={`/api/jobs/${job.job_id}/cover-letter/pdf?download=true`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 text-xs font-semibold text-foreground-secondary hover:bg-surface-raised"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary hover:bg-surface-raised"
                   >
                     <Download className="size-3.5" />
                     PDF
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => openCoverLetter(job)}
+                    className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                  >
+                    <PenLine className="size-3.5" />
+                    Edit or rewrite
+                  </button>
                 </div>
               </>
             ) : (
@@ -451,16 +471,6 @@ export function ApplyKitPanel({
                   Write cover letter
                 </button>
               </div>
-            )}
-            {coverLetterContent && (
-              <button
-                type="button"
-                onClick={() => openCoverLetter(job)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <PenLine className="size-3" />
-                Edit or rewrite
-              </button>
             )}
           </div>
         )}
