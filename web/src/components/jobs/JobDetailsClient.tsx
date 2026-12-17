@@ -1,26 +1,19 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ExternalLink,
-  CheckCircle,
-  ThumbsUp,
-  ThumbsDown,
-  BuildingIcon,
-  FileText,
-  RefreshCw,
   ArrowLeft,
-  Mail,
-  Send,
   Award,
-  ChevronDown,
-  ChevronUp,
-  AlertTriangle,
   Banknote,
-  CheckCircle2,
-  Sparkles,
+  BuildingIcon,
+  ChevronRight,
+  ExternalLink,
+  MapPin,
+  Send,
+  Star,
+  ThumbsDown,
+  ThumbsUp,
 } from "lucide-react";
 import MarkdownRenderer from "./MarkdownRenderer";
 import { toast } from "sonner";
@@ -30,6 +23,11 @@ import { CompanyIntelModal } from "./CompanyIntelModal";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { Job } from "@/types";
 import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
+import ApplySteps from "./details/ApplySteps";
+import MatchCard from "./details/MatchCard";
+import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
+import { emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
 
 interface JobDetailsClientProps {
   initialJob: Job;
@@ -46,7 +44,6 @@ export default function JobDetailsClient({
   const [isOutreachOpen, setIsOutreachOpen] = useState(false);
   const [isInterviewPrepOpen, setIsInterviewPrepOpen] = useState(false);
   const [isCompanyIntelOpen, setIsCompanyIntelOpen] = useState(false);
-  const [isInsightsExpanded, setIsInsightsExpanded] = useState(true);
   const router = useRouter();
   const searchParams = useSearchParams();
   const source = searchParams.get("source");
@@ -112,7 +109,7 @@ export default function JobDetailsClient({
 
   const handleGenerateCustomResume = async () => {
     if (job.is_interested === false) {
-      toast.error("Cannot customize resume: this job is marked as Not Interested.");
+      toast.error("You passed on this job", { description: "Mark it as Interested to tailor a resume." });
       return;
     }
     setIsGeneratingResume(true);
@@ -140,7 +137,7 @@ export default function JobDetailsClient({
         total_score: data.total_score !== undefined ? data.total_score : prev.total_score,
         score_breakdown: data.score_breakdown ?? prev.score_breakdown,
       }));
-      toast.success("Custom resume generated and job rescored successfully!");
+      toast.success("Resume tailored", { description: "Open it to review, then apply." });
       router.refresh();
     } catch (err: any) {
       console.error("Error generating resume:", err);
@@ -170,11 +167,9 @@ export default function JobDetailsClient({
         score_breakdown: data.score_breakdown,
         resume_score_stage: data.resume_score_stage,
       }));
-      const scoreDetail = data.dream_score !== null
-        ? `Overall: ${data.total_score ?? data.resume_score}% (ATS: ${data.resume_score}, Dream: ${data.dream_score})`
-        : `ATS Score: ${data.resume_score}/100`;
-      toast.success(`Job rescored with latest company intel! ${scoreDetail}`);
-      setIsCompanyIntelOpen(true);
+      toast.success(`Match score: ${data.total_score ?? data.resume_score}%`, {
+        description: "Scored again with the latest company info.",
+      });
       router.refresh();
     } catch (err: any) {
       console.error("Error rescoring job:", err);
@@ -203,8 +198,24 @@ export default function JobDetailsClient({
         throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
       }
       const updatedJob: Job = await response.json();
-      setJob(updatedJob);
-      toast.success("Job marked as applied successfully!", {
+      setJob((prev) => ({ ...prev, ...updatedJob }));
+      // Refresh the navbar's daily goal ring and say how today is going.
+      let progress: string | undefined;
+      try {
+        const habitRes = await fetch("/api/home/habit");
+        if (habitRes.ok) {
+          const habit: HabitSnapshot = await habitRes.json();
+          emitHabitChanged(habit);
+          progress =
+            habit.appliedTodayCount >= habit.dailyApplyGoal
+              ? `That's ${habit.appliedTodayCount} today. Daily goal done!`
+              : `${habit.appliedTodayCount} of ${habit.dailyApplyGoal} for today's goal.`;
+        }
+      } catch {
+        // The navbar refreshes on its own later.
+      }
+      toast.success("Marked as applied", {
+        description: progress,
         action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob) },
         duration: 8000,
       });
@@ -241,10 +252,10 @@ export default function JobDetailsClient({
       setJob((prev) => ({ ...prev, is_interested: updatedJob.is_interested }));
       const message =
         finalInterestValue === true
-          ? "Job marked as Interested."
+          ? "Marked as interested"
           : finalInterestValue === false
-            ? "Job marked as Not Interested."
-            : "Interest preference cleared.";
+            ? "Hidden from your matches"
+            : "Cleared";
       toast.success(message);
       router.refresh();
     } catch (error) {
@@ -276,7 +287,7 @@ export default function JobDetailsClient({
         throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
       }
       setJob((prev) => ({ ...prev, status: "new", application_date: "" }));
-      toast.success("Application reverted — job is back in your pipeline");
+      toast.success("Undone", { description: "The job is back in your list." });
       router.refresh();
     } catch (error) {
       const message = error instanceof Error ? error.message : "An unknown error occurred.";
@@ -297,396 +308,187 @@ export default function JobDetailsClient({
     return `https://www.linkedin.com/jobs/view/${currentJob.job_id}`;
   };
 
+  const jobLink = getJobListingUrl(job);
+  const providerName =
+    job.provider === "careers_future"
+      ? "MyCareersFuture"
+      : job.provider === "remote_ok"
+        ? "RemoteOK"
+        : job.provider === "linkedin" || !job.provider
+          ? "LinkedIn"
+          : job.provider === "imported"
+            ? "Added by you"
+            : "Company site";
+  const found = job.scraped_at ? new Date(job.scraped_at) : null;
+  const salary =
+    job.salary_min || job.salary_max
+      ? `${job.salary_currency || "USD"} ${[job.salary_min, job.salary_max]
+          .filter(Boolean)
+          .map((n) => Number(n).toLocaleString())
+          .join(" – ")} / ${job.salary_period || "mo"}`
+      : null;
+  const rating = job.score_breakdown?.company_intel?.glassdoor_rating;
+  // Some sources store "Not specified" instead of leaving a field empty.
+  const real = (v: string | null | undefined) => (v && !/^not (specified|applicable)$/i.test(v.trim()) ? v : null);
+
   return (
-    <div className="bg-card border border-border/90 rounded-2xl shadow-xs overflow-hidden">
-      {/* Back Navigation Bar */}
-      <div className="px-6 pt-4 pb-2 border-b border-border flex items-center justify-between">
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 sm:px-3">
+      {/* Header (fixed; only the content below scrolls) */}
+      <header className="shrink-0 pb-4">
         <button
+          type="button"
           onClick={handleBack}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-primary cursor-pointer"
+          className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
+          <ArrowLeft className="size-3.5" />
           {backLabel}
         </button>
 
-        <span className="text-xs text-primary-soft-foreground/80 font-medium capitalize">
-          Posted via {job.provider === "careers_future" ? "CareersFuture" : job.provider === "remote_ok" ? "RemoteOK" : job.provider || "LinkedIn"}
-        </span>
-      </div>
-
-      {/* Header section */}
-      <div className="bg-card border-b border-border/80 p-6 space-y-4">
-        {/* Row 1: Title and Match Score */}
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-4">
-          <div className="flex-1 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              {job.job_title}
-            </h1>
-
-            <div className="mt-2 flex flex-wrap items-center text-xs text-muted-foreground gap-y-1.5 gap-x-2.5">
-              <span className="font-semibold text-foreground">{job.company}</span>
-              <span className="text-subtle-foreground">·</span>
-              <span>{job.location || "Remote"}</span>
-              {job.workplace_type && (
-                <>
-                  <span className="text-subtle-foreground">·</span>
-                  <span className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider ${
-                    job.workplace_type === "remote"
-                      ? "bg-purple-soft text-purple-soft-foreground border border-purple-border/70"
-                      : job.workplace_type === "hybrid"
-                        ? "bg-info-soft text-info-soft-foreground border border-info-border/70"
-                        : "bg-surface-raised text-foreground-secondary"
-                  }`}>
-                    {job.workplace_type}
-                  </span>
-                </>
-              )}
-              {(job.salary_min || job.salary_max) && (
-                <>
-                  <span className="text-subtle-foreground">·</span>
-                  <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-success-soft text-success-soft-foreground border border-success-border">
-                    <Banknote size={12} className="inline mr-1 text-success" />
-                    {job.salary_currency || "USD"}{" "}
-                    {job.salary_min ? job.salary_min.toLocaleString() : ""}
-                    {job.salary_min && job.salary_max ? " - " : ""}
-                    {job.salary_max ? job.salary_max.toLocaleString() : ""}{" "}
-                    / {job.salary_period || "mo"}
-                  </span>
-                </>
-              )}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span
+              className={`flex size-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br text-sm font-bold ${getCompanyAvatarClass(job.company)}`}
+              aria-hidden
+            >
+              {getCompanyInitials(job.company)}
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl">
+                {job.job_title}
+              </h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setIsCompanyIntelOpen(true)}
+                  className="inline-flex items-center gap-1 font-semibold text-foreground hover:underline cursor-pointer"
+                  title="About this company"
+                >
+                  {job.company}
+                  {rating ? (
+                    <span className="inline-flex items-center gap-0.5 font-medium text-muted-foreground">
+                      <Star className="size-3 fill-streak text-streak" />
+                      {rating.toFixed(1)}
+                    </span>
+                  ) : null}
+                </button>
+                {real(job.location) && <Chip icon={<MapPin className="size-3" />}>{job.location}</Chip>}
+                {real(job.workplace_type) && <Chip className="capitalize">{job.workplace_type}</Chip>}
+                {real(job.level) && <Chip>{job.level}</Chip>}
+                {salary && (
+                  <Chip icon={<Banknote className="size-3 text-success" />} className="text-foreground-secondary">
+                    {salary}
+                  </Chip>
+                )}
+              </div>
+              <p className="mt-1.5 text-[11px] text-subtle-foreground">
+                {job.provider === "imported" ? providerName : `From ${providerName}`}
+                {found && !isNaN(found.getTime())
+                  ? ` · found ${found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+                  : ""}
+              </p>
             </div>
           </div>
 
-          {/* Color-Coded Score Display */}
-          {job.resume_score !== undefined && job.resume_score !== null ? (
-            <div className={`flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-xs ${
-              (job.total_score ?? job.resume_score) >= 80
-                ? "bg-success-soft/70 border-success-border text-success-soft-foreground"
-                : (job.total_score ?? job.resume_score) >= 60
-                  ? "bg-primary-soft/70 border-primary-border text-primary-soft-foreground"
-                  : "bg-warning-soft/70 border-warning-border text-warning-soft-foreground"
-            }`}>
-              <div className="text-right">
-                <div className="text-xl font-bold leading-tight flex items-baseline justify-end gap-1">
-                  <span>{job.total_score ?? job.resume_score}%</span>
-                  <span className="text-xs font-semibold opacity-75">Match</span>
-                </div>
-                <div className="text-[11px] font-medium mt-0.5 flex items-center gap-1.5 justify-end">
-                  <span className="text-blue-soft-foreground font-semibold">ATS {job.resume_score}%</span>
-                  {job.dream_score !== null && job.dream_score !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => setIsCompanyIntelOpen(true)}
-                      className="text-warning-soft-foreground font-bold hover:underline cursor-pointer"
-                      title="Click to view transparent Dream Match breakdown & company reviews"
-                    >
-                      ★ Dream {job.dream_score}%
-                    </button>
-                  )}
-                </div>
-              </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <div className={segmentTrack} role="group" aria-label="Your interest">
+              <button
+                type="button"
+                onClick={() => handleSetInterest(true)}
+                disabled={isUpdatingInterest}
+                aria-pressed={job.is_interested === true}
+                className={segmentItem(job.is_interested === true)}
+                title="Keep this job near the top"
+              >
+                <ThumbsUp className={`size-3.5 ${job.is_interested === true ? "fill-primary text-primary" : ""}`} />
+                <span className="max-sm:sr-only">Interested</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetInterest(false)}
+                disabled={isUpdatingInterest}
+                aria-pressed={job.is_interested === false}
+                className={segmentItem(job.is_interested === false)}
+                title="Hide this job from your matches"
+              >
+                <ThumbsDown className={`size-3.5 ${job.is_interested === false ? "fill-danger text-danger" : ""}`} />
+                <span className="max-sm:sr-only">Not for me</span>
+              </button>
             </div>
-          ) : (
-            <div className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-warning-soft border border-warning-border text-xs font-semibold text-warning-soft-foreground">
-              Pending Score
-            </div>
-          )}
-        </div>
-
-        {/* Row 2: Primary Workflow Actions (Functional Colors) */}
-        <div className="flex items-center justify-between gap-3 flex-wrap pt-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Link
-              href={getJobListingUrl(job)}
+            <a
+              href={jobLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
             >
-              <span>View Job Listing</span>
-              <ExternalLink size={14} />
-            </Link>
-
-            {hasCustomResume ? (
-              <button
-                onClick={() =>
-                  handleViewResume(
-                    job.job_id,
-                    job.customized_resume_id || (job.customized_resumes as any)?.id
-                  )
-                }
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-success hover:bg-success/90 text-success-foreground text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-xs cursor-pointer"
-              >
-                <FileText size={15} />
-                <span>View Custom Resume</span>
-              </button>
-            ) : job.is_interested === false ? (
-              <button
-                disabled
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-surface-raised text-subtle-foreground text-xs sm:text-sm font-medium rounded-lg cursor-not-allowed border border-border"
-              >
-                <ThumbsDown size={14} className="text-subtle-foreground" />
-                <span>Excluded (Pass)</span>
-              </button>
-            ) : (
-              <button
-                onClick={handleGenerateCustomResume}
-                disabled={isGeneratingResume}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-purple-soft hover:bg-purple/12 text-purple-soft-foreground border border-purple-border text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
-              >
-                {isGeneratingResume ? (
-                  <>
-                    <RefreshCw size={14} className="animate-spin text-purple" />
-                    <span>Tailoring...</span>
-                  </>
-                ) : (
-                  <>
-                    <FileText size={14} className="text-purple" />
-                    <span>Tailor Resume</span>
-                  </>
-                )}
-              </button>
-            )}
-
-            {job.status !== "applied" ? (
-              <button
-                onClick={handleMarkAsApplied}
-                disabled={isUpdating}
-                className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-soft hover:bg-blue/12 text-blue-soft-foreground border border-blue-border text-xs sm:text-sm font-semibold rounded-lg transition-colors shadow-2xs disabled:opacity-50 cursor-pointer"
-              >
-                <CheckCircle size={15} className="text-blue" />
-                <span>{isUpdating ? "Updating..." : "Mark Applied"}</span>
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 px-3 py-2 bg-success-soft text-success-soft-foreground border border-success-border font-semibold text-xs sm:text-sm rounded-lg">
-                <CheckCircle size={15} className="text-success" />
-                <span>Applied</span>
-              </div>
-            )}
-          </div>
-
-          {/* Interest Toggle */}
-          <div className="inline-flex rounded-lg border border-border bg-card p-0.5 shadow-2xs">
-            <button
-              onClick={() => handleSetInterest(true)}
-              disabled={isUpdatingInterest}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                job.is_interested === true
-                  ? "bg-blue text-blue-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-blue-soft-foreground hover:bg-blue-soft"
-              }`}
-              title="Mark as Interested"
-            >
-              <ThumbsUp
-                size={13}
-                fill={job.is_interested === true ? "currentColor" : "none"}
-              />
-              <span>Interested</span>
-            </button>
-            <button
-              onClick={() => handleSetInterest(false)}
-              disabled={isUpdatingInterest}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                job.is_interested === false
-                  ? "bg-danger text-danger-foreground shadow-2xs"
-                  : "text-muted-foreground hover:text-danger-soft-foreground hover:bg-danger-soft"
-              }`}
-              title="Mark as Not Interested"
-            >
-              <ThumbsDown
-                size={13}
-                fill={job.is_interested === false ? "currentColor" : "none"}
-              />
-              <span>Pass</span>
-            </button>
+              Open job post <ExternalLink className="size-3.5" />
+            </a>
           </div>
         </div>
+      </header>
 
-        {/* Row 3: Tinted Secondary Preparation Toolkit */}
-        <div className="flex items-center gap-2 pt-2.5 border-t border-border flex-wrap">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-subtle-foreground mr-1">
-            Tools:
-          </span>
-
-          <button
-            type="button"
-            onClick={() => openCoverLetter(job)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors shadow-2xs cursor-pointer ${
-              hasCoverLetter
-                ? "border-violet/50 bg-violet/12 text-violet-soft-foreground hover:bg-violet/20"
-                : "border-violet-border/80 bg-violet-soft/70 hover:bg-violet/12 text-violet-soft-foreground"
-            }`}
-          >
-            <Mail size={13} className="text-violet" />
-            <span>{hasCoverLetter ? "Cover Letter ✓" : "Cover Letter"}</span>
-          </button>
-
-          <button
-            onClick={() => setIsOutreachOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-info-border/80 bg-info-soft/70 hover:bg-info/12 text-info-soft-foreground transition-colors shadow-2xs cursor-pointer"
-          >
-            <Send size={13} className="text-info" />
-            <span>Outreach Note</span>
-          </button>
-
-          <button
-            onClick={() => setIsInterviewPrepOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-warning-border/80 bg-warning-soft/70 hover:bg-warning/12 text-warning-soft-foreground transition-colors shadow-2xs cursor-pointer"
-          >
-            <Award size={13} className="text-warning" />
-            <span>Interview Prep</span>
-          </button>
-
-          <button
-            onClick={() => setIsCompanyIntelOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-border bg-muted hover:bg-surface-raised text-foreground-secondary transition-colors shadow-2xs cursor-pointer"
-          >
-            <BuildingIcon size={13} className="text-muted-foreground" />
-            <span>Company Intel</span>
-            {job.score_breakdown?.company_intel?.glassdoor_rating && (
-              <span className="text-[10px] font-bold text-warning-soft-foreground bg-warning/12 border border-warning-border px-1 py-0.2 rounded">
-                ★ {job.score_breakdown.company_intel.glassdoor_rating.toFixed(1)}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={handleRescore}
-            disabled={isRescoring}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-orange-border/80 bg-orange-soft/70 hover:bg-orange/12 text-orange-soft-foreground transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw
-              size={13}
-              className={`text-orange ${isRescoring ? "animate-spin" : ""}`}
+      {/* Content */}
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
+          {/* Sidebar first on phones so the next step is right there */}
+          <aside className="min-w-0 space-y-4 lg:order-2">
+            <ApplySteps
+              job={job}
+              jobLink={jobLink}
+              hasResume={hasCustomResume}
+              hasCoverLetter={hasCoverLetter}
+              isTailoring={isGeneratingResume}
+              isMarking={isUpdating}
+              onTailor={handleGenerateCustomResume}
+              onViewResume={() =>
+                handleViewResume(job.job_id, job.customized_resume_id || (job.customized_resumes as { id?: string } | null)?.id)
+              }
+              onCoverLetter={() => openCoverLetter(job)}
+              onMarkApplied={handleMarkAsApplied}
             />
-            <span>{isRescoring ? "Rescoring..." : "Rescore"}</span>
-          </button>
+            <MatchCard
+              job={job}
+              isRescoring={isRescoring}
+              onRescore={handleRescore}
+              onOpenCompany={() => setIsCompanyIntelOpen(true)}
+            />
+            <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">
+              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+                More help
+              </p>
+              <ToolRow
+                icon={<Send className="size-4" />}
+                title="Message someone there"
+                hint="A short note to a recruiter or team member"
+                onClick={() => setIsOutreachOpen(true)}
+              />
+              <ToolRow
+                icon={<Award className="size-4" />}
+                title="Prepare for the interview"
+                hint="Likely questions and answers from your experience"
+                onClick={() => setIsInterviewPrepOpen(true)}
+              />
+              <ToolRow
+                icon={<BuildingIcon className="size-4" />}
+                title={`About ${job.company}`}
+                hint={rating ? `Rated ${rating.toFixed(1)} by employees · news and reviews` : "News, reviews and what it's like to work there"}
+                onClick={() => setIsCompanyIntelOpen(true)}
+              />
+            </section>
+          </aside>
+
+          <article className="min-w-0 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-7 lg:order-1">
+            <h2 className="mb-4 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+              About the job
+            </h2>
+            <div className="prose prose-sm max-w-none leading-relaxed text-foreground-secondary sm:prose-base">
+              <MarkdownRenderer content={job.description} />
+            </div>
+          </article>
         </div>
       </div>
 
-      {/* Collapsible Match Analysis & Skill Insights */}
-      {job.score_breakdown && (
-        <div className="border-b border-primary-border bg-gradient-to-r from-primary-soft/20 via-card to-purple-soft/20 p-6 space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles size={14} className="text-primary" />
-              <span className="text-xs font-bold uppercase tracking-wider text-primary-soft-foreground">
-                Match Insights & Skill Analysis
-              </span>
-            </div>
-            <button
-              onClick={() => setIsInsightsExpanded(!isInsightsExpanded)}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-soft-foreground transition-colors cursor-pointer"
-            >
-              <span>{isInsightsExpanded ? "Hide Details" : "Show Details"}</span>
-              {isInsightsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-          </div>
-
-          {isInsightsExpanded && (
-            <div className="space-y-3 pt-1">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {/* Matched Skills */}
-                <div className="bg-card p-4 rounded-xl border border-success-border/80 shadow-2xs space-y-2">
-                  <span className="text-xs font-bold text-success-soft-foreground flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <CheckCircle2 size={13} className="text-success" />
-                      Matched Core Skills
-                    </span>
-                    <span className="text-[11px] text-success font-semibold">
-                      {job.score_breakdown.matched_skills?.length || 0} found
-                    </span>
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {(job.score_breakdown.matched_skills || []).length > 0 ? (
-                      job.score_breakdown.matched_skills.map((skill, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-success-soft text-success-soft-foreground border border-success-border"
-                        >
-                          {skill}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-subtle-foreground">No direct skills extracted</span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Skill Gaps */}
-                <div className="bg-card p-4 rounded-xl border border-warning-border/80 shadow-2xs space-y-2">
-                  <span className="text-xs font-bold text-warning-soft-foreground flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <AlertTriangle size={13} className="text-warning" />
-                      Missing / Skill Gaps
-                    </span>
-                    <span className="text-[11px] text-warning-soft-foreground font-semibold">
-                      {job.score_breakdown.skill_gaps?.length || 0} gaps
-                    </span>
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {(job.score_breakdown.skill_gaps || []).length > 0 ? (
-                      job.score_breakdown.skill_gaps.map((skill, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2 py-0.5 text-xs font-semibold rounded-md bg-warning-soft text-warning-soft-foreground border border-warning-border"
-                        >
-                          {skill}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-success-soft-foreground font-semibold">
-                        No major missing skills identified
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Red flags warning if any */}
-              {job.score_breakdown.red_flags && job.score_breakdown.red_flags.length > 0 && (
-                <div className="p-3 rounded-xl bg-danger-soft border border-danger-border text-xs text-danger-soft-foreground flex items-start gap-2 shadow-2xs">
-                  <AlertTriangle className="h-4 w-4 text-danger shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-bold block mb-0.5">Detected Red Flags:</span>
-                    <ul className="list-disc list-inside space-y-0.5">
-                      {job.score_breakdown.red_flags.map((rf, idx) => (
-                        <li key={idx}>{rf}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              )}
-
-              {/* Recommendation */}
-              {job.score_breakdown.actionable_advice && (
-                <div className="p-4 rounded-xl bg-primary-soft/70 border border-primary-border text-xs text-primary-soft-foreground leading-relaxed shadow-2xs">
-                  <span className="font-bold text-primary-soft-foreground block mb-0.5">Recommendation:</span>
-                  <span>{job.score_breakdown.actionable_advice}</span>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Description Content */}
-      <div className="p-6 sm:p-8">
-        <div className="prose prose-sm sm:prose-base max-w-none text-foreground-secondary leading-relaxed">
-          <MarkdownRenderer content={job.description} />
-        </div>
-      </div>
-
-      {/* Modals & Drawers */}
-      <OutreachDrawer
-        job={job}
-        isOpen={isOutreachOpen}
-        onClose={() => setIsOutreachOpen(false)}
-      />
-      <InterviewPrepModal
-        job={job}
-        isOpen={isInterviewPrepOpen}
-        onClose={() => setIsInterviewPrepOpen(false)}
-      />
+      <OutreachDrawer job={job} isOpen={isOutreachOpen} onClose={() => setIsOutreachOpen(false)} />
+      <InterviewPrepModal job={job} isOpen={isInterviewPrepOpen} onClose={() => setIsInterviewPrepOpen(false)} />
       <CompanyIntelModal
         job={job}
         isOpen={isCompanyIntelOpen}
@@ -694,7 +496,52 @@ export default function JobDetailsClient({
         onRescore={handleRescore}
         isRescoring={isRescoring}
       />
-
     </div>
+  );
+}
+
+function Chip({
+  children,
+  icon,
+  className = "",
+}: {
+  children: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-medium text-muted-foreground ${className}`}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+function ToolRow({
+  icon,
+  title,
+  hint,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left transition-colors hover:bg-muted cursor-pointer"
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-raised text-muted-foreground group-hover:text-primary">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-foreground">{title}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{hint}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-subtle-foreground group-hover:text-foreground" />
+    </button>
   );
 }
