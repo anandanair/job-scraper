@@ -33,18 +33,18 @@ interface OutreachDrawerProps {
 const TONE_OPTIONS = [
   {
     id: "direct_impactful",
-    label: "Direct & Impactful",
-    desc: "Concise, value-focused pitch solving immediate team pain points",
+    label: "Direct",
+    desc: "Short and to the point: what you can do for the team",
   },
   {
     id: "friendly_warm",
-    label: "Warm & Conversational",
-    desc: "Approachable, relationship-first tone focusing on shared interests",
+    label: "Friendly",
+    desc: "Warm and personal, good for people you share something with",
   },
   {
     id: "executive",
-    label: "Strategic / Executive",
-    desc: "High-level, leadership-oriented, emphasizing organizational alignment",
+    label: "Senior",
+    desc: "Big picture and leadership, for senior roles",
   },
 ];
 
@@ -88,7 +88,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
       setOutreach(data.outreach);
       setShowSettings(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to generate outreach notes.");
+      toast.error(err.message || "Couldn't write the messages.");
     } finally {
       setIsLoading(false);
     }
@@ -117,10 +117,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
       <AppDialogHeader
         icon={<Send className="size-4.5" />}
         tone="brand"
-        title="Outreach Copilot"
+        title="Message someone at the company"
         description={
           <span>
-            Direct networking notes for{" "}
+            Short notes for{" "}
             <span className="font-semibold text-foreground-secondary">{job.job_title}</span> at{" "}
             <span className="font-semibold text-foreground-secondary">{job.company}</span>
           </span>
@@ -131,15 +131,12 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
         {/* View 1: Initial Setup / Configuration Screen (before generation) */}
         {!outreach && !isLoading && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-primary-border/70 bg-primary-soft/60 p-4 text-xs text-primary-soft-foreground">
-              <span className="mb-0.5 block font-semibold">Customize Your Networking Angle</span>
-              Select the recipient details and tone below. AI will tailor 3 high-converting networking notes (LinkedIn connection request, cold InMail, and referral request) aligned with your resume experience.
-            </div>
+            <p className="text-sm text-muted-foreground">Get three ready-to-send messages: a LinkedIn connection note, a direct message to the hiring manager, and a referral request. They only use facts from your resume.</p>
 
-            {/* Recruiter Name */}
+            {/* Writing to */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Recruiter / Hiring Manager Name (Optional)
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Who are you writing to? (optional)
               </label>
               <input
                 type="text"
@@ -152,8 +149,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
 
             {/* Tone Selection Cards */}
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Select Tone
+              <label className="mb-2 block text-xs font-semibold text-muted-foreground">
+                Style
               </label>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {TONE_OPTIONS.map((opt) => {
@@ -182,8 +179,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
 
             {/* Custom Context / Notes */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Custom Context / Mention (Optional)
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Anything to mention? (optional)
               </label>
               <input
                 type="text"
@@ -199,10 +196,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               type="button"
               onClick={fetchOutreach}
               disabled={isLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               <Sparkles size={16} />
-              Generate Outreach Notes
+              Write my messages
             </button>
           </div>
         )}
@@ -212,7 +209,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
           <div className="flex flex-col items-center justify-center space-y-3 py-16 text-center text-muted-foreground">
             <Loader2 size={32} className="animate-spin text-primary" />
             <p className="text-sm font-semibold text-foreground-secondary">
-              Crafting tailored outreach messages with AI...
+              Writing your messages…
             </p>
             <p className="text-xs text-subtle-foreground">
               Generating LinkedIn note, cold email, and referral pitch in{" "}
@@ -229,7 +226,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               <div className="space-y-3 rounded-xl border border-border bg-muted/80 p-4 text-xs">
                 <div className="flex items-center justify-between border-b border-border pb-2">
                   <span className="font-semibold text-foreground-secondary">
-                    Adjust Settings &amp; Regenerate
+                    Change style and write again
                   </span>
                   <button
                     type="button"
@@ -242,7 +239,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block font-medium text-muted-foreground">
-                      Recruiter Name
+                      Writing to
                     </label>
                     <input
                       type="text"
@@ -269,7 +266,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                 </div>
                 <div>
                   <label className="mb-1 block font-medium text-muted-foreground">
-                    Custom Context (Optional)
+                    Anything to mention? (optional)
                   </label>
                   <input
                     type="text"
@@ -283,10 +280,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   <button
                     type="button"
                     onClick={fetchOutreach}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-primary/90 cursor-pointer"
                   >
                     <RefreshCw size={13} />
-                    Regenerate
+                    Write again
                   </button>
                 </div>
               </div>
@@ -309,24 +306,24 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-soft-foreground cursor-pointer"
                 >
                   <SlidersHorizontal size={13} />
-                  Adjust Tone &amp; Details
+                  Change style or details
                 </button>
               </div>
             )}
 
             {/* Tab Selector */}
-            <div className="flex gap-2 border-b border-border">
+            <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border/70 bg-muted/70 p-0.5">
               <button
                 type="button"
                 onClick={() => setActiveTab("linkedin")}
-                className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === "linkedin"
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Linkedin size={15} />
-                LinkedIn Note
+                LinkedIn note
                 {linkedinLength > 0 && (
                   <span
                     className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] ${
@@ -342,26 +339,26 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               <button
                 type="button"
                 onClick={() => setActiveTab("cold_email")}
-                className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === "cold_email"
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Mail size={15} />
-                Cold InMail / Email
+                Direct message
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("referral")}
-                className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
                   activeTab === "referral"
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                    ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <Users size={15} />
-                Alumni / Referral
+                Referral request
               </button>
             </div>
 
@@ -369,8 +366,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "linkedin" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Connection Request Note (300 Char Limit)
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Connection note (LinkedIn allows 300 characters)
                   </span>
                   <button
                     type="button"
@@ -380,7 +377,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     {copiedKey === "linkedin" ? (
                       <>
                         <Check size={14} className="text-success" />
-                        Copied!
+                        Copied
                       </>
                     ) : (
                       <>
@@ -402,8 +399,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "cold_email" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Direct Pitch (~140 words)
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Message to the hiring manager (about 140 words)
                   </span>
                   <button
                     type="button"
@@ -413,7 +410,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     {copiedKey === "cold_email" ? (
                       <>
                         <Check size={14} className="text-success" />
-                        Copied!
+                        Copied
                       </>
                     ) : (
                       <>
@@ -427,7 +424,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   {outreach.cold_inmail}
                 </div>
                 <p className="text-xs text-subtle-foreground">
-                  Use this for direct LinkedIn InMail or a cold email to the hiring manager.
+                  Send this as a LinkedIn message or an email to the hiring manager.
                 </p>
               </div>
             )}
@@ -435,8 +432,8 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
             {activeTab === "referral" && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Warm Referral / Chat Request
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Ask for a referral or a quick chat
                   </span>
                   <button
                     type="button"
@@ -446,7 +443,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                     {copiedKey === "referral" ? (
                       <>
                         <Check size={14} className="text-success" />
-                        Copied!
+                        Copied
                       </>
                     ) : (
                       <>
@@ -460,7 +457,7 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   {outreach.referral_request}
                 </div>
                 <p className="text-xs text-subtle-foreground">
-                  Send this to a current engineer or school alumni at the company to request an internal referral.
+                  Send this to someone who works there, like a former classmate or colleague, to ask for a referral.
                 </p>
               </div>
             )}
@@ -478,10 +475,10 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
               <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
-              {showSettings ? "Hide Settings" : "Regenerate with New Settings"}
+              {showSettings ? "Hide options" : "Change style and write again"}
             </button>
           ) : (
-            <span>Select options above and click Generate</span>
+            <span>Pick a style, then write your messages</span>
           )
         }
       >

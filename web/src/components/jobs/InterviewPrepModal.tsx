@@ -35,23 +35,23 @@ interface InterviewPrepModalProps {
 const INTERVIEW_TONE_OPTIONS = [
   {
     id: "balanced",
-    label: "Comprehensive & Balanced",
-    desc: "Balanced mix of core technical architecture, system design, and STAR behavioral answers.",
+    label: "A bit of everything",
+    desc: "Technical and behavioural questions, about equal parts.",
   },
   {
     id: "technical",
-    label: "Technical Deep-Dive",
-    desc: "Rigorous technical questions, architectural trade-offs, coding patterns, and debugging mechanics.",
+    label: "Technical",
+    desc: "Deeper questions on tools, design choices and debugging.",
   },
   {
     id: "behavioral",
-    label: "Behavioral & Leadership",
-    desc: "Heavy emphasis on STAR frameworks, conflict resolution, leadership principles, and team culture.",
+    label: "Behavioural",
+    desc: "Stories about past work, teamwork and handling problems.",
   },
   {
     id: "executive",
-    label: "Executive & Strategic",
-    desc: "Focus on business alignment, technical strategy, engineering leadership, and scaling challenges.",
+    label: "Leadership",
+    desc: "Strategy, leading teams and business impact, for senior roles.",
   },
 ];
 
@@ -117,7 +117,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
       setPrep(data.prep);
       setShowSettings(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to load interview preparation guide.");
+      toast.error(err.message || "Couldn't prepare the interview guide.");
     } finally {
       setIsLoading(false);
     }
@@ -141,7 +141,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
       <AppDialogHeader
         icon={<Award className="size-5" />}
         tone="brand"
-        title="AI Interview Prep Copilot"
+        title="Prepare for the interview"
         description={
           <span>
             Tailored interview preparation for{" "}
@@ -153,57 +153,59 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
 
       {/* Tab Switcher - only show if prep exists and not in setup mode */}
       {prep && !isLoading && (
-        <AppDialogSubHeader className="flex gap-2 overflow-x-auto bg-card pt-2 pb-0">
+        <AppDialogSubHeader className="bg-card pt-1 pb-3">
+          <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full border border-border/70 bg-muted/70 p-0.5">
           <button
             type="button"
             onClick={() => setActiveTab("technical")}
-            className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "technical"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <BookOpen size={15} />
-            Technical Questions ({prep?.technical_questions?.length || 5})
+            Technical ({prep?.technical_questions?.length || 5})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("behavioral")}
-            className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "behavioral"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <MessageSquare size={15} />
-            Behavioral STAR Answers ({prep?.behavioral_star?.length || 5})
+            About your experience ({prep?.behavioral_star?.length || 5})
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("reverse")}
-            className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+            className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
               activeTab === "reverse"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground-secondary"
+                ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <HelpCircle size={15} />
-            Reverse Questions
+            Questions to ask
           </button>
           {prep?.company_brief && (
             <button
               type="button"
               onClick={() => setActiveTab("brief")}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "brief"
                   ? "border-primary text-primary"
                   : "border-transparent text-muted-foreground hover:text-foreground-secondary"
               }`}
             >
               <Building2 size={15} />
-              Company Brief
+              About the company
             </button>
           )}
+          </div>
         </AppDialogSubHeader>
       )}
 
@@ -212,22 +214,19 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
         {isCheckingExisting && (
           <div className="flex flex-col items-center justify-center space-y-3 py-16 text-center text-muted-foreground">
             <Loader2 size={28} className="animate-spin text-primary" />
-            <p className="text-sm font-medium">Checking for saved interview prep...</p>
+            <p className="text-sm font-medium">Checking for a saved guide…</p>
           </div>
         )}
 
         {/* State 1: Setup / Configuration Screen (before generation) */}
         {!prep && !isLoading && !isCheckingExisting && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-primary-border/70 bg-primary-soft/60 p-4 text-xs text-primary-soft-foreground">
-              <span className="mb-0.5 block font-semibold">Customize Your Interview Pack</span>
-              Select your interview focus and tone below. AI will synthesize predicted technical questions, customized STAR behavioral talking points from your real experience, and smart reverse questions to ask the interviewer.
-            </div>
+            <p className="text-sm text-muted-foreground">Get likely questions for this job, answers built from your own experience, and good questions to ask them.</p>
 
             {/* Tone Selection Cards */}
             <div>
-              <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Select Interview Tone &amp; Focus
+              <label className="mb-2 block text-xs font-semibold text-muted-foreground">
+                What kind of interview?
               </label>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {INTERVIEW_TONE_OPTIONS.map((opt) => {
@@ -256,8 +255,8 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
 
             {/* Custom Focus / Notes */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Specific Focus or Target Areas (Optional)
+              <label className="mb-1.5 block text-xs font-semibold text-muted-foreground">
+                Anything to focus on? (optional)
               </label>
               <input
                 type="text"
@@ -273,10 +272,10 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
               type="button"
               onClick={generatePrep}
               disabled={isLoading}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-inverse px-4 py-3 text-sm font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
             >
               <Sparkles size={16} />
-              Generate Interview Pack
+              Prepare my answers
             </button>
           </div>
         )}
@@ -286,7 +285,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
           <div className="flex flex-col items-center justify-center space-y-3 py-16 text-center text-muted-foreground">
             <Loader2 size={32} className="animate-spin text-primary" />
             <p className="text-sm font-semibold text-foreground-secondary">
-              Synthesizing role-specific interview pack...
+              Preparing your interview guide…
             </p>
             <p className="text-xs text-subtle-foreground">
               Aligning JD requirements with your real projects and accomplishments in{" "}
@@ -302,7 +301,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {showSettings ? (
               <div className="space-y-3 rounded-xl border border-border bg-muted/80 p-4 text-xs">
                 <div className="flex items-center justify-between border-b border-border pb-2">
-                  <span className="font-semibold text-foreground-secondary">Adjust Tone &amp; Regenerate</span>
+                  <span className="font-semibold text-foreground-secondary">Change focus and prepare again</span>
                   <button
                     type="button"
                     onClick={() => setShowSettings(false)}
@@ -329,7 +328,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                 </div>
                 <div>
                   <label className="mb-1 block font-medium text-muted-foreground">
-                    Custom Focus / Notes (Optional)
+                    Anything to focus on? (optional)
                   </label>
                   <input
                     type="text"
@@ -343,10 +342,10 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                   <button
                     type="button"
                     onClick={generatePrep}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-inverse-hover cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground transition-colors hover:bg-primary/90 cursor-pointer"
                   >
                     <RefreshCw size={13} />
-                    Regenerate Pack
+                    Prepare again
                   </button>
                 </div>
               </div>
@@ -364,7 +363,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                   className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:text-primary-soft-foreground cursor-pointer"
                 >
                   <SlidersHorizontal size={13} />
-                  Adjust Tone &amp; Focus
+                  Change focus
                 </button>
               </div>
             )}
@@ -373,7 +372,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {activeTab === "technical" && (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Predicted technical questions based on the specific architecture, tools, and responsibilities in this job description.
+                  Questions you are likely to get, based on the tools and duties in this job.
                 </p>
                 {(prep.technical_questions || []).map((tq, idx) => {
                   const isExpanded = expandedTechIdx === idx;
@@ -392,7 +391,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                             {idx + 1}
                           </span>
                           <div>
-                            <span className="block text-xs font-semibold uppercase tracking-wider text-primary">
+                            <span className="block text-xs font-semibold text-primary">
                               {tq.topic}
                             </span>
                             <h4 className="text-sm font-semibold text-foreground">{tq.question}</h4>
@@ -407,7 +406,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                       {isExpanded && (
                         <div className="border-t border-border bg-card px-4 pt-2 pb-3.5 text-xs leading-relaxed text-foreground-secondary">
                           <span className="mb-1 block font-semibold text-foreground">
-                            Key Talking Points to Hit:
+                            Points to mention:
                           </span>
                           <p className="whitespace-pre-wrap">{tq.answer_guide}</p>
                         </div>
@@ -422,7 +421,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {activeTab === "behavioral" && (
               <div className="space-y-4">
                 <p className="text-xs text-muted-foreground">
-                  High-impact behavioral questions mapped directly to the accomplishments and projects on your master resume.
+                  Questions about past work, with answers from the projects on your resume.
                 </p>
                 {(prep.behavioral_star || []).map((b, idx) => (
                   <div
@@ -458,11 +457,11 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
               </div>
             )}
 
-            {/* Tab 3: Reverse Questions */}
+            {/* Tab 3: Questions to ask */}
             {activeTab === "reverse" && (
               <div className="space-y-3">
                 <p className="text-xs text-muted-foreground">
-                  Questions for you to ask the hiring team to evaluate team health, engineering excellence, and screen for red flags.
+                  Questions to ask them, so you can tell if the team is a good fit.
                 </p>
                 {(prep.reverse_questions || []).map((rq, idx) => (
                   <div
@@ -478,7 +477,7 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
               </div>
             )}
 
-            {/* Tab 4: Company Brief */}
+            {/* Tab 4: About the company */}
             {activeTab === "brief" && prep.company_brief && (
               <div className="space-y-2 rounded-xl border border-border bg-muted/60 p-5 text-sm leading-relaxed whitespace-pre-wrap text-foreground-secondary">
                 <h4 className="mb-2 font-bold text-foreground">
@@ -501,10 +500,10 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
             >
               <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
-              {showSettings ? "Hide Settings" : "Adjust Tone & Regenerate"}
+              {showSettings ? "Hide options" : "Change focus and prepare again"}
             </button>
           ) : (
-            <span>Select options above and click Generate</span>
+            <span>Pick the kind of interview, then prepare</span>
           )
         }
       >

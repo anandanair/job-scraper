@@ -127,17 +127,17 @@ export function CompanyIntelModal({
   const statusBadge = isLoadingDeep || isRefreshingDeep ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-soft-foreground">
       <Loader2 className="h-3 w-3 animate-spin" />
-      Researching 30d Pulse...
+      Looking up recent news…
     </span>
   ) : isCached ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-warning-border bg-warning-soft px-2.5 py-0.5 text-[11px] font-semibold text-warning-soft-foreground">
       <Zap className="h-3 w-3 text-warning" />
-      Supabase Cached
+      Saved earlier
     </span>
   ) : deepProfile || cachedIntel ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success-soft-foreground">
       <ShieldCheck className="h-3 w-3 text-success" />
-      Live Verified Intel
+      Just updated
     </span>
   ) : null;
 
@@ -152,7 +152,7 @@ export function CompanyIntelModal({
       <AppDialogHeader
         icon={<Building className="size-5" />}
         tone="brand"
-        title={job.company || "Company Intelligence"}
+        title={job.company || "About the company"}
         badge={
           <div className="flex flex-wrap items-center gap-1.5">
             {ticker && (
@@ -199,10 +199,10 @@ export function CompanyIntelModal({
             onClick={() => loadDeepIntel(true)}
             disabled={isRefreshingDeep || isLoadingDeep}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
-            title="Refresh last 30 days news, HN, Reddit, GitHub & hiring signals without changing the job score"
+            title="Look up the latest news and discussions (your match score stays the same)"
           >
             <RefreshCw className={`size-3.5 ${isRefreshingDeep ? "animate-spin" : ""}`} />
-            {isRefreshingDeep ? "Refreshing..." : "Deep Refresh Intel"}
+            {isRefreshingDeep ? "Updating…" : "Update news"}
           </button>
           {onRescore && (
             <button
@@ -210,10 +210,10 @@ export function CompanyIntelModal({
               onClick={onRescore}
               disabled={isRescoring}
               className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground shadow-2xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
-              title="Run live search to fetch fresh reviews & 30-day pulse and rescore this job"
+              title="Look up fresh reviews and news, then score this job again"
             >
               <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
-              {isRescoring ? "Rescoring..." : "Live Refresh & Rescore"}
+              {isRescoring ? "Scoring…" : "Update and re-score"}
             </button>
           )}
         </div>
@@ -224,8 +224,8 @@ export function CompanyIntelModal({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Overall Match
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Overall match
               </span>
               <span className="size-2 rounded-full bg-success" />
             </div>
@@ -239,8 +239,8 @@ export function CompanyIntelModal({
 
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                ATS Resume Fit
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Resume fit
               </span>
               <span className="size-2 rounded-full bg-primary" />
             </div>
@@ -254,8 +254,8 @@ export function CompanyIntelModal({
 
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Dream Job Fit
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Dream job fit
               </span>
               <span className="size-2 rounded-full bg-warning" />
             </div>
@@ -269,8 +269,8 @@ export function CompanyIntelModal({
 
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Glassdoor Rating
+              <span className="text-[11px] font-semibold text-muted-foreground">
+                Employee rating
               </span>
               <Star className="size-3.5 fill-warning text-warning" />
             </div>
@@ -284,10 +284,10 @@ export function CompanyIntelModal({
                 </>
               ) : reviewsCount ? (
                 <span className="text-sm font-semibold text-foreground-secondary">
-                  {reviewsCount.toLocaleString()} Reviews
+                  {reviewsCount.toLocaleString()} {reviewsCount === 1 ? "review" : "reviews"}
                 </span>
               ) : snippets.length > 0 ? (
-                <span className="text-xs font-semibold text-foreground-secondary">Indexed Reviews</span>
+                <span className="text-xs font-semibold text-foreground-secondary">Reviews found</span>
               ) : (
                 <span className="text-xs font-medium text-subtle-foreground">Not indexed</span>
               )}
@@ -302,12 +302,12 @@ export function CompanyIntelModal({
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-primary" />
                 <h3 className="text-sm font-semibold text-foreground">
-                  AI Company Dossier (Last 30 Days)
+                  Summary of the last 30 days
                 </h3>
               </div>
               {dossier?.generated_at && (
                 <span className="text-[11px] text-muted-foreground">
-                  Synthesized {new Date(dossier.generated_at).toLocaleDateString()}
+                  Updated {new Date(dossier.generated_at).toLocaleDateString()}
                 </span>
               )}
             </div>
@@ -329,7 +329,7 @@ export function CompanyIntelModal({
                   <div className="space-y-1.5 rounded-lg border border-danger-border bg-danger-soft/80 p-3.5 text-danger-soft-foreground">
                     <span className="flex items-center gap-1.5 font-semibold text-danger-soft-foreground">
                       <AlertTriangle className="size-3.5" />
-                      Verified Risk Signals
+                      Things to be aware of
                     </span>
                     <ul className="list-inside list-disc space-y-1">
                       {dossier.red_flags.map((rf, i) => (
@@ -342,7 +342,7 @@ export function CompanyIntelModal({
                 {dossier.recent_30d_events?.length > 0 && (
                   <div className="space-y-1.5 rounded-lg border border-border/70 bg-muted/50 p-3.5">
                     <span className="block font-semibold text-foreground">
-                      Recent 30-Day Developments
+                      Recent news
                     </span>
                     <ul className="list-inside list-disc space-y-1 text-foreground-secondary">
                       {dossier.recent_30d_events.map((ev, i) => (
@@ -356,7 +356,7 @@ export function CompanyIntelModal({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {dossier.culture_pros?.length > 0 && (
                       <div className="space-y-1.5 rounded-lg border border-success-border/80 bg-success-soft/50 p-3.5">
-                        <span className="block font-semibold text-success-soft-foreground">Culture Pros</span>
+                        <span className="block font-semibold text-success-soft-foreground">What people like</span>
                         <ul className="list-inside list-disc space-y-1 text-success-soft-foreground">
                           {dossier.culture_pros.map((p, i) => (
                             <li key={i}>{p}</li>
@@ -367,7 +367,7 @@ export function CompanyIntelModal({
                     {dossier.culture_cons?.length > 0 && (
                       <div className="space-y-1.5 rounded-lg border border-warning-border/80 bg-warning-soft/50 p-3.5">
                         <span className="block font-semibold text-warning-soft-foreground">
-                          Culture Friction / Cons
+                          What people complain about
                         </span>
                         <ul className="list-inside list-disc space-y-1 text-warning-soft-foreground">
                           {dossier.culture_cons.map((c, i) => (
@@ -389,7 +389,7 @@ export function CompanyIntelModal({
                 {dossier.interview_angles?.length > 0 && (
                   <div className="space-y-1.5 rounded-lg border border-primary-border/70 bg-primary-soft/40 p-3.5">
                     <span className="block font-semibold text-primary-soft-foreground">
-                      Smart Interview Talking Points
+                      Things to mention in an interview
                     </span>
                     <ul className="list-inside list-disc space-y-1 text-foreground-secondary">
                       {dossier.interview_angles.map((ang, i) => (
@@ -410,7 +410,7 @@ export function CompanyIntelModal({
               <div className="flex items-center gap-2">
                 <Users className="size-4 text-success" />
                 <h3 className="text-sm font-semibold text-foreground">
-                  Hiring Velocity &amp; ATS Snapshot ({hiring.total_open_roles} open roles)
+                  Who they are hiring ({hiring.total_open_roles} open roles)
                 </h3>
               </div>
               {hiring.board_url && (
@@ -439,7 +439,7 @@ export function CompanyIntelModal({
             {hiring.notable_roles?.length > 0 && (
               <div className="space-y-1.5 text-xs text-foreground-secondary">
                 <span className="block font-semibold text-foreground">
-                  Notable Strategic / Senior Roles:
+                  Notable senior roles:
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {hiring.notable_roles.map((r, i) => (
@@ -466,7 +466,7 @@ export function CompanyIntelModal({
               <div className="flex items-center gap-2">
                 <MessageSquare className="size-4 text-muted-foreground" />
                 <h3 className="text-sm font-semibold text-foreground">
-                  Last 30 Days Verified Buzz (HN, Reddit, News, GitHub)
+                  What people are saying (last 30 days)
                 </h3>
               </div>
               {pulse?.entity_confidence && (
@@ -482,7 +482,7 @@ export function CompanyIntelModal({
               pulse.news.length === 0 &&
               !pulse.github_activity) ? (
               <p className="text-xs italic text-muted-foreground">
-                No verified Hacker News, Reddit, or news discussions cleared the strict employer relevance filter in the last 30 days.
+                No recent discussions about this company were found in the last 30 days.
               </p>
             ) : (
               <div className="space-y-2.5">
@@ -596,7 +596,7 @@ export function CompanyIntelModal({
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-primary" />
                 <h3 className="text-sm font-semibold text-foreground">
-                  Dream Job Alignment Breakdown
+                  How it fits your dream job
                 </h3>
               </div>
               <span className="text-xs font-medium text-muted-foreground">Total 100 Points</span>
@@ -607,7 +607,7 @@ export function CompanyIntelModal({
                 <div className="flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
                     <Briefcase className="size-3.5 text-primary" />
-                    Tech Stack &amp; Craft Match
+                    Tools and type of work
                   </span>
                   <span className="font-semibold text-foreground">{dreamCraft} / 35</span>
                 </div>
@@ -623,7 +623,7 @@ export function CompanyIntelModal({
                 <div className="flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
                     <Layers className="size-3.5 text-info" />
-                    Workplace Model
+                    Where you work
                   </span>
                   <span className="font-semibold text-foreground">
                     {dreamWorkplace !== undefined ? `${dreamWorkplace} / 25` : "—"}
@@ -643,7 +643,7 @@ export function CompanyIntelModal({
                 <div className="flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
                     <Award className="size-3.5 text-purple" />
-                    Seniority &amp; Growth Scope
+                    Level and room to grow
                   </span>
                   <span className="font-semibold text-foreground">
                     {dreamSeniority !== undefined ? `${dreamSeniority} / 20` : "—"}
@@ -663,7 +663,7 @@ export function CompanyIntelModal({
                 <div className="flex justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
                     <Flame className="size-3.5 text-warning" />
-                    Culture, Reputation &amp; WLB
+                    Culture and work-life balance
                   </span>
                   <span className="font-semibold text-foreground">
                     {dreamCulture !== undefined ? `${dreamCulture} / 20` : "—"}
@@ -706,7 +706,7 @@ export function CompanyIntelModal({
             <div className="flex items-center gap-2">
               <Newspaper className="size-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold text-foreground">
-                Employee Reviews &amp; Glassdoor Snippets
+                What employees say
               </h3>
             </div>
             {(deepProfile?.updated_at || cachedIntel?.retrieved_at) && (
@@ -722,20 +722,20 @@ export function CompanyIntelModal({
           {cultureSummary ? (
             <div className="rounded-lg border border-border/70 bg-muted/60 p-3.5 text-xs leading-relaxed text-foreground-secondary">
               <span className="mb-1 block font-semibold text-foreground">
-                Employee Sentiment Summary:
+                In short:
               </span>
               {cultureSummary}
             </div>
           ) : (
             <p className="text-xs italic text-muted-foreground">
-              No Glassdoor or review summary indexed for this company yet.
+              No employee reviews found for this company yet.
             </p>
           )}
 
           {snippets.length > 0 && (
             <div className="space-y-2 pt-1">
-              <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Verified Review Sources ({snippets.length})
+              <span className="block text-[11px] font-semibold text-muted-foreground">
+                Sources ({snippets.length})
               </span>
               <div className="space-y-2">
                 {snippets.map((item, idx) => {
@@ -787,7 +787,7 @@ export function CompanyIntelModal({
           <section className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-2 rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
-                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground-secondary">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground-secondary">
                   <CheckCircle2 className="size-3.5 text-success" />
                   Matched Core Skills ({breakdown.matched_skills?.length || 0})
                 </span>
@@ -808,7 +808,7 @@ export function CompanyIntelModal({
               </div>
 
               <div className="space-y-2 rounded-xl border border-border/80 bg-card p-4 shadow-2xs">
-                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-foreground-secondary">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground-secondary">
                   <AlertTriangle className="size-3.5 text-warning" />
                   Missing / Skill Gaps ({breakdown.skill_gaps?.length || 0})
                 </span>
@@ -858,7 +858,7 @@ export function CompanyIntelModal({
         )}
       </AppDialogBody>
 
-      <AppDialogFooter meta="Company Intel v2 · Wikidata, 3-rung keyless search, HN, validated Reddit, GitHub & ATS signals.">
+      <AppDialogFooter meta="From public sources: news, Hacker News, Reddit, GitHub and job boards.">
         <button
           type="button"
           onClick={onClose}
