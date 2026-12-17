@@ -80,17 +80,12 @@ async function stageNodeRuntime({ platform, arch, runtimeDir, useLocalNode, node
     }
     if (!fs.existsSync(path.join(extractDir, "node.exe"))) {
       fs.rmSync(extractDir, { recursive: true, force: true });
-      runOrThrow(
-        "powershell",
-        [
-          "-NoProfile",
-          "-ExecutionPolicy",
-          "Bypass",
-          "-Command",
-          `Expand-Archive -Path '${archivePath.replace(/'/g, "''")}' -DestinationPath '${cacheDir.replace(/'/g, "''")}' -Force`,
-        ],
-        cacheDir
-      );
+      // Windows' built-in bsdtar reads zip files; Expand-Archive breaks on some runners'
+      // PowerShell builds and its errors don't fail the process.
+      runOrThrow(windowsTar(), ["-xf", archivePath, "-C", cacheDir], cacheDir);
+      if (!fs.existsSync(path.join(extractDir, "node.exe"))) {
+        throw new Error(`Extracting ${archivePath} did not produce ${extractDir}\\node.exe`);
+      }
     }
     fs.copyFileSync(path.join(extractDir, "node.exe"), targetBin);
     return;
@@ -117,6 +112,11 @@ async function stageNodeRuntime({ platform, arch, runtimeDir, useLocalNode, node
   throw new Error(`Unsupported portable target platform: ${platform}`);
 }
 
+// Git for Windows puts GNU tar on PATH, which can't read zips and treats "D:" as a remote host.
+function windowsTar() {
+  return path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+}
+
 function createZipArchive(sourceDir, zipOutPath) {
   fs.mkdirSync(path.dirname(zipOutPath), { recursive: true });
   if (fs.existsSync(zipOutPath)) fs.unlinkSync(zipOutPath);
@@ -124,7 +124,7 @@ function createZipArchive(sourceDir, zipOutPath) {
   if (process.platform === "win32") {
     // Built-in Windows bsdtar (tar.exe) is ~15x faster than PowerShell Compress-Archive
     // on folders with many small files in node_modules.
-    const tarRes = spawnSync("tar", ["-a", "-c", "-f", zipOutPath, "."], {
+    const tarRes = spawnSync(windowsTar(), ["-a", "-c", "-f", zipOutPath, "."], {
       cwd: sourceDir,
       stdio: "inherit",
     });

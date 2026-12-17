@@ -52,6 +52,54 @@ function copyExternalPackageTree(rootPackages, webNodeModules, targetNodeModules
 }
 
 /**
+ * Turbopack aliases serverExternalPackages as `.next/node_modules/<pkg>-<hash>` links (symlinks,
+ * or junctions on Windows) with absolute targets inside the build machine's standalone folder.
+ * Tracing can leave a target missing (pdfjs-dist), and copying links is platform-dependent:
+ * dangling links break 7-Zip/NSIS, are silently dropped by cpSync on Windows, and any link
+ * that survives points at a path that doesn't exist on users' machines. So rebuild the folder
+ * from the list of names, with a real copy of each package.
+ */
+function listHashedExternals(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const names = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith("@") && entry.isDirectory()) {
+      for (const sub of fs.readdirSync(path.join(dir, entry.name))) {
+        names.push(`${entry.name}/${sub}`);
+      }
+    } else {
+      names.push(entry.name);
+    }
+  }
+  return names;
+}
+
+function materializeHashedExternals(standaloneRoot, targetWebDir, webNodeModules) {
+  const sourceDir = [
+    path.join(standaloneRoot, "web", ".next", "node_modules"),
+    path.join(standaloneRoot, ".next", "node_modules"),
+  ].find((dir) => fs.existsSync(dir));
+  const names = sourceDir ? listHashedExternals(sourceDir) : [];
+  const targetDir = path.join(targetWebDir, ".next", "node_modules");
+  fs.rmSync(targetDir, { recursive: true, force: true });
+
+  for (const name of names) {
+    const pkg = name.replace(/-[0-9a-f]{8,}$/, "");
+    const src = [
+      path.join(targetWebDir, "node_modules", ...pkg.split("/")),
+      path.join(webNodeModules, ...pkg.split("/")),
+    ].find((dir) => fs.existsSync(path.join(dir, "package.json")));
+    if (!src) {
+      throw new Error(`Cannot materialize .next/node_modules/${name}: "${pkg}" not found in node_modules`);
+    }
+    const dest = path.join(targetDir, ...name.split("/"));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.cpSync(src, dest, { recursive: true, dereference: true });
+    console.log(`[stage-standalone] Materialized .next/node_modules/${name} from ${pkg}`);
+  }
+}
+
+/**
  * Stages Next.js standalone output, static/public assets, compiled workers,
  * pdfkit/impit full external trees, SQL schemas, and release notes into `targetAppDir`.
  */
@@ -103,6 +151,8 @@ export function stageStandaloneApp({ repoRoot, targetAppDir, skipBuild = false }
     path.join(webDir, "node_modules"),
     path.join(targetWebDir, "node_modules")
   );
+
+  materializeHashedExternals(standaloneRoot, targetWebDir, path.join(webDir, "node_modules"));
 
   // Next.js 16 Turbopack standalone tracing can omit app-route-turbo.runtime.prod.js
   const nextServerSrc = path.join(webDir, "node_modules", "next", "dist", "compiled", "next-server");
