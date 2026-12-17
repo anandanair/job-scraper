@@ -24,65 +24,45 @@ export type SectionColorTheme =
 const THEME_STYLES: Record<
   SectionColorTheme,
   {
-    borderTop: string;
     iconBg: string;
     iconColor: string;
-    headerBg: string;
   }
 > = {
   indigo: {
-    borderTop: "border-t-[3px] border-t-primary",
-    iconBg: "bg-primary-soft/90",
+    iconBg: "bg-primary-soft",
     iconColor: "text-primary-soft-foreground",
-    headerBg: "bg-gradient-to-r from-primary-soft/60 via-card to-card",
   },
   purple: {
-    borderTop: "border-t-[3px] border-t-purple",
-    iconBg: "bg-purple-soft/90",
+    iconBg: "bg-purple-soft",
     iconColor: "text-purple-soft-foreground",
-    headerBg: "bg-gradient-to-r from-purple-soft/60 via-card to-card",
   },
   blue: {
-    borderTop: "border-t-[3px] border-t-blue",
-    iconBg: "bg-blue-soft/90",
+    iconBg: "bg-blue-soft",
     iconColor: "text-blue-soft-foreground",
-    headerBg: "bg-gradient-to-r from-blue-soft/60 via-card to-card",
   },
   emerald: {
-    borderTop: "border-t-[3px] border-t-success",
-    iconBg: "bg-success-soft/90",
+    iconBg: "bg-success-soft",
     iconColor: "text-success-soft-foreground",
-    headerBg: "bg-gradient-to-r from-success-soft/60 via-card to-card",
   },
   amber: {
-    borderTop: "border-t-[3px] border-t-warning",
-    iconBg: "bg-warning-soft/90",
+    iconBg: "bg-warning-soft",
     iconColor: "text-warning-soft-foreground",
-    headerBg: "bg-gradient-to-r from-warning-soft/60 via-card to-card",
   },
   rose: {
-    borderTop: "border-t-[3px] border-t-danger",
-    iconBg: "bg-danger-soft/90",
+    iconBg: "bg-danger-soft",
     iconColor: "text-danger-soft-foreground",
-    headerBg: "bg-gradient-to-r from-danger-soft/60 via-card to-card",
   },
   teal: {
-    borderTop: "border-t-[3px] border-t-teal",
-    iconBg: "bg-teal-soft/90",
+    iconBg: "bg-teal-soft",
     iconColor: "text-teal-soft-foreground",
-    headerBg: "bg-gradient-to-r from-teal-soft/60 via-card to-card",
   },
   sky: {
-    borderTop: "border-t-[3px] border-t-info",
-    iconBg: "bg-info-soft/90",
+    iconBg: "bg-info-soft",
     iconColor: "text-info-soft-foreground",
-    headerBg: "bg-gradient-to-r from-info-soft/60 via-card to-card",
   },
   slate: {
-    borderTop: "border-t-[3px] border-t-muted-foreground",
     iconBg: "bg-surface-raised/90",
     iconColor: "text-foreground-secondary",
-    headerBg: "bg-gradient-to-r from-muted/60 via-card to-card",
   },
 };
 
@@ -134,15 +114,15 @@ export function SectionCard({
 
   return (
     <section
-      className={`bg-card rounded-2xl border border-border/90 shadow-xs overflow-hidden ${styles.borderTop} ${className}`}
+      className={`bg-card rounded-2xl border shadow-xs overflow-hidden transition-colors ${
+        isExpanded ? "border-border" : "border-border/70"
+      } ${className}`}
     >
       <div
         onClick={collapsible ? handleToggle : undefined}
-        className={`px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 ${
-          styles.headerBg
-        } ${isExpanded ? "border-b border-border" : ""} ${
-          collapsible ? "cursor-pointer select-none hover:opacity-95 transition-all group" : ""
-        }`}
+        className={`px-4 sm:px-5 py-3 flex items-center justify-between gap-3 ${
+          isExpanded ? "border-b border-border/70" : ""
+        } ${collapsible ? "cursor-pointer select-none hover:bg-muted/50 transition-colors group" : ""}`}
       >
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {collapsible && (
@@ -157,7 +137,7 @@ export function SectionCard({
             </span>
           )}
           <span
-            className={`p-1.5 rounded-lg ${styles.iconBg} ${styles.iconColor} shrink-0 shadow-2xs`}
+            className={`flex size-8 items-center justify-center rounded-full ${styles.iconBg} ${styles.iconColor} shrink-0`}
           >
             {icon}
           </span>
@@ -169,12 +149,12 @@ export function SectionCard({
               {titleNode}
             </div>
           ) : (
-            <h2 className="text-sm sm:text-base font-bold text-foreground truncate">
+            <h2 className="text-sm font-semibold text-foreground truncate">
               {title}
             </h2>
           )}
           {badge && (
-            <span className="hidden sm:inline-flex text-xs font-semibold px-2.5 py-0.5 rounded-full bg-surface-raised text-muted-foreground border border-border shadow-2xs shrink-0">
+            <span className="hidden sm:inline-flex text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-raised text-muted-foreground shrink-0">
               {badge}
             </span>
           )}
@@ -192,7 +172,7 @@ export function SectionCard({
       </div>
 
       {(!collapsible || isExpanded) && (
-        <div className="p-4 sm:p-6 animate-fadeIn">{children}</div>
+        <div className="p-4 sm:p-5 animate-fadeIn">{children}</div>
       )}
     </section>
   );
@@ -261,13 +241,13 @@ export function FormField({
   rows?: number;
 }) {
   const baseClasses =
-    "w-full px-3.5 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary placeholder:text-subtle-foreground focus:outline-none focus:border-blue focus:ring-2 focus:ring-blue-border transition-all shadow-2xs";
+    "w-full px-3.5 py-2 text-sm border border-input rounded-xl bg-card text-foreground placeholder:text-subtle-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25 transition-all";
 
   return (
     <div>
       <label
         htmlFor={id}
-        className="block text-xs font-semibold text-foreground-secondary mb-1.5 uppercase tracking-wide"
+        className="block text-xs font-medium text-muted-foreground mb-1.5"
       >
         {label}
       </label>
@@ -306,7 +286,8 @@ export function AddItemButton({
   return (
     <button
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-blue-soft-foreground bg-blue-soft/80 border border-blue-border hover:bg-blue/12 hover:border-blue/50 rounded-xl transition-all shadow-2xs"
+      type="button"
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-border-strong bg-card px-3.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
     >
       <Plus size={14} /> {label}
     </button>
@@ -337,7 +318,7 @@ export function ArrayItemCard({
   onRemove: () => void;
 }) {
   return (
-    <div className="p-4 sm:p-5 border border-border/90 rounded-2xl bg-card relative shadow-xs">
+    <div className="p-4 sm:p-5 border border-border/70 rounded-2xl bg-card relative">
       <RemoveItemButton onClick={onRemove} />
       <div className="pr-8">{children}</div>
     </div>

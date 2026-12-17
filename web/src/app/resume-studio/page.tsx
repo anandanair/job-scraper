@@ -26,24 +26,13 @@ export default async function ResumeStudioPage({
     resolvedSearchParams?.tab === "style" ? "style" : "content";
 
   return (
-    <div className="max-w-[1720px] w-full mx-auto px-2 sm:px-4 flex flex-col h-[calc(100vh-165px)] overflow-hidden">
-      <div className="mb-2 shrink-0">
-        <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-          Resume Studio
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Master career vault and ATS resume design center
-        </p>
-      </div>
-
-      <div className="flex-1 min-h-0 overflow-hidden">
-        <ResumeStudioClient
-          initialBaseResume={baseResume}
-          initialThemeConfig={activeStyle}
-          initialSavedSettings={allPresets}
-          defaultTab={defaultTab}
-        />
-      </div>
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[1720px] flex-col px-1 sm:px-3">
+      <ResumeStudioClient
+        initialBaseResume={baseResume}
+        initialThemeConfig={activeStyle}
+        initialSavedSettings={allPresets}
+        defaultTab={defaultTab}
+      />
     </div>
   );
 }

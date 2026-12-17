@@ -16,7 +16,7 @@ import { DreamJobSettings } from "./DreamJobSettings";
 import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
-import { SettingsStickyBar } from "./SettingsStickyBar";
+import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface SettingsClientProps {
@@ -312,7 +312,7 @@ export default function SettingsClient({
 
       {/* Conditional Floating Save Bar */}
       {activeTab !== "logs" && activeTab !== "appearance" && (
-        <SettingsStickyBar
+        <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}
           onReset={handleReset}

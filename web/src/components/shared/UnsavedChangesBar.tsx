@@ -3,19 +3,19 @@
 import React from "react";
 import { RotateCcw, Save, RefreshCw } from "lucide-react";
 
-interface SettingsStickyBarProps {
+interface UnsavedChangesBarProps {
   isDirty: boolean;
   isSaving: boolean;
   onReset: () => void;
   onSave: () => void;
 }
 
-export function SettingsStickyBar({
+export function UnsavedChangesBar({
   isDirty,
   isSaving,
   onReset,
   onSave,
-}: SettingsStickyBarProps) {
+}: UnsavedChangesBarProps) {
   if (!isDirty && !isSaving) {
     return null;
   }
@@ -23,7 +23,7 @@ export function SettingsStickyBar({
   return (
     <div
       role="region"
-      aria-label="Unsaved settings"
+      aria-label="Unsaved changes"
       className="fixed bottom-5 left-1/2 z-40 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-border-strong bg-card/95 px-4 py-2.5 shadow-xl backdrop-blur-md"
     >
       <div className="flex items-center justify-between gap-3">

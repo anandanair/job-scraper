@@ -47,60 +47,25 @@ export interface CollapsibleCardProps {
 const THEME_ACCENTS: Record<
   CardThemeColor,
   {
-    leftBorder: string;
-    expandedBorder: string;
-    expandedRing: string;
-    chevronBg: string;
-    chevronColor: string;
     metaBadge: string;
   }
 > = {
   indigo: {
-    leftBorder: "border-l-[4px] border-l-primary",
-    expandedBorder: "border-primary/50",
-    expandedRing: "ring-2 ring-primary-border/80",
-    chevronBg: "bg-primary-soft/80",
-    chevronColor: "text-primary-soft-foreground",
     metaBadge: "bg-primary-soft text-primary-soft-foreground border-primary-border/90",
   },
   purple: {
-    leftBorder: "border-l-[4px] border-l-purple",
-    expandedBorder: "border-purple/50",
-    expandedRing: "ring-2 ring-purple-border/80",
-    chevronBg: "bg-purple-soft/80",
-    chevronColor: "text-purple-soft-foreground",
     metaBadge: "bg-purple-soft text-purple-soft-foreground border-purple-border/90",
   },
   blue: {
-    leftBorder: "border-l-[4px] border-l-blue",
-    expandedBorder: "border-blue/50",
-    expandedRing: "ring-2 ring-blue-border/80",
-    chevronBg: "bg-blue-soft/80",
-    chevronColor: "text-blue-soft-foreground",
     metaBadge: "bg-blue-soft text-blue-soft-foreground border-blue-border/90",
   },
   rose: {
-    leftBorder: "border-l-[4px] border-l-danger",
-    expandedBorder: "border-danger/50",
-    expandedRing: "ring-2 ring-danger-border/80",
-    chevronBg: "bg-danger-soft/80",
-    chevronColor: "text-danger-soft-foreground",
     metaBadge: "bg-danger-soft text-danger-soft-foreground border-danger-border/90",
   },
   teal: {
-    leftBorder: "border-l-[4px] border-l-teal",
-    expandedBorder: "border-teal/50",
-    expandedRing: "ring-2 ring-teal-border/80",
-    chevronBg: "bg-teal-soft/80",
-    chevronColor: "text-teal-soft-foreground",
     metaBadge: "bg-teal-soft text-teal-soft-foreground border-teal-border/90",
   },
   slate: {
-    leftBorder: "border-l-[4px] border-l-muted-foreground",
-    expandedBorder: "border-border-strong",
-    expandedRing: "ring-2 ring-border/80",
-    chevronBg: "bg-border/80",
-    chevronColor: "text-foreground-secondary",
     metaBadge: "bg-surface-raised text-foreground-secondary border-border",
   },
 };
@@ -147,20 +112,18 @@ export function CollapsibleCard({
 
   return (
     <div
-      className={`rounded-2xl transition-all overflow-hidden border ${accents.leftBorder} ${
+      className={`rounded-xl transition-all overflow-hidden border ${
         isHidden
           ? "border-dashed border-border-strong bg-muted/70 opacity-70"
           : isExpanded
-            ? `${accents.expandedBorder} ${accents.expandedRing} bg-card shadow-md`
-            : "border-border/90 bg-card hover:border-border-strong hover:shadow-xs"
+            ? "border-border-strong bg-card shadow-sm"
+            : "border-border/70 bg-card hover:border-border-strong"
       }`}
     >
       {/* Header Bar */}
       <div
-        className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 select-none transition-colors ${
-          isExpanded
-            ? "bg-muted/90 border-b border-border"
-            : "bg-card hover:bg-muted/70"
+        className={`px-3 sm:px-4 py-2.5 flex items-center justify-between gap-3 select-none transition-colors ${
+          isExpanded ? "bg-muted/50 border-b border-border/70" : "bg-card hover:bg-muted/50"
         }`}
       >
         <button
@@ -169,18 +132,18 @@ export function CollapsibleCard({
           className="flex-1 flex items-center gap-3 text-left min-w-0 group cursor-pointer"
         >
           <span
-            className={`p-1.5 rounded-lg transition-colors ${
+            className={`p-1 rounded-md transition-colors ${
               isExpanded
-                ? `${accents.chevronBg} ${accents.chevronColor}`
-                : "text-subtle-foreground group-hover:text-foreground-secondary bg-surface-raised group-hover:bg-border/70"
+                ? "text-foreground-secondary bg-surface-raised"
+                : "text-subtle-foreground group-hover:text-foreground-secondary group-hover:bg-surface-raised"
             }`}
           >
-            {isExpanded ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
+            {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </span>
 
           <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span
-              className={`text-sm sm:text-base font-bold truncate ${
+              className={`text-sm font-semibold truncate ${
                 isHidden
                   ? "line-through text-muted-foreground"
                   : isExpanded
@@ -201,18 +164,18 @@ export function CollapsibleCard({
               </span>
             )}
             {subtitle && (
-              <span className="text-xs sm:text-sm text-muted-foreground font-medium truncate">
+              <span className="text-xs sm:text-sm text-muted-foreground truncate">
                 &bull; {subtitle}
               </span>
             )}
             {dateBadge && (
-              <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-surface-raised/90 text-foreground-secondary border border-border/90 shadow-2xs">
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-raised text-muted-foreground tabular-nums">
                 {dateBadge}
               </span>
             )}
             {metaBadge && (
               <span
-                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border shadow-2xs ${accents.metaBadge}`}
+                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${accents.metaBadge}`}
               >
                 {metaBadge}
               </span>
@@ -309,7 +272,7 @@ export function CollapsibleCard({
 
       {/* Expanded Content with Generous Breathing Room */}
       {isExpanded && (
-        <div className="p-4 sm:p-6 space-y-5 bg-card animate-fadeIn">
+        <div className="p-4 sm:p-5 space-y-4 bg-card animate-fadeIn">
           {children}
         </div>
       )}

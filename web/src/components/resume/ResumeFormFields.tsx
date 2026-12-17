@@ -675,9 +675,9 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllExp}
-                  className="px-2.5 py-1 text-xs font-semibold text-primary-soft-foreground hover:text-primary-soft-foreground hover:bg-primary-soft rounded-lg transition-colors cursor-pointer"
+                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
-                  {isAllExpExpanded ? "Collapse All" : "Expand All"}
+                  {isAllExpExpanded ? "Collapse all" : "Expand all"}
                 </button>
               )}
               <button
@@ -696,10 +696,10 @@ export function ResumeFormFields({
                   } as Experience);
                   setExpExpanded((prev) => ({ ...prev, [expCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-primary-soft-foreground bg-primary-soft hover:bg-primary/12 rounded-lg transition-colors border border-primary-border cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span>Add Role</span>
+                <span className="max-sm:sr-only">Add Role</span>
               </button>
             </div>
           }
@@ -931,7 +931,7 @@ export function ResumeFormFields({
                     />
                   )}
 
-                  <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                  <details className="group border border-purple-border/60 bg-purple-soft/30 rounded-xl p-3 transition-all">
                     <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                       <span className="flex items-center gap-2">
                         <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
@@ -1007,9 +1007,9 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllEdu}
-                  className="px-2.5 py-1 text-xs font-semibold text-blue-soft-foreground hover:text-blue-soft-foreground hover:bg-blue-soft rounded-lg transition-colors cursor-pointer"
+                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
-                  {isAllEduExpanded ? "Collapse All" : "Expand All"}
+                  {isAllEduExpanded ? "Collapse all" : "Expand all"}
                 </button>
               )}
               <button
@@ -1024,10 +1024,10 @@ export function ResumeFormFields({
                   } as Education);
                   setEduExpanded((prev) => ({ ...prev, [eduCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-blue-soft-foreground bg-blue-soft hover:bg-blue/12 rounded-lg transition-colors border border-blue-border cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span>Add Education</span>
+                <span className="max-sm:sr-only">Add Education</span>
               </button>
             </div>
           }
@@ -1198,9 +1198,9 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllProj}
-                  className="px-2.5 py-1 text-xs font-semibold text-purple-soft-foreground hover:text-purple-soft-foreground hover:bg-purple-soft rounded-lg transition-colors cursor-pointer"
+                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
-                  {isAllProjExpanded ? "Collapse All" : "Expand All"}
+                  {isAllProjExpanded ? "Collapse all" : "Expand all"}
                 </button>
               )}
               <button
@@ -1218,10 +1218,10 @@ export function ResumeFormFields({
                   } as Project);
                   setProjExpanded((prev) => ({ ...prev, [projCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-purple-soft-foreground bg-purple-soft hover:bg-purple/12 rounded-lg transition-colors border border-purple-border cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span>Add Project</span>
+                <span className="max-sm:sr-only">Add Project</span>
               </button>
             </div>
           }
@@ -1433,7 +1433,7 @@ export function ResumeFormFields({
                     />
                   )}
 
-                  <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                  <details className="group border border-purple-border/60 bg-purple-soft/30 rounded-xl p-3 transition-all">
                     <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                       <span className="flex items-center gap-2">
                         <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
@@ -1508,9 +1508,9 @@ export function ResumeFormFields({
                 <button
                   type="button"
                   onClick={toggleAllCert}
-                  className="px-2.5 py-1 text-xs font-semibold text-danger-soft-foreground hover:text-danger-soft-foreground hover:bg-danger-soft rounded-lg transition-colors cursor-pointer"
+                  className="max-sm:hidden h-7 rounded-full px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
                 >
-                  {isAllCertExpanded ? "Collapse All" : "Expand All"}
+                  {isAllCertExpanded ? "Collapse all" : "Expand all"}
                 </button>
               )}
               <button
@@ -1523,10 +1523,10 @@ export function ResumeFormFields({
                   } as Certification);
                   setCertExpanded((prev) => ({ ...prev, [certCount]: true }));
                 }}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-danger-soft-foreground bg-danger-soft hover:bg-danger/12 rounded-lg transition-colors border border-danger-border cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span>Add Certification</span>
+                <span className="max-sm:sr-only">Add Certification</span>
               </button>
             </div>
           }
@@ -1712,10 +1712,10 @@ export function ResumeFormFields({
                   [`${customSec.id}-${nextIdx}`]: true,
                 }));
               }}
-              className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-info-soft-foreground bg-info-soft hover:bg-info/12 rounded-lg transition-colors border border-info-border cursor-pointer"
+              className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
             >
               <Plus size={13} />
-              <span>Add Entry</span>
+              <span className="max-sm:sr-only">Add Entry</span>
             </button>
           ) : undefined
         }
@@ -1960,7 +1960,7 @@ export function ResumeFormFields({
                       />
                     )}
 
-                    <details className="group border border-purple-border/90 bg-gradient-to-r from-purple-soft/60 to-primary-soft/40 rounded-xl p-3.5 transition-all">
+                    <details className="group border border-purple-border/60 bg-purple-soft/30 rounded-xl p-3 transition-all">
                       <summary className="cursor-pointer text-xs font-semibold text-purple-soft-foreground flex items-center justify-between select-none">
                         <span className="flex items-center gap-2">
                           <span className="p-1 rounded-md bg-purple/12 text-purple-soft-foreground">
@@ -2031,7 +2031,7 @@ export function ResumeFormFields({
         <button
           type="button"
           onClick={() => setIsAddSectionOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-soft-foreground bg-blue-soft hover:bg-blue/12 border border-blue-border rounded-lg transition-all shadow-2xs cursor-pointer"
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
         >
           <Plus size={14} />
           <span>Add Section</span>
@@ -2040,17 +2040,17 @@ export function ResumeFormFields({
         <button
           type="button"
           onClick={toggleAllSections}
-          className="px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground bg-card hover:bg-muted border border-border rounded-lg transition-all shadow-2xs cursor-pointer"
+          className="inline-flex h-8 items-center rounded-full px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
         >
           {isAllSectionsExpanded
-            ? "Collapse All Sections"
-            : "Expand All Sections"}
+            ? "Collapse all"
+            : "Expand all"}
         </button>
       </div>
 
       {/* Add / Restore Section Drawer */}
       {isAddSectionOpen && (
-        <div className="bg-card rounded-2xl border border-blue-border shadow-sm p-5 space-y-4 animate-fadeIn">
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 space-y-4 animate-fadeIn">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-foreground">
@@ -2335,10 +2335,10 @@ export function ResumeFormFields({
               <button
                 type="button"
                 onClick={() => addLinkItem("")}
-                className="inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold text-info-soft-foreground bg-info-soft hover:bg-info/12 rounded-lg transition-colors border border-info-border cursor-pointer"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-xs font-semibold text-foreground-secondary transition-colors hover:border-primary-border hover:bg-primary-soft/40 hover:text-primary-soft-foreground cursor-pointer"
               >
                 <Plus size={13} />
-                <span>Add Link</span>
+                <span className="max-sm:sr-only">Add Link</span>
               </button>
             }
             headerControls={
@@ -2501,7 +2501,7 @@ export function ResumeFormFields({
       {!isAddSectionOpen && (
         <div className="pt-1">
           <AddItemButton
-            label="Add Custom Section or Restore Removed Section"
+            label="Add a section"
             onClick={() => setIsAddSectionOpen(true)}
           />
         </div>
