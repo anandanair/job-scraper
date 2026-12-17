@@ -28,7 +28,7 @@ jobs:
             platform: win32
             arch: x64
             artifact_name: JobTrack-portable-win-x64.zip
-          - os: macos-14
+          - os: macos-15
             platform: darwin
             arch: arm64
             artifact_name: JobTrack-portable-mac-arm64.zip
@@ -63,6 +63,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ inputs.tag }}
           ASSET_PATH: dist/${{ matrix.artifact_name }}
+        # Windows runners default to PowerShell, where "$TAG_NAME" is an (empty) PS variable.
+        shell: bash
         run: gh release upload "$TAG_NAME" "$ASSET_PATH" --clobber
 
   build_desktop:
@@ -74,7 +76,7 @@ jobs:
           - os: windows-latest
             platform: win
             arch: x64
-          - os: macos-14
+          - os: macos-15
             platform: mac
             arch: arm64
           - os: macos-15-intel
