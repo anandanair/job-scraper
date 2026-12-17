@@ -99,36 +99,36 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
       <AppDialogHeader
         icon={<Sparkles className="size-4.5" />}
         tone="brand"
-        title="Import Dream Job"
-        description="Paste any job link or raw description to score and tailor for it"
+        title="Add a job"
+        description="Found a job somewhere else? Add it here to see how well you match and tailor your resume."
       />
 
       {/* Tab Switcher */}
-      <AppDialogSubHeader className="flex gap-2 bg-card pt-2 pb-0">
-        <button
-          type="button"
-          onClick={() => setActiveTab("url")}
-          className={`flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
-            activeTab === "url"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
-          }`}
-        >
-          <LinkIcon size={15} />
-          Paste Job URL
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("manual")}
-          className={`flex items-center gap-2 border-b-2 px-3 pb-2.5 text-sm font-semibold transition-all cursor-pointer ${
-            activeTab === "manual"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
-          }`}
-        >
-          <FileText size={15} />
-          Paste Description
-        </button>
+      <AppDialogSubHeader className="bg-card pt-1 pb-3">
+        <div className="inline-flex items-center gap-0.5 rounded-full border border-border/70 bg-muted/70 p-0.5" role="tablist">
+          {(
+            [
+              { id: "url", label: "Paste a link", icon: LinkIcon },
+              { id: "manual", label: "Paste the text", icon: FileText },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === id}
+              onClick={() => setActiveTab(id)}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                activeTab === id
+                  ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Icon size={14} className={activeTab === id ? "text-primary" : ""} />
+              {label}
+            </button>
+          ))}
+        </div>
       </AppDialogSubHeader>
 
       {/* Form Body + Sticky Footer */}
@@ -137,7 +137,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
           {activeTab === "url" ? (
             <div className="space-y-3">
               <label className="block text-sm font-medium text-foreground-secondary">
-                Job Posting URL
+                Link to the job post
               </label>
               <input
                 type="url"
@@ -145,18 +145,18 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                 placeholder="https://www.linkedin.com/jobs/view/... or Greenhouse, Lever, etc."
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                className="w-full rounded-xl border border-border bg-muted/70 px-3.5 py-2.5 text-sm text-foreground transition-all focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Supports LinkedIn, MyCareersFuture, Greenhouse, Lever, Ashby, or direct company career pages. We automatically extract and convert the JD into clean markdown and score it with AI.
+                Works with LinkedIn, MyCareersFuture, Greenhouse, Lever, Ashby and most company career pages. We copy the job description and score it against your resume.
               </p>
             </div>
           ) : (
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Job Title *
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Job title *
                   </label>
                   <input
                     type="text"
@@ -164,12 +164,12 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Senior Full Stack Engineer"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Company Name *
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Company *
                   </label>
                   <input
                     type="text"
@@ -177,14 +177,14 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Stripe, Figma, etc."
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
                     Location
                   </label>
                   <input
@@ -192,17 +192,17 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                     placeholder="Singapore or Remote"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Workplace Type
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Work type
                   </label>
                   <select
                     value={workplaceType}
                     onChange={(e) => setWorkplaceType(e.target.value as any)}
-                    className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                   >
                     <option value="remote">100% Remote</option>
                     <option value="hybrid">Hybrid</option>
@@ -212,8 +212,8 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Full Job Description *
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Job description *
                 </label>
                 <textarea
                   required
@@ -221,7 +221,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                   placeholder="Paste the requirements, responsibilities, and qualifications..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-muted/70 px-3 py-2 text-sm text-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -233,23 +233,23 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-inverse px-4 text-xs font-semibold text-inverse-foreground shadow-xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? (
               <>
                 <Loader2 size={15} className="animate-spin" />
-                Importing &amp; Scoring...
+                Adding and scoring…
               </>
             ) : (
               <>
-                Import &amp; Score
+                Add and score
                 <ArrowRight size={15} />
               </>
             )}
