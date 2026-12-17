@@ -1,0 +1,446 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { ArrowRight, FileCheck2, Inbox, Loader2, Plus, Sparkles, Star } from "lucide-react";
+import type { Job } from "@/types";
+import type { JobsTabCounts } from "@/lib/supabase/queries";
+import type { JobListSort, JobListTab } from "@/lib/jobs-list";
+import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
+import SearchComponent from "../SearchComponent";
+import FilterButton from "../FilterButton";
+import RefreshButton from "../RefreshButton";
+import { JobImportModal } from "../JobImportModal";
+import JobDetailView from "../details/JobDetailView";
+import JobRow from "./JobRow";
+
+const TABS: {
+  id: JobListTab;
+  label: string;
+  href: string;
+  icon: typeof Star;
+  count: (c: JobsTabCounts) => number;
+  fresh?: (c: JobsTabCounts) => number | undefined;
+}[] = [
+  { id: "tailored", label: "Ready to apply", href: "/jobs/tailored", icon: FileCheck2, count: (c) => c.tailoredCount },
+  {
+    id: "top-matches",
+    label: "Best matches",
+    href: "/jobs/top-matches",
+    icon: Star,
+    count: (c) => c.matchesCount,
+    fresh: (c) => c.matchesTodayCount,
+  },
+  { id: "new", label: "New", href: "/jobs/new", icon: Sparkles, count: (c) => c.newCount, fresh: (c) => c.newTodayCount },
+];
+
+const SORTS: { id: JobListSort; label: string }[] = [
+  { id: "total", label: "Best overall" },
+  { id: "dream", label: "Dream fit" },
+  { id: "ats", label: "Resume fit" },
+];
+
+const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: string; href: string } }> = {
+  tailored: {
+    title: "No resumes ready yet",
+    body: "Tailor a resume for one of your best matches and it shows up here, ready to send.",
+    cta: { label: "See best matches", href: "/jobs/top-matches" },
+  },
+  "top-matches": {
+    title: "No strong matches right now",
+    body: "New jobs are scored as they come in. Have a look at everything that's new.",
+    cta: { label: "See new jobs", href: "/jobs/new" },
+  },
+  new: {
+    title: "No new jobs",
+    body: "Run a job search in Settings, or import a job you found yourself.",
+    cta: { label: "Open Settings", href: "/settings?tab=cloud" },
+  },
+};
+
+interface JobsBoardProps {
+  tab: JobListTab;
+  initialJobs: Job[];
+  total: number;
+  tabCounts: JobsTabCounts;
+  sort: JobListSort;
+}
+
+export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCounts, sort }: JobsBoardProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { markJobMutated } = useRealtimeJobs();
+
+  const [jobs, setJobs] = useState<Job[]>(initialJobs);
+  const [total, setTotal] = useState(initialTotal);
+  const [counts, setCounts] = useState(tabCounts);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => searchParams.get("selectedJobId") ?? initialJobs[0]?.job_id ?? null,
+  );
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+
+  // Fresh server data (filters changed, refresh, new jobs found): start over from it.
+  useEffect(() => {
+    setJobs(initialJobs);
+    setTotal(initialTotal);
+    setCounts(tabCounts);
+    setSelectedId((prev) =>
+      prev && initialJobs.some((j) => j.job_id === prev) ? prev : searchParams.get("selectedJobId") ?? initialJobs[0]?.job_id ?? null,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialJobs, initialTotal, tabCounts]);
+
+  const selected = jobs.find((j) => j.job_id === selectedId) ?? null;
+  const hasMore = jobs.length < total;
+
+  // Keep the selected job in the URL (shareable, and Back returns to it).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (selectedId) url.searchParams.set("selectedJobId", selectedId);
+    else url.searchParams.delete("selectedJobId");
+    url.searchParams.delete("page");
+    window.history.replaceState(null, "", url.toString());
+  }, [selectedId]);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("selectedJobId");
+      params.delete("page");
+      params.set("tab", tab);
+      params.set("offset", String(jobs.length));
+      const res = await fetch(`/api/jobs/list?${params.toString()}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Couldn't load more jobs");
+      setJobs((prev) => {
+        const seen = new Set(prev.map((j) => j.job_id));
+        return [...prev, ...(data.jobs as Job[]).filter((j) => !seen.has(j.job_id))];
+      });
+      setTotal(data.total);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't load more jobs");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMore, searchParams, tab, jobs.length]);
+
+  // Endless scroll: load the next batch when the bottom of the list comes into view.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !hasMore) return;
+    const io = new IntersectionObserver((entries) => entries[0].isIntersecting && void loadMore(), {
+      root: listRef.current,
+      rootMargin: "400px",
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [loadMore, hasMore]);
+
+  const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+
+  const select = useCallback(
+    (job: Job) => {
+      if (!isDesktop()) {
+        const source = `${pathname}?${new URLSearchParams({ ...Object.fromEntries(searchParams), selectedJobId: job.job_id })}`;
+        router.push(`/jobs/${job.job_id}?source=${encodeURIComponent(source)}`);
+        return;
+      }
+      setSelectedId(job.job_id);
+    },
+    [pathname, router, searchParams],
+  );
+
+  // Remove a job (applied / passed) and move on to the next one.
+  const jobsRef = useRef(jobs);
+  jobsRef.current = jobs;
+  const removeJob = useCallback((job: Job) => {
+    const prev = jobsRef.current;
+    const idx = prev.findIndex((j) => j.job_id === job.job_id);
+    if (idx === -1) return;
+    const next = prev.filter((j) => j.job_id !== job.job_id);
+    setJobs(next);
+    setSelectedId((cur) => (cur === job.job_id ? next[Math.min(idx, next.length - 1)]?.job_id ?? null : cur));
+    setTotal((t) => Math.max(0, t - 1));
+  }, []);
+
+  const restoreJob = useCallback((job: Job, index?: number) => {
+    setJobs((prev) => {
+      if (prev.some((j) => j.job_id === job.job_id)) return prev;
+      const next = [...prev];
+      next.splice(Math.min(index ?? 0, next.length), 0, job);
+      return next;
+    });
+    setTotal((t) => t + 1);
+    setSelectedId(job.job_id);
+  }, []);
+
+  const updateJob = useCallback((job: Job) => {
+    setJobs((prev) => prev.map((j) => (j.job_id === job.job_id ? { ...j, ...job } : j)));
+  }, []);
+
+  const quickPass = async (job: Job) => {
+    const index = jobs.findIndex((j) => j.job_id === job.job_id);
+    removeJob(job);
+    markJobMutated(job.job_id);
+    try {
+      const res = await fetch(`/api/jobs/${job.job_id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_interested: false }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success("Hidden from your list", {
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            markJobMutated(job.job_id);
+            const undo = await fetch(`/api/jobs/${job.job_id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ is_interested: job.is_interested ?? null }),
+            });
+            if (undo.ok) restoreJob(job, index);
+            else toast.error("Couldn't undo");
+          },
+        },
+        duration: 8000,
+      });
+    } catch {
+      restoreJob(job, index);
+      toast.error("Couldn't hide that job");
+    }
+  };
+
+  // Keyboard: ↑/↓ or j/k move through the list.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable=true], [role=dialog]")) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const dir = e.key === "ArrowDown" || e.key === "j" ? 1 : e.key === "ArrowUp" || e.key === "k" ? -1 : 0;
+      if (!dir || !isDesktop()) return;
+      e.preventDefault();
+      const idx = jobs.findIndex((j) => j.job_id === selectedId);
+      const next = jobs[Math.max(0, Math.min(jobs.length - 1, idx + dir))];
+      if (next) {
+        setSelectedId(next.job_id);
+        rowRefs.current.get(next.job_id)?.scrollIntoView({ block: "nearest" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [jobs, selectedId]);
+
+  const tabHref = (href: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("selectedJobId");
+    params.delete("page");
+    if (href !== "/jobs/top-matches") params.delete("sort");
+    const qs = params.toString();
+    return qs ? `${href}?${qs}` : href;
+  };
+
+  const setSort = (id: JobListSort) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("selectedJobId");
+    if (id === "total") params.delete("sort");
+    else params.set("sort", id);
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  const headline = useMemo(() => {
+    if (counts.tailoredCount > 0)
+      return `${counts.tailoredCount} ${counts.tailoredCount === 1 ? "resume is" : "resumes are"} ready. Each one takes about 10 minutes to send.`;
+    if ((counts.matchesTodayCount ?? 0) > 0)
+      return `${counts.matchesTodayCount} new ${counts.matchesTodayCount === 1 ? "match" : "matches"} since yesterday.`;
+    return "Pick a job you like and get it ready to send.";
+  }, [counts]);
+
+  const empty = EMPTY[tab];
+  const filtered = Boolean(
+    searchParams.get("query") || searchParams.get("provider") || searchParams.get("interest") || searchParams.get("minScore"),
+  );
+
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-1 sm:px-3">
+      {/* Header */}
+      <header className="shrink-0 space-y-3 pb-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Jobs</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{headline}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchComponent />
+            <FilterButton />
+            <RefreshButton currentPage={1} />
+            <button
+              type="button"
+              onClick={() => setIsImportOpen(true)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised cursor-pointer"
+              title="Add a job you found somewhere else"
+            >
+              <Plus className="size-3.5" /> Add a job
+            </button>
+          </div>
+        </div>
+
+        <nav className="flex gap-1 overflow-x-auto rounded-full border border-border/70 bg-muted/70 p-1 sm:inline-flex" aria-label="Job lists">
+          {TABS.map((t) => {
+            const active = t.id === tab;
+            const Icon = t.icon;
+            const fresh = t.fresh?.(counts) ?? 0;
+            return (
+              <Link
+                key={t.id}
+                href={tabHref(t.href)}
+                aria-current={active ? "page" : undefined}
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
+                  active ? "bg-card text-foreground shadow-sm ring-1 ring-border/60" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className={`size-4 ${active ? "text-primary" : ""}`} />
+                {t.label}
+                <span className="rounded-full bg-surface-raised px-1.5 text-[11px] font-bold tabular-nums text-muted-foreground">
+                  {t.count(counts)}
+                </span>
+                {fresh > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground" title="Found in the last day">
+                    +{fresh}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* List + selected job */}
+      <div className="flex min-h-0 flex-1 gap-4">
+        <section className="flex min-h-0 w-full flex-col rounded-2xl border border-border/70 bg-card shadow-xs lg:w-[400px] lg:shrink-0 xl:w-[430px]">
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+            <span className="text-xs font-semibold text-muted-foreground">
+              {total} {total === 1 ? "job" : "jobs"}
+              {filtered && <span className="font-normal"> · filtered</span>}
+            </span>
+            {tab === "top-matches" && (
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                Sort
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as JobListSort)}
+                  className="h-7 min-w-28 rounded-full border border-border/70 bg-card pl-2.5 pr-7 text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-ring/30"
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {tab !== "top-matches" && (
+              <span className="hidden text-[11px] text-subtle-foreground lg:inline">↑ ↓ to move</span>
+            )}
+          </div>
+
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2">
+            {jobs.length === 0 ? (
+              <div className="flex h-full flex-col items-center justify-center px-6 py-12 text-center">
+                <span className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-surface-raised text-subtle-foreground">
+                  <Inbox className="size-5" />
+                </span>
+                <p className="text-sm font-semibold text-foreground">{filtered ? "No jobs match your filters" : empty.title}</p>
+                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  {filtered ? "Try clearing the search or filters." : empty.body}
+                </p>
+                {!filtered && empty.cta && (
+                  <Link
+                    href={empty.cta.href}
+                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                  >
+                    {empty.cta.label} <ArrowRight className="size-3.5" />
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <>
+                <ul className="space-y-1">
+                  {jobs.map((job) => (
+                    <JobRow
+                      key={job.job_id}
+                      ref={(el) => {
+                        if (el) rowRefs.current.set(job.job_id, el);
+                        else rowRefs.current.delete(job.job_id);
+                      }}
+                      job={job}
+                      selected={job.job_id === selectedId}
+                      onSelect={() => select(job)}
+                      onPass={() => void quickPass(job)}
+                    />
+                  ))}
+                </ul>
+                <div ref={sentinelRef} className="py-4 text-center text-xs text-muted-foreground">
+                  {loadingMore ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Loader2 className="size-3.5 animate-spin" /> Loading more…
+                    </span>
+                  ) : hasMore ? (
+                    <button type="button" onClick={() => void loadMore()} className="font-semibold text-primary hover:underline cursor-pointer">
+                      Show more
+                    </button>
+                  ) : (
+                    <span>
+                      That&apos;s all {total}.{" "}
+                      {tab !== "new" && (
+                        <Link href={tabHref(tab === "tailored" ? "/jobs/top-matches" : "/jobs/new")} className="font-semibold text-primary hover:underline">
+                          {tab === "tailored" ? "See best matches" : "See new jobs"}
+                        </Link>
+                      )}
+                    </span>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+
+        <section className="hidden min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xs lg:flex lg:flex-col">
+          {selected ? (
+            <JobDetailView
+              key={selected.job_id}
+              initialJob={selected}
+              variant="pane"
+              onJobChange={updateJob}
+              onApplied={(job) => {
+                removeJob(job);
+                setCounts((c) => ({
+                  ...c,
+                  tailoredCount: job.customized_resume_id ? Math.max(0, c.tailoredCount - 1) : c.tailoredCount,
+                }));
+              }}
+              onPassed={removeJob}
+              onRestored={(job) => restoreJob(job, jobs.findIndex((j) => j.job_id === selectedId) + 1)}
+            />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center p-10 text-center text-sm text-muted-foreground">
+              <Sparkles className="mb-2 size-5 text-subtle-foreground" />
+              Pick a job from the list to see the details.
+            </div>
+          )}
+        </section>
+      </div>
+
+      <JobImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
+    </div>
+  );
+}

@@ -36,7 +36,7 @@ interface NavLinkItem {
 
 const NAV_ITEMS: NavLinkItem[] = [
   { href: "/", icon: Home, text: "Home" },
-  { href: "/jobs/new", icon: Briefcase, text: "Jobs" },
+  { href: "/jobs", icon: Briefcase, text: "Jobs" },
   { href: "/jobs/applied", icon: CheckSquare, text: "Applied" },
   { href: "/analytics", icon: BarChart3, text: "Analytics" },
   { href: "/resume-studio", icon: Sparkles, text: "Resume Studio" },
@@ -44,7 +44,7 @@ const NAV_ITEMS: NavLinkItem[] = [
 
 function isItemActive(href: string, pathname: string) {
   switch (href) {
-    case "/jobs/new":
+    case "/jobs":
       return pathname.startsWith("/jobs") && !pathname.startsWith("/jobs/applied");
     case "/jobs/applied":
       return pathname.startsWith("/jobs/applied");

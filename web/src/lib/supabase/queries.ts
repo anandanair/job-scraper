@@ -466,6 +466,9 @@ export interface JobsTabCounts {
   newCount: number;
   matchesCount: number;
   tailoredCount: number;
+  /** Found in the last 24 hours. */
+  newTodayCount?: number;
+  matchesTodayCount?: number;
 }
 
 // Helper to fetch live counts for all 3 Jobs Hub tabs in parallel
@@ -473,45 +476,39 @@ export async function getJobsTabCounts(): Promise<JobsTabCounts> {
   const supabase = await createSupabaseServerClient();
   const settings = await getAppSettings();
   const isDreamMode = settings?.job_search_mode === "dream_hunter";
+  // "New" badge: found in the last 24 hours.
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
-  let matchesQuery = supabase
-    .from("jobs")
-    .select("*", { count: "exact", head: true })
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new")
-    .not("resume_score", "is", null)
-    .or("is_interested.is.null,is_interested.eq.true");
-
-  if (isDreamMode) {
-    matchesQuery = matchesQuery.gte("dream_score", 60);
-  } else {
-    matchesQuery = matchesQuery.or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)");
-  }
-
-  const [newRes, matchesRes, tailoredRes] = await Promise.all([
+  const base = () =>
     supabase
       .from("jobs")
       .select("*", { count: "exact", head: true })
       .eq("is_active", true)
       .in("status", ACTIVE_UNAPPLIED_STATUSES)
       .eq("job_state", "new")
-      .or("is_interested.is.null,is_interested.eq.true"),
-    matchesQuery,
-    supabase
-      .from("jobs")
-      .select("*", { count: "exact", head: true })
-      .eq("is_active", true)
-      .in("status", ACTIVE_UNAPPLIED_STATUSES)
-      .eq("job_state", "new")
-      .not("customized_resume_id", "is", null)
-      .or("is_interested.is.null,is_interested.eq.true"),
+      .or("is_interested.is.null,is_interested.eq.true");
+
+  const matches = () => {
+    const q = base().not("resume_score", "is", null);
+    return isDreamMode
+      ? q.gte("dream_score", 60)
+      : q.or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)");
+  };
+
+  const [newRes, matchesRes, tailoredRes, newTodayRes, matchesTodayRes] = await Promise.all([
+    base(),
+    matches(),
+    base().not("customized_resume_id", "is", null),
+    base().gte("scraped_at", dayAgo),
+    matches().gte("scraped_at", dayAgo),
   ]);
 
   return {
     newCount: newRes.count ?? 0,
     matchesCount: matchesRes.count ?? 0,
     tailoredCount: tailoredRes.count ?? 0,
+    newTodayCount: newTodayRes.count ?? 0,
+    matchesTodayCount: matchesTodayRes.count ?? 0,
   };
 }
 
