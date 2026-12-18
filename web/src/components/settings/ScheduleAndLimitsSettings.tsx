@@ -40,6 +40,7 @@ import {
   isValidTimezone,
 } from "@/lib/schedule-utils";
 import { ExecutionLogModal } from "./ExecutionLogModal";
+import { GitHubAutomationDialog } from "@/components/setup/GitHubAutomationDialog";
 import {
   SettingsCard,
   SettingsDisclosure,
@@ -350,6 +351,7 @@ export function ScheduleAndLimitsSettings({
     enabled: boolean;
   } | null>(null);
   const [schedLoading, setSchedLoading] = useState(false);
+  const [githubDialogOpen, setGithubDialogOpen] = useState(false);
 
   const currentTz = settings.schedule_timezone || "Asia/Singapore";
   const currentHour = typeof settings.schedule_hour === "number" ? settings.schedule_hour : 19;
@@ -669,6 +671,18 @@ export function ScheduleAndLimitsSettings({
 
   return (
     <div className="space-y-5">
+      <GitHubAutomationDialog
+        open={githubDialogOpen}
+        onOpenChange={setGithubDialogOpen}
+        onConnected={() => {
+          onChange("automation_mode", "github");
+          void loadLocalScheduleStatus();
+          toast.success("Daily runs now happen on GitHub.");
+        }}
+        llmModel={settings.llm_model || undefined}
+        llmProvider={settings.llm_provider || undefined}
+        llmTier={(settings.llm_tier as "free" | "paid" | undefined) || undefined}
+      />
       <SettingsSectionHeader
         title="Schedule & limits"
         description="Control when JobTrack runs automatically, daily AI limits, manual tasks, and app updates."
@@ -725,7 +739,12 @@ export function ScheduleAndLimitsSettings({
             <button
               type="button"
               disabled={schedLoading}
-              onClick={() => handleSwitchAutomationMode("github")}
+              onClick={() =>
+                // No fork connected yet: walk through the guided GitHub setup first.
+                !settings.github_repo_owner && repoInfo.isUpstream
+                  ? setGithubDialogOpen(true)
+                  : handleSwitchAutomationMode("github")
+              }
               aria-pressed={activeAutomationMode === "github"}
               className={`rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-50 ${
                 activeAutomationMode === "github"
