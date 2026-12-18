@@ -1,23 +1,15 @@
 /**
  * What JobTrack is doing in the background, in plain words: groups recent automation_runs
  * rows into one "session" (e.g. find → score → tailor → clean up) for the Live activity panel
- * and the dashboard banner. Pure, so the API route and tests share it.
+ * and the dashboard banner. Each step is a run report (runReport.ts). Pure, so the API route
+ * and tests share it.
  */
-import { friendlyRunError } from "@/lib/setup/firstRun";
-import { FirstRunProgress, readFirstRunProgress } from "@/lib/setup/firstRunProgress";
-import { StepProgress, readStepProgress } from "./stepProgress";
-import { isRunAlive } from "./runHealth";
+import type { FirstRunProgress } from "@/lib/setup/firstRunProgress";
+import type { StepProgress } from "./stepProgress";
+import { RunReport, RunReportInput, RunStatus, RunWorkflowId, buildRunReport } from "./runReport";
 
-export type ActivityWorkflowId = "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
-export type ActivityStepStatus = "running" | "done" | "failed" | "stopped";
-
-export const ACTIVITY_LABELS: Record<ActivityWorkflowId, { running: string; done: string }> = {
-  first_run: { running: "Finding your first jobs", done: "First jobs found" },
-  scrape_jobs: { running: "Finding new jobs", done: "Found new jobs" },
-  score_jobs: { running: "Scoring jobs", done: "Scored jobs" },
-  customize_resumes: { running: "Tailoring resumes", done: "Tailored resumes" },
-  job_manager: { running: "Checking older jobs", done: "Checked older jobs" },
-};
+export type ActivityWorkflowId = RunWorkflowId;
+export type ActivityStepStatus = RunStatus;
 
 /** Runs further apart than this belong to different sessions. */
 export const SESSION_GAP_MS = 3 * 60 * 1000;
@@ -26,17 +18,7 @@ export { STALE_RUNNING_MS } from "./runHealth";
 /** A finished session stays visible this long (so the panel can show "All done"). */
 export const RECENT_SESSION_MS = 15 * 60 * 1000;
 
-export interface ActivityRunInput {
-  id: string;
-  workflow_id: string;
-  status: string;
-  started_at: string;
-  completed_at?: string | null;
-  summary?: string | null;
-  error_message?: string | null;
-  errors_list?: unknown;
-  metrics?: unknown;
-}
+export type ActivityRunInput = RunReportInput;
 
 export interface ActivityStep {
   runId: string;
@@ -49,8 +31,10 @@ export interface ActivityStep {
   progress: StepProgress | null;
   /** Live progress of the quick first batch after setup. */
   firstRun: FirstRunProgress | null;
-  /** Plain-language reason when the step failed. */
+  /** Plain-language reason when the step failed or stopped. */
   reason: string | null;
+  /** The full plain-language description of this run. */
+  report: RunReport;
 }
 
 export interface Activity {
@@ -66,67 +50,45 @@ export interface Activity {
 
 const EMPTY: Activity = { active: false, steps: [], current: null, etaAt: null };
 
-function isActivityWorkflow(id: string): id is ActivityWorkflowId {
-  return id in ACTIVITY_LABELS;
-}
-
-function toStatus(run: ActivityRunInput, now: number): ActivityStepStatus {
-  if (run.status === "running") return isRunAlive(run, now) ? "running" : "stopped";
-  if (run.status === "failed") return "failed";
-  if (run.status === "stopped") return "stopped";
-  return "done";
-}
-
-function runText(run: ActivityRunInput): string {
-  const list = Array.isArray(run.errors_list) ? run.errors_list.join(" ") : "";
-  return [run.error_message, run.summary, list].filter(Boolean).join(" ");
-}
-
-function endOf(run: ActivityRunInput, status: ActivityStepStatus, now: number): number {
-  if (status === "running") return now;
-  return Date.parse(run.completed_at || run.started_at);
+function endOf(report: RunReport, now: number): number {
+  if (report.status === "running") return now;
+  return Date.parse(report.finishedAt || report.startedAt);
 }
 
 /** Groups the latest runs into one session and describes it. `runs` can be in any order. */
 export function buildActivity(runs: ActivityRunInput[], now: number): Activity {
-  const relevant = runs
-    .filter((r) => isActivityWorkflow(r.workflow_id) && Number.isFinite(Date.parse(r.started_at)))
-    .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
-  if (relevant.length === 0) return EMPTY;
+  const reports = runs
+    .filter((r) => Number.isFinite(Date.parse(r.started_at)))
+    .map((r) => buildRunReport(r, now))
+    .filter((r): r is RunReport => r !== null)
+    .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+  if (reports.length === 0) return EMPTY;
 
   // Walk back from the newest run while each run started soon after the previous one ended.
-  const session: ActivityRunInput[] = [relevant[relevant.length - 1]];
-  for (let i = relevant.length - 2; i >= 0; i--) {
-    const prev = relevant[i];
-    const next = session[0];
-    const prevEnd = endOf(prev, toStatus(prev, now), now);
-    if (Date.parse(next.started_at) - prevEnd > SESSION_GAP_MS) break;
-    session.unshift(prev);
+  const session: RunReport[] = [reports[reports.length - 1]];
+  for (let i = reports.length - 2; i >= 0; i--) {
+    if (Date.parse(session[0].startedAt) - endOf(reports[i], now) > SESSION_GAP_MS) break;
+    session.unshift(reports[i]);
   }
 
-  const steps: ActivityStep[] = session.map((run) => {
-    const workflowId = run.workflow_id as ActivityWorkflowId;
-    const status = toStatus(run, now);
-    const labels = ACTIVITY_LABELS[workflowId];
-    return {
-      runId: run.id,
-      workflowId,
-      label: status === "running" ? labels.running : labels.done,
-      status,
-      startedAt: run.started_at,
-      finishedAt: status === "running" ? null : run.completed_at || null,
-      progress: readStepProgress(run.metrics),
-      firstRun: workflowId === "first_run" ? readFirstRunProgress(run.metrics) : null,
-      reason: status === "failed" ? friendlyRunError(runText(run)) : null,
-    };
-  });
+  const steps: ActivityStep[] = session.map((report) => ({
+    runId: report.runId,
+    workflowId: report.workflowId,
+    label: report.title,
+    status: report.status,
+    startedAt: report.startedAt,
+    finishedAt: report.finishedAt,
+    progress: report.progress,
+    firstRun: report.firstRun,
+    reason: report.status === "failed" ? report.reason : null,
+    report,
+  }));
 
   const running = steps.filter((s) => s.status === "running");
   const active = running.length > 0;
   const last = steps[steps.length - 1];
-  if (!active && now - endOf(session[session.length - 1], last.status, now) > RECENT_SESSION_MS) return EMPTY;
+  if (!active && now - endOf(last.report, now) > RECENT_SESSION_MS) return EMPTY;
 
   const current = running[running.length - 1] ?? last;
-  const etaAt = active ? current.progress?.etaAt ?? current.firstRun?.etaAt ?? null : null;
-  return { active, steps, current, etaAt };
+  return { active, steps, current, etaAt: active ? current.report.etaAt : null };
 }
