@@ -210,7 +210,7 @@ export async function suggestSearchesFromResume(
       jsonSchema: SUGGESTION_JSON_SCHEMA,
       reasoningEffort: "low",
       maxTokens: 1024,
-      timeoutMs: 30000,
+      timeoutMs: 60000,
     });
     return normalizeSuggestions(parseJsonObject(raw), fallback);
   } catch (err) {

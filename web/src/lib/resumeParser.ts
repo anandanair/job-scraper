@@ -389,6 +389,9 @@ ${resumeText}
     systemPrompt: "You are an expert resume parsing system. Output strict, valid JSON matching the requested schema.",
     temperature: 0.1,
     jsonMode: true,
+    // Parsing is extraction, not reasoning: keep thinking low so it finishes quickly on free plans.
+    reasoningEffort: "low",
+    timeoutMs: 120000,
     apiKeyOverride: options?.apiKeyOverride,
     modelOverride: options?.modelOverride,
     providerOverride: options?.providerOverride,
