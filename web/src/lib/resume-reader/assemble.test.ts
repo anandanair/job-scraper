@@ -94,7 +94,7 @@ describe("assembleResume", () => {
     expect(resume.skills).toEqual(["SQL", "Python", "PowerShell"]);
     const pubs = resume.custom_sections?.find((c) => c.title === "PUBLICATIONS");
     expect(pubs?.layout).toBe("entries");
-    const entry = pubs && pubs.layout === "entries" ? pubs.entries[0] : null;
+    const entry = pubs && pubs.layout === "entries" ? pubs.entries?.[0] : null;
     expect(entry?.title).toBe("Scaling Support Teams");
     expect(entry?.url).toBe("https://ieee.org/paper");
   });
