@@ -96,9 +96,11 @@ describe("suggestSearchesFromResume", () => {
 
   it("parses JSON wrapped in text", async () => {
     const s = await suggestSearchesFromResume(resume, async () =>
-      'Here you go: {"queries":["UI Engineer"],"location":"","seniorities":["mid"],"favorite_tech":[]}'
+      'Here you go: {"field":"Web frontend","current_level":"Senior","direction":"UI roles","queries":["UI Engineer"],"seniorities":["mid"],"favorite_tech":[]}'
     );
-    expect(s.queries).toEqual(["UI Engineer"]);
+    // Fewer than 5 from the AI: topped up with the resume's own titles, AI titles first.
+    expect(s.queries).toEqual(["UI Engineer", "Senior Frontend Engineer", "Frontend Engineer"]);
+    expect(s.readAs).toBe("Web frontend · Senior · UI roles");
     expect(s.location).toBe("Singapore");
   });
 });

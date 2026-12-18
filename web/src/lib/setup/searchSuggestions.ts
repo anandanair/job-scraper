@@ -13,10 +13,13 @@ export interface SearchSuggestions {
   queries: string[];
   location: string | null;
   dreamProfile: Pick<DreamJobProfile, "target_titles" | "target_seniorities" | "favorite_tech_stack">;
+  /** How the AI read the candidate, e.g. "IT application support · L2/L3 · moving to senior support". */
+  readAs?: string;
   source: "ai" | "rules";
 }
 
-type ResumeLike = Pick<Resume, "location" | "skills" | "experience" | "professional_title" | "summary">;
+type ResumeLike = Pick<Resume, "location" | "skills" | "experience" | "professional_title" | "summary"> &
+  Partial<Pick<Resume, "certifications">>;
 
 const SENIORITIES: readonly Seniority[] = ["junior", "mid", "senior", "lead", "manager"];
 const MAX_FAVORITE_TECH = 8;
@@ -120,7 +123,10 @@ export function buildRuleSuggestions(resume: ResumeLike): SearchSuggestions {
 export function normalizeSuggestions(raw: unknown, fallback: SearchSuggestions): SearchSuggestions {
   const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const aiQueries = Array.isArray(obj.queries) ? uniqueTitles(obj.queries, MAX_SEARCH_QUERIES) : [];
-  const queries = aiQueries.length > 0 ? aiQueries : fallback.queries;
+  // Always offer the full 5 when the AI returns fewer: top up from the resume's own titles.
+  const queries =
+    aiQueries.length > 0 ? uniqueTitles([...aiQueries, ...fallback.queries], MAX_SEARCH_QUERIES) : fallback.queries;
+  const readAs = [toText(obj.field), toText(obj.current_level), toText(obj.direction)].filter(Boolean).join(" · ");
 
   const aiSeniorities = Array.isArray(obj.seniorities)
     ? (obj.seniorities.filter((s): s is Seniority => SENIORITIES.includes(s as Seniority)) as Seniority[])
@@ -136,38 +142,62 @@ export function normalizeSuggestions(raw: unknown, fallback: SearchSuggestions):
       target_seniorities: aiSeniorities.length > 0 ? Array.from(new Set(aiSeniorities)) : fallback.dreamProfile.target_seniorities,
       favorite_tech_stack: aiTech.length > 0 ? aiTech : fallback.dreamProfile.favorite_tech_stack,
     },
+    ...(readAs && aiQueries.length > 0 ? { readAs } : {}),
     source: aiQueries.length > 0 ? "ai" : fallback.source,
   };
+}
+
+function toText(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 80) : "";
 }
 
 export function buildSuggestionPrompt(resume: ResumeLike, intent = ""): string {
   const wants = intent.trim().slice(0, 600);
   const roles = (resume.experience || [])
     .filter((e) => e && !e.hidden && e.job_title)
-    .slice(0, 5)
-    .map((e) => `- ${e.job_title} at ${e.company || "?"} (${e.start_date || "?"} – ${e.end_date || "present"})`)
+    .slice(0, 4)
+    .map((e) => {
+      const bullets = (e.bullets?.length ? e.bullets : (e.description || "").split("\n"))
+        .map((b) => b.trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .map((b) => `    · ${b.slice(0, 160)}`)
+        .join("\n");
+      return `- ${e.job_title} at ${e.company || "?"} (${e.start_date || "?"} – ${e.end_date || "present"})${bullets ? `\n${bullets}` : ""}`;
+    })
     .join("\n");
-  const skills = (resume.skills || []).slice(0, 30).join(", ");
+  const skills = (resume.skills || []).slice(0, 40).join(", ");
+  const certs = (resume.certifications || [])
+    .filter((c) => c && !c.hidden && c.name)
+    .slice(0, 8)
+    .map((c) => c.name)
+    .join(", ");
 
-  return `Suggest job searches for this candidate on LinkedIn.
+  return `Pick the 5 best LinkedIn job-title searches for this candidate.
 ${wants ? `
-What the candidate says they want (their own words; follow it, it matters more than the resume):
+What the candidate says they want, in their own words. This decides the direction; the resume decides what is realistic:
 """
 ${wants}
 """
 ` : ""}
-Recent roles (newest first):
+Recent roles (newest first, with a few highlights):
 ${roles || "- none listed"}
 
-Professional title: ${resume.professional_title || "-"}
-Location on resume: ${resume.location || "-"}
+Headline: ${resume.professional_title || "-"}
 Skills: ${skills || "-"}
-Summary: ${(resume.summary || "").slice(0, 600) || "-"}
+Certifications: ${certs || "-"}
+Summary: ${(resume.summary || "").slice(0, 800) || "-"}
 
-Rules:
-- "queries": exactly 5 short job titles people actually search for (2-4 words each), best first. ${wants ? "Match what the candidate wants (role type, direction, career change) while staying realistic for their experience." : "Start with their current title, then close variants, then at most one realistic step up."} No company names, no seniority higher than one step above their current level.
-- "seniorities": 1-2 of junior, mid, senior, lead, manager that fit the roles they should target.
-- "favorite_tech": up to 8 of their strongest tools/skills, taken from the skills list.
+Think it through in this order and fill the fields in this order:
+1. "field": the industry and kind of work they do, from the evidence (e.g. what systems, products or customers they support). Short.
+2. "current_level": their level now, from titles, years and scope (e.g. "L2/L3, ~6 years").
+3. "direction": what they should search for next, combining what they want with what they can realistically get. If they ask for growth, include the next step up (senior/lead) where their experience supports it.
+4. "queries": exactly 5 different job titles, best first, 2–5 words each, written the way employers in THEIR field post jobs.
+   - Prefer titles that only match their field. If a common title also covers very different fields, add the qualifier their field uses (for example the domain or product type), so the search doesn't pull in unrelated jobs.
+   - Mix: the closest match to what they do now, strong close variants, and step-up titles when they want growth.
+   - No company names, no locations, no work-style words (remote, hybrid) and no duplicates.
+5. "seniorities": 1–2 of junior, mid, senior, lead, manager they should target.
+6. "favorite_tech": up to 8 of their strongest tools or skills, taken from the skills list.
 
 Return only JSON.`;
 }
@@ -175,11 +205,14 @@ Return only JSON.`;
 export const SUGGESTION_JSON_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
+    field: { type: "string" },
+    current_level: { type: "string" },
+    direction: { type: "string" },
     queries: { type: "array", items: { type: "string" } },
     seniorities: { type: "array", items: { type: "string", enum: [...SENIORITIES] } },
     favorite_tech: { type: "array", items: { type: "string" } },
   },
-  required: ["queries", "seniorities", "favorite_tech"],
+  required: ["field", "current_level", "direction", "queries", "seniorities", "favorite_tech"],
   additionalProperties: false,
 };
 
@@ -198,7 +231,7 @@ export type SuggestionLLM = (options: {
   systemPrompt?: string;
   jsonMode?: boolean;
   jsonSchema?: Record<string, unknown>;
-  reasoningEffort?: "low";
+  reasoningEffort?: "low" | "medium";
   maxTokens?: number;
   timeoutMs?: number;
 }) => Promise<string>;
@@ -216,9 +249,9 @@ export async function suggestSearchesFromResume(
       systemPrompt: "You help job seekers pick realistic job-title searches. Output strict, valid JSON.",
       jsonMode: true,
       jsonSchema: SUGGESTION_JSON_SCHEMA,
-      reasoningEffort: "low",
-      maxTokens: 1024,
-      timeoutMs: 60000,
+      reasoningEffort: "medium", // thinking models keep their default temperature
+      maxTokens: 1500,
+      timeoutMs: 90000,
     });
     return normalizeSuggestions(parseJsonObject(raw), fallback);
   } catch (err) {

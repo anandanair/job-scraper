@@ -141,6 +141,7 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
     ((initialSettings?.dream_job_profile as Partial<DreamJobProfile> | undefined)?.search_intent as string) || ""
   );
   const [lastSuggestedFor, setLastSuggestedFor] = useState<string | null>(hasSaved ? intent : null);
+  const [readAs, setReadAs] = useState<string | null>(null);
 
   const suggestTitles = async (useIntent: boolean) => {
     setIsSuggesting(true);
@@ -156,6 +157,7 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
       if (!res.ok || !s) throw new Error(data?.error);
       if (s.queries.length > 0) setQueries(s.queries.slice(0, MAX_SEARCH_QUERIES));
       setSuggestedProfile(s.dreamProfile);
+      setReadAs(s.readAs || null);
       setLastSuggestedFor(useIntent ? intent.trim() : "");
     } catch {
       toast.error("Couldn't suggest job titles right now", { description: "Add your own below, or try again." });
@@ -421,6 +423,14 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
               {queries.length}/{MAX_SEARCH_QUERIES}
             </span>
           </div>
+          {readAs && !isSuggesting && (
+            <p className="mt-1 flex items-start gap-1.5 text-xs text-muted-foreground animate-card-enter">
+              <Sparkles className="mt-px size-3.5 shrink-0 text-primary" />
+              <span>
+                We read you as: <span className="text-foreground-secondary">{readAs}</span>
+              </span>
+            </p>
+          )}
 
           <div className="mt-3 flex min-h-10 flex-wrap gap-2">
             {isSuggesting ? (
