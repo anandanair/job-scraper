@@ -116,6 +116,7 @@ describe("readFirstRunProgress", () => {
     expect(readFirstRunProgress({ jobs_saved: 3 })).toBeNull();
     expect(readFirstRunProgress({ progress: { sites: "nope" } })).toBeNull();
     const progress = { sites: [], saved: 1 };
-    expect(readFirstRunProgress({ progress })).toBe(progress);
+    // Older runs have no item list: it reads as empty
+    expect(readFirstRunProgress({ progress })).toEqual({ ...progress, items: [] });
   });
 });
