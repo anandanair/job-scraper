@@ -1,18 +1,17 @@
 import "./load-env";
-import fs from "fs";
-import path from "path";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
-import { formatResumeToText, evaluateJobFit } from "../src/lib/llm";
-import { getCompanyIntelligence } from "../src/lib/company-intel";
 import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
-import { Resume } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
-
-/** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
-const MAX_SCORE_ATTEMPTS = 5;
-/** Consecutive failures that abort a run (provider outage / bad key), so attempts are not burned queue-wide. */
-const MAX_CONSECUTIVE_FAILURES = 3;
+import {
+  MAX_CONSECUTIVE_FAILURES,
+  MAX_SCORE_ATTEMPTS,
+  SCORE_JOB_COLUMNS,
+  ScoringContext,
+  loadBaseResumeText,
+  loadScoringSettings,
+  scoreAndSaveJob,
+} from "../src/lib/scoring/score-one";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -61,20 +60,8 @@ async function runJobScorer(ctx?: TelemetryContext) {
   const supabase = createSupabaseStaticClient();
 
   // 1. Load dynamic AI configuration from Supabase app_settings (Single Source of Truth)
-  const { data: dbSettings } = await supabase
-    .from("app_settings")
-    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, dream_job_profile, job_search_mode")
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  const { validateLLMSettings } = await import("../src/lib/llm/gateway");
-  const validatedLLM = validateLLMSettings({
-    provider: dbSettings?.llm_provider,
-    model: dbSettings?.llm_model,
-    apiKey: dbSettings?.llm_api_key,
-    baseUrl: dbSettings?.llm_base_url,
-  });
+  const scoringSettings = await loadScoringSettings(supabase);
+  const { dbSettings } = scoringSettings;
 
   // Daily limit: counts jobs scored since local midnight (schedule time zone), wherever this runs.
   const dailyJobLimit = resolveDailyLimits(dbSettings).jobs;
@@ -99,60 +86,26 @@ async function runJobScorer(ctx?: TelemetryContext) {
     if (batchLimit === 0) {
       const msg = `Daily scoring limit of ${dailyJobLimit} jobs reached. The rest will be scored tomorrow.`;
       console.log(msg);
-      ctx?.setMetrics({ jobs_evaluated: 0, successful_scores: 0, failed_scores: 0, model: validatedLLM.model, daily_limit_reached: true });
+      ctx?.setMetrics({ jobs_evaluated: 0, successful_scores: 0, failed_scores: 0, model: scoringSettings.model, daily_limit_reached: true });
       ctx?.setSummary(msg);
       return;
     }
   }
-  const delayMs = (dbSettings?.llm_request_delay_seconds ?? 8) * 1000;
-  const activeModel = validatedLLM.model;
-  const searchMode = (dbSettings?.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";
+  const { delayMs, searchMode, model: activeModel } = scoringSettings;
 
   console.log(
-    `✓ Using AI Engine: ${validatedLLM.provider} / "${activeModel}" from Supabase app_settings ` +
+    `✓ Using AI Engine: ${scoringSettings.provider} / "${activeModel}" from Supabase app_settings ` +
     `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s, Strategy: ${searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}).`
   );
 
   // 2. Fetch base resume
-  let baseResume: Resume | null = null;
-  const { data: dbResume } = await supabase
-    .from("base_resume")
-    .select("resume_data")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (dbResume?.resume_data) {
-    baseResume = dbResume.resume_data as Resume;
-    console.log("✓ Loaded base resume from Supabase database.");
-  } else {
-    const localCandidates = [
-      path.resolve(process.cwd(), "resume.json"),
-      path.resolve(process.cwd(), "..", "resume.json"),
-    ];
-
-    for (const cand of localCandidates) {
-      if (fs.existsSync(cand)) {
-        baseResume = JSON.parse(fs.readFileSync(cand, "utf-8"));
-        console.log(`✓ Loaded base resume from local file: ${cand}`);
-        break;
-      }
-    }
-  }
-
-  if (!baseResume) {
-    const errorMsg = "No base resume found in Supabase or locally. Please parse a resume first.";
-    console.error(`ERROR: ${errorMsg}`);
-    throw new Error(errorMsg);
-  }
-
-  const baseResumeText = formatResumeToText(baseResume);
+  const baseResumeText = await loadBaseResumeText(supabase);
 
   // 3. Fetch jobs to score
   const buildQuery = (withAttemptTracking: boolean) => {
     let query = supabase
       .from("jobs")
-      .select("job_id, job_title, company, description, level, location, application_url, salary_min, salary_max, salary_currency, salary_period, is_interested")
+      .select(SCORE_JOB_COLUMNS)
       .eq("is_active", true);
 
     if (cli.jobId) {
@@ -186,18 +139,6 @@ async function runJobScorer(ctx?: TelemetryContext) {
     ({ data: jobsToScore, error: fetchError } = await buildQuery(false));
   }
 
-  const recordScoreFailure = async (jobId: string, message: string) => {
-    if (cli.dryRun || !attemptTracking) return;
-    const { data: row } = await supabase.from("jobs").select("score_attempts").eq("job_id", jobId).maybeSingle();
-    await supabase
-      .from("jobs")
-      .update({
-        score_attempts: (Number(row?.score_attempts) || 0) + 1,
-        last_score_error: message.slice(0, 500),
-      })
-      .eq("job_id", jobId);
-  };
-
   if (fetchError) {
     console.error("Error fetching jobs to score:", fetchError);
     throw fetchError;
@@ -215,100 +156,28 @@ async function runJobScorer(ctx?: TelemetryContext) {
   let failedScores = 0;
   let consecutiveFailures = 0;
   let abortedEarly = false;
-  const companyIntelMemo = new Map<string, any>();
+  const scoringCtx: ScoringContext = {
+    ...scoringSettings,
+    supabase,
+    baseResumeText,
+    hasScoredAtColumn,
+    attemptTracking,
+    dryRun: cli.dryRun,
+    refreshCompanyIntel: Boolean(cli.force || cli.rescore),
+    companyIntelMemo: new Map<string, any>(),
+  };
 
   for (let i = 0; i < jobsToScore.length; i++) {
     const job = jobsToScore[i];
     console.log(`[${i + 1}/${jobsToScore.length}] Scoring: "${job.job_title}" at "${job.company}" (${job.job_id})`);
 
-    try {
-      let companyIntel = null;
-      if (searchMode === "dream_hunter" && job.company) {
-        const memoKey = job.company.trim().toLowerCase();
-        if (companyIntelMemo.has(memoKey)) {
-          companyIntel = companyIntelMemo.get(memoKey);
-        } else {
-          try {
-            companyIntel = await getCompanyIntelligence(
-              job.company,
-              job.location || "Singapore",
-              supabase,
-              Boolean(cli.force || cli.rescore),
-              {
-                applicationUrl: job.application_url,
-                jobTitle: job.job_title,
-              }
-            );
-            companyIntelMemo.set(memoKey, companyIntel);
-          } catch (intelErr: any) {
-            console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
-          }
-        }
-      }
-
-      const evalResult = await evaluateJobFit(
-        baseResumeText,
-        {
-          job_id: job.job_id,
-          job_title: job.job_title,
-          company: job.company,
-          level: job.level,
-          description: job.description,
-          salary_min: job.salary_min,
-          salary_max: job.salary_max,
-          salary_currency: job.salary_currency,
-          salary_period: job.salary_period,
-        },
-        dbSettings?.dream_job_profile,
-        searchMode,
-        companyIntel
-      );
-
-      if (evalResult !== null) {
-        if (!cli.dryRun) {
-          const { error: updateError } = await supabase
-            .from("jobs")
-            .update({
-              resume_score: evalResult.resume_score,
-              dream_score: evalResult.dream_score,
-              total_score: evalResult.total_score,
-              score_breakdown: evalResult.score_breakdown,
-              resume_score_stage: "initial",
-              ...(hasScoredAtColumn ? { scored_at: new Date().toISOString() } : {}),
-              ...(attemptTracking ? { score_attempts: 0, last_score_error: null } : {}),
-            })
-            .eq("job_id", job.job_id);
-
-          if (updateError) {
-            console.error(`Failed to update score in Supabase for ${job.job_id}:`, updateError.message);
-            failedScores++;
-            consecutiveFailures++;
-          } else {
-            consecutiveFailures = 0;
-            const scoreLabel = evalResult.dream_score !== null
-              ? `ATS: ${evalResult.resume_score} | Dream: ${evalResult.dream_score}`
-              : `ATS: ${evalResult.resume_score} | Fast Hire`;
-            console.log(`  ✓ Overall: ${evalResult.total_score}/100 (${scoreLabel}) saved.`);
-            successfulScores++;
-          }
-        } else {
-          const scoreLabel = evalResult.dream_score !== null
-            ? `ATS: ${evalResult.resume_score} | Dream: ${evalResult.dream_score}`
-            : `ATS: ${evalResult.resume_score} | Fast Hire`;
-          console.log(`  [Dry-Run] Evaluated: Overall: ${evalResult.total_score}/100 (${scoreLabel}).`);
-          successfulScores++;
-        }
-      } else {
-        console.warn(`  ⚠ Could not determine score for job ${job.job_id}`);
-        failedScores++;
-        consecutiveFailures++;
-        await recordScoreFailure(job.job_id, "AI evaluation returned no usable result");
-      }
-    } catch (err: any) {
-      console.error(`  ✗ Error scoring job ${job.job_id}:`, err.message);
+    const result = await scoreAndSaveJob(scoringCtx, job);
+    if (result.ok) {
+      successfulScores++;
+      consecutiveFailures = 0;
+    } else {
       failedScores++;
       consecutiveFailures++;
-      await recordScoreFailure(job.job_id, err?.message || String(err));
     }
 
     // Circuit breaker: several failures in a row usually means a provider outage or bad

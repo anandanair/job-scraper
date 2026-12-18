@@ -56,6 +56,8 @@ export async function withTelemetry<T>(
   let summary: string | null = null;
   const metrics: Record<string, any> = {};
   const errorsList: string[] = [];
+  /** Set when metrics or the summary change, so the periodic flush writes them even without new log lines. */
+  let metricsDirty = false;
   let warningCount = 0;
   let errorCount = 0;
 
@@ -140,12 +142,15 @@ export async function withTelemetry<T>(
   const ctx: TelemetryContext = {
     setSummary: (s: string) => {
       summary = s;
+      metricsDirty = true;
     },
     setMetric: (key: string, val: any) => {
       metrics[key] = val;
+      metricsDirty = true;
     },
     setMetrics: (m: Record<string, any>) => {
       Object.assign(metrics, m);
+      metricsDirty = true;
     },
     recordWarning: (warn: string) => {
       warningCount++;
@@ -201,8 +206,11 @@ export async function withTelemetry<T>(
 
   if (supabase && runId) {
     flushTimer = setInterval(async () => {
-      if (runId && logLines.length > lastFlushedLines) {
+      // Write when new log lines arrived or metrics/summary changed (live progress such as
+      // metrics.progress for the first-run screen can change without logging anything).
+      if (runId && (logLines.length > lastFlushedLines || metricsDirty)) {
         lastFlushedLines = logLines.length;
+        metricsDirty = false;
         try {
           await supabase
             .from("automation_runs")

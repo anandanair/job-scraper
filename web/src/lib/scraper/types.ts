@@ -17,6 +17,20 @@ export interface ScrapedJob {
   application_url?: string | null;
 }
 
+/** Live progress from a scraper funnel (used by the first-run screen). */
+export type SourceProgressEvent =
+  | { kind: "searching"; query: string; index: number; total: number }
+  | { kind: "triaging"; candidates: number }
+  | { kind: "fetching"; index: number; total: number; title?: string | null; company?: string | null }
+  | { kind: "rate_limited" };
+
+/** Optional callbacks a caller can pass to a funnel to follow it live. */
+export interface FunnelHooks {
+  /** Called for each job as soon as its details are fetched (before the funnel returns). */
+  onJob?: (job: ScrapedJob) => Promise<void> | void;
+  onProgress?: (event: SourceProgressEvent) => void;
+}
+
 export interface CandidateJob {
   job_id: string;
   job_title?: string | null;

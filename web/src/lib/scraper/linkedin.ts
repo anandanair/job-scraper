@@ -6,6 +6,7 @@ import {
   LinkedInConfig,
   LinkedInFunnelMetrics,
   LinkedInFunnelResult,
+  FunnelHooks,
 } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
 import { SupabaseClient } from "@supabase/supabase-js";
@@ -424,6 +425,7 @@ export interface LinkedInGlobalFunnelOptions {
   baseResume?: Resume | null;
   dreamJobProfile?: DreamJobProfile | null;
   useLlmTriage?: boolean;
+  hooks?: FunnelHooks;
 }
 
 /**
@@ -445,6 +447,7 @@ export async function runLinkedInGlobalFunnel(
     baseResume,
     dreamJobProfile,
     useLlmTriage = true,
+    hooks,
   } = options;
 
   const strictness = config.relevanceStrictness || "balanced";
@@ -486,6 +489,7 @@ export async function runLinkedInGlobalFunnel(
     console.log(`\n------------------------------------------------------------`);
     console.log(`[LinkedIn] Phase 1 Query (${i + 1}/${queries.length}): "${query}" (Adaptive buffer: ${targetBuffer})`);
     console.log(`------------------------------------------------------------`);
+    hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
 
     const candidates = await fetchLinkedInJobIds(query, location, config, {
       existingIds,
@@ -494,6 +498,7 @@ export async function runLinkedInGlobalFunnel(
       adaptiveMaxStart,
       onRateLimit: () => {
         rateLimitedInPhase1 = true;
+        hooks?.onProgress?.({ kind: "rate_limited" });
       },
     });
 
@@ -509,6 +514,10 @@ export async function runLinkedInGlobalFunnel(
   }
 
   console.log(`\n[LinkedIn] --- Global Hybrid Triage (Strictness: ${strictness}) ---`);
+  hooks?.onProgress?.({
+    kind: "triaging",
+    candidates: batches.reduce((sum, b) => sum + b.candidates.length, 0),
+  });
   const triage = await triageLinkedInCandidates({
     batches,
     queries,
@@ -573,9 +582,17 @@ export async function runLinkedInGlobalFunnel(
     console.log(
       `[LinkedIn] Fetching [${candidate.job_id}] "${candidate.job_title}" @ ${candidate.company || "Unknown"} (Score: ${candidate.finalScore}, Queries: ${candidate.matchedQueries.join(", ")})`
     );
+    hooks?.onProgress?.({
+      kind: "fetching",
+      index: detailedNewJobs.length,
+      total: targetCount,
+      title: candidate.job_title,
+      company: candidate.company,
+    });
     const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config);
     if (details && details.description) {
       detailedNewJobs.push(details);
+      await hooks?.onJob?.(details);
       const primaryQuery = queries[candidate.bestQueryIndex] || candidate.matchedQueries[0];
       if (primaryQuery && perQueryYield[primaryQuery]) {
         perQueryYield[primaryQuery].selected += 1;
