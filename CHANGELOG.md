@@ -2,6 +2,55 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.2.0](https://github.com/anandanair/job-scraper/compare/v3.1.0...v3.2.0) (2026-12-18)
+
+
+### Added
+
+* **activity:** live activity panel for all background work; workers report live progress; hide refresh toast on setup ([0fc0666](https://github.com/anandanair/job-scraper/commit/0fc06666229530fb5324eb4cc583e8d97e8b0a2b))
+* **home:** follow the first run with a banner and remind to check the resume ([cbe0a4d](https://github.com/anandanair/job-scraper/commit/cbe0a4d2d6726c37b27f321cd2c08736f60b377b))
+* **privacy:** keep email, phone and links out of AI prompts ([b7d225f](https://github.com/anandanair/job-scraper/commit/b7d225f33e55c904c8aecc2799be8c1d8d0e6c1f))
+* **resume-reader:** AI labels line numbers, code builds the resume from exact text ([3e42728](https://github.com/anandanair/job-scraper/commit/3e42728a2c1dedda9cff460babe5df7c5f1be674))
+* **resume-reader:** line-accurate PDF text and local contact masking ([81fbd03](https://github.com/anandanair/job-scraper/commit/81fbd03edd445b0033fa2bd19ac33490ff97c68f))
+* **resumes:** one download name for tailored resumes everywhere; Download button on Jobs and Applied ([ce305ef](https://github.com/anandanair/job-scraper/commit/ce305efdc59449ac987b78d9d06c6a3751365ba8))
+* **runs:** friendly run history rows open run reports; old log dialog replaced ([8f3d354](https://github.com/anandanair/job-scraper/commit/8f3d354fbaf1c2c3ae2ca50d0a7f86046f13f7c5))
+* **runs:** plain-language run report model shared by run history and live activity ([f61f9db](https://github.com/anandanair/job-scraper/commit/f61f9db21f4243c66ec8efcf2a7afee4373b5d36))
+* **runs:** run report panel, shared run UI parts, raw log as a component; live activity uses them ([c232ff7](https://github.com/anandanair/job-scraper/commit/c232ff7c8141f78ed9d9c3b702188a3dfe35529b))
+* **runs:** runs keep every job they handled (up to 100) and count rate limits per site ([d22f5cf](https://github.com/anandanair/job-scraper/commit/d22f5cf60fad2c890deefb09265fed4003b4191a))
+* **settings:** guided GitHub setup dialog from the schedule card ([a149850](https://github.com/anandanair/job-scraper/commit/a149850b1edd952c114deb7a1ae00224adb196b8))
+* **setup:** 'What are you looking for?' drives 5 title suggestions and scoring ([d6f4ca4](https://github.com/anandanair/job-scraper/commit/d6f4ca4c84c59526811f1947aa75c9e5a261114f))
+* **setup:** 4-step setup rules, map legacy steps, allow 1-5 job titles ([ea496c0](https://github.com/anandanair/job-scraper/commit/ea496c054ab56eaf730a02ede4db864e8f8d999c))
+* **setup:** better job-title suggestions ([ea3a27c](https://github.com/anandanair/job-scraper/commit/ea3a27caddc7f0599bdcf40110e84f638d14f447))
+* **setup:** calmer AI service and model picker, 20 jobs / 4 resumes a day by default ([a1dbd6c](https://github.com/anandanair/job-scraper/commit/a1dbd6c33e946767daf9c1c6f8d3f643efa7741c))
+* **setup:** first-run status follows the quick batch: sites, time left, live jobs, top matches ([0033058](https://github.com/anandanair/job-scraper/commit/0033058e7ea11b4d453f09064d653f105eceb4d8))
+* **setup:** live first-jobs screen with site progress, job feed, time left, top matches; desktop notification ([cf03ab5](https://github.com/anandanair/job-scraper/commit/cf03ab5a9c83ac3bb2851017027222b8271e8739))
+* **setup:** modern split layout with fixed header and footer per step ([e150671](https://github.com/anandanair/job-scraper/commit/e150671f1574ed125399ce31054b0ec84f95587c))
+* **setup:** prefilled 'what we'll look for' step and live first-run screen ([3138a49](https://github.com/anandanair/job-scraper/commit/3138a499d49506c952e3a003599012a6c4f7090d))
+* **setup:** quick first-batch worker scrapes all sites at once, scores as jobs arrive, writes live progress ([c2d7244](https://github.com/anandanair/job-scraper/commit/c2d7244238b4e7781de7b8d554fa617d463106e3))
+* **setup:** redesigned first-jobs progress screen: status hero, stat tiles, site cards, animated job feed ([e2b832f](https://github.com/anandanair/job-scraper/commit/e2b832f8dd811a53e90ed1e3e75a320ab3208385))
+* **setup:** replace-resume confirmation, unplaced-lines note, docs for the new resume reader ([4a393db](https://github.com/anandanair/job-scraper/commit/4a393db11a5c1c2ebb6670779460dd39623d808b))
+* **setup:** resume step with summary card and resume-based search suggestions ([990a2e6](https://github.com/anandanair/job-scraper/commit/990a2e674976b204c7263af1ffb7f41a0b168550))
+* **setup:** show everything read from the resume as a section outline ([3c79c10](https://github.com/anandanair/job-scraper/commit/3c79c10cdc42e9f3012a4697cb55f0eccb093a49))
+* **setup:** step-by-step key help and auto-test when a key is pasted ([7426762](https://github.com/anandanair/job-scraper/commit/74267628afbec044b18281ca23230dac98571bb9))
+* **ui:** replace every native select with a styled AppSelect dropdown ([aa754c1](https://github.com/anandanair/job-scraper/commit/aa754c1a9e2c4866479aa633f57e6971b4e5c3fd))
+* **ui:** themed Checkbox replaces every native checkbox; docs for search intent ([f0b197d](https://github.com/anandanair/job-scraper/commit/f0b197d6684a5969bf8896232f19612cd8d47747))
+
+
+### Fixed
+
+* **activity:** honest time left: count LinkedIn cooldowns and failed job pages; say 'taking a bit longer' when past the estimate ([f99de34](https://github.com/anandanair/job-scraper/commit/f99de3489a5d39ade26ccb1cadcd7f03c200d325))
+* **activity:** time left counts sites that haven't started yet; MyCareersFuture timing includes its AI sorting ([d412cb2](https://github.com/anandanair/job-scraper/commit/d412cb23bab08d9daa17595716962daef1c0bdb6))
+* **activity:** wider floating side panel with themed border; one running indicator (navbar pill with time left) ([02db4ee](https://github.com/anandanair/job-scraper/commit/02db4ee33bfac3796ae2959b4ef0ef72fb98a402))
+* **jobs:** Open and Download as one compact split button in the apply steps ([41a2503](https://github.com/anandanair/job-scraper/commit/41a250310782a3857cb09aa72a8177d3648aa991))
+* **limits:** daily scoring/tailoring limits are daily totals wherever JobTrack runs ([b291337](https://github.com/anandanair/job-scraper/commit/b291337a15fcf3d5d50fd3b84844574078365b21))
+* **llm:** key test no longer times out on Gemini 3 free plans ([6b33157](https://github.com/anandanair/job-scraper/commit/6b331577482c81684f0adb606a51fb7c8cd58839))
+* **navbar:** compact live activity button; nav labels never wrap ([94d4398](https://github.com/anandanair/job-scraper/commit/94d439836302945b029cc6168bfe148000606de4))
+* **runs:** heartbeat decides when a run is dead; running runs no longer shown as Stopped ([c494016](https://github.com/anandanair/job-scraper/commit/c494016dea36944172d271b45e55c1df23ff7581))
+* **setup:** cleaner create-database button and working Supabase new-project link ([0b4e076](https://github.com/anandanair/job-scraper/commit/0b4e0764412080b2f93b82e604f821fb581db841))
+* **setup:** match Supabase's current token page and explain the token isn't saved ([793186b](https://github.com/anandanair/job-scraper/commit/793186bb2f614ef20f3fe5c87bea0dbd5d679ded))
+* **setup:** transparent logo, aligned stepper lines, new-project link per organization ([66377c6](https://github.com/anandanair/job-scraper/commit/66377c67a49e28a3c98191444aa64773f51ee581))
+* **ui:** transparent logo in the footer too ([dcb0718](https://github.com/anandanair/job-scraper/commit/dcb071816a88f1f38b8ffb6f08d84ed26a1b6ad1))
+
 ## [3.1.0](https://github.com/anandanair/job-scraper/compare/v3.0.1...v3.1.0) (2026-12-17)
 
 
