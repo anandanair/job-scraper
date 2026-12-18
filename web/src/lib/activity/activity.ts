@@ -6,6 +6,7 @@
 import { friendlyRunError } from "@/lib/setup/firstRun";
 import { FirstRunProgress, readFirstRunProgress } from "@/lib/setup/firstRunProgress";
 import { StepProgress, readStepProgress } from "./stepProgress";
+import { isRunAlive } from "./runHealth";
 
 export type ActivityWorkflowId = "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
 export type ActivityStepStatus = "running" | "done" | "failed" | "stopped";
@@ -20,8 +21,8 @@ export const ACTIVITY_LABELS: Record<ActivityWorkflowId, { running: string; done
 
 /** Runs further apart than this belong to different sessions. */
 export const SESSION_GAP_MS = 3 * 60 * 1000;
-/** A "running" row older than this is treated as stopped (the process likely died). */
-export const STALE_RUNNING_MS = 3 * 60 * 60 * 1000;
+/** Re-exported for the API route's time window. */
+export { STALE_RUNNING_MS } from "./runHealth";
 /** A finished session stays visible this long (so the panel can show "All done"). */
 export const RECENT_SESSION_MS = 15 * 60 * 1000;
 
@@ -70,9 +71,7 @@ function isActivityWorkflow(id: string): id is ActivityWorkflowId {
 }
 
 function toStatus(run: ActivityRunInput, now: number): ActivityStepStatus {
-  if (run.status === "running") {
-    return now - Date.parse(run.started_at) > STALE_RUNNING_MS ? "stopped" : "running";
-  }
+  if (run.status === "running") return isRunAlive(run, now) ? "running" : "stopped";
   if (run.status === "failed") return "failed";
   if (run.status === "stopped") return "stopped";
   return "done";

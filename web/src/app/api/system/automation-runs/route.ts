@@ -1,3 +1,4 @@
+import { isRunAlive, lastHeartbeat } from "@/lib/activity/runHealth";
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { AutomationRun } from "@/types";
@@ -31,50 +32,32 @@ export async function GET(request: NextRequest) {
 
     const supabase = createSupabaseStaticClient();
 
-    // 0. Auto-reconcile orphaned or dead 'running' runs
+    // 0. Close runs whose worker is gone. Workers write metrics.heartbeat_at at least every 15s
+    //    wherever they run, so a quiet heartbeat (or, for older rows, a very old start) means dead.
     try {
       const { data: stuckRuns } = await supabase
         .from("automation_runs")
-        .select("id, workflow_id, trigger_type, started_at, log_output")
+        .select("id, status, trigger_type, started_at, metrics")
         .eq("status", "running");
 
-      if (stuckRuns && stuckRuns.length > 0) {
-        const now = Date.now();
-        const globalForWorkflows = globalThis as unknown as {
-          runningWorkflows?: Map<string, { pid: number; started_at: string }>;
-        };
-        const activeLocal = globalForWorkflows.runningWorkflows;
-
-        for (const stuck of stuckRuns) {
-          const isLocal = stuck.trigger_type === "local_web" || stuck.trigger_type === "local_cli";
-          const startedAtMs = new Date(stuck.started_at).getTime();
-          const ageMs = now - startedAtMs;
-
-          // Local runs that are no longer registered in runningWorkflows (and older than 8s to prevent race condition)
-          const isDeadLocal = isLocal && (!activeLocal || !activeLocal.has(stuck.workflow_id)) && ageMs > 8000;
-          // Cloud runs running for more than 45 minutes without completion
-          const isTimedOutCloud = !isLocal && ageMs > 45 * 60 * 1000;
-
-          if (isDeadLocal || isTimedOutCloud) {
-            const completedAt = new Date();
-            const durationSeconds = Math.max(1, Math.round(ageMs / 1000));
-            const finalStatus = isDeadLocal ? "stopped" : "failed";
-            const reason = isDeadLocal
-              ? "Process stopped or interrupted."
-              : "Execution timed out or aborted.";
-
-            await supabase
-              .from("automation_runs")
-              .update({
-                status: finalStatus,
-                completed_at: completedAt.toISOString(),
-                duration_seconds: durationSeconds,
-                summary: reason,
-                error_message: reason,
-              })
-              .eq("id", stuck.id);
-          }
-        }
+      const now = Date.now();
+      for (const stuck of stuckRuns || []) {
+        if (isRunAlive(stuck, now)) continue;
+        const isLocal = stuck.trigger_type === "local_web" || stuck.trigger_type === "local_cli";
+        const lastSeen = lastHeartbeat(stuck.metrics) ?? new Date(stuck.started_at).getTime();
+        const durationSeconds = Math.max(1, Math.round((lastSeen - new Date(stuck.started_at).getTime()) / 1000));
+        const reason = isLocal ? "Process stopped or interrupted." : "Execution timed out or aborted.";
+        await supabase
+          .from("automation_runs")
+          .update({
+            status: isLocal ? "stopped" : "failed",
+            completed_at: new Date(lastSeen).toISOString(),
+            duration_seconds: durationSeconds,
+            summary: reason,
+            error_message: reason,
+          })
+          .eq("id", stuck.id)
+          .eq("status", "running");
       }
     } catch (reconcileErr) {
       console.warn("[AutomationRuns] Non-fatal error reconciling stuck runs:", reconcileErr);

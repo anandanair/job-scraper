@@ -25,6 +25,9 @@ export interface WithTelemetryOptions {
  * - Complete console log output with timestamps
  * - Automatic retention ceiling of latest 100 runs
  */
+/** How often a running worker proves it is alive (metrics.heartbeat_at), even with nothing new to say. */
+const HEARTBEAT_EVERY_MS = 15_000;
+
 export async function withTelemetry<T>(
   options: WithTelemetryOptions,
   runFn: (ctx: TelemetryContext) => Promise<T>
@@ -124,6 +127,7 @@ export async function withTelemetry<T>(
           status: "running",
           trigger_type: triggerType,
           started_at: startedAtIso,
+          metrics: { heartbeat_at: startedAtIso },
           github_run_id: githubRunId,
           github_run_number: githubRunNumber,
           github_run_url: githubRunUrl,
@@ -171,8 +175,22 @@ export async function withTelemetry<T>(
   let result: T;
   let executionError: any = null;
 
+  // Periodic flush state (declared before the signal handler, which waits for it)
+  let flushTimer: NodeJS.Timeout | null = null;
+  /** The periodic write in progress, so final writes can wait for it and land last. */
+  let flushInFlight: Promise<void> | null = null;
+  /** Set once the run is ending: no more "running" writes after this. */
+  let finishing = false;
+  const stopFlushing = async () => {
+    finishing = true;
+    if (flushTimer) clearInterval(flushTimer);
+    flushTimer = null;
+    if (flushInFlight) await flushInFlight.catch(() => {});
+  };
+
   // Signal handlers to capture graceful stops
   const handleSignal = async (signalName: string) => {
+    await stopFlushing();
     if (supabase && runId) {
       try {
         const completedAt = new Date();
@@ -201,20 +219,26 @@ export async function withTelemetry<T>(
   process.once("SIGTERM", onSigTerm);
 
   // Periodic in-progress telemetry flush (every 2s) so Realtime subscribers receive near-live updates
-  let flushTimer: NodeJS.Timeout | null = null;
   let lastFlushedLines = 0;
+  let lastWriteAt = Date.now();
 
   if (supabase && runId) {
-    flushTimer = setInterval(async () => {
+    const flush = async () => {
       // Write when new log lines arrived or metrics/summary changed (live progress such as
-      // metrics.progress for the first-run screen can change without logging anything).
-      if (runId && (logLines.length > lastFlushedLines || metricsDirty)) {
+      // metrics.progress for the first-run screen can change without logging anything), and at
+      // least every HEARTBEAT_EVERY_MS so readers can tell the run is still alive (see runHealth.ts).
+      const heartbeatDue = Date.now() - lastWriteAt >= HEARTBEAT_EVERY_MS;
+      if (runId && (logLines.length > lastFlushedLines || metricsDirty || heartbeatDue)) {
         lastFlushedLines = logLines.length;
         metricsDirty = false;
+        lastWriteAt = Date.now();
+        metrics.heartbeat_at = new Date(lastWriteAt).toISOString();
         try {
           await supabase
             .from("automation_runs")
             .update({
+              // Still running: undoes a mistaken "stopped" from an older install's cleanup.
+              status: "running",
               log_output: logLines.join("\n"),
               metrics,
               warning_count: warningCount,
@@ -226,6 +250,12 @@ export async function withTelemetry<T>(
           // non-fatal periodic sync
         }
       }
+    };
+    flushTimer = setInterval(() => {
+      if (finishing || flushInFlight) return;
+      flushInFlight = flush().finally(() => {
+        flushInFlight = null;
+      });
     }, 2000);
   }
 
@@ -241,9 +271,8 @@ export async function withTelemetry<T>(
   } finally {
     process.removeListener("SIGINT", onSigInt);
     process.removeListener("SIGTERM", onSigTerm);
-    if (flushTimer) {
-      clearInterval(flushTimer);
-    }
+    // Let any periodic write finish first, so the final status below is the last write.
+    await stopFlushing();
     // Restore console immediately
     console.log = originalLog;
     console.warn = originalWarn;
