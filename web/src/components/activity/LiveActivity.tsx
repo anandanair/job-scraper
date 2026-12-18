@@ -3,11 +3,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, ArrowRight, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Activity } from "@/lib/activity/activity";
 import { formatTimeLeft } from "@/lib/setup/firstRunProgress";
-import { Spinner, useRemainingMs } from "@/components/setup/FirstRunParts";
+import { useRemainingMs } from "@/components/setup/FirstRunParts";
 import { RUN_SHEET_CLASS, RunItems, RunNotes, RunSites, RunStatusCard, RunTimeline } from "./RunParts";
 
 // ---------------------------------------------------------------------------------------------
@@ -143,18 +143,21 @@ export function LiveActivityPill() {
   if (!activity?.active || !activity.current) return null;
   const title = activity.current.report.title;
   const timeLeft = remainingMs === null ? null : formatTimeLeft(remainingMs);
+  const label = `${title}${timeLeft ? ` · ${timeLeft}` : ""}`;
+  // Same footprint as the navbar's icon buttons; the details live in the tooltip and the panel.
   return (
     <button
       type="button"
       onClick={show}
-      title={`${activity.current.report.headline}${timeLeft ? ` (${timeLeft})` : ""}`}
-      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary-border/70 bg-primary-soft/70 px-3 text-xs font-semibold text-primary-soft-foreground transition-colors hover:bg-primary-soft enter-rise"
-      aria-label={`${title}${timeLeft ? `, ${timeLeft}` : ""}. Open live activity`}
+      title={`${label}\n${activity.current.report.headline}\nClick to follow it live.`}
+      aria-label={`${label}. Open live activity`}
+      className="enter-rise relative inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft/70 text-primary transition-colors hover:bg-primary-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
     >
-      <Spinner className="size-3.5 text-primary" />
-      <span className="hidden lg:inline">{title}</span>
-      {timeLeft && <span className="hidden font-medium tabular-nums text-primary-soft-foreground/80 xl:inline">· {timeLeft}</span>}
-      <span className="lg:hidden">Working</span>
+      <span
+        aria-hidden
+        className="absolute inset-1 rounded-full border-2 border-primary/20 border-t-primary animate-spin motion-reduce:animate-[spin_3s_linear_infinite]"
+      />
+      <ActivityIcon className="size-3.5" aria-hidden />
     </button>
   );
 }

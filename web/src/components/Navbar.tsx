@@ -329,7 +329,7 @@ function DesktopNav({
             }}
             title={badges[item.href] ? `${item.text} · ${badges[item.href]} need you` : item.text}
             aria-current={active ? "page" : undefined}
-            className={`group relative z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
+            className={`group relative z-10 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
