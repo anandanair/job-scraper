@@ -6,6 +6,7 @@ import {
   SiteTiming,
   estimateRemainingMs,
   formatTimeLeft,
+  formatTimeLeftShort,
   linkedInTiming,
   readFirstRunProgress,
   siteRemainingMs,
@@ -103,6 +104,9 @@ describe("formatTimeLeft", () => {
     expect(formatTimeLeft(-5)).toBe("Almost done");
     expect(formatTimeLeft(45_000)).toBe("Less than a minute left");
     expect(formatTimeLeft(150_000)).toBe("~3 min left");
+    expect(formatTimeLeftShort(0)).toBe("Almost done");
+    expect(formatTimeLeftShort(30_000)).toBe("< 1 min");
+    expect(formatTimeLeftShort(240_000)).toBe("~4 min");
   });
 });
 

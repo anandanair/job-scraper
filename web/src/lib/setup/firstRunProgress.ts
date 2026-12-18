@@ -121,6 +121,13 @@ export function estimateRemainingMs(input: EstimateInput): number {
   return Math.max(lastJobDone, allScoringWork);
 }
 
+/** Compact time left for a stat tile: "~3 min", "< 1 min", "Almost done". */
+export function formatTimeLeftShort(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "Almost done";
+  if (ms < 60_000) return "< 1 min";
+  return `~${Math.round(ms / 60_000)} min`;
+}
+
 /** Short label for the time left: "~3 min left", "Less than a minute left". */
 export function formatTimeLeft(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return "Almost done";

@@ -2,11 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, Loader2, PartyPopper, RotateCcw, SearchX } from "lucide-react";
+import { AlertCircle, ArrowRight, PartyPopper, RotateCcw, SearchX } from "lucide-react";
 import { FIRST_RUN_SINCE_KEY, FirstRunStatus, friendlyRunError } from "@/lib/setup/firstRun";
 import { notifyFirstMatchesReady } from "@/lib/setup/firstRunNotify";
 import { SetupStepLayout, setupGhostButton, setupPrimaryButton } from "./SetupLayout";
-import { JobFeed, ScoreBadge, SiteList, providerLabel, useTimeLeft } from "./FirstRunParts";
+import { formatTimeLeftShort, SiteProgress } from "@/lib/setup/firstRunProgress";
+import { JobFeed, ScoreBadge, SiteCards, Spinner, providerLabel, useRemainingMs } from "./FirstRunParts";
 
 interface FirstRunScreenProps {
   /** ISO time the user pressed "Find my first jobs". */
@@ -55,7 +56,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
   const finished = status && (status.stage === "ready" || status.stage === "no_jobs" || status.stage === "failed");
   const isReady = status?.stage === "ready";
   const scoredCount = status?.scored ?? 0;
-  const timeLeft = useTimeLeft(status?.etaAt);
+  const remainingMs = useRemainingMs(status?.etaAt);
 
   useEffect(() => {
     if (isReady) notifyFirstMatchesReady(since, scoredCount);
@@ -225,62 +226,117 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
     4,
     Math.min(95, Math.round(((Math.min(found, target) + Math.min(scored, target)) / (2 * target)) * 100))
   );
-  const countLine =
-    found === 0
-      ? "Looking for jobs"
-      : `${found} ${found === 1 ? "job" : "jobs"} found · ${scored} scored`;
+  const activity = describeActivity(status, sites, lookingFurther);
+  const timeTile = lookingFurther ? "A while" : remainingMs === null ? "Working it out" : formatTimeLeftShort(remainingMs);
 
   return (
     <SetupStepLayout
       title="Finding your first jobs"
-      description={
-        lookingFurther
-          ? "The quick search found nothing new, so we're looking further on every site. This can take a while. You can leave this page; we'll keep going."
-          : "You can leave this page. We'll keep going and show your matches on the dashboard."
-      }
+      description="You can leave this page. We'll keep going and show your matches on the dashboard."
       width="lg"
-      centered
       footer={
         <button type="button" onClick={openDashboard} className={`${setupGhostButton} ml-auto`}>
           Open the dashboard, keep searching
         </button>
       }
     >
-      <div className="space-y-5 rounded-3xl border border-border/70 bg-linear-to-b from-hero-primary-start to-card p-5 sm:p-7">
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-sm font-semibold text-foreground" aria-live="polite">
-              {countLine}
+      <div className="space-y-8 pb-2">
+        {/* What's happening now */}
+        <section className="relative overflow-hidden rounded-3xl border border-border/70 bg-linear-to-br from-hero-primary-start via-hero-primary-mid to-hero-primary-end p-5 sm:p-7">
+          <div className="pointer-events-none absolute -right-20 -top-24 size-64 rounded-full bg-primary/10 blur-3xl" aria-hidden />
+          <div className="relative flex items-start gap-4">
+            <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-primary shadow-sm">
+              <span className="absolute inset-0 rounded-2xl ring-2 ring-primary/30 motion-safe:animate-ping" aria-hidden />
+              <Spinner className="size-5" />
             </span>
-            {timeLeft && !lookingFurther && (
-              <span className="text-sm font-medium tabular-nums text-muted-foreground">{timeLeft}</span>
-            )}
+            <div className="min-w-0 flex-1" role="status">
+              <p className="text-lg font-semibold leading-snug text-foreground text-balance">{activity.title}</p>
+              <p className="mt-1 text-sm text-muted-foreground text-pretty">{activity.detail}</p>
+            </div>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
 
-        <div className="grid gap-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-          <div>
-            {sites.length > 0 ? (
-              <SiteList sites={sites} />
-            ) : (
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin text-primary" /> Searching the sites you picked
-              </p>
-            )}
-            {status?.scoringError && (
-              <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
-                {status.scoringError}
-              </p>
+          <div className="relative mt-6 space-y-2">
+            <progress className="setup-progress" max={100} value={pct} aria-label="Progress of the first search" />
+          </div>
+
+          <dl className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+            <StatTile label="Jobs found" value={String(found)} hint={found < target ? `aiming for ${target}` : undefined} />
+            <StatTile label="Scored" value={String(scored)} hint={status?.scoringError ? "paused" : undefined} />
+            <StatTile label="Time left" value={timeTile} />
+          </dl>
+
+          {status?.scoringError && (
+            <p className="relative mt-4 flex items-start gap-2 rounded-xl bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground text-pretty">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              {status.scoringError}
+            </p>
+          )}
+        </section>
+
+        {/* Each job site */}
+        {sites.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-foreground">Job sites</h2>
+            <SiteCards sites={sites} />
+          </section>
+        )}
+
+        {/* Jobs as they come in */}
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-foreground">Jobs found so far</h2>
+            {jobs.length > 0 && (
+              <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tabular-nums text-foreground-secondary">
+                {found}
+              </span>
             )}
           </div>
-          <div className="max-h-80 min-h-40 overflow-y-auto rounded-2xl border border-border/60 bg-card/80 px-4">
+          <div className="rounded-2xl border border-border/70 bg-card p-2 sm:p-3">
             <JobFeed jobs={jobs} scoringOff={Boolean(status?.scoringError)} />
           </div>
-        </div>
+        </section>
       </div>
     </SetupStepLayout>
   );
+}
+
+function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-2xl bg-card/80 px-3 py-3 shadow-xs backdrop-blur-sm sm:px-4">
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-xl font-bold tabular-nums text-foreground sm:text-2xl">{value}</dd>
+      {hint && <dd className="text-[11px] text-subtle-foreground">{hint}</dd>}
+    </div>
+  );
+}
+
+/** The one-line headline for what the search is doing right now. */
+function describeActivity(
+  status: FirstRunStatus | null,
+  sites: SiteProgress[],
+  lookingFurther: boolean
+): { title: string; detail: string } {
+  if (lookingFurther) {
+    return {
+      title: "Looking further on every site",
+      detail: "The quick search found nothing new, so we're searching wider. This can take a while.",
+    };
+  }
+  if (status?.stage === "scoring") {
+    return { title: "Scoring your jobs", detail: "Checking each job against your resume." };
+  }
+  const searching = sites.filter((s) => s.state === "searching");
+  if (searching.length === 1) {
+    return { title: `Searching ${searching[0].label}`, detail: searching[0].detail || "Looking for jobs that fit you." };
+  }
+  if (searching.length > 1) {
+    return {
+      title: `Searching ${searching.length} job sites at once`,
+      detail: `${searching.map((s) => s.label).join(", ")}. New jobs are scored as soon as they're found.`,
+    };
+  }
+  if (sites.length > 0 && sites.every((s) => s.state !== "queued")) {
+    return { title: "Finishing up", detail: "Scoring the last jobs against your resume." };
+  }
+  return { title: "Getting started", detail: "Opening the job sites you picked." };
 }
