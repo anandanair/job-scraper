@@ -1,5 +1,8 @@
 import { CustomSection, CustomSectionLayout, Resume } from "@/types";
-import { callLLM } from "./llm";
+import { readPdfLines } from "./resume-reader/pdfLines";
+import { buildAiView, prepareLines } from "./resume-reader/prepare";
+import { requestResumeMap } from "./resume-reader/map";
+import { assembleResume, sanitizeMap } from "./resume-reader/assemble";
 import {
   createCustomSectionId,
   DEFAULT_BODY_SECTION_ORDER,
@@ -8,61 +11,11 @@ import {
 } from "./resume-sections";
 
 /**
- * Extracts visible text and embedded hyperlinks from a PDF buffer using pdfjs-dist.
- */
-export async function extractTextAndLinksFromPdf(pdfBuffer: Buffer): Promise<string> {
-  // Use legacy build for Node.js compatibility
-  const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
-
-  const uint8 = new Uint8Array(
-    pdfBuffer.buffer,
-    pdfBuffer.byteOffset,
-    pdfBuffer.byteLength
-  );
-
-  const loadingTask = pdfjsLib.getDocument({
-    data: uint8,
-    useSystemFonts: true,
-  });
-
-  const pdfDoc = await loadingTask.promise;
-  let fullText = "";
-
-  for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
-    const page = await pdfDoc.getPage(pageNum);
-    
-    // 1. Visible text items
-    const textContent = await page.getTextContent();
-    const pageStrings = textContent.items
-      .map((item: any) => (item.str !== undefined ? item.str : ""))
-      .filter((s: string) => s.length > 0);
-    
-    if (pageStrings.length > 0) {
-      fullText += pageStrings.join(" ") + "\n";
-    }
-
-    // 2. Embedded hyperlink annotations (similar to pdfplumber in Python)
-    try {
-      const annotations = await page.getAnnotations();
-      for (const annot of annotations) {
-        if (annot.subtype === "Link" && annot.url) {
-          fullText += `Embedded Link: ${annot.url}\n`;
-        }
-      }
-    } catch {
-      // Ignore annotation extraction failures on non-standard pages
-    }
-  }
-
-  return fullText.trim();
-}
-
-/**
  * Normalizes raw LLM output into strict Resume structure:
  * - List fields (languages, skills, projects, etc.) default to an empty array []
  * - Scalar fields (phone, location, summary, links, etc.) default to an empty string ""
  */
-function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
+export function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
   const cleanStr = (val: unknown) => (typeof val === "string" ? val.trim() : "");
   const cleanArr = (arr: unknown) =>
     Array.isArray(arr)
@@ -73,6 +26,7 @@ function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
 
   return {
     name: cleanStr(raw.name),
+    ...(cleanStr(raw.professional_title) ? { professional_title: cleanStr(raw.professional_title) } : {}),
     email: cleanStr(raw.email),
     phone: cleanStr(raw.phone),
     location: cleanStr(raw.location),
@@ -300,123 +254,33 @@ function normalizeResumeData(raw: any): Omit<Resume, "id" | "created_at"> {
   };
 }
 
-export interface ParseResumeOptions {
-  apiKeyOverride?: string;
-  modelOverride?: string;
-  providerOverride?: string;
+export interface ParsedResumeResult {
+  resume: Omit<Resume, "id" | "created_at">;
+  /** Lines the AI didn't place; they are kept in an "Other" section. */
+  unplacedCount: number;
+  lineCount: number;
 }
 
 /**
- * Parses raw resume text into structured Resume JSON using AI.
+ * Reads a resume PDF word for word:
+ * 1. line-accurate text from the PDF (local),
+ * 2. contact details masked and lines shortened (local),
+ * 3. one AI request that only labels line numbers,
+ * 4. code builds the resume from the original lines and restores contact details.
  */
-export async function parseResumeWithAI(
-  resumeText: string,
-  options?: ParseResumeOptions
-): Promise<Omit<Resume, "id" | "created_at">> {
-  const prompt = `Extract and return the structured resume information from the text below. 
-Only use what is explicitly stated in the text and do not infer or invent any details.
-
-If a section or list has no items mentioned in the text (such as languages, certifications, or projects), return an empty array [].
-If any scalar field is missing or not available in the text, use an empty string "".
-If the resume contains additional sections that do NOT fit the standard fields (e.g. Publications, Awards & Honors, Volunteering, Patents, Talks & Conferences, Open Source, Research, Military Service, Interests), extract them into "custom_sections" choosing the best layout:
-- "entries": structured items with title, subtitle/organization, location, date, url, bullets/description
-- "tags": simple comma/bullet list of short labels in "items"
-- "text": narrative paragraph in "content"
-Also preserve the exact order of body sections as they appear in the resume in "section_order" (using standard keys "summary", "skills", "experience", "education", "projects", "certifications", "languages" and the exact "title" string for any custom section), and record any non-standard heading used for a predefined section in "section_titles" (e.g. {"skills": "Technical Expertise"}).
-
-Return JSON adhering strictly to this structure:
-{
-  "name": string,
-  "email": string,
-  "phone": string,
-  "location": string,
-  "summary": string,
-  "skills": string[],
-  "education": [
-    { "degree": string, "field_of_study": string, "institution": string, "start_year": string, "end_year": string }
-  ],
-  "experience": [
-    { 
-      "job_title": string, 
-      "company": string, 
-      "location": string, 
-      "start_date": string, 
-      "end_date": string, 
-      "technologies": string[],
-      "bullets": string[],
-      "description": string 
-    }
-  ],
-  "projects": [
-    { 
-      "name": string, 
-      "role": string, 
-      "url": string, 
-      "date": string, 
-      "technologies": string[], 
-      "bullets": string[], 
-      "description": string 
-    }
-  ],
-  "certifications": [
-    { "name": string, "issuer": string, "year": string }
-  ],
-  "languages": string[],
-  "links": [
-    { "label": string, "url": string }
-  ],
-  "custom_sections": [
-    {
-      "title": string,
-      "layout": "entries" | "tags" | "text",
-      "entries": [
-        { "title": string, "subtitle": string, "location": string, "date": string, "url": string, "bullets": string[], "description": string }
-      ],
-      "items": string[],
-      "content": string
-    }
-  ],
-  "section_order": string[],
-  "section_titles": Record<string, string>
-}
-
-Resume text:
-${resumeText}
-`;
-
-  const rawJson = await callLLM({
-    prompt,
-    systemPrompt: "You are an expert resume parsing system. Output strict, valid JSON matching the requested schema.",
-    temperature: 0.1,
-    jsonMode: true,
-    // Parsing is extraction, not reasoning: keep thinking low so it finishes quickly on free plans.
-    reasoningEffort: "low",
-    timeoutMs: 120000,
-    apiKeyOverride: options?.apiKeyOverride,
-    modelOverride: options?.modelOverride,
-    providerOverride: options?.providerOverride,
-  });
-
-  const jsonMatch = rawJson.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) {
-    throw new Error("Failed to extract valid JSON from LLM response");
-  }
-
-  const parsed = JSON.parse(jsonMatch[0]);
-  return normalizeResumeData(parsed);
-}
-
-/**
- * End-to-end resume parser: takes a PDF Buffer and produces a structured Resume object.
- */
-export async function parseResumePdf(
-  pdfBuffer: Buffer,
-  options?: ParseResumeOptions
-): Promise<Omit<Resume, "id" | "created_at">> {
-  const extractedText = await extractTextAndLinksFromPdf(pdfBuffer);
-  if (!extractedText || extractedText.trim().length === 0) {
+export async function parseResumePdfDetailed(pdfBuffer: Buffer): Promise<ParsedResumeResult> {
+  const pdfLines = await readPdfLines(pdfBuffer);
+  if (pdfLines.length === 0) {
     throw new Error("Could not extract any readable text from the uploaded PDF.");
   }
+  const { lines, vault } = prepareLines(pdfLines);
+  const rawMap = await requestResumeMap(buildAiView(lines));
+  const map = sanitizeMap(rawMap, lines.length);
+  const { raw, unplacedCount } = assembleResume(lines, map, vault);
+  return { resume: normalizeResumeData(raw), unplacedCount, lineCount: lines.length };
+}
 
-  return await parseResumeWithAI(extractedText, options);
+/** Same as parseResumePdfDetailed, returning only the resume. */
+export async function parseResumePdf(pdfBuffer: Buffer): Promise<Omit<Resume, "id" | "created_at">> {
+  return (await parseResumePdfDetailed(pdfBuffer)).resume;
 }
