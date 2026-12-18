@@ -2,7 +2,7 @@ import "./load-env";
 import fs from "fs";
 import path from "path";
 
-import { parseResumePdf } from "../src/lib/resumeParser";
+import { parseResumePdfDetailed } from "../src/lib/resumeParser";
 import { upsertBaseResume } from "../src/lib/supabase/queries";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 
@@ -32,8 +32,9 @@ async function main() {
   }
 
   // 2. Parse with AI
-  console.log("Extracting text, links, and parsing structured data with AI...");
-  const parsed = await parseResumePdf(pdfBuffer);
+  console.log("Reading the PDF line by line; the AI only labels lines (contact details stay local)...");
+  const { resume: parsed, unplacedCount, lineCount } = await parseResumePdfDetailed(pdfBuffer);
+  console.log(`  Lines read: ${lineCount}; lines not placed (kept under "Other"): ${unplacedCount}`);
 
   console.log(`✓ Extraction complete!`);
   console.log(`  Candidate: ${parsed.name}`);

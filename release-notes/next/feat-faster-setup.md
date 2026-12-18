@@ -17,6 +17,9 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 
 ### Improved
 
+- Your resume, word for word — JobTrack now copies your resume exactly as written, custom sections included. The AI only works out which line is what, so long resumes read faster and nothing gets reworded.
+- Your contact details stay private — Your email, phone number and links are never sent to the AI, not when reading your resume and not when scoring or tailoring.
+- Safer re-uploads — Uploading a new resume now asks first before replacing one you've already edited.
 - Up-to-date Supabase steps — The database step now matches Supabase's current token page, keeps the default expiry, and explains that the token is only used during setup and never saved.
 - Easier AI keys — Each AI service now shows how to get a key in three short steps, and your key is tested as soon as you paste it.
 - Fewer choices up front — Job types, job sites and the daily schedule start with sensible defaults. Change them under "More options" or in Settings.

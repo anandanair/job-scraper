@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { SetupResumeSummary, summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
 import { RESUME_REVIEW_PENDING_KEY } from "@/lib/setup/firstRun";
+import { ResumeEditCounts, countResumeEdits, describeResumeEdits } from "@/lib/setup/resumeEdits";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   SetupStepLayout,
   setupGhostButton,
@@ -55,6 +57,9 @@ function friendlyUploadError(message: string | undefined): string {
 export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [summary, setSummary] = useState<SetupResumeSummary | null>(null);
+  // Edits on the resume already saved (Resume Studio); a re-upload would wipe them.
+  const [savedEdits, setSavedEdits] = useState<ResumeEditCounts | null>(null);
+  const confirm = useConfirm();
   const [isLoadingExisting, setIsLoadingExisting] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [readingIdx, setReadingIdx] = useState(0);
@@ -70,7 +75,10 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       .then((resume) => {
         if (!alive || !resume) return;
         const s = summarizeResumeForSetup(resume);
-        if (s.name || s.experienceCount > 0) setSummary(s);
+        if (s.name || s.experienceCount > 0) {
+          setSummary(s);
+          setSavedEdits(countResumeEdits(resume));
+        }
       })
       .catch(() => {})
       .finally(() => alive && setIsLoadingExisting(false));
@@ -97,6 +105,20 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       return;
     }
 
+    if (savedEdits) {
+      const edits = describeResumeEdits(savedEdits);
+      const ok = await confirm({
+        title: "Replace your saved resume?",
+        description: edits
+          ? `This replaces your saved resume and its edits (${edits}). This can't be undone.`
+          : "This replaces your saved resume with the new file.",
+        tone: "warning",
+        confirmLabel: "Replace",
+        cancelLabel: "Keep my resume",
+      });
+      if (!ok) return;
+    }
+
     setFileName(file.name);
     setIsUploading(true);
     try {
@@ -106,6 +128,7 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error);
       setSummary(data.profile || null);
+      setSavedEdits(null);
     } catch (err: any) {
       setError(friendlyUploadError(err?.message));
     } finally {
@@ -126,7 +149,8 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
     if (file && !isUploading) void uploadFile(file);
   };
 
-  const finish = (needsReview: boolean) => {
+  const finish = (askedForReview: boolean) => {
+    const needsReview = askedForReview || Boolean(summary?.unplacedCount);
     try {
       if (needsReview) localStorage.setItem(RESUME_REVIEW_PENDING_KEY, "1");
       else localStorage.removeItem(RESUME_REVIEW_PENDING_KEY);
@@ -194,6 +218,12 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
                   {summary.name ? `Nice to meet you, ${summary.name.split(" ")[0]}.` : "Got it."}
                 </p>
                 <p className="text-sm text-foreground-secondary">Here&apos;s what we read. Does it look right?</p>
+                {summary.unplacedCount ? (
+                  <p className="mt-1 text-xs text-warning-soft-foreground">
+                    We couldn&apos;t place {summary.unplacedCount} {summary.unplacedCount === 1 ? "line" : "lines"}. They&apos;re
+                    kept under &ldquo;Other&rdquo; so you can move them in Resume Studio.
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>

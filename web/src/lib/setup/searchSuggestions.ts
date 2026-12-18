@@ -38,6 +38,8 @@ export interface SetupResumeSummary {
   latestCompany: string | null;
   experienceCount: number;
   skillsCount: number;
+  /** Lines the reader couldn't place (kept in an "Other" section). */
+  unplacedCount?: number;
 }
 
 /** What the setup summary card shows after a resume is parsed. */

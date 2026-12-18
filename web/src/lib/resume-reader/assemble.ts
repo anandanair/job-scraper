@@ -33,7 +33,7 @@ export function sanitizeMap(raw: unknown, lineCount: number): ResumeMap {
     .map((s: any): MapSection | null => {
       const kind = MAP_SECTION_KINDS.includes(s?.kind) ? (s.kind as MapSection["kind"]) : "custom";
       let start = Math.max(1, toInt(s?.start));
-      let end = Math.min(lineCount, toInt(s?.end));
+      const end = Math.min(lineCount, toInt(s?.end));
       const heading_line = inRange(toInt(s?.heading_line));
       if (heading_line && heading_line < start) start = heading_line;
       if (end < start) return null;

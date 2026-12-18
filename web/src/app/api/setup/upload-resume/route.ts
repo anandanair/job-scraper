@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseResumePdf } from "@/lib/resumeParser";
+import { parseResumePdfDetailed } from "@/lib/resumeParser";
 import { upsertBaseResume } from "@/lib/supabase/queries";
 import { summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
 
@@ -23,13 +23,13 @@ export async function POST(req: Request) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // 1. Parse resume in-memory with AI using pdfjs-dist
-    const parsedResume = await parseResumePdf(buffer);
+    // 1. Read the PDF word for word (AI only labels lines; contact details never leave this computer)
+    const { resume: parsedResume, unplacedCount } = await parseResumePdfDetailed(buffer);
 
     // 2. Save structured resume directly to Supabase PostgreSQL table
     await upsertBaseResume(parsedResume);
 
-    const parsedProfile = summarizeResumeForSetup(parsedResume);
+    const parsedProfile = { ...summarizeResumeForSetup(parsedResume), unplacedCount };
 
     return NextResponse.json({
       success: true,
