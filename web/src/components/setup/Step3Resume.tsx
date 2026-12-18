@@ -15,6 +15,14 @@ import { SetupResumeSummary, summarizeResumeForSetup } from "@/lib/setup/searchS
 import { RESUME_REVIEW_PENDING_KEY } from "@/lib/setup/firstRun";
 import { ResumeEditCounts, countResumeEdits, describeResumeEdits } from "@/lib/setup/resumeEdits";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import type { Resume } from "@/types";
+import { ResumeOutline } from "./ResumeOutline";
+
+/** "ANAND NAIR" -> "Anand"; keeps mixed-case names as written. */
+function firstName(full: string): string {
+  const first = full.trim().split(/\s+/)[0] || "";
+  return first === first.toUpperCase() ? first.charAt(0) + first.slice(1).toLowerCase() : first;
+}
 import {
   SetupStepLayout,
   setupGhostButton,
@@ -59,6 +67,8 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
   const [summary, setSummary] = useState<SetupResumeSummary | null>(null);
   // Edits on the resume already saved (Resume Studio); a re-upload would wipe them.
   const [savedEdits, setSavedEdits] = useState<ResumeEditCounts | null>(null);
+  // The full resume as read, for the section outline.
+  const [readResume, setReadResume] = useState<Resume | null>(null);
   const confirm = useConfirm();
   const [isLoadingExisting, setIsLoadingExisting] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
@@ -78,6 +88,7 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
         if (s.name || s.experienceCount > 0) {
           setSummary(s);
           setSavedEdits(countResumeEdits(resume));
+          setReadResume(resume as Resume);
         }
       })
       .catch(() => {})
@@ -129,6 +140,9 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       if (!res.ok) throw new Error(data.error);
       setSummary(data.profile || null);
       setSavedEdits(null);
+      // Load the full saved resume for the outline.
+      const saved = await fetch("/api/base-resume").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      setReadResume(saved && typeof saved === "object" ? (saved as Resume) : null);
     } catch (err: any) {
       setError(friendlyUploadError(err?.message));
     } finally {
@@ -166,7 +180,7 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       eyebrow={stepEyebrow(3)}
       title="Add your resume"
       description="JobTrack reads it to score every job and to suggest what to search for."
-      width="md"
+      width="lg"
       footer={
         <>
           <button type="button" onClick={onBack} disabled={isUploading} className={setupGhostButton}>
@@ -215,9 +229,11 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
               </span>
               <div className="min-w-0">
                 <p className="text-lg font-bold text-foreground">
-                  {summary.name ? `Nice to meet you, ${summary.name.split(" ")[0]}.` : "Got it."}
+                  {summary.name ? `Nice to meet you, ${firstName(summary.name)}.` : "Got it."}
                 </p>
-                <p className="text-sm text-foreground-secondary">Here&apos;s what we read. Does it look right?</p>
+                <p className="text-sm text-foreground-secondary">
+                  Have a quick look below. If something&apos;s off, you can fix it later in Resume Studio.
+                </p>
                 {summary.unplacedCount ? (
                   <p className="mt-1 text-xs text-warning-soft-foreground">
                     We couldn&apos;t place {summary.unplacedCount} {summary.unplacedCount === 1 ? "line" : "lines"}. They&apos;re
@@ -228,36 +244,36 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
             </div>
           </div>
 
-          <dl className="grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs sm:col-span-3">
-              <dt className="text-xs font-medium text-muted-foreground">Latest role</dt>
-              <dd className="mt-1 flex items-center gap-2 text-base font-semibold text-foreground">
-                <Briefcase className="size-4 shrink-0 text-primary" />
-                <span className="truncate">{summary.latestRole || "Not found"}</span>
-                {summary.latestCompany && (
-                  <span className="truncate text-sm font-normal text-muted-foreground">at {summary.latestCompany}</span>
-                )}
-              </dd>
-            </div>
-            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
-              <dt className="text-xs font-medium text-muted-foreground">Jobs</dt>
-              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">{summary.experienceCount}</dd>
-            </div>
-            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
-              <dt className="text-xs font-medium text-muted-foreground">Skills</dt>
-              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">{summary.skillsCount}</dd>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {summary.latestRole && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1.5 text-foreground-secondary">
+                <Briefcase className="size-3.5 text-primary" />
+                {summary.latestRole}
+                {summary.latestCompany ? ` · ${summary.latestCompany}` : ""}
+              </span>
+            )}
+            <span className="rounded-full border border-border/70 bg-card px-3 py-1.5 text-foreground-secondary">
+              {summary.experienceCount} {summary.experienceCount === 1 ? "job" : "jobs"}
+            </span>
+            <span className="rounded-full border border-border/70 bg-card px-3 py-1.5 text-foreground-secondary">
+              {summary.skillsCount} skills
+            </span>
             <button
               type="button"
               onClick={openPicker}
-              className="flex flex-col items-start justify-center rounded-2xl border border-dashed border-border-strong p-4 text-left transition-colors hover:border-primary/60 hover:bg-muted/60"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-semibold text-primary hover:bg-primary-soft/60"
             >
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <UploadCloud className="size-4 text-primary" /> Use another file
-              </span>
-              <span className="mt-0.5 text-xs text-muted-foreground">Replaces this one</span>
+              <UploadCloud className="size-3.5" /> Use another file
             </button>
-          </dl>
+          </div>
+
+          {readResume ? (
+            <ResumeOutline resume={readResume} />
+          ) : (
+            <div className="flex h-32 items-center justify-center rounded-2xl border border-border/70 bg-muted/30">
+              <Loader2 className="size-5 animate-spin text-muted-foreground" />
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
