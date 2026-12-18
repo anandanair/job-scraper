@@ -70,6 +70,8 @@ export interface SiteTiming {
 
 /** Fast API sites answer in seconds. */
 export const FAST_SITE_TIMING: SiteTiming = { searchMs: 5_000, pageMs: 1_500, triageMs: 5_000 };
+/** MyCareersFuture: 2.5s between searches, quick job pages, and one AI call to pick the best jobs. */
+export const CAREERS_FUTURE_TIMING: SiteTiming = { searchMs: 4_500, pageMs: 2_500, triageMs: 15_000 };
 /** Retry cushion after a rate limit (the scraper waits ~60s before retrying). */
 /** A site that already rate-limited us will likely do it again: expect one more cooldown. */
 export const RATE_LIMIT_CUSHION_MS = 60_000;

@@ -16,6 +16,7 @@ import {
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
 import {
+  CAREERS_FUTURE_TIMING,
   FAST_SITE_TIMING,
   FIRST_RUN_SITE_LABELS,
   FirstRunSiteId,
@@ -130,7 +131,26 @@ async function runScraper(ctx?: any) {
     pagesLeft: 0,
   }));
   const site = (id: FirstRunSiteId) => sites.find((x) => x.id === id);
-  const timings: Partial<Record<FirstRunSiteId, SiteTiming>> = { linkedin: linkedInTiming(settings.linkedinConfig) };
+  const timings: Partial<Record<FirstRunSiteId, SiteTiming>> = {
+    linkedin: linkedInTiming(settings.linkedinConfig),
+    careers_future: CAREERS_FUTURE_TIMING,
+  };
+  // Plan each site's job pages up front (today's remaining allowance), so the time left counts
+  // sites that haven't started yet. Company boards and RemoteOK read all jobs in one request.
+  const PAGE_PLAN: Partial<Record<FirstRunSiteId, { key: string; fallback: number; providers: string[] }>> = {
+    linkedin: { key: "daily_scrape_linkedin", fallback: 15, providers: ["linkedin"] },
+    careers_future: { key: "daily_scrape_careers_future", fallback: 15, providers: ["careers_future"] },
+  };
+  for (const x of sites) {
+    const plan = PAGE_PLAN[x.id];
+    if (!plan) continue;
+    const cap = Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, settings.maxJobsPerSearch[plan.key] ?? plan.fallback);
+    x.pagesLeft = cli.force
+      ? cli.limit
+        ? Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cli.limit)
+        : cap
+      : Math.max(0, cap - (await countScrapedToday(supabase, plan.providers)));
+  }
   const foundItems: ActivityItem[] = [];
   const publishProgress = () => {
     if (!ctx) return;

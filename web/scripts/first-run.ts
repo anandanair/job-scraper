@@ -28,6 +28,7 @@ import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
 import { friendlyRunError } from "../src/lib/setup/firstRun";
 import {
+  CAREERS_FUTURE_TIMING,
   FAST_SITE_TIMING,
   FIRST_RUN_SITE_LABELS,
   FirstRunProgress,
@@ -111,7 +112,7 @@ async function runFirstRun(ctx: TelemetryContext) {
 
   const timings: Partial<Record<FirstRunSiteId, SiteTiming>> = {
     linkedin: linkedInTiming(settings.linkedinConfig),
-    careers_future: FAST_SITE_TIMING,
+    careers_future: CAREERS_FUTURE_TIMING,
     ats: FAST_SITE_TIMING,
     remote_ok: FAST_SITE_TIMING,
   };
