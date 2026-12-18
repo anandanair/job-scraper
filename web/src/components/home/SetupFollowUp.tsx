@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { FileText, Loader2, X } from "lucide-react";
 import {
@@ -12,6 +12,19 @@ import {
 } from "@/lib/setup/firstRun";
 
 const POLL_MS = 10_000;
+
+// localStorage values read without a setState-in-effect (server render sees null).
+const noopSubscribe = () => () => {};
+function useStoredValue(read: () => string | null): string | null {
+  return useSyncExternalStore(noopSubscribe, read, () => null);
+}
+const readReviewFlag = () => {
+  try {
+    return localStorage.getItem(RESUME_REVIEW_PENDING_KEY);
+  } catch {
+    return null;
+  }
+};
 
 function readSince(): string | null {
   try {
@@ -29,15 +42,10 @@ function readSince(): string | null {
 
 /** Follows the first run after setup until it finishes (or 2 hours pass). */
 function useFirstRun(): { active: boolean; status: FirstRunStatus | null } {
-  const [since, setSince] = useState<string | null>(null);
+  const since = useStoredValue(readSince);
   const [status, setStatus] = useState<FirstRunStatus | null>(null);
-  const [active, setActive] = useState(false);
-
-  useEffect(() => {
-    const s = readSince();
-    setSince(s);
-    setActive(Boolean(s));
-  }, []);
+  const [finished, setFinished] = useState(false);
+  const active = Boolean(since) && !finished;
 
   useEffect(() => {
     if (!since) return;
@@ -51,7 +59,7 @@ function useFirstRun(): { active: boolean; status: FirstRunStatus | null } {
         const next: FirstRunStatus = data.status;
         setStatus(next);
         if (!shouldShowFirstRunBanner(since, Date.now(), next)) {
-          setActive(false);
+          setFinished(true);
           if (timer) clearInterval(timer);
           try {
             localStorage.removeItem(FIRST_RUN_SINCE_KEY);
@@ -94,29 +102,22 @@ export function FirstRunBanner() {
 
 /** Hides its children (the "no job search has run yet" banner) while the first run is going. */
 export function HideDuringFirstRun({ children }: { children: React.ReactNode }) {
-  const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    setHidden(Boolean(readSince()));
-  }, []);
+  const hidden = Boolean(useStoredValue(readSince));
   return hidden ? null : <>{children}</>;
 }
 
 /** Shown when the user chose "Fix later in Resume Studio" during setup. */
 export function ResumeReviewCard() {
-  const [show, setShow] = useState(false);
-  useEffect(() => {
-    try {
-      setShow(localStorage.getItem(RESUME_REVIEW_PENDING_KEY) === "1");
-    } catch {}
-  }, []);
+  const flag = useStoredValue(readReviewFlag);
+  const [dismissed, setDismissed] = useState(false);
 
-  if (!show) return null;
+  if (flag !== "1" || dismissed) return null;
 
   const dismiss = () => {
     try {
       localStorage.removeItem(RESUME_REVIEW_PENDING_KEY);
     } catch {}
-    setShow(false);
+    setDismissed(true);
   };
 
   return (
