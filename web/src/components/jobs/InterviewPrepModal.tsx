@@ -26,6 +26,7 @@ import {
   AppDialogSubHeader,
 } from "@/components/ui/app-dialog";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface InterviewPrepModalProps {
   job: Job;
   isOpen: boolean;
@@ -314,17 +315,16 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
                   <label className="mb-1 block font-medium text-muted-foreground">
                     Interview Tone &amp; Focus
                   </label>
-                  <select
+                  <AppSelect
                     value={tone}
-                    onChange={(e) => setTone(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  >
-                    {INTERVIEW_TONE_OPTIONS.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label} — {opt.desc}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={setTone}
+                    aria-label="Interview tone and focus"
+                    options={INTERVIEW_TONE_OPTIONS.map((opt) => ({
+                      value: opt.id,
+                      label: opt.label,
+                      description: opt.desc,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-medium text-muted-foreground">

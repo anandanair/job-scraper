@@ -47,6 +47,7 @@ import {
   SettingsSectionHeader,
 } from "./SettingsPrimitives";
 
+import { AppSelect } from "@/components/ui/app-select";
 const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
@@ -559,8 +560,8 @@ export function ScheduleAndLimitsSettings({
     }
   };
 
-  const handleTimeSlotSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const [hStr, mStr] = e.target.value.split(":");
+  const handleTimeSlotSelect = (value: string) => {
+    const [hStr, mStr] = value.split(":");
     onChange("schedule_hour", parseInt(hStr, 10));
     onChange("schedule_minute", parseInt(mStr, 10));
   };
@@ -808,20 +809,17 @@ export function ScheduleAndLimitsSettings({
                   <span>Detect</span>
                 </button>
               </div>
-              <select
+              <AppSelect
                 value={currentTz}
-                onChange={(e) => handleTimezoneChange(e.target.value)}
-                className="w-full rounded-xl border border-input bg-muted/40 px-3 py-2 text-xs font-medium text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {!COMMON_TIMEZONES.some((tz) => tz.value === currentTz) && (
-                  <option value={currentTz}>{currentTz}</option>
-                )}
-                {COMMON_TIMEZONES.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
+                onValueChange={handleTimezoneChange}
+                aria-label="Time zone"
+                options={[
+                  ...(!COMMON_TIMEZONES.some((tz) => tz.value === currentTz)
+                    ? [{ value: currentTz, label: currentTz }]
+                    : []),
+                  ...COMMON_TIMEZONES.map((tz) => ({ value: tz.value, label: tz.label })),
+                ]}
+              />
               {currentTimeStr && (
                 <p className="text-[11px] text-muted-foreground">
                   Local time: <span className="font-medium text-foreground-secondary">{currentTimeStr}</span>
@@ -834,20 +832,15 @@ export function ScheduleAndLimitsSettings({
                 <Clock className="size-3.5 text-muted-foreground" />
                 <span>Daily run time</span>
               </label>
-              <select
+              <AppSelect
                 value={`${currentHour}:${currentMinute}`}
-                onChange={handleTimeSlotSelect}
-                className="w-full rounded-xl border border-input bg-muted/40 px-3 py-2 text-xs font-medium text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {allowedTimes.map((slot) => {
-                  const val = `${slot.hour24}:${slot.minute}`;
-                  return (
-                    <option key={val} value={val}>
-                      {slot.label} {slot.isRecommended ? "(Recommended)" : ""}
-                    </option>
-                  );
-                })}
-              </select>
+                onValueChange={handleTimeSlotSelect}
+                aria-label="Daily run time"
+                options={allowedTimes.map((slot) => ({
+                  value: `${slot.hour24}:${slot.minute}`,
+                  label: `${slot.label}${slot.isRecommended ? " (Recommended)" : ""}`,
+                }))}
+              />
               <p className="text-[11px] text-muted-foreground">
                 Last scan: <span className="font-medium text-foreground-secondary">{lastScrapedDisplay}</span>
               </p>

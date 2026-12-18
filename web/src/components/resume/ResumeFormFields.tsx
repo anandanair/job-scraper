@@ -58,6 +58,7 @@ import {
   resolveResumeSectionConfig,
 } from "@/lib/resume-sections";
 
+import { AppSelect } from "@/components/ui/app-select";
 export type InlineAiAssistAction =
   | "shorten"
   | "quantify"
@@ -2140,19 +2141,17 @@ export function ResumeFormFields({
                 placeholder="Section title e.g. Research Grants"
                 className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
               />
-              <select
+              <AppSelect
                 value={newSectionLayout}
-                onChange={(e) =>
-                  setNewSectionLayout(e.target.value as CustomSectionLayout)
-                }
-                className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
-              >
-                <option value="entries">
-                  Structured Entries (title, subtitle, date, URL, bullets)
-                </option>
-                <option value="tags">Simple Tag List (like Skills)</option>
-                <option value="text">Freeform Text Block (like Summary)</option>
-              </select>
+                onValueChange={(v) => setNewSectionLayout(v as CustomSectionLayout)}
+                aria-label="Section layout"
+                className="w-auto min-w-56"
+                options={[
+                  { value: "entries", label: "Structured entries", description: "Title, subtitle, date, URL, bullets" },
+                  { value: "tags", label: "Simple tag list", description: "Like Skills" },
+                  { value: "text", label: "Freeform text block", description: "Like Summary" },
+                ]}
+              />
               <button
                 type="button"
                 disabled={!newSectionTitle.trim()}

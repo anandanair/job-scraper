@@ -24,6 +24,7 @@ import {
   AppDialogHeader,
 } from "@/components/ui/app-dialog";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface OutreachDrawerProps {
   job: Job;
   isOpen: boolean;
@@ -251,17 +252,12 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
                   </div>
                   <div>
                     <label className="mb-1 block font-medium text-muted-foreground">Tone</label>
-                    <select
+                    <AppSelect
                       value={tone}
-                      onChange={(e) => setTone(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-card px-2.5 py-1.5 text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    >
-                      {TONE_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
+                      onValueChange={setTone}
+                      aria-label="Tone"
+                      options={TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+                    />
                   </div>
                 </div>
                 <div>

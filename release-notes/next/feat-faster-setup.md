@@ -21,4 +21,5 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 - Easier AI keys — Each AI service now shows how to get a key in three short steps, and your key is tested as soon as you paste it.
 - Fewer choices up front — Job types, job sites and the daily schedule start with sensible defaults. Change them under "More options" or in Settings.
 - One job title is enough — You no longer need at least three job titles to finish setup.
+- New dropdowns — Every dropdown in the app now opens a clean, rounded menu that matches the rest of JobTrack, in light and dark mode.
 - GitHub when you want it — Running JobTrack in the cloud with GitHub now opens as a guided window, from setup or from Settings → Schedule.

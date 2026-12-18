@@ -58,6 +58,7 @@ import {
 } from "@/components/ui/app-dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
+import { AppSelect } from "@/components/ui/app-select";
 // pdfjs needs browser APIs, so the saved-PDF view is loaded on the client only.
 const SavedPdfView = dynamic(() => import("@/components/resume/SavedPdfView"), {
   ssr: false,
@@ -897,43 +898,37 @@ export default function TailoredResumeStudio({
               <label className="mb-1 block font-semibold text-foreground-secondary">
                 Length
               </label>
-              <select
+              <AppSelect
                 value={regenPrefs.target_length}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setRegenPrefs((prev) => ({
                     ...prev,
-                    target_length: e.target
-                      .value as TailoringPreferences["target_length"],
+                    target_length: v as TailoringPreferences["target_length"],
                   }))
                 }
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="1_page">Strict 1-Page (High Impact)</option>
-                <option value="2_page">Balanced 2-Page (Standard)</option>
-                <option value="auto">Auto (1–2 Pages)</option>
-              </select>
+                aria-label="Length"
+                options={[
+                  { value: "1_page", label: "Strict 1-Page (High Impact)" },
+                  { value: "2_page", label: "Balanced 2-Page (Standard)" },
+                  { value: "auto", label: "Auto (1–2 Pages)" },
+                ]}
+              />
             </div>
             <div>
               <label className="mb-1 block font-semibold text-foreground-secondary">
                 Focus
               </label>
-              <select
+              <AppSelect
                 value={regenPrefs.focus_tone}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setRegenPrefs((prev) => ({
                     ...prev,
-                    focus_tone: e.target
-                      .value as TailoringPreferences["focus_tone"],
+                    focus_tone: v as TailoringPreferences["focus_tone"],
                   }))
                 }
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                {TAILORING_TONE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                aria-label="Focus"
+                options={TAILORING_TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              />
             </div>
           </div>
 

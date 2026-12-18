@@ -25,6 +25,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface SupabaseProject {
   id: string;
   name: string;
@@ -728,21 +729,16 @@ export function Step1Database({
                       {organizations.length === 1 ? "1 organization available" : `${organizations.length} organizations`}
                     </span>
                   </label>
-                  <select
+                  <AppSelect
                     value={selectedOrgId}
-                    onChange={(e) => handleOrgChange(e.target.value)}
+                    onValueChange={handleOrgChange}
                     disabled={isConfiguringDb}
-                    className="block w-full px-3 py-2 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
-                  >
-                    {organizations.map((org) => (
-                      <option key={org.id} value={org.id}>
-                        {org.name}
-                      </option>
-                    ))}
-                    <option value="__CREATE_NEW_ORG__">
-                      + Create a new organization (&quot;JobTrack Org&quot;)
-                    </option>
-                  </select>
+                    aria-label="Organization"
+                    options={[
+                      ...organizations.map((org) => ({ value: org.id, label: org.name })),
+                      { value: "__CREATE_NEW_ORG__", label: "+ Create a new organization (“JobTrack Org”)" },
+                    ]}
+                  />
                 </div>
               )}
 
@@ -760,10 +756,9 @@ export function Step1Database({
                         {projects.length} project(s) found in account
                       </span>
                     </label>
-                    <select
+                    <AppSelect
                       value={selectedProjectRef}
-                      onChange={(e) => {
-                        const val = e.target.value;
+                      onValueChange={(val) => {
                         if (val === "__CREATE_NEW__") {
                           setProjectAction("create_new");
                           setSelectedProjectRef("__CREATE_NEW__");
@@ -772,17 +767,16 @@ export function Step1Database({
                         }
                       }}
                       disabled={isConfiguringDb}
-                      className="block w-full px-3 py-2.5 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
-                    >
-                      {projects.map((proj) => (
-                        <option key={proj.id} value={proj.id}>
-                          {proj.name} ({proj.region}) — {proj.status}
-                        </option>
-                      ))}
-                      <option value="__CREATE_NEW__">
-                        + Create a fresh &quot;jobtrack&quot; project instead
-                      </option>
-                    </select>
+                      aria-label="Project"
+                      options={[
+                        ...projects.map((proj) => ({
+                          value: proj.id,
+                          label: proj.name,
+                          description: `${proj.region} · ${proj.status}`,
+                        })),
+                        { value: "__CREATE_NEW__", label: "+ Create a fresh “jobtrack” project instead" },
+                      ]}
+                    />
                   </div>
 
                   {/* Selected Project Status Summary Box */}
@@ -886,18 +880,13 @@ export function Step1Database({
                       </span>
                       <span className="text-[10px] text-subtle-foreground font-normal">Choose closest to your location</span>
                     </label>
-                    <select
+                    <AppSelect
                       value={selectedRegion}
-                      onChange={(e) => setSelectedRegion(e.target.value)}
+                      onValueChange={setSelectedRegion}
                       disabled={isConfiguringDb}
-                      className="block w-full px-3 py-2.5 bg-muted border border-border-strong rounded-lg text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary font-medium"
-                    >
-                      {REGION_OPTIONS.map((reg) => (
-                        <option key={reg.id} value={reg.id}>
-                          {reg.label}
-                        </option>
-                      ))}
-                    </select>
+                      aria-label="Region"
+                      options={REGION_OPTIONS.map((reg) => ({ value: reg.id, label: reg.label }))}
+                    />
                   </div>
 
                   {/* Inline Error Notice */}

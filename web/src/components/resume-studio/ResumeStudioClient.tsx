@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/app-dialog";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface ResumeStudioClientProps {
   initialBaseResume: Resume | null;
   initialThemeConfig: ResumeThemeConfig;
@@ -810,44 +811,38 @@ export default function ResumeStudioClient({
               <label className="mb-1.5 block font-semibold text-foreground-secondary">
                 Target Page Length
               </label>
-              <select
+              <AppSelect
                 value={draftAiPrefs.target_length}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setDraftAiPrefs((prev) => ({
                     ...prev,
-                    target_length: e.target
-                      .value as TailoringPreferences["target_length"],
+                    target_length: v as TailoringPreferences["target_length"],
                   }))
                 }
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                <option value="1_page">Strict 1-Page (High Impact)</option>
-                <option value="2_page">Balanced 2-Page (Default)</option>
-                <option value="auto">Auto (1–2 Pages)</option>
-              </select>
+                aria-label="Target page length"
+                options={[
+                  { value: "1_page", label: "Strict 1-Page (High Impact)" },
+                  { value: "2_page", label: "Balanced 2-Page (Default)" },
+                  { value: "auto", label: "Auto (1–2 Pages)" },
+                ]}
+              />
             </div>
 
             <div>
               <label className="mb-1.5 block font-semibold text-foreground-secondary">
                 Emphasis &amp; Tone
               </label>
-              <select
+              <AppSelect
                 value={draftAiPrefs.focus_tone}
-                onChange={(e) =>
+                onValueChange={(v) =>
                   setDraftAiPrefs((prev) => ({
                     ...prev,
-                    focus_tone: e.target
-                      .value as TailoringPreferences["focus_tone"],
+                    focus_tone: v as TailoringPreferences["focus_tone"],
                   }))
                 }
-                className="w-full rounded-xl border border-border bg-card px-3 py-2 text-foreground-secondary focus:border-primary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
-              >
-                {TAILORING_TONE_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                aria-label="Emphasis and tone"
+                options={TAILORING_TONE_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              />
             </div>
           </div>
 

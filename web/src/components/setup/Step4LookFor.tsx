@@ -36,6 +36,7 @@ import {
   stepEyebrow,
 } from "./SetupLayout";
 
+import { AppSelect } from "@/components/ui/app-select";
 export type FinishedAutomationMode = "local" | "github" | "manual";
 
 interface GitHubDialogProps {
@@ -642,22 +643,19 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
                 <div className="grid gap-3 animate-card-enter sm:grid-cols-2">
                   <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
                     <span>Time</span>
-                    <select
+                    <AppSelect
                       value={`${scheduleHour}:${scheduleMinute}`}
-                      onChange={(e) => {
-                        const [h, m] = e.target.value.split(":").map(Number);
+                      onValueChange={(v) => {
+                        const [h, m] = v.split(":").map(Number);
                         setScheduleHour(h);
                         setScheduleMinute(m);
                       }}
-                      className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-normal text-foreground"
-                    >
-                      {allowedTimes.map((slot) => (
-                        <option key={`${slot.hour24}:${slot.minute}`} value={`${slot.hour24}:${slot.minute}`}>
-                          {slot.label}
-                          {slot.isRecommended ? " (recommended)" : ""}
-                        </option>
-                      ))}
-                    </select>
+                      aria-label="Time"
+                      options={allowedTimes.map((slot) => ({
+                        value: `${slot.hour24}:${slot.minute}`,
+                        label: `${slot.label}${slot.isRecommended ? " (recommended)" : ""}`,
+                      }))}
+                    />
                   </label>
                   <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
                     <span>Time zone</span>

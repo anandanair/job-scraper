@@ -35,6 +35,7 @@ import {
 import { AppSettings, DreamJobProfile, JobSearchMode } from "@/types";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface DreamJobSettingsProps {
   settings: AppSettings;
   onChange: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
@@ -652,17 +653,12 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
                     Currency
                   </label>
-                  <select
+                  <AppSelect
                     value={profile.salary_floor_currency || "SGD"}
-                    onChange={(e) => updateProfile({ salary_floor_currency: e.target.value })}
-                    className="w-full rounded-xl border border-input bg-muted/50 px-2.5 py-2 text-xs font-semibold text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    {WORLD_CURRENCIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={(v) => updateProfile({ salary_floor_currency: v })}
+                    aria-label="Currency"
+                    options={WORLD_CURRENCIES.map((c) => ({ value: c.code, label: c.label }))}
+                  />
                 </div>
 
                 <div>
@@ -686,18 +682,15 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
                   <label className="block text-xs font-medium text-muted-foreground mb-1">
                     Period
                   </label>
-                  <select
+                  <AppSelect
                     value={profile.salary_floor_period || "month"}
-                    onChange={(e) =>
-                      updateProfile({
-                        salary_floor_period: e.target.value as "month" | "year",
-                      })
-                    }
-                    className="w-full rounded-xl border border-input bg-muted/50 px-2.5 py-2 text-xs font-semibold text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-                  >
-                    <option value="month">Monthly</option>
-                    <option value="year">Yearly</option>
-                  </select>
+                    onValueChange={(v) => updateProfile({ salary_floor_period: v as "month" | "year" })}
+                    aria-label="Pay period"
+                    options={[
+                      { value: "month", label: "Monthly" },
+                      { value: "year", label: "Yearly" },
+                    ]}
+                  />
                 </div>
               </div>
 
