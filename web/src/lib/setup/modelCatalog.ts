@@ -1052,8 +1052,16 @@ export function estimateScrapeTriageUsage(triage?: ScrapeTriageEstimateConfig): 
  * Calculates estimated monthly cost and quota usage based on daily volume, scrape triage, search mode, and tier.
  * Note: Stage 1 Scrape Triage = ~1-7 chunked calls/active funnel (LinkedIn/CareersFuture, <=18 cards/call).
  *       Stage 2 Job Scoring = 1 LLM request call per scored job.
- *       Stage 3 Resume Tailoring = 3 LLM request calls (Strategist + Copywriter + Rescore).
+ *       Stage 3 Resume Tailoring = 3-4 LLM request calls (Strategist + Copywriter + Rescore, plus a
+ *       repair pass when the grounding check fails), averaged as TAILORING_CALLS_PER_RESUME.
+ *       On free tiers, MANUAL_HEADROOM_SHARE of the daily cap is kept for retries and on-demand tools
+ *       (cover letters, answers, outreach, interview prep): isBufferLow trips when less than that is left.
  */
+/** Tailoring makes 3 AI calls, plus a 4th repair call roughly one time in three. */
+export const TAILORING_CALLS_PER_RESUME = 3.3;
+/** Share of a free daily limit kept for retries and things the user does by hand. */
+export const MANUAL_HEADROOM_SHARE = 0.2;
+
 export function calculateMonthlyCost(
   model: ModelDefinition,
   tier: "free" | "paid",
@@ -1083,7 +1091,7 @@ export function calculateMonthlyCost(
   const triageUsage = estimateScrapeTriageUsage(options?.triage);
   const triageCalls = triageUsage.calls;
   const scoringCalls = jobsPerDay * 1;
-  const tailoringCalls = resumesPerDay * 3;
+  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
   const dailyCalls = triageCalls + scoringCalls + tailoringCalls;
 
   const scoringInputPerJob = isDreamMode ? 3200 : 2000;
@@ -1133,7 +1141,8 @@ export function calculateMonthlyCost(
 
   const rpdUsagePercent = rpdCap ? Math.round((dailyCalls / rpdCap) * 100) : 0;
   const bufferRemaining = rpdCap !== null ? rpdCap - dailyCalls : null;
-  const isBufferLow = bufferRemaining !== null && bufferRemaining < 5 && bufferRemaining >= 0;
+  const headroom = rpdCap !== null ? Math.max(5, Math.ceil(rpdCap * MANUAL_HEADROOM_SHARE)) : 0;
+  const isBufferLow = bufferRemaining !== null && bufferRemaining < headroom && bufferRemaining >= 0;
   const isOverRpdQuota = rpdCap !== null && dailyCalls > rpdCap;
 
   if (isFree) {

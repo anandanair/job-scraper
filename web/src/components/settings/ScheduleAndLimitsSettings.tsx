@@ -1162,7 +1162,8 @@ export function ScheduleAndLimitsSettings({
             <div className="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning-soft-foreground">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-warning" />
               <span>
-                Close to the free daily limit (~{costCalc.bufferRemaining} requests left).
+                Close to the free daily limit (~{costCalc.bufferRemaining} requests left). Keep about a fifth free for
+                retries and things you do yourself, like cover letters and answers.
               </span>
             </div>
           ) : (
@@ -1188,14 +1189,14 @@ export function ScheduleAndLimitsSettings({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Batch size / request delay</span>
+                <span>Wait between AI requests</span>
                 <span className="font-mono text-foreground-secondary">
-                  {settings.jobs_to_score_per_run} score, {settings.jobs_to_customize_per_run} tailor &middot;{" "}
                   {settings.llm_request_delay_seconds}s
                 </span>
               </div>
               <p className="pt-1 text-[11px] text-subtle-foreground">
-                On-demand tools (cover letters, outreach, interview prep) only use credits when you click them.
+                These are daily limits wherever JobTrack runs. Each run only does what&apos;s left for the day. Cover
+                letters, answers, outreach and interview prep use AI only when you click them.
               </p>
             </div>
           </SettingsDisclosure>

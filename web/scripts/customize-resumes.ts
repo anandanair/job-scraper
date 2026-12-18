@@ -9,6 +9,7 @@ import { getActiveResumeStyle } from "../src/lib/supabase/queries";
 import { Resume } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { computeTotalScore } from "../src/lib/scoring";
+import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
 
 /** Columns selected for tailoring candidates (keep in sync with the .select() below). */
 interface TailorCandidateJob {
@@ -73,7 +74,7 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
   // 1. Load dynamic AI configuration from Supabase app_settings (Single Source of Truth)
   const { data: dbSettings } = await supabase
     .from("app_settings")
-    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_customize_per_run, llm_request_delay_seconds, job_search_mode")
+    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_customize_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, job_search_mode")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -86,7 +87,29 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
     baseUrl: dbSettings?.llm_base_url,
   });
 
-  const batchLimit = cli.limit || dbSettings?.jobs_to_customize_per_run || 2;
+  // Daily limit: counts resumes tailored since local midnight (schedule time zone), wherever this runs.
+  const dailyResumeLimit = resolveDailyLimits(dbSettings).resumes;
+  let batchLimit: number;
+  if (cli.limit) {
+    batchLimit = cli.limit;
+  } else {
+    const since = startOfTodayIso(dbSettings?.schedule_timezone);
+    const { count: tailoredToday, error: countError } = await supabase
+      .from("customized_resumes")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", since);
+    if (countError) {
+      console.warn(`  ⚠ Could not count today's tailored resumes (${countError.message}); using the full daily limit.`);
+    }
+    batchLimit = remainingToday(dailyResumeLimit, countError ? 0 : tailoredToday ?? 0);
+    console.log(`Daily limit: ${dailyResumeLimit} resumes; tailored today: ${countError ? "unknown" : tailoredToday ?? 0}; this run: up to ${batchLimit}.`);
+    if (batchLimit === 0) {
+      const msg = `Daily tailoring limit of ${dailyResumeLimit} resumes reached. More will be tailored tomorrow.`;
+      console.log(msg);
+      ctx?.setSummary(msg);
+      return;
+    }
+  }
   const delayMs = (dbSettings?.llm_request_delay_seconds ?? 8) * 1000;
   const activeModel = validatedLLM.model;
   const searchMode = (dbSettings?.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";

@@ -1,0 +1,75 @@
+/**
+ * Daily AI work limits (jobs scored / resumes tailored per day).
+ *
+ * The limit is a daily total wherever JobTrack runs: each worker run checks what
+ * was already done today (in the schedule time zone) and only does the rest.
+ * `jobs_to_*_per_run` stay in app_settings for older GitHub forks that haven't
+ * synced yet; current workers ignore them.
+ */
+import { normalizeTimezone } from "@/lib/schedule-utils";
+
+export const DEFAULT_DAILY_JOBS = 20;
+export const DEFAULT_DAILY_RESUMES = 4;
+
+/** GitHub runs scoring/tailoring every 4 hours; older workers still read a per-run batch. */
+export const LEGACY_RUNS_PER_DAY = 6;
+
+interface DailyLimitSettings {
+  max_jobs_per_search?: { daily_jobs?: unknown; daily_resumes?: unknown } | null;
+  jobs_to_score_per_run?: number | null;
+  jobs_to_customize_per_run?: number | null;
+}
+
+function positiveInt(value: unknown): number | null {
+  const n = Math.floor(Number(value));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Daily limits from settings: saved daily numbers, else legacy per-run × 6, else defaults. */
+export function resolveDailyLimits(settings: DailyLimitSettings | null | undefined): {
+  jobs: number;
+  resumes: number;
+} {
+  const saved = settings?.max_jobs_per_search || {};
+  const legacyJobs = positiveInt(settings?.jobs_to_score_per_run);
+  const legacyResumes = positiveInt(settings?.jobs_to_customize_per_run);
+  return {
+    jobs: positiveInt(saved.daily_jobs) ?? (legacyJobs ? legacyJobs * LEGACY_RUNS_PER_DAY : DEFAULT_DAILY_JOBS),
+    resumes:
+      positiveInt(saved.daily_resumes) ??
+      (legacyResumes ? legacyResumes * LEGACY_RUNS_PER_DAY : DEFAULT_DAILY_RESUMES),
+  };
+}
+
+/** Per-run batch written for older workers (daily ÷ 6, at least 1). */
+export function legacyPerRunBatch(daily: number): number {
+  return Math.max(1, Math.ceil(daily / LEGACY_RUNS_PER_DAY));
+}
+
+/** UTC ISO time of the most recent local midnight in `timezone`. */
+export function startOfTodayIso(timezone: string | null | undefined, now: Date = new Date()): string {
+  const tz = normalizeTimezone(timezone || "UTC");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: tz,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const y = get("year");
+  const m = get("month");
+  const d = get("day");
+  // Offset of the zone right now (local wall clock minus UTC), in ms.
+  const localAsUtc = Date.UTC(y, m - 1, d, get("hour"), get("minute"), get("second"));
+  const offsetMs = localAsUtc - Math.floor(now.getTime() / 1000) * 1000;
+  return new Date(Date.UTC(y, m - 1, d) - offsetMs).toISOString();
+}
+
+/** How many more items a run may do today. */
+export function remainingToday(dailyLimit: number, doneToday: number): number {
+  return Math.max(0, Math.floor(dailyLimit) - Math.max(0, Math.floor(doneToday)));
+}

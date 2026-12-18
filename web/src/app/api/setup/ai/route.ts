@@ -3,6 +3,7 @@ import { isSupabaseConfigured } from "@/utils/supabase/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { resolveStoredApiKey } from "@/lib/security/settings-secrets";
+import { legacyPerRunBatch } from "@/lib/daily-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -66,12 +67,13 @@ export async function POST(req: Request) {
 
     if (jobsPerDay !== undefined && jobsPerDay !== null) {
       const jpd = Number(jobsPerDay);
-      payload.jobs_to_score_per_run = Math.max(1, Math.ceil(jpd / 6));
+      // Older GitHub forks still read a per-run batch; current workers use the daily number.
+      payload.jobs_to_score_per_run = legacyPerRunBatch(jpd);
     }
 
     if (resumesPerDay !== undefined && resumesPerDay !== null) {
       const rpd = Number(resumesPerDay);
-      payload.jobs_to_customize_per_run = Math.max(1, Math.ceil(rpd / 6));
+      payload.jobs_to_customize_per_run = legacyPerRunBatch(rpd);
     }
 
     if (jobsPerDay !== undefined || resumesPerDay !== undefined) {

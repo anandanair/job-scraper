@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { deriveFirstRunStatus, FirstRunRun } from "@/lib/setup/firstRun";
+import { resolveDailyLimits } from "@/lib/daily-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export async function GET(req: Request) {
         .not("resume_score", "is", null),
       supabase
         .from("app_settings")
-        .select("jobs_to_score_per_run")
+        .select("jobs_to_score_per_run, max_jobs_per_search")
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
       runs: (runsRes.data || []) as FirstRunRun[],
       found: foundRes.count ?? 0,
       scored: scoredRes.count ?? 0,
-      scoreLimit: (settingsRes.data as { jobs_to_score_per_run?: number } | null)?.jobs_to_score_per_run ?? null,
+      scoreLimit: resolveDailyLimits(settingsRes.data as Parameters<typeof resolveDailyLimits>[0]).jobs,
     });
 
     return NextResponse.json({ success: true, status });

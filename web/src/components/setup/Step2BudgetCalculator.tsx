@@ -115,7 +115,7 @@ export function Step2BudgetCalculator({
             <span>10 resumes/day</span>
           </div>
           <p className="text-[10px] text-subtle-foreground mt-1.5 leading-snug">
-            💡 Each tailored resume uses <strong>3 AI requests</strong>: plan, write, then score again.
+            💡 Each tailored resume uses <strong>3–4 AI requests</strong>: plan, write, score again, and sometimes one fix-up.
           </p>
         </div>
       </div>
@@ -132,14 +132,14 @@ export function Step2BudgetCalculator({
         <div className="p-3 bg-warning-soft border border-warning-border text-warning-soft-foreground rounded-xl text-xs flex items-start gap-2">
           <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
           <p className="text-[11px] leading-snug">
-            <strong>Close to your daily limit ({costCalc.bufferRemaining} {costCalc.bufferRemaining === 1 ? "request" : "requests"} left).</strong> Keep at least 5 spare for retries and for tailoring resumes yourself.
+            <strong>Close to your daily limit ({costCalc.bufferRemaining} {costCalc.bufferRemaining === 1 ? "request" : "requests"} left).</strong> Keep about a fifth of it free for retries, cover letters, answers and other things you do yourself.
           </p>
         </div>
       ) : costCalc.rpdCap !== null ? (
         <div className="p-2.5 bg-success-soft border border-success-border/80 text-success-soft-foreground rounded-xl text-[11px] flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-success shrink-0" />
-            <span>Safe: {costCalc.bufferRemaining} reserve calls left for retries & web tailoring</span>
+            <span>{costCalc.bufferRemaining} requests a day left for retries and things you do yourself</span>
           </div>
           <span className="font-bold text-success-soft-foreground">🟢 Safe</span>
         </div>

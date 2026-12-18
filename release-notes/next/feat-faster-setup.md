@@ -23,3 +23,12 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 - One job title is enough — You no longer need at least three job titles to finish setup.
 - New dropdowns — Every dropdown in the app now opens a clean, rounded menu that matches the rest of JobTrack, in light and dark mode.
 - GitHub when you want it — Running JobTrack in the cloud with GitHub now opens as a guided window, from setup or from Settings → Schedule.
+
+### Fixed
+
+- Daily limits are now real daily limits — If you set 20 jobs and 4 resumes a day, JobTrack now scores 20 and tailors 4 every day, also when it runs on your computer once a day. Before, it only did a sixth of that.
+- More honest AI usage estimate — It now counts a tailored resume as 3–4 AI requests and keeps room in a free plan for things you do yourself, like cover letters and answers.
+
+### Before you update
+
+- JobTrack adds one small column to your database on its next run. Nothing to do.

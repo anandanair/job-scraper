@@ -5,10 +5,10 @@ import path from "path";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { formatResumeToText, evaluateJobFit } from "../src/lib/llm";
 import { getCompanyIntelligence } from "../src/lib/company-intel";
+import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
 import { Resume } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 
-const BATCH_LIMIT = 10;
 /** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
 const MAX_SCORE_ATTEMPTS = 5;
 /** Consecutive failures that abort a run (provider outage / bad key), so attempts are not burned queue-wide. */
@@ -63,7 +63,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
   // 1. Load dynamic AI configuration from Supabase app_settings (Single Source of Truth)
   const { data: dbSettings } = await supabase
     .from("app_settings")
-    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, llm_request_delay_seconds, dream_job_profile, job_search_mode")
+    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, dream_job_profile, job_search_mode")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -76,8 +76,34 @@ async function runJobScorer(ctx?: TelemetryContext) {
     baseUrl: dbSettings?.llm_base_url,
   });
 
-  const defaultBatch = dbSettings?.jobs_to_score_per_run || BATCH_LIMIT;
-  const batchLimit = cli.limit || (cli.force ? Math.max(defaultBatch, 50) : defaultBatch);
+  // Daily limit: counts jobs scored since local midnight (schedule time zone), wherever this runs.
+  const dailyJobLimit = resolveDailyLimits(dbSettings).jobs;
+  let hasScoredAtColumn = true;
+  let batchLimit: number;
+  if (cli.limit) {
+    batchLimit = cli.limit;
+  } else if (cli.force || cli.jobId) {
+    batchLimit = cli.force ? Math.max(dailyJobLimit, 50) : dailyJobLimit;
+  } else {
+    const since = startOfTodayIso(dbSettings?.schedule_timezone);
+    const { count: scoredToday, error: countError } = await supabase
+      .from("jobs")
+      .select("job_id", { count: "exact", head: true })
+      .gte("scored_at", since);
+    if (countError) {
+      hasScoredAtColumn = !/scored_at/i.test(countError.message || "");
+      console.warn(`  ⚠ Could not count today's scored jobs (${countError.message}); using the full daily limit.`);
+    }
+    batchLimit = remainingToday(dailyJobLimit, countError ? 0 : scoredToday ?? 0);
+    console.log(`Daily limit: ${dailyJobLimit} jobs; scored today: ${countError ? "unknown" : scoredToday ?? 0}; this run: up to ${batchLimit}.`);
+    if (batchLimit === 0) {
+      const msg = `Daily scoring limit of ${dailyJobLimit} jobs reached. The rest will be scored tomorrow.`;
+      console.log(msg);
+      ctx?.setMetrics({ jobs_evaluated: 0, successful_scores: 0, failed_scores: 0, model: validatedLLM.model, daily_limit_reached: true });
+      ctx?.setSummary(msg);
+      return;
+    }
+  }
   const delayMs = (dbSettings?.llm_request_delay_seconds ?? 8) * 1000;
   const activeModel = validatedLLM.model;
   const searchMode = (dbSettings?.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";
@@ -248,6 +274,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
               total_score: evalResult.total_score,
               score_breakdown: evalResult.score_breakdown,
               resume_score_stage: "initial",
+              ...(hasScoredAtColumn ? { scored_at: new Date().toISOString() } : {}),
               ...(attemptTracking ? { score_attempts: 0, last_score_error: null } : {}),
             })
             .eq("job_id", job.job_id);

@@ -34,6 +34,7 @@ import {
   calculateMonthlyCost,
   estimateScrapeTriageCalls,
   resolveModelCatalogEntry,
+  TAILORING_CALLS_PER_RESUME,
 } from "@/lib/setup/modelCatalog";
 
 interface Step5GitHubProps {
@@ -119,13 +120,13 @@ export function Step5GitHub({
   // Dynamic slider limits (accounting for Stage 1 scrape triage calls)
   const maxJobsAllowed = useMemo(() => {
     if (!isFreeTier) return 100;
-    const availableForJobs = Math.max(1, maxFreeRpd - triageCalls - resumesPerDay * 3);
+    const availableForJobs = Math.max(1, maxFreeRpd - triageCalls - Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME));
     return Math.min(availableForJobs, 60);
   }, [isFreeTier, maxFreeRpd, triageCalls, resumesPerDay]);
 
   const maxResumesAllowed = useMemo(() => {
     if (!isFreeTier) return 20;
-    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - triageCalls - jobsPerDay) / 3));
+    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - triageCalls - jobsPerDay) / TAILORING_CALLS_PER_RESUME));
     return Math.min(Math.max(1, availableForResumes), 10);
   }, [isFreeTier, maxFreeRpd, triageCalls, jobsPerDay]);
 
