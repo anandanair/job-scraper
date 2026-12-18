@@ -23,7 +23,6 @@ import { toast } from "sonner";
 import {
   AppSettings,
   AutomationMode,
-  AutomationRun,
   AutomationWorkflowId,
 } from "@/types";
 import type { AppUpdateStatusResponse } from "@/lib/app-update-client";
@@ -39,7 +38,7 @@ import {
   normalizeTimezone,
   isValidTimezone,
 } from "@/lib/schedule-utils";
-import { ExecutionLogModal } from "./ExecutionLogModal";
+import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel";
 import { GitHubAutomationDialog } from "@/components/setup/GitHubAutomationDialog";
 import {
   SettingsCard,
@@ -340,7 +339,7 @@ export function ScheduleAndLimitsSettings({
   const [forceBypass, setForceBypass] = useState(true);
   const [dryRun, setDryRun] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [activeModalRun, setActiveModalRun] = useState<AutomationRun | null>(null);
+  const [reportTarget, setReportTarget] = useState<RunTarget | null>(null);
 
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateStatusResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -567,25 +566,10 @@ export function ScheduleAndLimitsSettings({
     onChange("schedule_minute", parseInt(mStr, 10));
   };
 
-  const handleOpenLiveModal = (
-    workflowId: AutomationWorkflowId,
-    name: string
-  ) => {
+  const handleOpenLiveModal = (workflowId: AutomationWorkflowId) => {
     const running = runningWorkflows.find((r) => r.workflow_id === workflowId);
-    const nowIso = new Date().toISOString();
-    setActiveModalRun({
-      id: "live-" + workflowId,
-      workflow_name: name,
-      workflow_id: workflowId,
-      status: "running",
-      trigger_type: "local_web",
-      started_at: running ? running.started_at : nowIso,
-      metrics: {},
-      error_count: 0,
-      warning_count: 0,
-      errors_list: [],
-      created_at: nowIso,
-    });
+    // The friendly run report for this task's current (or about-to-start) run
+    setReportTarget({ workflowId, since: running ? running.started_at : new Date().toISOString() });
   };
 
   const handleRunWorkflowLocally = async (
@@ -610,7 +594,7 @@ export function ScheduleAndLimitsSettings({
         toast.success(`Started "${workflowName}"`, {
           action: {
             label: "Watch live",
-            onClick: () => handleOpenLiveModal(workflowId, workflowName),
+            onClick: () => handleOpenLiveModal(workflowId),
           },
           duration: 10000,
         });
@@ -1270,7 +1254,7 @@ export function ScheduleAndLimitsSettings({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleOpenLiveModal(wf.workflowId, wf.name)}
+                        onClick={() => handleOpenLiveModal(wf.workflowId)}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-success-soft-foreground hover:underline cursor-pointer"
                       >
                         <Terminal className="size-3.5" />
@@ -1343,12 +1327,7 @@ export function ScheduleAndLimitsSettings({
         </SettingsDisclosure>
       </SettingsCard>
 
-      {activeModalRun && (
-        <ExecutionLogModal
-          run={activeModalRun}
-          onClose={() => setActiveModalRun(null)}
-        />
-      )}
+      <RunReportPanel target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );
 }
