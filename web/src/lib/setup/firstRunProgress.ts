@@ -27,6 +27,8 @@ export interface SiteProgress {
   rateLimited?: boolean;
   /** How many times the site asked us to slow down. */
   rateLimits?: number;
+  /** While cooling down after a rate limit: when the wait ends (ISO). */
+  cooldownUntil?: string | null;
 }
 
 export type FirstRunPhase = "searching" | "scoring" | "done";
@@ -69,6 +71,7 @@ export interface SiteTiming {
 /** Fast API sites answer in seconds. */
 export const FAST_SITE_TIMING: SiteTiming = { searchMs: 5_000, pageMs: 1_500, triageMs: 5_000 };
 /** Retry cushion after a rate limit (the scraper waits ~60s before retrying). */
+/** A site that already rate-limited us will likely do it again: expect one more cooldown. */
 export const RATE_LIMIT_CUSHION_MS = 60_000;
 
 /** LinkedIn timing from its configured waits (seconds). A search can span a couple of result pages. */
@@ -87,12 +90,23 @@ function isActive(site: SiteProgress): boolean {
   return site.state === "queued" || site.state === "searching";
 }
 
-/** Time a single site still needs. */
-export function siteRemainingMs(site: SiteProgress, timing: SiteTiming): number {
+/** Time left in a cooldown the site is waiting out right now. */
+export function cooldownLeftMs(site: SiteProgress, now: number): number {
+  const until = site.cooldownUntil ? Date.parse(site.cooldownUntil) : NaN;
+  return Number.isFinite(until) ? Math.max(0, until - now) : 0;
+}
+
+/**
+ * Time a single site still needs: the cooldown it's waiting out, its remaining searches and job
+ * pages at the configured safe pace, and (once rate-limited) room for one more cooldown.
+ */
+export function siteRemainingMs(site: SiteProgress, timing: SiteTiming, now: number = Date.now()): number {
   if (!isActive(site)) return 0;
   const triage = site.searchesLeft > 0 ? timing.triageMs : 0;
-  const cushion = site.rateLimited ? RATE_LIMIT_CUSHION_MS : 0;
-  return site.searchesLeft * timing.searchMs + triage + site.pagesLeft * timing.pageMs + cushion;
+  const work = site.searchesLeft * timing.searchMs + triage + site.pagesLeft * timing.pageMs;
+  const cooling = cooldownLeftMs(site, now);
+  const likelyAnother = site.rateLimited && work > 0 && cooling === 0 ? RATE_LIMIT_CUSHION_MS : 0;
+  return cooling + work + likelyAnother;
 }
 
 export interface EstimateInput {
@@ -104,6 +118,7 @@ export interface EstimateInput {
   msPerScore: number;
   /** Scoring is off or stopped: only scraping counts. */
   scoringOff?: boolean;
+  now?: number;
 }
 
 /**
@@ -116,7 +131,7 @@ export function estimateRemainingMs(input: EstimateInput): number {
   let jobsOnTheWay = 0;
   for (const site of input.sites) {
     if (!isActive(site)) continue;
-    scrapingMs = Math.max(scrapingMs, siteRemainingMs(site, input.timings[site.id] ?? FAST_SITE_TIMING));
+    scrapingMs = Math.max(scrapingMs, siteRemainingMs(site, input.timings[site.id] ?? FAST_SITE_TIMING, input.now));
     jobsOnTheWay += site.pagesLeft;
   }
   if (input.scoringOff) return scrapingMs;
@@ -127,16 +142,17 @@ export function estimateRemainingMs(input: EstimateInput): number {
   return Math.max(lastJobDone, allScoringWork);
 }
 
-/** Compact time left for a stat tile: "~3 min", "< 1 min", "Almost done". */
+/** Compact time left for a stat tile: "~3 min", "< 1 min", "A bit longer" (past the estimate). */
 export function formatTimeLeftShort(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "Almost done";
+  // Past the estimate while still running: say so instead of promising "almost done".
+  if (!Number.isFinite(ms) || ms <= 0) return "A bit longer";
   if (ms < 60_000) return "< 1 min";
   return `~${Math.round(ms / 60_000)} min`;
 }
 
-/** Short label for the time left: "~3 min left", "Less than a minute left". */
+/** Short label for the time left: "~3 min left", "Less than a minute left", "Taking a bit longer". */
 export function formatTimeLeft(ms: number): string {
-  if (!Number.isFinite(ms) || ms <= 0) return "Almost done";
+  if (!Number.isFinite(ms) || ms <= 0) return "Taking a bit longer";
   if (ms < 60_000) return "Less than a minute left";
   return `~${Math.round(ms / 60_000)} min left`;
 }
@@ -145,11 +161,40 @@ export function formatTimeLeft(ms: number): string {
 export type SiteEvent =
   | { kind: "searching"; query: string; index: number; total: number }
   | { kind: "triaging"; candidates: number }
-  | { kind: "fetching"; index: number; total: number; title?: string | null; company?: string | null }
-  | { kind: "rate_limited" };
+  | {
+      kind: "fetching";
+      index: number;
+      total: number;
+      attempted?: number;
+      candidates?: number;
+      title?: string | null;
+      company?: string | null;
+    }
+  | { kind: "rate_limited" }
+  | { kind: "cooling_down"; seconds: number; attempt: number; maxAttempts: number };
+
+/** "45 seconds", "2 minutes". */
+function waitLabel(seconds: number): string {
+  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} seconds`;
+  return `${Math.round(seconds / 60)} minutes`;
+}
+
+/**
+ * Job pages likely still to open: enough to reach the target at the success rate seen so far,
+ * but never more than the candidates left to try. Failed pages mean more tries than jobs.
+ */
+export function pagesStillToTry(e: { index: number; total: number; attempted?: number; candidates?: number }): number {
+  const wanted = Math.max(0, e.total - e.index);
+  if (wanted === 0) return 0;
+  const tried = e.attempted ?? e.index;
+  const candidatesLeft = typeof e.candidates === "number" ? Math.max(0, e.candidates - tried) : Infinity;
+  const successRate = tried > 0 ? Math.max(0.3, e.index / tried) : 1;
+  return Math.max(1, Math.min(candidatesLeft, Math.ceil(wanted / successRate)));
+}
 
 /** Updates a site's progress from a funnel event, with plain-language detail. */
-export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
+export function applySiteEvent(site: SiteProgress, e: SiteEvent, now: number = Date.now()): void {
+  if (e.kind !== "cooling_down" && e.kind !== "rate_limited") site.cooldownUntil = null;
   if (e.kind === "searching") {
     site.searchesLeft = e.total - e.index;
     site.detail = `Searching "${e.query}" (${e.index + 1} of ${e.total})`;
@@ -158,12 +203,15 @@ export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
     site.detail = `Picking the best of ${e.candidates} jobs`;
   } else if (e.kind === "fetching") {
     site.searchesLeft = 0;
-    site.pagesLeft = Math.max(1, e.total - e.index);
+    site.pagesLeft = pagesStillToTry(e);
     site.detail = e.title ? `Reading "${e.title}"${e.company ? ` at ${e.company}` : ""}` : "Reading job details";
   } else if (e.kind === "rate_limited") {
     site.rateLimited = true;
+  } else if (e.kind === "cooling_down") {
+    site.rateLimited = true;
     site.rateLimits = (site.rateLimits ?? 0) + 1;
-    site.detail = "The site asked us to slow down. Waiting a bit";
+    site.cooldownUntil = new Date(now + e.seconds * 1000).toISOString();
+    site.detail = `${site.label} asked us to slow down, so we're pausing for ${waitLabel(e.seconds)} to keep your access safe (try ${e.attempt} of ${e.maxAttempts})`;
   }
 }
 

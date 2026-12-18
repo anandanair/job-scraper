@@ -44,6 +44,8 @@ export interface FetchLinkedInPhase1Options {
   targetBuffer?: number;
   adaptiveMaxStart?: number;
   onRateLimit?: () => void;
+  /** Called when a 429 makes us wait before retrying (seconds, retry attempt, max attempts). */
+  onCooldown?: (seconds: number, attempt: number, maxAttempts: number) => void;
 }
 
 /**
@@ -119,6 +121,7 @@ export async function fetchLinkedInJobIds(
           if (retries <= config.maxRetries) {
             const waitTime = config.retryDelaySeconds * Math.pow(2, retries - 1) + randomBetween(2, 8);
             console.warn(`[LinkedIn] HTTP 429: Too Many Requests. Cooling down attempt ${retries}/${config.maxRetries} for ${waitTime.toFixed(2)}s...`);
+            adaptiveOptions?.onCooldown?.(waitTime, retries, config.maxRetries);
             await sleep(waitTime * 1000);
             continue;
           } else {
@@ -226,7 +229,9 @@ export async function fetchLinkedInJobIds(
 export async function fetchLinkedInJobDetails(
   jobId: string,
   candidateFallback?: CandidateJob,
-  config?: LinkedInConfig
+  config?: LinkedInConfig,
+  /** Called when a 429 makes us wait before retrying (seconds, retry attempt, max attempts). */
+  onCooldown?: (seconds: number, attempt: number, maxAttempts: number) => void
 ): Promise<ScrapedJob | null> {
   const minDelay = config?.detailFetchMinDelay ?? 12.0;
   const maxDelay = config?.detailFetchMaxDelay ?? 22.0;
@@ -258,6 +263,7 @@ export async function fetchLinkedInJobDetails(
         if (retries <= maxRetries) {
           const waitTime = retryDelay * Math.pow(2, retries - 1) + randomBetween(2, 8);
           console.warn(`[LinkedIn] HTTP 429 on job ID ${jobId}. Cooling down attempt ${retries}/${maxRetries} for ${waitTime.toFixed(2)}s...`);
+          onCooldown?.(waitTime, retries, maxRetries);
           await sleep(waitTime * 1000);
           continue;
         } else {
@@ -500,6 +506,8 @@ export async function runLinkedInGlobalFunnel(
         rateLimitedInPhase1 = true;
         hooks?.onProgress?.({ kind: "rate_limited" });
       },
+      onCooldown: (seconds, attempt, maxAttempts) =>
+        hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt, maxAttempts }),
     });
 
     batches.push({ query, queryIndex: i, candidates });
@@ -575,6 +583,7 @@ export async function runLinkedInGlobalFunnel(
   console.log(`\n[LinkedIn] --- Phase 2: Fetching Job Details (Target: up to ${targetCount} of ${triage.winners.length} Qualifying Jobs) ---`);
   const detailedNewJobs: ScrapedJob[] = [];
 
+  let attempted = 0;
   for (const candidate of triage.winners) {
     if (detailedNewJobs.length >= remainingQuota) {
       break;
@@ -586,10 +595,15 @@ export async function runLinkedInGlobalFunnel(
       kind: "fetching",
       index: detailedNewJobs.length,
       total: targetCount,
+      attempted,
+      candidates: triage.winners.length,
       title: candidate.job_title,
       company: candidate.company,
     });
-    const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config);
+    attempted++;
+    const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config, (seconds, attempt, maxAttempts) =>
+      hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt, maxAttempts })
+    );
     if (details && details.description) {
       detailedNewJobs.push(details);
       await hooks?.onJob?.(details);

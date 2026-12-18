@@ -403,6 +403,7 @@ export async function runCareersFutureGlobalFunnel(
   );
 
   const detailedJobs: ScrapedJob[] = [];
+  let attempted = 0;
   for (const candidate of triage.winners) {
     if (detailedJobs.length >= remainingQuota) break;
     console.log(
@@ -412,6 +413,8 @@ export async function runCareersFutureGlobalFunnel(
       kind: "fetching",
       index: detailedJobs.length,
       total: Math.min(remainingQuota, triage.winners.length),
+      attempted: attempted++,
+      candidates: triage.winners.length,
       title: candidate.job_title,
       company: candidate.company,
     });

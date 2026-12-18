@@ -7,6 +7,8 @@ import {
   estimateRemainingMs,
   formatTimeLeft,
   formatTimeLeftShort,
+  applySiteEvent,
+  pagesStillToTry,
   linkedInTiming,
   readFirstRunProgress,
   siteRemainingMs,
@@ -55,6 +57,34 @@ describe("siteRemainingMs", () => {
   });
 });
 
+describe("cooldowns and failed job pages", () => {
+  const t0 = Date.parse("2026-12-18T20:00:00.000Z");
+
+  it("counts the cooldown the site is waiting out, then expects one more", () => {
+    const s = site({ searchesLeft: 0, pagesLeft: 3 });
+    applySiteEvent(s, { kind: "cooling_down", seconds: 120, attempt: 2, maxAttempts: 3 }, t0);
+    expect(s.rateLimits).toBe(1);
+    expect(s.detail).toMatch(/pausing for 2 minutes .* \(try 2 of 3\)/);
+    // 2 min cooldown + 3 pages × 20s, no extra cushion while already cooling down
+    expect(siteRemainingMs(s, LI, t0)).toBe(120_000 + 60_000);
+    // Halfway through the wait
+    expect(siteRemainingMs(s, LI, t0 + 60_000)).toBe(60_000 + 60_000);
+    // Wait over: the next fetch clears it, and one more cooldown is likely
+    applySiteEvent(s, { kind: "fetching", index: 1, total: 4, attempted: 2, candidates: 10 }, t0 + 120_000);
+    expect(s.cooldownUntil).toBeNull();
+    expect(siteRemainingMs(s, LI, t0 + 120_000)).toBe(s.pagesLeft * 20_000 + RATE_LIMIT_CUSHION_MS);
+  });
+
+  it("plans for failed pages using the success rate so far", () => {
+    // 2 found from 4 tried, 3 more wanted: about 6 more pages, but only 5 candidates left
+    expect(pagesStillToTry({ index: 2, total: 5, attempted: 4, candidates: 9 })).toBe(5);
+    expect(pagesStillToTry({ index: 2, total: 5, attempted: 4, candidates: 20 })).toBe(6);
+    // Nothing tried yet: one page per job
+    expect(pagesStillToTry({ index: 0, total: 5, attempted: 0, candidates: 20 })).toBe(5);
+    expect(pagesStillToTry({ index: 5, total: 5 })).toBe(0);
+  });
+});
+
 describe("estimateRemainingMs", () => {
   it("is driven by the slowest site when scoring keeps up", () => {
     const ms = estimateRemainingMs({
@@ -100,11 +130,11 @@ describe("estimateRemainingMs", () => {
 
 describe("formatTimeLeft", () => {
   it("rounds to minutes and says when it's almost done", () => {
-    expect(formatTimeLeft(0)).toBe("Almost done");
-    expect(formatTimeLeft(-5)).toBe("Almost done");
+    expect(formatTimeLeft(0)).toBe("Taking a bit longer");
+    expect(formatTimeLeft(-5)).toBe("Taking a bit longer");
     expect(formatTimeLeft(45_000)).toBe("Less than a minute left");
     expect(formatTimeLeft(150_000)).toBe("~3 min left");
-    expect(formatTimeLeftShort(0)).toBe("Almost done");
+    expect(formatTimeLeftShort(0)).toBe("A bit longer");
     expect(formatTimeLeftShort(30_000)).toBe("< 1 min");
     expect(formatTimeLeftShort(240_000)).toBe("~4 min");
   });
