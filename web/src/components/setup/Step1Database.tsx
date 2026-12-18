@@ -967,11 +967,22 @@ export function Step1Database({
                           1. Open the project creation screen on Supabase:
                         </p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Pick your organization there, then fill in the form.
+                          {selectedOrgId && selectedOrgId !== "__CREATE_NEW_ORG__"
+                            ? `Opens the new project form in "${organizations.find((o) => o.id === selectedOrgId)?.name || "your organization"}"`
+                            : "Opens Supabase's new project form"}
                         </p>
                       </div>
                       <a
-                        href="https://supabase.com/dashboard/new"
+                        href={(() => {
+                          // Supabase's new-project form lives at /dashboard/new/<organization id>.
+                          const orgId =
+                            selectedOrgId && selectedOrgId !== "__CREATE_NEW_ORG__"
+                              ? selectedOrgId
+                              : organizations[0]?.id;
+                          return orgId
+                            ? `https://supabase.com/dashboard/new/${encodeURIComponent(orgId)}`
+                            : "https://supabase.com/dashboard/new";
+                        })()}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-inverse-hover hover:bg-inverse text-inverse-foreground font-bold rounded-xl text-xs transition shadow-sm shrink-0"

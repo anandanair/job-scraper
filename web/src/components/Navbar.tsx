@@ -155,7 +155,7 @@ export default function Navbar() {
           {/* Logo */}
           <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="JobTrack home">
             <Image
-              src="/web-app-manifest-192x192.png"
+              src="/logo-mark.png"
               alt=""
               width={32}
               height={32}

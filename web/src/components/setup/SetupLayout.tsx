@@ -54,13 +54,13 @@ function Logo() {
   return (
     <div className="flex items-center gap-2.5">
       <Image
-        src="/web-app-manifest-192x192.png"
+        src="/logo-mark.png"
         alt=""
         width={36}
         height={36}
         priority
         unoptimized
-        className="size-9 rounded-xl shadow-sm"
+        className="size-9"
       />
       <span className="text-lg font-bold tracking-tight text-foreground">JobTrack</span>
     </div>
@@ -105,10 +105,11 @@ export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStep
           const last = idx === items.length - 1;
           return (
             <li key={item.step} className="relative">
+              {/* Connector: runs from under this icon to the top of the next one (icon center = 8px padding + 20px). */}
               {!last && (
                 <span
-                  className={`absolute left-[19px] top-11 h-[calc(100%-2.25rem)] w-0.5 rounded-full ${
-                    done ? "bg-primary/60" : "bg-border"
+                  className={`absolute left-[27px] top-[50px] -bottom-2.5 w-0.5 rounded-full transition-colors ${
+                    done ? "bg-primary" : "bg-border"
                   }`}
                   aria-hidden
                 />
@@ -128,7 +129,7 @@ export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStep
                       ? "bg-primary text-primary-foreground"
                       : active
                       ? "bg-primary-soft text-primary ring-2 ring-primary/40"
-                      : "bg-card/70 text-subtle-foreground ring-1 ring-border"
+                      : "bg-card text-subtle-foreground ring-1 ring-border"
                   }`}
                 >
                   {done ? <Check className="size-5" strokeWidth={2.5} /> : <Icon className="size-[18px]" />}
