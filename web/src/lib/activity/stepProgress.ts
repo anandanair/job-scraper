@@ -28,8 +28,8 @@ export interface StepProgress {
   failed: number;
   /** The item being worked on right now. */
   current: ActivityItem | null;
-  /** Finished items, newest first. */
-  recent: ActivityItem[];
+  /** Every finished item (up to RUN_ITEMS_MAX), newest first. */
+  items: ActivityItem[];
   /** ISO time the step is expected to finish, or null when unknown. */
   etaAt: string | null;
   /** Job search only: one entry per job site. */
@@ -37,14 +37,17 @@ export interface StepProgress {
   updatedAt: string;
 }
 
-/** How many finished items the panel keeps. */
-export const RECENT_ITEMS = 12;
+/** How many finished items a run keeps (the run report lists them all). */
+export const RUN_ITEMS_MAX = 100;
 
 export function readStepProgress(metrics: unknown): StepProgress | null {
   if (!metrics || typeof metrics !== "object") return null;
   const progress = (metrics as { progress?: unknown }).progress;
   if (!progress || typeof progress !== "object") return null;
-  return (progress as StepProgress).kind === "step" ? (progress as StepProgress) : null;
+  if ((progress as StepProgress).kind !== "step") return null;
+  // Runs stored before the rename kept the list as `recent`.
+  const p = progress as StepProgress & { recent?: ActivityItem[] };
+  return { ...p, items: Array.isArray(p.items) ? p.items : Array.isArray(p.recent) ? p.recent : [] };
 }
 
 export interface StepReporterOptions {
@@ -72,7 +75,7 @@ export function createStepReporter(options: StepReporterOptions) {
     total: Math.max(0, options.total),
     failed: 0,
     current: null,
-    recent: [],
+    items: [],
     etaAt: null,
     updatedAt: new Date(now()).toISOString(),
   };
@@ -85,7 +88,7 @@ export function createStepReporter(options: StepReporterOptions) {
     const left = Math.max(0, progress.total - progress.done);
     progress.etaAt = left > 0 ? new Date(now() + left * itemMs()).toISOString() : null;
     progress.updatedAt = new Date(now()).toISOString();
-    options.publish({ ...progress, recent: [...progress.recent] });
+    options.publish({ ...progress, items: [...progress.items] });
   };
 
   return {
@@ -101,12 +104,12 @@ export function createStepReporter(options: StepReporterOptions) {
       progress.done += 1;
       if (state === "failed") progress.failed += 1;
       if (current) {
-        progress.recent = [{ ...current, ...extra, state }, ...progress.recent].slice(0, RECENT_ITEMS);
+        progress.items = [{ ...current, ...extra, state }, ...progress.items].slice(0, RUN_ITEMS_MAX);
       }
       progress.current = null;
       emit();
     },
-    /** Count an item that was passed over without work (not listed in recent). */
+    /** Count an item that was passed over without work (not listed in items). */
     skip() {
       progress.done += 1;
       emit();
@@ -118,7 +121,7 @@ export function createStepReporter(options: StepReporterOptions) {
       emit();
     },
     snapshot(): StepProgress {
-      return { ...progress, recent: [...progress.recent] };
+      return { ...progress, items: [...progress.items] };
     },
   };
 }

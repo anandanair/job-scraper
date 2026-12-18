@@ -47,6 +47,7 @@ import {
   probeScoringColumns,
   scoreAndSaveJob,
 } from "../src/lib/scoring/score-one";
+import { RUN_ITEMS_MAX } from "../src/lib/activity/stepProgress";
 
 /** Jobs the quick batch aims for in total. */
 const FIRST_BATCH_TARGET = 10;
@@ -125,6 +126,7 @@ async function runFirstRun(ctx: TelemetryContext) {
     etaAt: null,
     updatedAt: new Date().toISOString(),
     sites,
+    items: [],
   };
 
   // ---- Scoring setup (scraping still runs if this fails) ----------------------------------
@@ -183,7 +185,9 @@ async function runFirstRun(ctx: TelemetryContext) {
     });
     progress.etaAt = new Date(Date.now() + remaining).toISOString();
     progress.updatedAt = new Date().toISOString();
-    ctx.setMetrics({ progress: { ...progress, sites: sites.map((s) => ({ ...s })) } });
+    ctx.setMetrics({
+      progress: { ...progress, sites: sites.map((s) => ({ ...s })), items: progress.items.map((i) => ({ ...i })) },
+    });
   };
 
   // ---- Saving jobs as they arrive ---------------------------------------------------------
@@ -194,6 +198,10 @@ async function runFirstRun(ctx: TelemetryContext) {
     if (saved > 0) {
       s.found += 1;
       progress.saved += 1;
+      progress.items = [
+        { id: String(job.job_id), title: job.job_title, company: job.company, state: "done" as const, note: s.label },
+        ...progress.items,
+      ].slice(0, RUN_ITEMS_MAX);
       if (!scoringOff()) queue.push(toScoreable(job));
     }
     publish();
@@ -326,6 +334,11 @@ async function runFirstRun(ctx: TelemetryContext) {
       const started = Date.now();
       const result = await scoreAndSaveJob(scoring!, job);
       scoringBusy = false;
+      const item = progress.items.find((i) => i.id === job.job_id);
+      if (item) {
+        if (result.ok) item.score = result.totalScore ?? null;
+        else item.state = "failed";
+      }
       if (result.ok) {
         scoreTimes.push(Date.now() - started);
         progress.scored += 1;

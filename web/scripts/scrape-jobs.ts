@@ -25,7 +25,7 @@ import {
   linkedInTiming,
   siteRemainingMs,
 } from "../src/lib/setup/firstRunProgress";
-import { ActivityItem, RECENT_ITEMS, StepProgress } from "../src/lib/activity/stepProgress";
+import { ActivityItem, RUN_ITEMS_MAX, StepProgress } from "../src/lib/activity/stepProgress";
 
 interface CliArgs {
   source?: "all" | "linkedin" | "careers_future" | "ats" | "remote_ok";
@@ -142,7 +142,7 @@ async function runScraper(ctx?: any) {
       total: found,
       failed: 0,
       current: null,
-      recent: foundItems.slice(0, RECENT_ITEMS),
+      items: foundItems.slice(0, RUN_ITEMS_MAX),
       etaAt: remainingMs > 0 ? new Date(Date.now() + remainingMs).toISOString() : null,
       sites: sites.map((x) => ({ ...x })),
       updatedAt: new Date().toISOString(),

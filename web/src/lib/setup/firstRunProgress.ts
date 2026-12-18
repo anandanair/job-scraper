@@ -1,3 +1,5 @@
+import type { ActivityItem } from "@/lib/activity/stepProgress";
+
 /**
  * Live progress of the quick first batch after setup (scripts/first-run.ts).
  * The worker keeps it in automation_runs.metrics.progress; the first-run screen and the
@@ -23,6 +25,8 @@ export interface SiteProgress {
   pagesLeft: number;
   /** The site hit a rate limit (adds a retry cushion to the estimate). */
   rateLimited?: boolean;
+  /** How many times the site asked us to slow down. */
+  rateLimits?: number;
 }
 
 export type FirstRunPhase = "searching" | "scoring" | "done";
@@ -43,6 +47,8 @@ export interface FirstRunProgress {
   etaAt: string | null;
   updatedAt: string;
   sites: SiteProgress[];
+  /** Every job saved (up to 100), newest first, with its score once scored. */
+  items: ActivityItem[];
 }
 
 export const FIRST_RUN_SITE_LABELS: Record<FirstRunSiteId, string> = {
@@ -156,6 +162,7 @@ export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
     site.detail = e.title ? `Reading "${e.title}"${e.company ? ` at ${e.company}` : ""}` : "Reading job details";
   } else if (e.kind === "rate_limited") {
     site.rateLimited = true;
+    site.rateLimits = (site.rateLimits ?? 0) + 1;
     site.detail = "The site asked us to slow down. Waiting a bit";
   }
 }
@@ -166,5 +173,6 @@ export function readFirstRunProgress(metrics: unknown): FirstRunProgress | null 
   const progress = (metrics as { progress?: unknown }).progress;
   if (!progress || typeof progress !== "object") return null;
   const p = progress as FirstRunProgress;
-  return Array.isArray(p.sites) ? p : null;
+  if (!Array.isArray(p.sites)) return null;
+  return { ...p, items: Array.isArray(p.items) ? p.items : [] };
 }

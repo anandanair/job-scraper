@@ -159,7 +159,7 @@ function stepStats(step: ActivityStep, timeLeft: string): Stat[] {
     case "job_manager":
       return [
         { label: "Checked", value: of(p?.done ?? 0, p?.total ?? 0) },
-        { label: "Closed", value: String(p?.recent.filter((i) => i.note === "Closed").length ?? 0) },
+        { label: "Closed", value: String(p?.items.filter((i) => i.note === "Closed").length ?? 0) },
         time,
       ];
   }
@@ -279,7 +279,7 @@ function ItemRow({ item }: { item: ActivityItem }) {
 
 function ItemsList({ step }: { step: ActivityStep }) {
   const p = step.progress;
-  const items: ActivityItem[] = [...(p?.current ? [p.current] : []), ...(p?.recent ?? [])];
+  const items: ActivityItem[] = [...(p?.current ? [p.current] : []), ...(p?.items ?? [])];
   if (items.length === 0) return null;
   const heading =
     step.workflowId === "scrape_jobs"

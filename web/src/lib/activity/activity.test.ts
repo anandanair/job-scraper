@@ -75,7 +75,7 @@ describe("buildActivity", () => {
       total: 4,
       failed: 0,
       current: null,
-      recent: [],
+      items: [],
       etaAt: iso(t0 + 5 * 60_000),
       updatedAt: iso(t0),
     };
@@ -114,10 +114,13 @@ describe("createStepReporter", () => {
     const last = published.at(-1)!;
     expect(last.done).toBe(3);
     expect(last.failed).toBe(1);
-    expect(last.recent.map((i) => i.id)).toEqual(["2", "1"]);
-    expect(last.recent[1].score).toBe(80);
+    expect(last.items.map((i) => i.id)).toEqual(["2", "1"]);
+    expect(last.items[1].score).toBe(80);
     expect(last.etaAt).toBeNull();
     expect(readStepProgress({ progress: last })).toEqual(last);
     expect(readStepProgress({ progress: { sites: [] } })).toBeNull();
+    // Older runs stored the list as `recent`
+    const { items, ...rest } = last;
+    expect(readStepProgress({ progress: { ...rest, recent: items } })?.items).toEqual(items);
   });
 });
