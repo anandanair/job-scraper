@@ -15,7 +15,9 @@ summary: Setup is now four short steps, fills itself in from your resume, and fi
 <!-- icon: zap -->
 - Your first jobs in minutes — "Find my first jobs" now does a quick first search on all your job sites at once, so your first matches are usually ready in a few minutes instead of half an hour. You see each site's progress, every job as it's found and scored, and how much time is left. The ready screen shows your 3 best matches, and the full search keeps going in the background.
 <!-- icon: bell -->
-- Leave it and come back — You don't have to watch the first search. The dashboard shows the same progress, and the desktop app lets you know when your first matches are ready.
+- Leave it and come back — You don't have to watch the first search. The desktop app lets you know when your first matches are ready.
+<!-- icon: list-checks -->
+- Live activity — See what JobTrack is doing in the background, whenever it runs: which sites it's searching, which job it's scoring, which resume it's writing, and how long is left. Open it from "See progress" on the dashboard or the "Working" button at the top of any page.
 
 ### Improved
 

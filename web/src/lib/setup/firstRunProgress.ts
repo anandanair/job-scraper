@@ -135,6 +135,31 @@ export function formatTimeLeft(ms: number): string {
   return `~${Math.round(ms / 60_000)} min left`;
 }
 
+/** A funnel event (see scraper FunnelHooks.onProgress), structurally typed to keep this module pure. */
+export type SiteEvent =
+  | { kind: "searching"; query: string; index: number; total: number }
+  | { kind: "triaging"; candidates: number }
+  | { kind: "fetching"; index: number; total: number; title?: string | null; company?: string | null }
+  | { kind: "rate_limited" };
+
+/** Updates a site's progress from a funnel event, with plain-language detail. */
+export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
+  if (e.kind === "searching") {
+    site.searchesLeft = e.total - e.index;
+    site.detail = `Searching "${e.query}" (${e.index + 1} of ${e.total})`;
+  } else if (e.kind === "triaging") {
+    site.searchesLeft = 0;
+    site.detail = `Picking the best of ${e.candidates} jobs`;
+  } else if (e.kind === "fetching") {
+    site.searchesLeft = 0;
+    site.pagesLeft = Math.max(1, e.total - e.index);
+    site.detail = e.title ? `Reading "${e.title}"${e.company ? ` at ${e.company}` : ""}` : "Reading job details";
+  } else if (e.kind === "rate_limited") {
+    site.rateLimited = true;
+    site.detail = "The site asked us to slow down. Waiting a bit";
+  }
+}
+
 /** Reads metrics.progress from an automation_runs row, if it looks right. */
 export function readFirstRunProgress(metrics: unknown): FirstRunProgress | null {
   if (!metrics || typeof metrics !== "object") return null;

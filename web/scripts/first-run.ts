@@ -34,6 +34,7 @@ import {
   FirstRunSiteId,
   SiteProgress,
   SiteTiming,
+  applySiteEvent,
   estimateRemainingMs,
   linkedInTiming,
 } from "../src/lib/setup/firstRunProgress";
@@ -199,21 +200,7 @@ async function runFirstRun(ctx: TelemetryContext) {
   };
 
   const onProgress = (id: FirstRunSiteId) => (e: SourceProgressEvent) => {
-    const s = site(id);
-    if (e.kind === "searching") {
-      s.searchesLeft = e.total - e.index;
-      s.detail = `Searching "${e.query}" (${e.index + 1} of ${e.total})`;
-    } else if (e.kind === "triaging") {
-      s.searchesLeft = 0;
-      s.detail = `Picking the best of ${e.candidates} jobs`;
-    } else if (e.kind === "fetching") {
-      s.searchesLeft = 0;
-      s.pagesLeft = Math.max(1, e.total - e.index);
-      s.detail = e.title ? `Reading "${e.title}"${e.company ? ` at ${e.company}` : ""}` : "Reading job details";
-    } else if (e.kind === "rate_limited") {
-      s.rateLimited = true;
-      s.detail = "The site asked us to slow down. Waiting a bit";
-    }
+    applySiteEvent(site(id), e);
     publish();
   };
 

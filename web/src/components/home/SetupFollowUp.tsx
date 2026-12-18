@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { FileText, Loader2, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import {
   BANNER_MAX_AGE_MS,
   FIRST_RUN_SINCE_KEY,
@@ -11,7 +11,6 @@ import {
   shouldShowFirstRunBanner,
 } from "@/lib/setup/firstRun";
 import { notifyFirstMatchesReady } from "@/lib/setup/firstRunNotify";
-import { SiteChips, useTimeLeft } from "@/components/setup/FirstRunParts";
 
 const POLL_MS = 10_000;
 
@@ -81,39 +80,13 @@ function useFirstRun(): { active: boolean; status: FirstRunStatus | null; since:
   return { active, status, since };
 }
 
+/**
+ * Follows the first run after setup for its side effects (the desktop "matches ready"
+ * notification, clearing the stored run). Progress itself shows in LiveActivityBanner.
+ */
 export function FirstRunBanner() {
-  const { active, status } = useFirstRun();
-  const timeLeft = useTimeLeft(status?.stage === "searching" || status?.stage === "scoring" ? status.etaAt : null);
-  if (!active) return null;
-
-  const text =
-    !status || status.stage === "searching"
-      ? status?.lookingFurther
-        ? "Looking further for jobs…"
-        : status && status.found > 0
-        ? `Found ${status.found} ${status.found === 1 ? "job" : "jobs"} so far, ${status.scored} scored.`
-        : "Looking for your first jobs…"
-      : status.stage === "scoring"
-      ? `Found ${status.found} jobs. Scoring them against your resume…`
-      : `Scored ${status.scored} of ${status.found} jobs so far. Still working on the rest…`;
-
-  return (
-    <div
-      className="mb-3 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl border border-primary-border/70 bg-primary-soft/60 px-4 py-2 text-xs text-primary-soft-foreground"
-      role="status"
-    >
-      <span className="flex items-center gap-2">
-        <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
-        <span>
-          {text}
-          {timeLeft ? ` ${timeLeft}.` : ""} New jobs show up here when you refresh.
-        </span>
-      </span>
-      {status && status.sites.length > 0 && (status.stage === "searching" || status.stage === "scoring") && (
-        <SiteChips sites={status.sites} />
-      )}
-    </div>
-  );
+  useFirstRun();
+  return null;
 }
 
 /** Hides its children (the "no job search has run yet" banner) while the first run is going. */

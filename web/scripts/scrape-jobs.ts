@@ -15,6 +15,17 @@ import {
   LinkedInFunnelMetrics,
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
+import {
+  FAST_SITE_TIMING,
+  FIRST_RUN_SITE_LABELS,
+  FirstRunSiteId,
+  SiteProgress,
+  SiteTiming,
+  applySiteEvent,
+  linkedInTiming,
+  siteRemainingMs,
+} from "../src/lib/setup/firstRunProgress";
+import { ActivityItem, RECENT_ITEMS, StepProgress } from "../src/lib/activity/stepProgress";
 
 interface CliArgs {
   source?: "all" | "linkedin" | "careers_future" | "ats" | "remote_ok";
@@ -108,6 +119,76 @@ async function runScraper(ctx?: any) {
     console.log("Mode: DRY-RUN (Jobs will be extracted and displayed but not upserted to database)");
   }
 
+  // ---- Live progress for the Live activity panel (sites run one after another) ----
+  const SITE_IDS: FirstRunSiteId[] = ["linkedin", "careers_future", "ats", "remote_ok"];
+  const sites: SiteProgress[] = SITE_IDS.filter((id) => activeSources.includes(id)).map((id) => ({
+    id,
+    label: FIRST_RUN_SITE_LABELS[id],
+    state: "queued",
+    found: 0,
+    searchesLeft: id === "linkedin" ? settings.linkedinQueries.length : id === "careers_future" ? settings.careersFutureQueries.length : 1,
+    pagesLeft: 0,
+  }));
+  const site = (id: FirstRunSiteId) => sites.find((x) => x.id === id);
+  const timings: Partial<Record<FirstRunSiteId, SiteTiming>> = { linkedin: linkedInTiming(settings.linkedinConfig) };
+  const foundItems: ActivityItem[] = [];
+  const publishProgress = () => {
+    if (!ctx) return;
+    const remainingMs = sites.reduce((sum, x) => sum + siteRemainingMs(x, timings[x.id] ?? FAST_SITE_TIMING), 0);
+    const found = sites.reduce((sum, x) => sum + x.found, 0);
+    const progress: StepProgress = {
+      kind: "step",
+      done: found,
+      total: found,
+      failed: 0,
+      current: null,
+      recent: foundItems.slice(0, RECENT_ITEMS),
+      etaAt: remainingMs > 0 ? new Date(Date.now() + remainingMs).toISOString() : null,
+      sites: sites.map((x) => ({ ...x })),
+      updatedAt: new Date().toISOString(),
+    };
+    ctx.setMetrics({ progress });
+  };
+  const siteStarted = (id: FirstRunSiteId, quota: number) => {
+    const x = site(id);
+    if (!x) return;
+    x.state = "searching";
+    x.detail = "Starting";
+    x.pagesLeft = quota;
+    publishProgress();
+  };
+  const siteFinished = (id: FirstRunSiteId, state: "done" | "skipped", reason?: string) => {
+    const x = site(id);
+    if (!x) return;
+    x.state = state;
+    x.detail = null;
+    x.error = reason ?? null;
+    x.searchesLeft = 0;
+    x.pagesLeft = 0;
+    publishProgress();
+  };
+  const jobsFound = (id: FirstRunSiteId, jobs: { job_id: string; job_title: string | null; company: string | null }[]) => {
+    const x = site(id);
+    if (!x || jobs.length === 0) return;
+    x.found += jobs.length;
+    x.pagesLeft = Math.max(0, x.pagesLeft - jobs.length);
+    for (const job of jobs) {
+      foundItems.unshift({ id: String(job.job_id), title: job.job_title, company: job.company, state: "done", note: x.label });
+    }
+    publishProgress();
+  };
+  const siteHooks = (id: FirstRunSiteId) => ({
+    onJob: (job: { job_id: string; job_title: string | null; company: string | null }) => jobsFound(id, [job]),
+    onProgress: (e: Parameters<typeof applySiteEvent>[1]) => {
+      const x = site(id);
+      if (!x) return;
+      applySiteEvent(x, e);
+      publishProgress();
+    },
+  });
+  const LIMIT_REACHED = "Today's limit for this site is reached";
+  publishProgress();
+
   let totalNewJobsSaved = 0;
   let linkedinFunnelMetrics: LinkedInFunnelMetrics | null = null;
   let cfFunnelStats: { discovered: number; unseen: number; saved: number } | null = null;
@@ -151,7 +232,9 @@ async function runScraper(ctx?: any) {
 
     if (!cli.force && remainingDailyTarget <= 0) {
       console.log(`[LinkedIn] Daily safety limit of ${dailyTarget} jobs already reached today. Halting LinkedIn scraping.`);
+      siteFinished("linkedin", "skipped", LIMIT_REACHED);
     } else if (queries.length > 0) {
+      siteStarted("linkedin", remainingDailyTarget);
       const funnelResult = await runLinkedInGlobalFunnel({
         queries,
         location: settings.linkedinConfig.location,
@@ -162,7 +245,9 @@ async function runScraper(ctx?: any) {
         baseResume,
         dreamJobProfile: settings.dreamJobProfile,
         useLlmTriage: Boolean(settings.hasLlmApiKey),
+        hooks: siteHooks("linkedin"),
       });
+      siteFinished("linkedin", "done");
 
       linkedinFunnelMetrics = funnelResult.metrics;
 
@@ -211,7 +296,9 @@ async function runScraper(ctx?: any) {
 
     if (!cli.force && remainingDailyTarget <= 0) {
       console.log(`[CareersFuture] Daily safety limit of ${dailyTarget} jobs already reached today. Halting CareersFuture scraping.`);
+      siteFinished("careers_future", "skipped", LIMIT_REACHED);
     } else if (queries.length > 0) {
+      siteStarted("careers_future", remainingDailyTarget);
       const cfResult = await runCareersFutureGlobalFunnel({
         queries,
         supabase,
@@ -221,7 +308,9 @@ async function runScraper(ctx?: any) {
         dreamJobProfile: settings.dreamJobProfile,
         strictness: settings.linkedinConfig.relevanceStrictness || "balanced",
         useLlmTriage: Boolean(settings.hasLlmApiKey),
+        hooks: siteHooks("careers_future"),
       });
+      siteFinished("careers_future", "done");
 
       let cfSaved = 0;
       if (cfResult.jobs.length > 0) {
@@ -273,10 +362,14 @@ async function runScraper(ctx?: any) {
 
       if (!cli.force && remainingDailyTarget <= 0) {
         console.log(`[Direct ATS] Daily safety limit of ${dailyTarget} jobs already reached today. Halting Direct ATS scraping.`);
+        siteFinished("ats", "skipped", LIMIT_REACHED);
       } else {
+        siteStarted("ats", remainingDailyTarget);
         const queries = cli.query ? [cli.query] : settings.linkedinQueries;
         const dedupCache = await getExistingJobsCache(supabase);
         const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache);
+        jobsFound("ats", atsJobs);
+        siteFinished("ats", "done");
         if (atsJobs.length > 0) {
           if (!cli.dryRun) {
             const savedCount = await saveJobsToSupabase(supabase, atsJobs);
@@ -291,6 +384,7 @@ async function runScraper(ctx?: any) {
       }
     } else {
       console.log("ℹ️ Direct ATS is active, but no target company slugs are configured. Add slugs in Settings.");
+      siteFinished("ats", "skipped", "No companies added");
     }
   } else {
     console.log("\nℹ️ Skipping Direct ATS Scraping (disabled in arguments / settings).");
@@ -319,11 +413,15 @@ async function runScraper(ctx?: any) {
 
     if (!cli.force && remainingDailyTarget <= 0) {
       console.log(`[RemoteOK] Daily safety limit of ${dailyTarget} jobs already reached today. Halting RemoteOK scraping.`);
+      siteFinished("remote_ok", "skipped", LIMIT_REACHED);
     } else {
+      siteStarted("remote_ok", remainingDailyTarget);
       const queries = cli.query ? [cli.query] : settings.linkedinQueries;
       const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
       const dedupCache = await getExistingJobsCache(supabase);
       const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache);
+      jobsFound("remote_ok", remoteJobs);
+      siteFinished("remote_ok", "done");
       if (remoteJobs.length > 0) {
         if (!cli.dryRun) {
           const savedCount = await saveJobsToSupabase(supabase, remoteJobs);
@@ -338,6 +436,13 @@ async function runScraper(ctx?: any) {
     }
   } else {
     console.log("\nℹ️ Skipping Remote Feeds (disabled in arguments / settings).");
+  }
+
+  // Sites that never started (e.g. no search terms) are finished too.
+  for (const x of sites) {
+    if (x.state === "queued" || x.state === "searching") {
+      siteFinished(x.id, x.state === "queued" ? "skipped" : "done", x.state === "queued" ? "Nothing to search for" : undefined);
+    }
   }
 
   console.log("\n=================================================================");

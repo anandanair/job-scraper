@@ -2,6 +2,7 @@ import "./load-env";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
+import { createStepReporter } from "../src/lib/activity/stepProgress";
 import { BrowserHttpClient, createBrowserHttpClient } from "../src/lib/impit-client";
 
 let linkedinSession: BrowserHttpClient | null = null;
@@ -165,9 +166,17 @@ async function runJobManager(ctx?: TelemetryContext) {
   let activeCount = 0;
   let closedCount = 0;
   let skippedCount = 0;
+  // Live progress for the Live activity panel
+  const reporter = createStepReporter({
+    total: jobsToCheck.length,
+    waitMs: 6_000,
+    assumedItemMs: 3_000,
+    publish: (progress) => ctx?.setMetrics({ progress }),
+  });
 
   for (let i = 0; i < jobsToCheck.length; i++) {
     const job = jobsToCheck[i];
+    reporter.start({ id: job.job_id, title: job.job_title, company: job.company });
     console.log(`[${i + 1}/${jobsToCheck.length}] Checking job ${job.job_id} ("${job.job_title}" at "${job.company}", Provider: ${job.provider || "linkedin"})...`);
 
     const isActive = await checkJobActive(job.job_id, job.provider);
@@ -187,6 +196,7 @@ async function runJobManager(ctx?: TelemetryContext) {
         console.log(`  [Dry-Run] Would mark job ${job.job_id} as closed.`);
       }
       closedCount++;
+      reporter.finish("done", { note: "Closed" });
     } else if (isActive === true) {
       console.log(`  ✓ Job ${job.job_id} is still ACTIVE.`);
       if (!cli.dryRun) {
@@ -200,9 +210,11 @@ async function runJobManager(ctx?: TelemetryContext) {
         console.log(`  [Dry-Run] Would update last_checked for job ${job.job_id}.`);
       }
       activeCount++;
+      reporter.finish("done", { note: "Still open" });
     } else {
       console.log(`  ⚠ Check for job ${job.job_id} inconclusive, skipping.`);
       skippedCount++;
+      reporter.finish("skipped", { note: "Couldn't check" });
     }
 
     if (i < jobsToCheck.length - 1) {

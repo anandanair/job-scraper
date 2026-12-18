@@ -1,3 +1,4 @@
+import { LiveActivityProvider } from "@/components/activity/LiveActivity";
 import type { Metadata } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -72,6 +73,8 @@ export default function RootLayout({
         <ThemeProvider>
         <ConfirmDialogProvider>
         <CoverLetterProvider>
+          {/* Live activity: one poller + side panel, opened from the navbar pill or dashboard banner */}
+          <LiveActivityProvider>
           <Navbar /> {/* Fixed at top */}
           <UpdateNotifier />
           <SchemaUpdateBanner />
@@ -82,6 +85,7 @@ export default function RootLayout({
               {children}
             </main>
           </RealtimeJobsProvider>
+          </LiveActivityProvider>
           <Footer />
           <Toaster />
         </CoverLetterProvider>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { Sparkles, Flame, FileText } from "lucide-react";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
@@ -26,9 +27,11 @@ function iconFor(pendingType: string | null) {
 export default function RealtimeUpdateToast() {
   const { hasUpdates, pendingMessage, pendingType, isRefreshing, triggerRefresh, dismiss } =
     useRealtimeJobs();
+  // Setup shows its own live progress (including new jobs), so the refresh toast would only repeat it.
+  const onSetup = usePathname()?.startsWith("/setup") ?? false;
 
   useEffect(() => {
-    if (!hasUpdates) {
+    if (!hasUpdates || onSetup) {
       toast.dismiss(REALTIME_TOAST_ID);
       return;
     }
@@ -52,7 +55,7 @@ export default function RealtimeUpdateToast() {
       },
       onDismiss: dismiss,
     });
-  }, [hasUpdates, pendingMessage, pendingType, isRefreshing, triggerRefresh, dismiss]);
+  }, [hasUpdates, onSetup, pendingMessage, pendingType, isRefreshing, triggerRefresh, dismiss]);
 
   return null;
 }

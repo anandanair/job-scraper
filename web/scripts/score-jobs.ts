@@ -3,6 +3,7 @@ import "./load-env";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
+import { createStepReporter } from "../src/lib/activity/stepProgress";
 import {
   MAX_CONSECUTIVE_FAILURES,
   MAX_SCORE_ATTEMPTS,
@@ -167,17 +168,28 @@ async function runJobScorer(ctx?: TelemetryContext) {
     companyIntelMemo: new Map<string, any>(),
   };
 
+  // Live progress for the Live activity panel
+  const reporter = createStepReporter({
+    total: jobsToScore.length,
+    waitMs: delayMs,
+    assumedItemMs: 10_000,
+    publish: (progress) => ctx?.setMetrics({ progress }),
+  });
+
   for (let i = 0; i < jobsToScore.length; i++) {
     const job = jobsToScore[i];
     console.log(`[${i + 1}/${jobsToScore.length}] Scoring: "${job.job_title}" at "${job.company}" (${job.job_id})`);
 
+    reporter.start({ id: job.job_id, title: job.job_title, company: job.company });
     const result = await scoreAndSaveJob(scoringCtx, job);
     if (result.ok) {
       successfulScores++;
       consecutiveFailures = 0;
+      reporter.finish("done", { score: result.totalScore ?? null });
     } else {
       failedScores++;
       consecutiveFailures++;
+      reporter.finish("failed", { note: "Couldn't score" });
     }
 
     // Circuit breaker: several failures in a row usually means a provider outage or bad
@@ -187,6 +199,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
         `  ✗ ${consecutiveFailures} consecutive scoring failures; stopping this run. Check AI provider status / API key.`
       );
       abortedEarly = true;
+      reporter.stop();
       break;
     }
 

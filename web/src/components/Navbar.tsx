@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { LiveActivityPill } from "@/components/activity/LiveActivity";
 import {
   HABIT_CHANGED_EVENT,
   NEEDS_ACTION_EVENT,
@@ -177,6 +178,7 @@ export default function Navbar() {
           <div className="ml-auto flex items-center gap-1">
             {!isSetup && (
               <>
+                <LiveActivityPill />
                 <TodayWidget habit={habit} celebrateKey={celebrateKey} />
                 <ModeBadge mode={searchMode} />
                 <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
