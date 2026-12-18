@@ -82,7 +82,7 @@ function useFirstRun(): { active: boolean; status: FirstRunStatus | null; since:
 
 /**
  * Follows the first run after setup for its side effects (the desktop "matches ready"
- * notification, clearing the stored run). Progress itself shows in LiveActivityBanner.
+ * notification, clearing the stored run). Progress itself shows from the navbar's Live activity pill.
  */
 export function FirstRunBanner() {
   useFirstRun();

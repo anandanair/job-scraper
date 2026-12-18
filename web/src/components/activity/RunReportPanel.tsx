@@ -7,7 +7,7 @@ import type { RunReport } from "@/lib/activity/runReport";
 import type { AutomationRun } from "@/types";
 import { RawRunLog } from "@/components/settings/RawRunLog";
 import { Spinner } from "@/components/setup/FirstRunParts";
-import { RunItems, RunNotes, RunSites, RunStatusCard } from "./RunParts";
+import { RUN_SHEET_CLASS, RunItems, RunNotes, RunSites, RunStatusCard } from "./RunParts";
 
 /** Which run to show: a known id, or "the next run of this task since then" (just started). */
 export type RunTarget = { runId: string } | { workflowId: string; since: string };
@@ -31,7 +31,7 @@ export function RunReportPanel({ target, onClose }: { target: RunTarget | null; 
   const url = target ? targetUrl(target) : null;
   return (
     <Sheet open={Boolean(target)} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 data-[side=right]:sm:max-w-md">
+      <SheetContent side="right" className={RUN_SHEET_CLASS}>
         {/* Keyed by run, so switching runs starts with fresh state */}
         {url && <RunReportBody key={url} url={url} />}
       </SheetContent>

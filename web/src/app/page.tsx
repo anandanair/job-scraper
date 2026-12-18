@@ -7,7 +7,6 @@ import {
 import { ensureSetupCompleted } from "@/lib/setup/page-guard";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
-import { LiveActivityBanner } from "@/components/activity/LiveActivity";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +64,6 @@ export default async function Home() {
       )}
 
       <FirstRunBanner />
-      <LiveActivityBanner />
       <ResumeReviewCard />
 
       {isScrapeStale && (

@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import type { Activity } from "@/lib/activity/activity";
 import { formatTimeLeft } from "@/lib/setup/firstRunProgress";
 import { Spinner, useRemainingMs } from "@/components/setup/FirstRunParts";
-import { RunItems, RunNotes, RunSites, RunStatusCard, RunTimeline } from "./RunParts";
+import { RUN_SHEET_CLASS, RunItems, RunNotes, RunSites, RunStatusCard, RunTimeline } from "./RunParts";
 
 // ---------------------------------------------------------------------------------------------
 // State: one poller for the whole app
@@ -85,7 +85,7 @@ function LiveActivityPanel() {
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="right" className="w-full gap-0 data-[side=right]:sm:max-w-md">
+      <SheetContent side="right" className={RUN_SHEET_CLASS}>
         <SheetHeader className="border-b border-border/70 px-5 py-4">
           <SheetTitle className="text-base font-semibold">Live activity</SheetTitle>
           <SheetDescription>What JobTrack is doing in the background.</SheetDescription>
@@ -132,53 +132,28 @@ function LiveActivityPanel() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Entry points: dashboard banner and navbar pill
+// Entry point: the navbar pill (shown on every page while something runs)
 // ---------------------------------------------------------------------------------------------
-
-/** Dashboard banner while anything runs in the background. */
-export function LiveActivityBanner() {
-  const { activity, setOpen } = useLiveActivity();
-  const remainingMs = useRemainingMs(activity?.active ? activity.etaAt : null);
-  const current = activity?.current;
-  if (!activity?.active || !current) return null;
-  const timeLeft = remainingMs === null ? null : formatTimeLeft(remainingMs);
-
-  return (
-    <div
-      className="mb-3 flex shrink-0 items-center gap-3 rounded-2xl border border-primary-border/70 bg-primary-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-primary-soft-foreground"
-      role="status"
-    >
-      <Spinner className="size-3.5 shrink-0 text-primary" />
-      <span className="min-w-0 flex-1 truncate">
-        <span className="font-semibold">{current.report.title}</span>
-        <span className="text-primary-soft-foreground/80"> · {current.report.headline}</span>
-      </span>
-      {timeLeft && <span className="hidden shrink-0 tabular-nums sm:inline">{timeLeft}</span>}
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-card px-3 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
-      >
-        See progress <ArrowRight className="size-3" aria-hidden />
-      </button>
-    </div>
-  );
-}
 
 /** Small navbar pill while anything runs; opens the panel from any page. */
 export function LiveActivityPill() {
   const { activity, setOpen } = useLiveActivity();
   const show = useCallback(() => setOpen(true), [setOpen]);
+  const remainingMs = useRemainingMs(activity?.active ? activity.etaAt : null);
   if (!activity?.active || !activity.current) return null;
+  const title = activity.current.report.title;
+  const timeLeft = remainingMs === null ? null : formatTimeLeft(remainingMs);
   return (
     <button
       type="button"
       onClick={show}
+      title={`${activity.current.report.headline}${timeLeft ? ` (${timeLeft})` : ""}`}
       className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary-border/70 bg-primary-soft/70 px-3 text-xs font-semibold text-primary-soft-foreground transition-colors hover:bg-primary-soft enter-rise"
-      aria-label={`${activity.current.label}. Open live activity`}
+      aria-label={`${title}${timeLeft ? `, ${timeLeft}` : ""}. Open live activity`}
     >
       <Spinner className="size-3.5 text-primary" />
-      <span className="hidden lg:inline">{activity.current.label}</span>
+      <span className="hidden lg:inline">{title}</span>
+      {timeLeft && <span className="hidden font-medium tabular-nums text-primary-soft-foreground/80 xl:inline">· {timeLeft}</span>}
       <span className="lg:hidden">Working</span>
     </button>
   );

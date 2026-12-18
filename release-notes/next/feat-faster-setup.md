@@ -17,7 +17,7 @@ summary: Setup is now four short steps, fills itself in from your resume, and fi
 <!-- icon: bell -->
 - Leave it and come back — You don't have to watch the first search. The desktop app lets you know when your first matches are ready.
 <!-- icon: list-checks -->
-- Live activity — See what JobTrack is doing in the background, whenever it runs: which sites it's searching, which job it's scoring, which resume it's writing, and how long is left. Open it from "See progress" on the dashboard or the "Working" button at the top of any page.
+- Live activity — See what JobTrack is doing in the background, whenever it runs: which sites it's searching, which job it's scoring, which resume it's writing, and how long is left. Open it from the button at the top of any page while something is running.
 
 ### Improved
 

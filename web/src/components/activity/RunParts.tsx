@@ -9,6 +9,13 @@ import type { ActivityItem } from "@/lib/activity/stepProgress";
 import { formatTimeLeftShort } from "@/lib/setup/firstRunProgress";
 import { ScoreBadge, SiteCards, Spinner, useRemainingMs } from "@/components/setup/FirstRunParts";
 
+/**
+ * The right-side panel used by Live activity and run reports: full screen on phones, a wide
+ * floating card from the small breakpoint up (rounded, inset from the edges, themed border).
+ */
+export const RUN_SHEET_CLASS =
+  "gap-0 overflow-hidden border-border/70 shadow-2xl data-[side=right]:w-full data-[side=right]:sm:max-w-xl data-[side=right]:sm:inset-y-3 data-[side=right]:sm:right-3 data-[side=right]:sm:h-auto data-[side=right]:sm:rounded-3xl data-[side=right]:sm:border";
+
 export const TONE_ICON_BG: Record<RunTone, string> = {
   running: "bg-primary-soft text-primary",
   done: "bg-success text-success-foreground",
@@ -110,9 +117,7 @@ export function RunSites({ report }: { report: RunReport }) {
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-semibold text-foreground">Job sites</h3>
-      <div className="[&_ul]:grid-cols-1">
-        <SiteCards sites={report.sites} />
-      </div>
+      <SiteCards sites={report.sites} />
     </section>
   );
 }
