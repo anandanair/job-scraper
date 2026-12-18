@@ -110,6 +110,9 @@ export default function JobDetailView({
     job.customized_resumes?.resume_link
   );
 
+  const tailoredResumeId =
+    job.customized_resume_id || (job.customized_resumes as { id?: string } | null)?.id || null;
+
   const { openCoverLetter } = useCoverLetter();
 
   // ?coverLetter=1 (old cover letter links) opens the panel straight away.
@@ -488,6 +491,7 @@ export default function JobDetailView({
       onViewResume={() =>
         handleViewResume(job.job_id, job.customized_resume_id || (job.customized_resumes as { id?: string } | null)?.id)
       }
+      resumeDownloadUrl={tailoredResumeId ? `/api/customized_resumes/${encodeURIComponent(tailoredResumeId)}/pdf?download=true` : null}
       onCoverLetter={() => openCoverLetter(job)}
       onMarkApplied={handleMarkAsApplied}
     />

@@ -9,6 +9,7 @@ import {
 } from "@/lib/supabase/queries";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { notFound } from "next/navigation";
+import { buildResumePdfFilename } from "@/lib/daily-sprint";
 
 type Params = {
   params: Promise<{ job_id: string; id: string }>;
@@ -34,8 +35,12 @@ export default async function ResumeView({ params }: Params) {
     const themeConfig =
       resume_data.theme_config || activeStyle || DEFAULT_THEME_CONFIG;
 
-    const rawName = resume_data.name?.trim().replace(/\s+/g, "_") || "resume";
-    const downloadFileName = `${rawName}_resume.pdf`;
+    // Same name as downloads from the home page and the Jobs page: Name_Company_Job_Title.pdf
+    const downloadFileName = buildResumePdfFilename(
+      resume_data.name || baseResume?.name,
+      job?.company,
+      job?.job_title
+    );
 
     return (
       <Suspense fallback={null}>

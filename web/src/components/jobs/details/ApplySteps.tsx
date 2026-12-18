@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, ExternalLink, FileText, Loader2, Mail, Send, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Download, ExternalLink, FileText, Loader2, Mail, Send, Sparkles } from "lucide-react";
 import type { Job } from "@/types";
 import { getStatusMeta, isAppliedStatus } from "@/lib/applied-status";
 
@@ -14,6 +14,8 @@ interface ApplyStepsProps {
   isMarking: boolean;
   onTailor: () => void;
   onViewResume: () => void;
+  /** Direct PDF download of the tailored resume (named Name_Company_Job_Title.pdf), when there is one. */
+  resumeDownloadUrl?: string | null;
   onCoverLetter: () => void;
   onMarkApplied: () => void;
 }
@@ -33,6 +35,7 @@ export default function ApplySteps({
   isMarking,
   onTailor,
   onViewResume,
+  resumeDownloadUrl,
   onCoverLetter,
   onMarkApplied,
 }: ApplyStepsProps) {
@@ -92,9 +95,22 @@ export default function ApplySteps({
       title: hasResume ? "Resume tailored" : "Tailor your resume",
       hint: hasResume ? "Ready to download or edit" : excluded ? "Off for jobs you passed on" : "AI fits your resume to this job",
       action: hasResume ? (
-        <StepButton onClick={onViewResume} icon={<FileText className="size-3.5" />}>
-          Open
-        </StepButton>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {resumeDownloadUrl && (
+            <a
+              href={resumeDownloadUrl}
+              download
+              className={stepButtonClass(false)}
+              title="Download the PDF"
+            >
+              <Download className="size-3.5" aria-hidden />
+              Download
+            </a>
+          )}
+          <StepButton onClick={onViewResume} icon={<FileText className="size-3.5" />}>
+            Open
+          </StepButton>
+        </span>
       ) : (
         <StepButton
           primary={next === "resume"}

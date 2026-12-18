@@ -21,6 +21,7 @@ summary: Setup is now four short steps, fills itself in from your resume, and fi
 
 ### Improved
 
+- Download without opening — The Jobs page and Applied now have a Download button for a tailored resume, so you don't have to open it first.
 - Run history in plain words — Every run now says what it did, like "14 new jobs from 3 sites" or "3 tailored resumes ready". Open one to see each job it handled with its score, which sites it searched and anything worth a look. The raw log is still there under Technical details.
 - Your resume, word for word — JobTrack now copies your resume exactly as written, custom sections included. The AI only works out which line is what, so long resumes read faster and nothing gets reworded.
 - Your contact details stay private — Your email, phone number and links are never sent to the AI, not when reading your resume and not when scoring or tailoring.
@@ -34,6 +35,7 @@ summary: Setup is now four short steps, fills itself in from your resume, and fi
 
 ### Fixed
 
+- Same file name everywhere — A tailored resume now downloads as Name_Company_Job_Title.pdf wherever you download it, not only from the home page.
 - Runs no longer show as Stopped while they're still working — Searches started by setup, the daily schedule or the desktop app now show as running until they finish.
 - Testing a free Gemini key works again — It no longer gives up with "This operation was aborted", and slow answers now show a clear message.
 - Daily limits are now real daily limits — If you set 20 jobs and 4 resumes a day, JobTrack now scores 20 and tailors 4 every day, also when it runs on your computer once a day. Before, it only did a sixth of that.
