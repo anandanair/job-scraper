@@ -119,6 +119,7 @@ export function validateLLMSettings(input: {
  */
 export function isTransientLLMError(err: unknown): boolean {
   const anyErr = err as any;
+  if (anyErr?.name === "LLMTimeoutError") return false;
   const status: number | undefined = anyErr?.status ?? anyErr?.statusCode;
 
   if (typeof status === "number") {
@@ -163,10 +164,14 @@ export function isTransientLLMError(err: unknown): boolean {
   );
 }
 
-function formatProviderError(provider: LLMProvider, err: unknown): Error {
+function formatProviderError(provider: LLMProvider, err: unknown, timeoutMs?: number): Error {
   const anyErr = err as any;
   const status = anyErr?.status ?? anyErr?.statusCode;
   const rawMessage = anyErr?.message || String(err);
+  const isTimeout =
+    anyErr?.name === "AbortError" ||
+    anyErr?.name === "TimeoutError" ||
+    /operation was aborted|aborted due to timeout|timed out/i.test(rawMessage);
   const label =
     provider === "gemini"
       ? "Google Gemini"
@@ -180,6 +185,17 @@ function formatProviderError(provider: LLMProvider, err: unknown): Error {
 
   if (rawMessage.startsWith(`${label} API error`) || rawMessage.startsWith(`${label} `)) {
     return err instanceof Error ? err : new Error(rawMessage);
+  }
+
+  if (isTimeout) {
+    const secs = timeoutMs ? Math.round(timeoutMs / 1000) : null;
+    const timeoutErr = new Error(
+      `${label} took too long to answer${secs ? ` (over ${secs}s)` : ""}. Free plans can be slow at busy times. Please try again.`
+    );
+    // Not retried: the provider usually still finishes (and bills) the request, so retrying a
+    // timeout costs quota again and rarely helps.
+    timeoutErr.name = "LLMTimeoutError";
+    return timeoutErr;
   }
 
   return new Error(
@@ -243,7 +259,8 @@ async function executeGatewayCall({
   thinkingMode,
   reasoningEffort,
   thinkingBudget,
-  timeoutMs = 35000,
+  // Thinking models (e.g. Gemini 3 at its default "high" level) often need well over 35s.
+  timeoutMs = 90000,
   apiKeyOverride,
   modelOverride,
   providerOverride,
@@ -320,6 +337,6 @@ async function executeGatewayCall({
       capabilities,
     });
   } catch (err) {
-    throw formatProviderError(validated.provider, err);
+    throw formatProviderError(validated.provider, err, timeoutMs);
   }
 }

@@ -25,6 +25,7 @@ import {
   Layers,
 } from "lucide-react";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface ResumeStyleSidebarProps {
   theme: ResumeThemeConfig;
   onThemeChange: (updater: (prev: ResumeThemeConfig) => ResumeThemeConfig) => void;
@@ -315,24 +316,25 @@ export default function ResumeStyleSidebar({
             <label className="block text-foreground-secondary font-medium mb-1">
               Standard ATS Font Family
             </label>
-            <select
+            <AppSelect
               value={theme.typography.fontFamily}
-              onChange={(e) =>
+              onValueChange={(v) =>
                 onThemeChange((prev) => ({
                   ...prev,
                   preset: "custom",
                   typography: {
                     ...prev.typography,
-                    fontFamily: e.target.value as FontFamilyOption,
+                    fontFamily: v as FontFamilyOption,
                   },
                 }))
               }
-              className="w-full px-3 py-2 border border-border-strong rounded-lg bg-card text-foreground-secondary text-xs focus:outline-none focus:ring-2 focus:ring-ring/30 font-medium"
-            >
-              <option value="Helvetica">Helvetica / Arial (Universal Sans-Serif)</option>
-              <option value="Times-Roman">Times New Roman (Classic Editorial Serif)</option>
-              <option value="Courier">Courier (Monospace Technical)</option>
-            </select>
+              aria-label="Font family"
+              options={[
+                { value: "Helvetica", label: "Helvetica / Arial", description: "Universal sans-serif" },
+                { value: "Times-Roman", label: "Times New Roman", description: "Classic editorial serif" },
+                { value: "Courier", label: "Courier", description: "Monospace technical" },
+              ]}
+            />
           </div>
 
           <div>

@@ -285,6 +285,9 @@ async function boot() {
   ipcMain.handle("jobtrack:run-pipeline", () =>
     scheduler?.runPipeline(true) ?? { started: false }
   );
+  ipcMain.handle("jobtrack:show-window", () => {
+    showMainWindow();
+  });
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -303,6 +306,10 @@ if (!gotLock) {
   setBeforeQuitForUpdate(() => {
     isQuitting = true;
   });
+
+  // Windows shows notifications only for an app with an AppUserModelID matching its Start Menu
+  // shortcut (electron-builder uses appId from electron-builder.yml).
+  if (process.platform === "win32") app.setAppUserModelId("com.jobtrack.app");
 
   app.whenReady().then(() => {
     boot().catch((err) => {

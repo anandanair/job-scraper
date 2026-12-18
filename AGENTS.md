@@ -61,6 +61,8 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Client components must start with `'use client';`.
    - Path alias: `@/*` maps to `web/src/*`.
    - UI primitives come from shadcn/ui (`web/components.json`, generated into `web/src/components/ui/`). Add new ones with `npx shadcn@latest add <component>` from `web/`.
+   - Dropdowns use `AppSelect` (`web/src/components/ui/app-select.tsx`, built on the shadcn/Base UI `select`). Never use a native `<select>`.
+   - Checkboxes use `Checkbox` (`web/src/components/ui/checkbox.tsx`, Base UI; `checked` + `onCheckedChange`, wrap in a `<label>` for its text). Never use a native `<input type="checkbox">`.
 7. **Plain, Human UI Copy**:
    - Across the entire app, write headings, labels, subtitles, buttons, and empty states in plain, everyday language that normal humans immediately understand.
    - Never use AI-sounding buzzwords, inflated phrasing, or marketing jargon; keep UI copy direct, simple, and consistent with existing tab and page names.

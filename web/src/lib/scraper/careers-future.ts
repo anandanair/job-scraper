@@ -1,4 +1,4 @@
-import { ScrapedJob, CareersFutureConfig, CandidateJob } from "./types";
+import { ScrapedJob, CareersFutureConfig, CandidateJob, FunnelHooks } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { getExistingJobsCache } from "./supabase-utils";
@@ -318,6 +318,7 @@ export interface CareersFutureGlobalFunnelOptions {
   dreamJobProfile?: DreamJobProfile | null;
   strictness?: LinkedInRelevanceStrictness;
   useLlmTriage?: boolean;
+  hooks?: FunnelHooks;
 }
 
 export interface CareersFutureFunnelResult {
@@ -344,6 +345,7 @@ export async function runCareersFutureGlobalFunnel(
     dreamJobProfile,
     strictness = "balanced",
     useLlmTriage = true,
+    hooks,
   } = options;
 
   if (queries.length === 0 || remainingQuota <= 0) {
@@ -358,6 +360,7 @@ export async function runCareersFutureGlobalFunnel(
     console.log(`\n------------------------------------------------------------`);
     console.log(`[CareersFuture] Phase 1 Query (${i + 1}/${queries.length}): "${query}"`);
     console.log(`------------------------------------------------------------`);
+    hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
 
     const rawItems = await fetchCareersFutureJobs(query, config);
     const candidates: CandidateJob[] = [];
@@ -380,6 +383,10 @@ export async function runCareersFutureGlobalFunnel(
     }
   }
 
+  hooks?.onProgress?.({
+    kind: "triaging",
+    candidates: batches.reduce((sum, b) => sum + b.candidates.length, 0),
+  });
   const triage = await triageLinkedInCandidates({
     batches,
     queries,
@@ -396,14 +403,25 @@ export async function runCareersFutureGlobalFunnel(
   );
 
   const detailedJobs: ScrapedJob[] = [];
+  let attempted = 0;
   for (const candidate of triage.winners) {
     if (detailedJobs.length >= remainingQuota) break;
     console.log(
       `[CareersFuture] Fetching [${candidate.job_id}] "${candidate.job_title}" @ ${candidate.company || "Unknown"} (Score: ${candidate.finalScore})`
     );
+    hooks?.onProgress?.({
+      kind: "fetching",
+      index: detailedJobs.length,
+      total: Math.min(remainingQuota, triage.winners.length),
+      attempted: attempted++,
+      candidates: triage.winners.length,
+      title: candidate.job_title,
+      company: candidate.company,
+    });
     const details = await fetchCareersFutureJobDetails(candidate.job_id, config.requestTimeoutSeconds * 1000);
     if (details && details.description) {
       detailedJobs.push(details);
+      await hooks?.onJob?.(details);
     }
   }
 

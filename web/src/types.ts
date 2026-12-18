@@ -644,7 +644,7 @@ export interface AppSettings {
 // --- Automation Runs & Telemetry Interfaces ---
 
 export type AutomationRunStatus = "running" | "success" | "warning" | "failed" | "skipped" | "stopped";
-export type AutomationWorkflowId = "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
+export type AutomationWorkflowId = "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager" | "first_run";
 
 export interface AutomationRun {
   id: string;
@@ -709,6 +709,8 @@ export interface DreamJobProfile {
   culture_priorities?: string[]; // "wlb" | "ai_rd" | "autonomy" | "equity" | "mentorship"
   blacklisted_companies?: string[];
   target_ats_companies?: string[]; // Greenhouse/Lever/Ashby slugs e.g. ["grab", "stripe", "carousell"]
+  /** "What are you looking for?" in the user's own words (setup step 4 / Settings → Job search). */
+  search_intent?: string;
 }
 
 // --- On-Demand Outreach & Networking Interfaces ---

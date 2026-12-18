@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { parseResumePdf } from "@/lib/resumeParser";
+import { parseResumePdfDetailed } from "@/lib/resumeParser";
 import { upsertBaseResume } from "@/lib/supabase/queries";
+import { summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
 
 export const dynamic = "force-dynamic";
 
@@ -10,24 +11,25 @@ export async function POST(req: Request) {
     const file = formData.get("file") as File | null;
 
     if (!file) {
-      return NextResponse.json({ error: "No file provided" }, { status: 400 });
+      return NextResponse.json({ error: "Choose a PDF file first." }, { status: 400 });
+    }
+    if (file.type && file.type !== "application/pdf") {
+      return NextResponse.json({ error: "That isn't a PDF. Save your resume as a PDF and try again." }, { status: 400 });
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      return NextResponse.json({ error: "That file is over 10 MB. Try a smaller PDF." }, { status: 400 });
     }
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // 1. Parse resume in-memory with AI using pdfjs-dist
-    const parsedResume = await parseResumePdf(buffer);
+    // 1. Read the PDF word for word (AI only labels lines; contact details never leave this computer)
+    const { resume: parsedResume, unplacedCount } = await parseResumePdfDetailed(buffer);
 
     // 2. Save structured resume directly to Supabase PostgreSQL table
     await upsertBaseResume(parsedResume);
 
-    const parsedProfile = {
-      name: parsedResume.name || undefined,
-      email: parsedResume.email || undefined,
-      skillsCount: parsedResume.skills ? parsedResume.skills.length : 0,
-      experienceCount: parsedResume.experience ? parsedResume.experience.length : 0,
-    };
+    const parsedProfile = { ...summarizeResumeForSetup(parsedResume), unplacedCount };
 
     return NextResponse.json({
       success: true,

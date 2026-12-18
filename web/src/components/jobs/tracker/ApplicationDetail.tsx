@@ -8,6 +8,7 @@ import {
   CalendarPlus,
   ChevronDown,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   Flag,
@@ -366,10 +367,21 @@ export default function ApplicationDetail({
           Original posting
         </a>
         {job.customized_resume_id && (
-          <Link href={`/jobs/${job.job_id}/resumes/${job.customized_resume_id}?source=/jobs/applied`} className={linkPill}>
-            <FileText className="size-3.5 text-success" />
-            Resume
-          </Link>
+          <>
+            <Link href={`/jobs/${job.job_id}/resumes/${job.customized_resume_id}?source=/jobs/applied`} className={linkPill}>
+              <FileText className="size-3.5 text-success" />
+              Resume
+            </Link>
+            <a
+              href={`/api/customized_resumes/${encodeURIComponent(job.customized_resume_id)}/pdf?download=true`}
+              download
+              className={linkPill}
+              title="Download the tailored resume as a PDF"
+            >
+              <Download className="size-3.5" aria-hidden />
+              Download resume
+            </a>
+          </>
         )}
         <CoverLetterButton job={job} className={linkPill} />
       </section>

@@ -7,11 +7,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { AppSettings } from "@/types";
 import { getSetupState } from "@/lib/setup/setupState";
+import { SetupStep, resolvePendingSetupStep } from "@/lib/setup/setupSteps";
 
 export const dynamic = "force-dynamic";
 
 async function getInitialSetupStatus(): Promise<{
-  initialStep: 1 | 2 | 3 | 4 | 5 | 6;
+  initialStep: SetupStep;
   supabaseConnected: boolean;
   supabaseUrl: string;
   supabaseServiceRoleKey: string;
@@ -29,7 +30,7 @@ async function getInitialSetupStatus(): Promise<{
 
   if (setupState.isCompleted) {
     return {
-      initialStep: 6,
+      initialStep: 4,
       supabaseConnected: true,
       supabaseUrl: "",
       supabaseServiceRoleKey: "",
@@ -120,40 +121,9 @@ async function getInitialSetupStatus(): Promise<{
         };
       }
 
-      // Check if preferences and resume exist
-      const hasPreferences = Boolean(
-        settings?.linkedin_search_queries &&
-        settings.linkedin_search_queries.length >= 3 &&
-        settings?.linkedin_geo_id
-      );
-
       const { data: resume } = await supabase.from("base_resume").select("id").limit(1).single();
       const hasResume = Boolean(resume?.id);
-
-      if (!hasPreferences || !hasResume) {
-        return {
-          initialStep: 3,
-          supabaseConnected: true,
-          supabaseUrl: url,
-          supabaseServiceRoleKey: serviceKey,
-          hasAiKey: true,
-          aiApiKey: effectiveAiKey,
-          savedModel,
-          savedProvider,
-          savedBaseUrl,
-          savedTier,
-          savedSettings: redactAppSettings((settings as AppSettings) || null),
-          isComplete: false,
-        };
-      }
-
-      // Advance to Step 6 if setupState step is 6 or db indicates step 6
-      const resolvedStep: 1 | 2 | 3 | 4 | 5 | 6 =
-        setupState.step === 6 || (settings as any)?.setup_step === 6
-          ? 6
-          : setupState.step === 5 || (settings as any)?.setup_step === 5
-          ? 5
-          : 4;
+      const resolvedStep = resolvePendingSetupStep({ databaseReady: true, hasAiKey: true, hasResume });
 
       return {
         initialStep: resolvedStep,

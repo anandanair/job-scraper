@@ -23,7 +23,6 @@ import { toast } from "sonner";
 import {
   AppSettings,
   AutomationMode,
-  AutomationRun,
   AutomationWorkflowId,
 } from "@/types";
 import type { AppUpdateStatusResponse } from "@/lib/app-update-client";
@@ -39,13 +38,16 @@ import {
   normalizeTimezone,
   isValidTimezone,
 } from "@/lib/schedule-utils";
-import { ExecutionLogModal } from "./ExecutionLogModal";
+import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel";
+import { GitHubAutomationDialog } from "@/components/setup/GitHubAutomationDialog";
 import {
   SettingsCard,
   SettingsDisclosure,
   SettingsSectionHeader,
 } from "./SettingsPrimitives";
 
+import { AppSelect } from "@/components/ui/app-select";
+import { Checkbox } from "@/components/ui/checkbox";
 const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
@@ -337,7 +339,7 @@ export function ScheduleAndLimitsSettings({
   const [forceBypass, setForceBypass] = useState(true);
   const [dryRun, setDryRun] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const [activeModalRun, setActiveModalRun] = useState<AutomationRun | null>(null);
+  const [reportTarget, setReportTarget] = useState<RunTarget | null>(null);
 
   const [appUpdateInfo, setAppUpdateInfo] = useState<AppUpdateStatusResponse | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -350,6 +352,7 @@ export function ScheduleAndLimitsSettings({
     enabled: boolean;
   } | null>(null);
   const [schedLoading, setSchedLoading] = useState(false);
+  const [githubDialogOpen, setGithubDialogOpen] = useState(false);
 
   const currentTz = settings.schedule_timezone || "Asia/Singapore";
   const currentHour = typeof settings.schedule_hour === "number" ? settings.schedule_hour : 19;
@@ -557,31 +560,16 @@ export function ScheduleAndLimitsSettings({
     }
   };
 
-  const handleTimeSlotSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const [hStr, mStr] = e.target.value.split(":");
+  const handleTimeSlotSelect = (value: string) => {
+    const [hStr, mStr] = value.split(":");
     onChange("schedule_hour", parseInt(hStr, 10));
     onChange("schedule_minute", parseInt(mStr, 10));
   };
 
-  const handleOpenLiveModal = (
-    workflowId: AutomationWorkflowId,
-    name: string
-  ) => {
+  const handleOpenLiveModal = (workflowId: AutomationWorkflowId) => {
     const running = runningWorkflows.find((r) => r.workflow_id === workflowId);
-    const nowIso = new Date().toISOString();
-    setActiveModalRun({
-      id: "live-" + workflowId,
-      workflow_name: name,
-      workflow_id: workflowId,
-      status: "running",
-      trigger_type: "local_web",
-      started_at: running ? running.started_at : nowIso,
-      metrics: {},
-      error_count: 0,
-      warning_count: 0,
-      errors_list: [],
-      created_at: nowIso,
-    });
+    // The friendly run report for this task's current (or about-to-start) run
+    setReportTarget({ workflowId, since: running ? running.started_at : new Date().toISOString() });
   };
 
   const handleRunWorkflowLocally = async (
@@ -606,7 +594,7 @@ export function ScheduleAndLimitsSettings({
         toast.success(`Started "${workflowName}"`, {
           action: {
             label: "Watch live",
-            onClick: () => handleOpenLiveModal(workflowId, workflowName),
+            onClick: () => handleOpenLiveModal(workflowId),
           },
           duration: 10000,
         });
@@ -669,6 +657,18 @@ export function ScheduleAndLimitsSettings({
 
   return (
     <div className="space-y-5">
+      <GitHubAutomationDialog
+        open={githubDialogOpen}
+        onOpenChange={setGithubDialogOpen}
+        onConnected={() => {
+          onChange("automation_mode", "github");
+          void loadLocalScheduleStatus();
+          toast.success("Daily runs now happen on GitHub.");
+        }}
+        llmModel={settings.llm_model || undefined}
+        llmProvider={settings.llm_provider || undefined}
+        llmTier={(settings.llm_tier as "free" | "paid" | undefined) || undefined}
+      />
       <SettingsSectionHeader
         title="Schedule & limits"
         description="Control when JobTrack runs automatically, daily AI limits, manual tasks, and app updates."
@@ -725,7 +725,12 @@ export function ScheduleAndLimitsSettings({
             <button
               type="button"
               disabled={schedLoading}
-              onClick={() => handleSwitchAutomationMode("github")}
+              onClick={() =>
+                // No fork connected yet: walk through the guided GitHub setup first.
+                !settings.github_repo_owner && repoInfo.isUpstream
+                  ? setGithubDialogOpen(true)
+                  : handleSwitchAutomationMode("github")
+              }
               aria-pressed={activeAutomationMode === "github"}
               className={`rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-50 ${
                 activeAutomationMode === "github"
@@ -789,20 +794,17 @@ export function ScheduleAndLimitsSettings({
                   <span>Detect</span>
                 </button>
               </div>
-              <select
+              <AppSelect
                 value={currentTz}
-                onChange={(e) => handleTimezoneChange(e.target.value)}
-                className="w-full rounded-xl border border-input bg-muted/40 px-3 py-2 text-xs font-medium text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {!COMMON_TIMEZONES.some((tz) => tz.value === currentTz) && (
-                  <option value={currentTz}>{currentTz}</option>
-                )}
-                {COMMON_TIMEZONES.map((tz) => (
-                  <option key={tz.value} value={tz.value}>
-                    {tz.label}
-                  </option>
-                ))}
-              </select>
+                onValueChange={handleTimezoneChange}
+                aria-label="Time zone"
+                options={[
+                  ...(!COMMON_TIMEZONES.some((tz) => tz.value === currentTz)
+                    ? [{ value: currentTz, label: currentTz }]
+                    : []),
+                  ...COMMON_TIMEZONES.map((tz) => ({ value: tz.value, label: tz.label })),
+                ]}
+              />
               {currentTimeStr && (
                 <p className="text-[11px] text-muted-foreground">
                   Local time: <span className="font-medium text-foreground-secondary">{currentTimeStr}</span>
@@ -815,20 +817,15 @@ export function ScheduleAndLimitsSettings({
                 <Clock className="size-3.5 text-muted-foreground" />
                 <span>Daily run time</span>
               </label>
-              <select
+              <AppSelect
                 value={`${currentHour}:${currentMinute}`}
-                onChange={handleTimeSlotSelect}
-                className="w-full rounded-xl border border-input bg-muted/40 px-3 py-2 text-xs font-medium text-foreground focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring"
-              >
-                {allowedTimes.map((slot) => {
-                  const val = `${slot.hour24}:${slot.minute}`;
-                  return (
-                    <option key={val} value={val}>
-                      {slot.label} {slot.isRecommended ? "(Recommended)" : ""}
-                    </option>
-                  );
-                })}
-              </select>
+                onValueChange={handleTimeSlotSelect}
+                aria-label="Daily run time"
+                options={allowedTimes.map((slot) => ({
+                  value: `${slot.hour24}:${slot.minute}`,
+                  label: `${slot.label}${slot.isRecommended ? " (Recommended)" : ""}`,
+                }))}
+              />
               <p className="text-[11px] text-muted-foreground">
                 Last scan: <span className="font-medium text-foreground-secondary">{lastScrapedDisplay}</span>
               </p>
@@ -1150,7 +1147,8 @@ export function ScheduleAndLimitsSettings({
             <div className="flex items-start gap-2 rounded-xl border border-warning-border bg-warning-soft p-3 text-xs text-warning-soft-foreground">
               <AlertTriangle className="size-4 shrink-0 mt-0.5 text-warning" />
               <span>
-                Close to the free daily limit (~{costCalc.bufferRemaining} requests left).
+                Close to the free daily limit (~{costCalc.bufferRemaining} requests left). Keep about a fifth free for
+                retries and things you do yourself, like cover letters and answers.
               </span>
             </div>
           ) : (
@@ -1176,14 +1174,14 @@ export function ScheduleAndLimitsSettings({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span>Batch size / request delay</span>
+                <span>Wait between AI requests</span>
                 <span className="font-mono text-foreground-secondary">
-                  {settings.jobs_to_score_per_run} score, {settings.jobs_to_customize_per_run} tailor &middot;{" "}
                   {settings.llm_request_delay_seconds}s
                 </span>
               </div>
               <p className="pt-1 text-[11px] text-subtle-foreground">
-                On-demand tools (cover letters, outreach, interview prep) only use credits when you click them.
+                These are daily limits wherever JobTrack runs. Each run only does what&apos;s left for the day. Cover
+                letters, answers, outreach and interview prep use AI only when you click them.
               </p>
             </div>
           </SettingsDisclosure>
@@ -1256,7 +1254,7 @@ export function ScheduleAndLimitsSettings({
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleOpenLiveModal(wf.workflowId, wf.name)}
+                        onClick={() => handleOpenLiveModal(wf.workflowId)}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-success-soft-foreground hover:underline cursor-pointer"
                       >
                         <Terminal className="size-3.5" />
@@ -1288,21 +1286,17 @@ export function ScheduleAndLimitsSettings({
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap items-center gap-5">
               <label className="inline-flex items-center gap-2 font-medium text-foreground-secondary cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={forceBypass}
-                  onChange={(e) => setForceBypass(e.target.checked)}
-                  className="size-4 rounded accent-primary"
+                  onCheckedChange={(checked) => setForceBypass(checked)}
                 />
                 <span>Ignore daily limits &amp; schedule checks</span>
               </label>
 
               <label className="inline-flex items-center gap-2 font-medium text-foreground-secondary cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={dryRun}
-                  onChange={(e) => setDryRun(e.target.checked)}
-                  className="size-4 rounded accent-primary"
+                  onCheckedChange={(checked) => setDryRun(checked)}
                 />
                 <span>Dry run (preview without saving)</span>
               </label>
@@ -1333,12 +1327,7 @@ export function ScheduleAndLimitsSettings({
         </SettingsDisclosure>
       </SettingsCard>
 
-      {activeModalRun && (
-        <ExecutionLogModal
-          run={activeModalRun}
-          onClose={() => setActiveModalRun(null)}
-        />
-      )}
+      <RunReportPanel target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );
 }

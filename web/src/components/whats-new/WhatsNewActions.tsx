@@ -25,6 +25,7 @@ import {
   type UpdateProgress,
   type UpdateStepState,
 } from "@/lib/app-update-client";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /** Records that the notes for this version have been seen. */
 export function MarkWhatsNewSeen({ version }: { version: string }) {
@@ -157,11 +158,9 @@ export function UpdatePanel({
               <code className="rounded bg-card/70 px-1 font-mono">git stash pop</code>.
             </p>
             <label className="flex cursor-pointer items-center gap-2 font-semibold">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={stash}
-                onChange={(e) => setStash(e.target.checked)}
-                className="rounded border-warning/50 text-primary"
+                onCheckedChange={(checked) => setStash(checked)}
               />
               Set my edits aside and update
             </label>

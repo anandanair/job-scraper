@@ -51,7 +51,7 @@ export default function Footer() {
         {/* Brand */}
         <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="JobTrack home">
           <Image
-            src="/web-app-manifest-192x192.png"
+            src="/logo-mark.png"
             alt=""
             width={18}
             height={18}

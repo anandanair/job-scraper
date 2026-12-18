@@ -31,11 +31,16 @@ export async function POST(request: Request) {
     const result = await callLLM({
       prompt: "Reply with exactly the single word 'OK'. Do not include punctuation or explanations.",
       temperature: 0.1,
+      // A key check needs no reasoning. Without this, Gemini 3 thinks at "high" by default and
+      // can take longer than the timeout (the request still counts against the free daily limit).
+      reasoningEffort: "none",
+      maxTokens: 20,
+      timeoutMs: 60000,
       apiKeyOverride: validated.apiKey,
       modelOverride: validated.model,
       providerOverride: validated.provider,
       baseUrlOverride: validated.baseUrl,
-    });
+    }, 1); // one attempt: a key check should report problems right away, not retry
 
     const latencyMs = Date.now() - startTime;
 

@@ -17,6 +17,34 @@ export interface ScrapedJob {
   application_url?: string | null;
 }
 
+/** Live progress from a scraper funnel (used by the first-run screen). */
+export type SourceProgressEvent =
+  | { kind: "searching"; query: string; index: number; total: number }
+  | { kind: "triaging"; candidates: number }
+  | {
+      kind: "fetching";
+      /** Jobs fetched successfully so far. */
+      index: number;
+      /** Jobs wanted from this site. */
+      total: number;
+      /** Job pages tried so far (failed ones included). */
+      attempted?: number;
+      /** Candidate job pages available to try. */
+      candidates?: number;
+      title?: string | null;
+      company?: string | null;
+    }
+  | { kind: "rate_limited" }
+  /** The site rate-limited us and we're waiting before trying again (LinkedIn's safety backoff). */
+  | { kind: "cooling_down"; seconds: number; attempt: number; maxAttempts: number };
+
+/** Optional callbacks a caller can pass to a funnel to follow it live. */
+export interface FunnelHooks {
+  /** Called for each job as soon as its details are fetched (before the funnel returns). */
+  onJob?: (job: ScrapedJob) => Promise<void> | void;
+  onProgress?: (event: SourceProgressEvent) => void;
+}
+
 export interface CandidateJob {
   job_id: string;
   job_title?: string | null;

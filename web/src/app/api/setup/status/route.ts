@@ -6,6 +6,7 @@ import path from "path";
 import { currentDir } from "@/lib/paths";
 import { getSupabaseEnvCredentials } from "@/lib/env";
 import { getSetupState } from "@/lib/setup/setupState";
+import { hasSavedPreferences, resolvePendingSetupStep } from "@/lib/setup/setupSteps";
 
 export const dynamic = "force-dynamic";
 
@@ -110,24 +111,12 @@ export async function GET() {
 
     // Determine current pending step
     const setupState = await getSetupState();
-    let pendingStep: 1 | 2 | 3 | 4 | 5 = 1;
-    const hasPreferences = Boolean(
-      savedSettings?.linkedin_search_queries &&
-      savedSettings.linkedin_search_queries.length >= 3 &&
-      savedSettings?.linkedin_geo_id
-    );
-
-    if (!supabaseConnected) {
-      pendingStep = 1;
-    } else if (!hasAiKey) {
-      pendingStep = 2;
-    } else if (!hasPreferences || !hasResume) {
-      pendingStep = 3;
-    } else if (setupState.step === 5 || (savedSettings as any)?.setup_step === 5) {
-      pendingStep = 5;
-    } else {
-      pendingStep = 4;
-    }
+    const hasPreferences = hasSavedPreferences(savedSettings);
+    const pendingStep = resolvePendingSetupStep({
+      databaseReady: supabaseConnected,
+      hasAiKey,
+      hasResume,
+    });
 
     const isComplete = Boolean(
       setupState.isCompleted ||

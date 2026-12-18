@@ -7,9 +7,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   XCircle,
-  Clock,
-  ExternalLink,
-  ChevronRight,
   Layers,
   Play,
   ChevronDown,
@@ -18,7 +15,9 @@ import {
 } from "lucide-react";
 import { AutomationRun, AutomationWorkflowId } from "@/types";
 import { createClient } from "@/utils/supabase/client";
-import { ExecutionLogModal } from "./ExecutionLogModal";
+import { useSearchParams } from "next/navigation";
+import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel";
+import { RunHistoryRow } from "./RunHistoryRow";
 import { toast } from "sonner";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 
@@ -33,6 +32,7 @@ interface StatsData {
 
 const WORKFLOW_FILTERS: { id: string; label: string; workflowId?: AutomationWorkflowId }[] = [
   { id: "all", label: "All tasks" },
+  { id: "first_run", label: "First search", workflowId: "first_run" },
   { id: "scrape_jobs", label: "Find jobs", workflowId: "scrape_jobs" },
   { id: "score_jobs", label: "Score jobs", workflowId: "score_jobs" },
   { id: "customize_resumes", label: "Tailor resumes", workflowId: "customize_resumes" },
@@ -41,30 +41,11 @@ const WORKFLOW_FILTERS: { id: string; label: string; workflowId?: AutomationWork
 
 const STATUS_FILTERS = [
   { id: "all", label: "All" },
-  { id: "success", label: "Succeeded" },
-  { id: "warning", label: "Warnings" },
-  { id: "failed", label: "Failed" },
+  { id: "success", label: "Done" },
+  { id: "warning", label: "With notes" },
+  { id: "failed", label: "Didn't finish" },
   { id: "stopped", label: "Stopped" },
 ];
-
-function formatTimeAgo(isoString: string): string {
-  const diff = Math.floor((Date.now() - new Date(isoString).getTime()) / 1000);
-  if (diff < 60) return `${diff}s ago`;
-  const mins = Math.floor(diff / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ago`;
-}
-
-function formatDuration(seconds: number | null | undefined): string {
-  if (typeof seconds !== "number") return "—";
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const mins = Math.floor(seconds / 60);
-  const secs = (seconds % 60).toFixed(0);
-  return `${mins}m ${secs}s`;
-}
 
 type RealtimeConnectionStatus = "connecting" | "live" | "paused" | "offline";
 
@@ -73,7 +54,12 @@ export function ExecutionLogsTab() {
   const [loading, setLoading] = useState(true);
   const [selectedWorkflow, setSelectedWorkflow] = useState("all");
   const [selectedStatus, setSelectedStatus] = useState("all");
-  const [selectedRun, setSelectedRun] = useState<AutomationRun | null>(null);
+  // The run report open in the side panel; /settings?tab=logs&run=<id> opens one directly.
+  const searchParams = useSearchParams();
+  const [reportTarget, setReportTarget] = useState<RunTarget | null>(() => {
+    const runId = searchParams?.get("run");
+    return runId ? { runId } : null;
+  });
   const [realtimeEnabled, setRealtimeEnabled] = useState(true);
   const [connectionStatus, setConnectionStatus] =
     useState<RealtimeConnectionStatus>("connecting");
@@ -198,21 +184,8 @@ export function ExecutionLogsTab() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const openLiveRun = (workflowId: AutomationWorkflowId, workflowName: string) => {
-    const nowIso = new Date().toISOString();
-    setSelectedRun({
-      id: "live-" + workflowId,
-      workflow_name: workflowName,
-      workflow_id: workflowId,
-      status: "running",
-      trigger_type: "local_web",
-      started_at: nowIso,
-      metrics: {},
-      error_count: 0,
-      warning_count: 0,
-      errors_list: [],
-      created_at: nowIso,
-    });
+  const openLiveRun = (workflowId: AutomationWorkflowId, since: string) => {
+    setReportTarget({ workflowId, since });
   };
 
   const handleTriggerFromLogs = async (
@@ -222,6 +195,7 @@ export function ExecutionLogsTab() {
     try {
       setTriggerLoading(true);
       setTriggerDropdownOpen(false);
+      const startedAt = new Date().toISOString();
       const res = await fetch("/api/system/trigger-workflow", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -232,7 +206,7 @@ export function ExecutionLogsTab() {
         toast.error(data.error || "Failed to start task.");
       } else {
         toast.success(`Started "${name}"`, {
-          action: { label: "Watch live", onClick: () => openLiveRun(workflowId, name) },
+          action: { label: "Watch live", onClick: () => openLiveRun(workflowId, startedAt) },
           duration: 10000,
         });
         setRealtimeEnabled(true);
@@ -359,20 +333,20 @@ export function ExecutionLogsTab() {
             <CheckCircle2 className="size-4" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Succeeded</p>
+            <p className="text-xs text-muted-foreground">Done</p>
             <p className="text-lg font-bold text-success tabular-nums">{stats.success}</p>
           </div>
         </div>
 
         <div
-          title="Runs that succeeded with rate-limit retries"
+          title="Runs that finished with something worth a look"
           className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs"
         >
           <div className="rounded-xl bg-warning-soft p-2 text-warning">
             <AlertTriangle className="size-4" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Warnings</p>
+            <p className="text-xs text-muted-foreground">With notes</p>
             <p className="text-lg font-bold text-warning tabular-nums">{stats.warning}</p>
           </div>
         </div>
@@ -382,7 +356,7 @@ export function ExecutionLogsTab() {
             <XCircle className="size-4" />
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Failed</p>
+            <p className="text-xs text-muted-foreground">Didn&apos;t finish</p>
             <p className="text-lg font-bold text-danger tabular-nums">{stats.failed}</p>
           </div>
         </div>
@@ -461,173 +435,13 @@ export function ExecutionLogsTab() {
             </p>
           </SettingsCard>
         ) : (
-          runs.map((run) => {
-            const isSuccess = run.status === "success";
-            const isWarning = run.status === "warning";
-            const isFailed = run.status === "failed";
-            const isStopped = run.status === "stopped";
-
-            return (
-              <div
-                key={run.id}
-                onClick={() => setSelectedRun(run)}
-                className="group rounded-2xl border border-border bg-card p-4 shadow-xs hover:border-primary/40 transition-all cursor-pointer"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div
-                      className={`mt-0.5 rounded-xl p-2 shrink-0 ${
-                        isSuccess
-                          ? "bg-success-soft text-success"
-                          : isWarning
-                          ? "bg-warning-soft text-warning"
-                          : isFailed
-                          ? "bg-danger-soft text-danger"
-                          : isStopped
-                          ? "bg-muted text-muted-foreground"
-                          : "bg-info-soft text-info"
-                      }`}
-                    >
-                      {isSuccess && <CheckCircle2 className="size-4" />}
-                      {isWarning && <AlertTriangle className="size-4" />}
-                      {isFailed && <XCircle className="size-4" />}
-                      {isStopped && <Square className="size-4" />}
-                      {run.status === "running" && (
-                        <RefreshCw className="size-4 animate-spin text-success" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                          {run.workflow_name}
-                        </span>
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
-                            isSuccess
-                              ? "bg-success-soft text-success-soft-foreground"
-                              : isWarning
-                              ? "bg-warning-soft text-warning-soft-foreground"
-                              : isFailed
-                              ? "bg-danger-soft text-danger-soft-foreground"
-                              : isStopped
-                              ? "bg-muted text-muted-foreground"
-                              : "bg-info-soft text-info-soft-foreground"
-                          }`}
-                        >
-                          {run.status}
-                        </span>
-                        {run.warning_count > 0 && (
-                          <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning-soft-foreground">
-                            {run.warning_count} rate-limit{" "}
-                            {run.warning_count === 1 ? "retry" : "retries"}
-                          </span>
-                        )}
-                      </div>
-
-                      {run.summary && (
-                        <p className="text-xs text-muted-foreground line-clamp-1">
-                          {run.summary}
-                        </p>
-                      )}
-
-                      {run.metrics && Object.keys(run.metrics).length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {Object.entries(run.metrics)
-                            .filter(
-                              ([, v]) =>
-                                v === null || typeof v !== "object" || Array.isArray(v)
-                            )
-                            .slice(0, 5)
-                            .map(([k, v]) => {
-                              const rawStr = Array.isArray(v) ? v.join(", ") : String(v);
-                              const displayVal =
-                                rawStr.length > 44 ? `${rawStr.slice(0, 41)}...` : rawStr;
-                              return (
-                                <span
-                                  key={k}
-                                  className="rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
-                                >
-                                  {k}:{" "}
-                                  <span className="font-semibold text-foreground-secondary">
-                                    {displayVal}
-                                  </span>
-                                </span>
-                              );
-                            })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-3 border-t sm:border-t-0 border-border pt-2.5 sm:pt-0 shrink-0">
-                    <div className="text-left sm:text-right text-xs text-muted-foreground">
-                      <p className="font-medium text-foreground-secondary">
-                        {formatTimeAgo(run.started_at)}
-                      </p>
-                      <p className="flex items-center gap-1 text-[11px] text-subtle-foreground">
-                        <Clock className="size-3" />
-                        <span>{formatDuration(run.duration_seconds)}</span>
-                        <span>&middot;</span>
-                        <span className="capitalize">
-                          {run.trigger_type.replace("_", " ")}
-                        </span>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {run.github_run_url && (
-                        <a
-                          href={run.github_run_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="rounded-lg p-1.5 text-subtle-foreground hover:bg-muted hover:text-primary transition-colors"
-                          title="Open in GitHub Actions"
-                        >
-                          <ExternalLink className="size-4" />
-                        </a>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedRun(run);
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                          run.status === "running"
-                            ? "border-success-border bg-success-soft text-success-soft-foreground"
-                            : "border-border bg-card text-foreground-secondary hover:bg-muted hover:text-foreground"
-                        }`}
-                      >
-                        {run.status === "running" ? (
-                          <>
-                            <Terminal className="size-3.5 text-success" />
-                            <span>Watch live</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>View logs</span>
-                            <ChevronRight className="size-3.5" />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })
+          runs.map((run) => (
+            <RunHistoryRow key={run.id} run={run} onOpen={() => setReportTarget({ runId: run.id })} />
+          ))
         )}
       </div>
 
-      {selectedRun && (
-        <ExecutionLogModal
-          run={selectedRun}
-          onClose={() => setSelectedRun(null)}
-        />
-      )}
+      <RunReportPanel target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );
 }

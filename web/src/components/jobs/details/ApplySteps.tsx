@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, ExternalLink, FileText, Loader2, Mail, Send, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Download, ExternalLink, FileText, Loader2, Mail, Send, Sparkles } from "lucide-react";
 import type { Job } from "@/types";
 import { getStatusMeta, isAppliedStatus } from "@/lib/applied-status";
 
@@ -14,6 +14,8 @@ interface ApplyStepsProps {
   isMarking: boolean;
   onTailor: () => void;
   onViewResume: () => void;
+  /** Direct PDF download of the tailored resume (named Name_Company_Job_Title.pdf), when there is one. */
+  resumeDownloadUrl?: string | null;
   onCoverLetter: () => void;
   onMarkApplied: () => void;
 }
@@ -33,6 +35,7 @@ export default function ApplySteps({
   isMarking,
   onTailor,
   onViewResume,
+  resumeDownloadUrl,
   onCoverLetter,
   onMarkApplied,
 }: ApplyStepsProps) {
@@ -90,11 +93,30 @@ export default function ApplySteps({
     {
       id: "resume",
       title: hasResume ? "Resume tailored" : "Tailor your resume",
-      hint: hasResume ? "Ready to download or edit" : excluded ? "Off for jobs you passed on" : "AI fits your resume to this job",
+      hint: hasResume ? "Download it or open to edit" : excluded ? "Off for jobs you passed on" : "AI fits your resume to this job",
       action: hasResume ? (
-        <StepButton onClick={onViewResume} icon={<FileText className="size-3.5" />}>
-          Open
-        </StepButton>
+        // One split pill: "Open" to edit, plus a download icon. Compact, so the title never wraps.
+        <span className="inline-flex h-8 shrink-0 items-stretch overflow-hidden rounded-full border border-border/70 bg-card text-xs font-semibold text-foreground-secondary shadow-xs">
+          <button
+            type="button"
+            onClick={onViewResume}
+            className="inline-flex items-center gap-1.5 px-3 transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          >
+            <FileText className="size-3.5" aria-hidden />
+            Open
+          </button>
+          {resumeDownloadUrl && (
+            <a
+              href={resumeDownloadUrl}
+              download
+              title="Download PDF"
+              aria-label="Download the tailored resume as a PDF"
+              className="inline-flex items-center border-l border-border/70 px-2.5 transition-colors hover:bg-success-soft hover:text-success-soft-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            >
+              <Download className="size-3.5" aria-hidden />
+            </a>
+          )}
+        </span>
       ) : (
         <StepButton
           primary={next === "resume"}

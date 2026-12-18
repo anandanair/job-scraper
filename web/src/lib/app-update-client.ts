@@ -18,6 +18,7 @@ declare global {
       }>;
       setLaunchAtLogin?: (enabled: boolean) => Promise<boolean>;
       runPipelineNow?: () => Promise<{ started: boolean }>;
+      showWindow?: () => Promise<void>;
     };
   }
 }

@@ -58,6 +58,8 @@ import {
   resolveResumeSectionConfig,
 } from "@/lib/resume-sections";
 
+import { AppSelect } from "@/components/ui/app-select";
+import { Checkbox } from "@/components/ui/checkbox";
 export type InlineAiAssistAction =
   | "shorten"
   | "quantify"
@@ -1766,16 +1768,14 @@ export function ResumeFormFields({
             </div>
 
             <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={customSec.always_include !== false}
-                onChange={(e) =>
+                onCheckedChange={(checked) =>
                   updateCustomSection(customSec.id, (sec) => ({
                     ...sec,
-                    always_include: e.target.checked,
+                    always_include: checked,
                   }))
                 }
-                className="rounded border-border-strong text-info focus:ring-info"
               />
               <span className="font-semibold text-foreground-secondary">
                 Always Include in Tailored Resumes
@@ -2140,19 +2140,17 @@ export function ResumeFormFields({
                 placeholder="Section title e.g. Research Grants"
                 className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
               />
-              <select
+              <AppSelect
                 value={newSectionLayout}
-                onChange={(e) =>
-                  setNewSectionLayout(e.target.value as CustomSectionLayout)
-                }
-                className="px-3 py-2 text-xs sm:text-sm border border-border rounded-xl bg-card text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-blue-border focus:border-blue/50"
-              >
-                <option value="entries">
-                  Structured Entries (title, subtitle, date, URL, bullets)
-                </option>
-                <option value="tags">Simple Tag List (like Skills)</option>
-                <option value="text">Freeform Text Block (like Summary)</option>
-              </select>
+                onValueChange={(v) => setNewSectionLayout(v as CustomSectionLayout)}
+                aria-label="Section layout"
+                className="w-auto min-w-56"
+                options={[
+                  { value: "entries", label: "Structured entries", description: "Title, subtitle, date, URL, bullets" },
+                  { value: "tags", label: "Simple tag list", description: "Like Skills" },
+                  { value: "text", label: "Freeform text block", description: "Like Summary" },
+                ]}
+              />
               <button
                 type="button"
                 disabled={!newSectionTitle.trim()}
@@ -2170,11 +2168,9 @@ export function ResumeFormFields({
               </button>
             </div>
             <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={newSectionAlwaysInclude}
-                onChange={(e) => setNewSectionAlwaysInclude(e.target.checked)}
-                className="rounded border-border-strong text-blue focus:ring-blue"
+                onCheckedChange={(checked) => setNewSectionAlwaysInclude(checked)}
               />
               <span>
                 Always include in tailored resumes (uncheck to let AI include only if relevant)
@@ -2243,11 +2239,9 @@ export function ResumeFormFields({
                 onChange={(e) => updateField("phone", e.target.value)}
               />
               <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={Boolean(formData.hide_phone)}
-                  onChange={(e) => updateField("hide_phone", e.target.checked)}
-                  className="rounded border-border-strong text-foreground-secondary"
+                  onCheckedChange={(checked) => updateField("hide_phone", checked)}
                 />
                 <span>Hide phone from PDF</span>
               </label>
@@ -2260,13 +2254,11 @@ export function ResumeFormFields({
                 onChange={(e) => updateField("location", e.target.value)}
               />
               <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={Boolean(formData.hide_location)}
-                  onChange={(e) =>
-                    updateField("hide_location", e.target.checked)
+                  onCheckedChange={(checked) =>
+                    updateField("hide_location", checked)
                   }
-                  className="rounded border-border-strong text-foreground-secondary"
                 />
                 <span>Hide location from PDF</span>
               </label>

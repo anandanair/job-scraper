@@ -100,6 +100,8 @@ async function main() {
   const args = process.argv.slice(2);
   const isForced = args.includes("--force") || args.includes("-f");
   const forceScrape = args.includes("--force-scrape");
+  // Right after setup: a quick first batch (all sites at once, small limits) before the normal run.
+  const firstRun = args.includes("--first-run");
   const triggerType = isForced ? "local_web" : "schedule";
 
   console.log("============================================================");
@@ -184,7 +186,11 @@ async function main() {
       return;
     }
 
-    // 3. Scrape -> Score -> Customize -> Manage
+    // 3. (First run only) quick first batch, then Scrape -> Score -> Customize -> Manage.
+    //    The normal scrape then fills in the rest of today's allowance, skipping jobs already found.
+    if (firstRun) {
+      runWorkerScript("scripts/first-run.ts", [], triggerType);
+    }
     const scrapeArgs = forceScrape ? ["--force"] : [];
     runWorkerScript("scripts/scrape-jobs.ts", scrapeArgs, triggerType);
     runWorkerScript("scripts/score-jobs.ts", [], triggerType);

@@ -108,6 +108,54 @@
   background: var(--subtle-foreground);
 }
 
+/* Styled native <progress> (setup first-run screen): track and fill from theme tokens. */
+progress.setup-progress {
+  appearance: none;
+  border: 0 solid;
+  overflow: clip;
+  inline-size: 100%;
+  block-size: 0.5rem;
+  border-radius: 9999px;
+  background: var(--muted);
+}
+progress.setup-progress::-webkit-progress-bar {
+  background: transparent;
+}
+progress.setup-progress::-webkit-progress-value {
+  background: var(--primary);
+  border-radius: 9999px;
+  transition: inline-size 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+progress.setup-progress::-moz-progress-bar {
+  background: var(--primary);
+  border-radius: 9999px;
+}
+
+/* Entry transition for items added while the page is open (live feeds). */
+.enter-rise {
+  opacity: 1;
+  translate: 0;
+  transition:
+    opacity 0.45s ease-out,
+    translate 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@starting-style {
+  .enter-rise {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter-rise {
+    transition-duration: 0.1s;
+  }
+  @starting-style {
+    .enter-rise {
+      translate: none;
+    }
+  }
+}
+
 /*
  * THEME TOKENS — the only colors components may use (see AGENTS.md "Theming").
  * Generated shape: neutrals, primary, inverse, status/decorative hues

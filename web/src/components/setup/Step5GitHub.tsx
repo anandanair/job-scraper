@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
+import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/setup/setupSteps";
 import {
   Bot,
   Copy,
@@ -33,11 +34,15 @@ import {
   calculateMonthlyCost,
   estimateScrapeTriageCalls,
   resolveModelCatalogEntry,
+  TAILORING_CALLS_PER_RESUME,
 } from "@/lib/setup/modelCatalog";
 
 interface Step5GitHubProps {
   onBack: () => void;
-  onFinish: () => void;
+  /** connected is true once the token sync to the user's fork succeeded. */
+  onFinish: (result?: { connected: boolean }) => void;
+  /** Shown inside GitHubAutomationDialog: hides the page header and uses a dialog-style footer. */
+  embedded?: boolean;
   supabaseUrl?: string;
   supabaseServiceRoleKey?: string;
   llmApiKey?: string;
@@ -68,6 +73,7 @@ export function Step5GitHub({
   llmProvider = "gemini",
   initialJobsPerDay,
   initialResumesPerDay,
+  embedded = false,
 }: Step5GitHubProps) {
   // --- Setup Mode State ---
   const [setupMode, setSetupMode] = useState<"auto" | "manual">("auto");
@@ -96,8 +102,8 @@ export function Step5GitHub({
 
   // --- Daily Volume Sliders ---
   // Defaults to initial values from Step 2 or 10 jobs/day & 2 resumes/day
-  const [jobsPerDay, setJobsPerDay] = useState(() => initialJobsPerDay || 10);
-  const [resumesPerDay, setResumesPerDay] = useState(() => initialResumesPerDay || 2);
+  const [jobsPerDay, setJobsPerDay] = useState(() => initialJobsPerDay || DEFAULT_DAILY_JOBS);
+  const [resumesPerDay, setResumesPerDay] = useState(() => initialResumesPerDay || DEFAULT_DAILY_RESUMES);
   const [costOptions, setCostOptions] = useState<CostCalculationOptions | undefined>(undefined);
 
   // Computed batch limits per run (both run every 4 hours = 6 runs/day)
@@ -114,13 +120,13 @@ export function Step5GitHub({
   // Dynamic slider limits (accounting for Stage 1 scrape triage calls)
   const maxJobsAllowed = useMemo(() => {
     if (!isFreeTier) return 100;
-    const availableForJobs = Math.max(1, maxFreeRpd - triageCalls - resumesPerDay * 3);
+    const availableForJobs = Math.max(1, maxFreeRpd - triageCalls - Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME));
     return Math.min(availableForJobs, 60);
   }, [isFreeTier, maxFreeRpd, triageCalls, resumesPerDay]);
 
   const maxResumesAllowed = useMemo(() => {
     if (!isFreeTier) return 20;
-    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - triageCalls - jobsPerDay) / 3));
+    const availableForResumes = Math.max(0, Math.floor((maxFreeRpd - triageCalls - jobsPerDay) / TAILORING_CALLS_PER_RESUME));
     return Math.min(Math.max(1, availableForResumes), 10);
   }, [isFreeTier, maxFreeRpd, triageCalls, jobsPerDay]);
 
@@ -303,7 +309,7 @@ export function Step5GitHub({
   // Handle Finish button
   const handleCompleteSetup = async () => {
     await persistBatchLimits(jobsPerRun, resumesPerRun);
-    onFinish();
+    onFinish({ connected: syncStatus === "success" });
   };
 
   const tokenCreationUrl =
@@ -330,7 +336,7 @@ export function Step5GitHub({
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div>
+      <div className={embedded ? "hidden" : undefined}>
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-primary-soft-foreground text-[11px] font-bold mb-2">
           <Bot className="w-3.5 h-3.5" />
           Step 6: Cloud Scheduling & Rate-Limit Quotas
@@ -802,6 +808,27 @@ export function Step5GitHub({
       </div>
 
       {/* 6. Sticky Action Footer */}
+      {embedded ? (
+        <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="w-full sm:w-auto px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition"
+          >
+            {syncStatus === "success" ? "Close" : "Cancel"}
+          </button>
+          {syncStatus === "success" && (
+            <button
+              type="button"
+              onClick={handleCompleteSetup}
+              className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-xs"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Use GitHub for daily runs</span>
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
         <button
           type="button"
@@ -832,6 +859,7 @@ export function Step5GitHub({
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+      )}
     </div>
   );
 }

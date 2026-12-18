@@ -18,6 +18,7 @@ import {
   AppDialogSubHeader,
 } from "@/components/ui/app-dialog";
 
+import { AppSelect } from "@/components/ui/app-select";
 interface JobImportModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -199,15 +200,16 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
                   <label className="mb-1 block text-xs font-medium text-muted-foreground">
                     Work type
                   </label>
-                  <select
+                  <AppSelect
                     value={workplaceType}
-                    onChange={(e) => setWorkplaceType(e.target.value as any)}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
-                  >
-                    <option value="remote">100% Remote</option>
-                    <option value="hybrid">Hybrid</option>
-                    <option value="onsite">On-Site</option>
-                  </select>
+                    onValueChange={(v) => setWorkplaceType(v as typeof workplaceType)}
+                    aria-label="Work type"
+                    options={[
+                      { value: "remote", label: "100% Remote" },
+                      { value: "hybrid", label: "Hybrid" },
+                      { value: "onsite", label: "On-Site" },
+                    ]}
+                  />
                 </div>
               </div>
 

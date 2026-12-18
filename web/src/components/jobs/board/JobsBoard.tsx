@@ -16,6 +16,7 @@ import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
 
+import { AppSelect } from "@/components/ui/app-select";
 const TABS: {
   id: JobListTab;
   label: string;
@@ -335,17 +336,14 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
             {tab === "top-matches" && (
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 Sort
-                <select
+                <AppSelect
+                  size="sm"
                   value={sort}
-                  onChange={(e) => setSort(e.target.value as JobListSort)}
-                  className="h-7 min-w-28 rounded-full border border-border/70 bg-card pl-2.5 pr-7 text-xs font-semibold text-foreground-secondary focus:outline-none focus:ring-2 focus:ring-ring/30"
-                >
-                  {SORTS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(v) => setSort(v as JobListSort)}
+                  aria-label="Sort"
+                  className="h-7 min-w-36 rounded-full text-xs font-semibold"
+                  options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
+                />
               </label>
             )}
             {tab !== "top-matches" && (

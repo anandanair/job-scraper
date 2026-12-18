@@ -138,7 +138,7 @@ export async function POST(req: Request) {
       if (createProjectRes.status === 400 && errMessage.toLowerCase().includes("quota")) {
         userFacingError = "Supabase Free Tier quota reached (maximum 2 active projects). Please use one of your existing projects or pause an unused one in your Supabase dashboard.";
       } else if (createProjectRes.status === 403) {
-        userFacingError = "Access token lacks 'projects:write' permission. Please generate a token with full access.";
+        userFacingError = "This token can't create projects. Make a new one with Organization access and the Full access preset.";
       }
 
       return NextResponse.json(

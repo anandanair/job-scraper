@@ -5,6 +5,7 @@ import { validateLLMSettings } from "@/lib/llm/gateway";
 import { isSameLLMTarget } from "@/lib/security/settings-secrets";
 import { markSetupComplete } from "@/lib/setup/setupState";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
+import { SETUP_STEP_COUNT } from "@/lib/setup/setupSteps";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
     if (isSupabaseConfigured()) {
       const updatePayload: any = {
         setup_completed: true,
-        setup_step: 5,
+        setup_step: SETUP_STEP_COUNT,
       };
 
       const newKey = typeof llmApiKey === "string" ? llmApiKey.trim() : "";
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
       if (llmApiKey && typeof llmApiKey === "string" && llmApiKey.trim().length > 0) {
         updatePayload.llm_api_key = llmApiKey.trim();
       }
-      if (Array.isArray(linkedinSearchQueries) && linkedinSearchQueries.length >= 3) {
+      if (Array.isArray(linkedinSearchQueries) && linkedinSearchQueries.length >= 1) {
         updatePayload.linkedin_search_queries = linkedinSearchQueries;
         updatePayload.careers_future_search_queries = linkedinSearchQueries;
       }

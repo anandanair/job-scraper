@@ -1253,6 +1253,13 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON FU
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON SEQUENCES FROM anon, authenticated;
 
 -- ============================================================================
+-- Daily Scoring Limit (mirrors migration 20261218_02_jobs_scored_at)
+-- ============================================================================
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "scored_at" timestamp with time zone;
+CREATE INDEX IF NOT EXISTS "idx_jobs_scored_at" ON "public"."jobs" ("scored_at") WHERE "scored_at" IS NOT NULL;
+COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored by AI (counts toward the daily scoring limit).';
+
+-- ============================================================================
 -- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
 -- ============================================================================
 -- This script already contains the cumulative DDL for all migrations up to this release,
@@ -1283,5 +1290,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261216_01_retire_deepseek_v4p1_flash'),
        ('20261217_01_daily_apply_sprint_and_habits'),
        ('20261217_02_application_journey'),
-       ('20261218_01_screening_questions_and_answer_library')
+       ('20261218_01_screening_questions_and_answer_library'),
+       ('20261218_02_jobs_scored_at')
 ON CONFLICT ("version") DO NOTHING;

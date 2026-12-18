@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
+import { LiveActivityPill } from "@/components/activity/LiveActivity";
 import {
   HABIT_CHANGED_EVENT,
   NEEDS_ACTION_EVENT,
@@ -155,7 +156,7 @@ export default function Navbar() {
           {/* Logo */}
           <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="JobTrack home">
             <Image
-              src="/web-app-manifest-192x192.png"
+              src="/logo-mark.png"
               alt=""
               width={32}
               height={32}
@@ -177,6 +178,7 @@ export default function Navbar() {
           <div className="ml-auto flex items-center gap-1">
             {!isSetup && (
               <>
+                <LiveActivityPill />
                 <TodayWidget habit={habit} celebrateKey={celebrateKey} />
                 <ModeBadge mode={searchMode} />
                 <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
@@ -327,7 +329,7 @@ function DesktopNav({
             }}
             title={badges[item.href] ? `${item.text} · ${badges[item.href]} need you` : item.text}
             aria-current={active ? "page" : undefined}
-            className={`group relative z-10 flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
+            className={`group relative z-10 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-semibold transition-colors lg:px-3.5 ${
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
