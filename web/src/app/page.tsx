@@ -6,6 +6,7 @@ import {
 } from "@/lib/supabase/queries";
 import { ensureSetupCompleted } from "@/lib/setup/page-guard";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
+import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
 export const dynamic = "force-dynamic";
 
@@ -62,21 +63,26 @@ export default async function Home() {
         </div>
       )}
 
+      <FirstRunBanner />
+      <ResumeReviewCard />
+
       {isScrapeStale && (
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-warning-border/70 bg-warning-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-warning-soft-foreground">
-          <span className="flex items-center gap-2">
-            <RefreshCw className="size-3.5 shrink-0 text-warning" />
-            {sprintData?.lastScrapedAt
-              ? "Your job list hasn't been updated in over a day."
-              : "No job search has run yet."}
-          </span>
-          <Link
-            href="/settings?tab=cloud"
-            className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-3 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
-          >
-            Find new jobs
-          </Link>
-        </div>
+        <HideDuringFirstRun>
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-warning-border/70 bg-warning-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-warning-soft-foreground">
+            <span className="flex items-center gap-2">
+              <RefreshCw className="size-3.5 shrink-0 text-warning" />
+              {sprintData?.lastScrapedAt
+                ? "Your job list hasn't been updated in over a day."
+                : "No job search has run yet."}
+            </span>
+            <Link
+              href="/settings?tab=cloud"
+              className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-3 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
+            >
+              Find new jobs
+            </Link>
+          </div>
+        </HideDuringFirstRun>
       )}
 
       {sprintData && (
