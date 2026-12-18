@@ -1,7 +1,7 @@
 ---
 lead: true
 title: Set up in minutes, see jobs right away
-summary: Setup is now four short steps, fills itself in from your resume, and ends by finding your first jobs while you watch.
+summary: Setup is now four short steps, fills itself in from your resume, and finds your first matching jobs in a few minutes.
 ---
 
 ### What's New
@@ -13,7 +13,9 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 <!-- icon: search -->
 - Tell us what you want — Describe the job you're after in your own words. JobTrack suggests 5 job titles from that and your resume, and keeps it in mind when scoring jobs. Change it anytime in Settings → Job search.
 <!-- icon: zap -->
-- Your first jobs, live — "Find my first jobs" starts a search right away and shows its progress. Once your first matches are scored, open the dashboard while the rest keeps going in the background.
+- Your first jobs in minutes — "Find my first jobs" now does a quick first search on all your job sites at once, so your first matches are usually ready in a few minutes instead of half an hour. You see each site's progress, every job as it's found and scored, and how much time is left. The ready screen shows your 3 best matches, and the full search keeps going in the background.
+<!-- icon: bell -->
+- Leave it and come back — You don't have to watch the first search. The dashboard shows the same progress, and the desktop app lets you know when your first matches are ready.
 
 ### Improved
 
