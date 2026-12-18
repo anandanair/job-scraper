@@ -26,6 +26,7 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 
 ### Fixed
 
+- Testing a free Gemini key works again — It no longer gives up with "This operation was aborted", and slow answers now show a clear message.
 - Daily limits are now real daily limits — If you set 20 jobs and 4 resumes a day, JobTrack now scores 20 and tailors 4 every day, also when it runs on your computer once a day. Before, it only did a sixth of that.
 - More honest AI usage estimate — It now counts a tailored resume as 3–4 AI requests and keeps room in a free plan for things you do yourself, like cover letters and answers.
 
