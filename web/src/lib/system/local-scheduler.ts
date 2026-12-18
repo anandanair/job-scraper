@@ -464,7 +464,10 @@ export function unregisterLocalSchedule(): {
 /**
  * Spawns run-scheduled-pipeline.ts detached in the background (for Run Now or startup catch-up).
  */
-export function triggerPipelineBackground(force = false): {
+export function triggerPipelineBackground(
+  force = false,
+  options: { firstRun?: boolean } = {}
+): {
   started: boolean;
   pid?: number;
   error?: string;
@@ -478,18 +481,19 @@ export function triggerPipelineBackground(force = false): {
   const tsxCli = path.join(webDir, "node_modules", "tsx", "dist", "cli.mjs");
   const scriptPath = path.join(webDir, "scripts", "run-scheduled-pipeline.ts");
 
+  const flags = [...(force ? ["--force"] : []), ...(options.firstRun ? ["--first-run"] : [])];
   let cmd = "npx";
-  let args: string[] = ["tsx", scriptPath, ...(force ? ["--force"] : [])];
+  let args: string[] = ["tsx", scriptPath, ...flags];
   if (fs.existsSync(/*turbopackIgnore: true*/ compiledPipelinePath)) {
     cmd = process.execPath;
-    args = [compiledPipelinePath, ...(force ? ["--force"] : [])];
+    args = [compiledPipelinePath, ...flags];
   } else {
     if (!fs.existsSync(scriptPath)) {
       return { started: false, error: "Pipeline script not found." };
     }
     if (fs.existsSync(tsxCli)) {
       cmd = process.execPath;
-      args = [tsxCli, scriptPath, ...(force ? ["--force"] : [])];
+      args = [tsxCli, scriptPath, ...flags];
     }
   }
 

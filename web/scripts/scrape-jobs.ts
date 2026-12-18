@@ -10,6 +10,7 @@ import {
   fetchRemoteOkJobs,
   getExistingJobsCache,
   saveJobsToSupabase,
+  countScrapedToday,
   SAFE_MAX_SCRAPE_PER_SOURCE,
   LinkedInFunnelMetrics,
 } from "../src/lib/scraper";
@@ -135,22 +136,8 @@ async function runScraper(ctx?: any) {
       console.log("ℹ️ No LinkedIn search queries configured. Set queries in Settings or pass --query.");
     }
 
-    // Check how many jobs for this provider have already been scraped today
-    let alreadyScrapedToday = 0;
-    try {
-      const todayStart = new Date();
-      todayStart.setUTCHours(0, 0, 0, 0);
-      const { count, error } = await supabase
-        .from("jobs")
-        .select("job_id", { count: "exact", head: true })
-        .eq("provider", "linkedin")
-        .gte("scraped_at", todayStart.toISOString());
-      if (!error && typeof count === "number") {
-        alreadyScrapedToday = count;
-      }
-    } catch {
-      // Non-fatal fallback
-    }
+    // How many jobs from this site were already scraped today (UTC)
+    const alreadyScrapedToday = await countScrapedToday(supabase, ["linkedin"]);
 
     const remainingDailyTarget = cli.force
       ? (cli.limit ? Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cli.limit) : dailyTarget)
@@ -209,22 +196,8 @@ async function runScraper(ctx?: any) {
       console.log("ℹ️ No CareersFuture search queries configured. Set queries in Settings or pass --query.");
     }
 
-    // Check how many jobs for this provider have already been scraped today
-    let alreadyScrapedToday = 0;
-    try {
-      const todayStart = new Date();
-      todayStart.setUTCHours(0, 0, 0, 0);
-      const { count, error } = await supabase
-        .from("jobs")
-        .select("job_id", { count: "exact", head: true })
-        .eq("provider", "careers_future")
-        .gte("scraped_at", todayStart.toISOString());
-      if (!error && typeof count === "number") {
-        alreadyScrapedToday = count;
-      }
-    } catch {
-      // Non-fatal fallback
-    }
+    // How many jobs from this site were already scraped today (UTC)
+    const alreadyScrapedToday = await countScrapedToday(supabase, ["careers_future"]);
 
     const remainingDailyTarget = cli.force
       ? (cli.limit ? Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cli.limit) : dailyTarget)
@@ -285,22 +258,8 @@ async function runScraper(ctx?: any) {
         settings.maxJobsPerSearch.daily_scrape_ats ?? 10
       );
 
-      // Check how many ATS jobs have already been scraped today
-      let alreadyScrapedToday = 0;
-      try {
-        const todayStart = new Date();
-        todayStart.setUTCHours(0, 0, 0, 0);
-        const { count, error } = await supabase
-          .from("jobs")
-          .select("job_id", { count: "exact", head: true })
-          .in("provider", ["greenhouse", "lever", "ashby"])
-          .gte("scraped_at", todayStart.toISOString());
-        if (!error && typeof count === "number") {
-          alreadyScrapedToday = count;
-        }
-      } catch {
-        // Non-fatal fallback
-      }
+      // How many jobs from this site were already scraped today (UTC)
+      const alreadyScrapedToday = await countScrapedToday(supabase, ["greenhouse", "lever", "ashby"]);
 
       const remainingDailyTarget = cli.force
         ? (cli.limit ? Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cli.limit) : dailyTarget)
@@ -345,22 +304,8 @@ async function runScraper(ctx?: any) {
       settings.maxJobsPerSearch.daily_scrape_remote_ok ?? 10
     );
 
-    // Check how many jobs for this provider have already been scraped today
-    let alreadyScrapedToday = 0;
-    try {
-      const todayStart = new Date();
-      todayStart.setUTCHours(0, 0, 0, 0);
-      const { count, error } = await supabase
-        .from("jobs")
-        .select("job_id", { count: "exact", head: true })
-        .eq("provider", "remote_ok")
-        .gte("scraped_at", todayStart.toISOString());
-      if (!error && typeof count === "number") {
-        alreadyScrapedToday = count;
-      }
-    } catch {
-      // Non-fatal fallback
-    }
+    // How many jobs from this site were already scraped today (UTC)
+    const alreadyScrapedToday = await countScrapedToday(supabase, ["remote_ok"]);
 
     const remainingDailyTarget = cli.force
       ? (cli.limit ? Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cli.limit) : dailyTarget)

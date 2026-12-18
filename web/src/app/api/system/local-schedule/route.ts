@@ -78,7 +78,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = (await request.json().catch(() => ({}))) as {
-      action?: "enable" | "disable" | "run-now" | "set-mode";
+      action?: "enable" | "disable" | "run-now" | "first-run" | "set-mode";
       mode?: "local" | "github" | "manual";
     };
 
@@ -149,8 +149,9 @@ export async function POST(request: Request) {
       });
     }
 
-    if (action === "run-now") {
-      const run = triggerPipelineBackground(true);
+    if (action === "run-now" || action === "first-run") {
+      // first-run: the quick first batch after setup, then the normal pipeline.
+      const run = triggerPipelineBackground(true, { firstRun: action === "first-run" });
       if (!run.started) {
         return NextResponse.json(
           { success: false, error: run.error || "Could not start local pipeline." },

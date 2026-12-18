@@ -66,6 +66,7 @@ const SCRIPT_MAP: Record<AutomationWorkflowId, string> = {
   score_jobs: "scripts/score-jobs.ts",
   customize_resumes: "scripts/customize-resumes.ts",
   job_manager: "scripts/job-manager.ts",
+  first_run: "scripts/first-run.ts",
 };
 
 /**

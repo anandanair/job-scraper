@@ -61,7 +61,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
       const res = await fetch("/api/system/local-schedule", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "run-now" }),
+        body: JSON.stringify({ action: "first-run" }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.success === false) throw new Error(data?.error);

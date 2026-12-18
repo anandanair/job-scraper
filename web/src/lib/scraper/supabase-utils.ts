@@ -276,6 +276,29 @@ export async function getExistingJobsCache(
 }
 
 /**
+ * Counts jobs from the given providers scraped since UTC midnight today (the per-site daily cap
+ * window). Returns 0 when the count can't be read, so callers fall back to the full cap.
+ */
+export async function countScrapedToday(
+  supabase: SupabaseClient | null | undefined,
+  providers: string[]
+): Promise<number> {
+  if (!supabase) return 0;
+  try {
+    const todayStart = new Date();
+    todayStart.setUTCHours(0, 0, 0, 0);
+    const { count, error } = await supabase
+      .from("jobs")
+      .select("job_id", { count: "exact", head: true })
+      .in("provider", providers)
+      .gte("scraped_at", todayStart.toISOString());
+    return !error && typeof count === "number" ? count : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Saves a list of scraped jobs into the Supabase `jobs` table using upsert.
  */
 export async function saveJobsToSupabase(

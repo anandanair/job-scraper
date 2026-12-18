@@ -21,6 +21,7 @@ const esbuild = require("esbuild");
 const WORKERS = [
   "scrape-jobs.ts",
   "score-jobs.ts",
+  "first-run.ts",
   "customize-resumes.ts",
   "job-manager.ts",
   "migrate.ts",
