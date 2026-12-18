@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
-import { deriveFirstRunStatus, FirstRunRun } from "@/lib/setup/firstRun";
+import { deriveFirstRunStatus, FirstRunJob, FirstRunRun } from "@/lib/setup/firstRun";
+
+/** Newest jobs shown in the live feed. */
+const FEED_SIZE = 20;
 import { resolveDailyLimits } from "@/lib/daily-limits";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +25,10 @@ export async function GET(req: Request) {
   const since = new Date(sinceMs).toISOString();
   try {
     const supabase = createSupabaseStaticClient();
-    const [runsRes, foundRes, scoredRes, settingsRes] = await Promise.all([
+    const [runsRes, foundRes, scoredRes, settingsRes, jobsRes] = await Promise.all([
       supabase
         .from("automation_runs")
-        .select("workflow_id, status, error_message, summary, errors_list, started_at")
+        .select("workflow_id, status, error_message, summary, errors_list, metrics, started_at")
         .gte("started_at", since)
         .order("started_at", { ascending: false })
         .limit(20),
@@ -41,6 +44,12 @@ export async function GET(req: Request) {
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("jobs")
+        .select("job_id, job_title, company, provider, total_score")
+        .gte("scraped_at", since)
+        .order("scraped_at", { ascending: false })
+        .limit(FEED_SIZE),
     ]);
 
     if (runsRes.error) throw runsRes.error;
@@ -52,6 +61,7 @@ export async function GET(req: Request) {
       found: foundRes.count ?? 0,
       scored: scoredRes.count ?? 0,
       scoreLimit: resolveDailyLimits(settingsRes.data as Parameters<typeof resolveDailyLimits>[0]).jobs,
+      jobs: (jobsRes.data || []) as FirstRunJob[],
     });
 
     return NextResponse.json({ success: true, status });

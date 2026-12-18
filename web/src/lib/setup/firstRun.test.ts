@@ -4,7 +4,9 @@ import {
   FirstRunRun,
   START_TIMEOUT_MS,
   deriveFirstRunStatus,
+  FirstRunJob,
   friendlyRunError,
+  pickTopMatches,
   shouldShowFirstRunBanner,
 } from "./firstRun";
 
@@ -66,6 +68,89 @@ describe("deriveFirstRunStatus", () => {
   it("stops working once the job manager finishes", () => {
     const runs = [run("job_manager", "success"), run("score_jobs", "success"), run("scrape_jobs", "success")];
     expect(deriveFirstRunStatus({ ...base, runs, found: 20, scored: 10 }).stillWorking).toBe(false);
+  });
+});
+
+describe("deriveFirstRunStatus with the quick first batch", () => {
+  const progress = {
+    phase: "searching",
+    target: 10,
+    saved: 2,
+    scored: 1,
+    scoreFailed: 0,
+    scoringError: null,
+    etaAt: "2026-12-18T10:04:00.000Z",
+    updatedAt: since,
+    sites: [{ id: "linkedin", label: "LinkedIn", state: "searching", found: 2, searchesLeft: 1, pagesLeft: 3 }],
+  };
+  const batch = (status: string, over: Record<string, unknown> = {}, error_message?: string): FirstRunRun => ({
+    ...run("first_run", status, error_message),
+    metrics: { progress: { ...progress, ...over } },
+  });
+
+  it("follows the batch's sites and time left while it runs", () => {
+    const s = deriveFirstRunStatus({ ...base, runs: [batch("running")], found: 2, scored: 1 });
+    expect(s.stage).toBe("searching");
+    expect(s.sites).toHaveLength(1);
+    expect(s.etaAt).toBe(progress.etaAt);
+    expect(s.batchTarget).toBe(10);
+  });
+
+  it("shows the scoring step once only scoring is left", () => {
+    expect(deriveFirstRunStatus({ ...base, runs: [batch("running", { phase: "scoring" })], found: 6, scored: 2 }).stage).toBe(
+      "scoring"
+    );
+  });
+
+  it("is ready early when enough jobs are scored, even if a site is still going", () => {
+    const s = deriveFirstRunStatus({ ...base, runs: [batch("running")], found: 7, scored: 5 });
+    expect(s.stage).toBe("ready");
+    expect(s.stillWorking).toBe(true);
+  });
+
+  it("is ready when the batch is done with anything scored", () => {
+    expect(deriveFirstRunStatus({ ...base, runs: [run("scrape_jobs", "running"), batch("success")], found: 4, scored: 2 }).stage).toBe(
+      "ready"
+    );
+  });
+
+  it("keeps looking when the batch found nothing but the full search is still to come", () => {
+    const s = deriveFirstRunStatus({ ...base, runs: [run("scrape_jobs", "running"), batch("success")] });
+    expect(s.stage).toBe("searching");
+    expect(s.lookingFurther).toBe(true);
+    const done = deriveFirstRunStatus({ ...base, runs: [run("scrape_jobs", "success"), batch("success")] });
+    expect(done.stage).toBe("no_jobs");
+  });
+
+  it("explains a failed batch with nothing found", () => {
+    const s = deriveFirstRunStatus({ ...base, runs: [batch("failed", {}, "LinkedIn returned 999")] });
+    expect(s.stage).toBe("failed");
+    expect(s.reason).toMatch(/blocked/);
+  });
+
+  it("explains why nothing was scored", () => {
+    const s = deriveFirstRunStatus({
+      ...base,
+      runs: [batch("success", { scoringError: "Your AI key was refused." })],
+      found: 5,
+      scored: 0,
+    });
+    expect(s.stage).toBe("failed");
+    expect(s.reason).toBe("Your AI key was refused.");
+  });
+});
+
+describe("pickTopMatches", () => {
+  const job = (job_id: string, total_score: number | null): FirstRunJob => ({
+    job_id,
+    job_title: job_id,
+    company: "Acme",
+    provider: "linkedin",
+    total_score,
+  });
+  it("keeps the 3 best scored jobs, highest first", () => {
+    const top = pickTopMatches([job("a", 50), job("b", null), job("c", 90), job("d", 70), job("e", 60)]);
+    expect(top.map((j) => j.job_id)).toEqual(["c", "d", "e"]);
   });
 });
 
