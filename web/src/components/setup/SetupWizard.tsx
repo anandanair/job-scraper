@@ -5,15 +5,14 @@ import { Sparkles } from "lucide-react";
 import { SetupStepper } from "./SetupStepper";
 import { Step1Database } from "./Step1Database";
 import { Step2AiEngine } from "./Step2AiEngine";
-import { Step3Preferences } from "./Step3Preferences";
-import { Step4SearchStrategy } from "./Step4SearchStrategy";
-import { Step4ResumeStudio } from "./Step4ResumeStudio";
-import { Step6Automation } from "./Step6Automation";
+import { Step3Resume } from "./Step3Resume";
+import { Step4LookFor } from "./Step4LookFor";
+import { FirstRunScreen } from "./FirstRunScreen";
 import { AppSettings } from "@/types";
-import { getDefaultScheduleTime } from "@/lib/schedule-utils";
+import { SETUP_STEP_COUNT, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 interface SetupWizardProps {
-  initialStep?: 1 | 2 | 3 | 4 | 5 | 6;
+  initialStep?: SetupStep;
   initialSupabaseConnected?: boolean;
   initialSupabaseUrl?: string;
   initialSupabaseServiceRoleKey?: string;
@@ -41,7 +40,10 @@ export default function SetupWizard({
   initialAiTier,
   initialSettings = null,
 }: SetupWizardProps) {
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(initialStep);
+  const [currentStep, setCurrentStep] = useState<SetupStep>(initialStep);
+  // Set once "Find my first jobs" saved everything: the wizard shows the first-run screen.
+  const [firstRunSince, setFirstRunSince] = useState<string | null>(null);
+  const [lookForKey, setLookForKey] = useState(0);
   const [supabaseConnected, setSupabaseConnected] = useState(initialSupabaseConnected);
   const [connectedSupabaseUrl, setConnectedSupabaseUrl] = useState(initialSupabaseUrl);
   const [connectedServiceRoleKey, setConnectedServiceRoleKey] = useState(initialSupabaseServiceRoleKey);
@@ -76,13 +78,12 @@ export default function SetupWizard({
       (initialSettings?.jobs_to_customize_per_run ? initialSettings.jobs_to_customize_per_run * 6 : 2),
   });
 
-  const [preferencesSaved, setPreferencesSaved] = useState(false);
-  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [resumeReady, setResumeReady] = useState(initialStep >= 4);
 
-  // Calculate highest step user can freely click into
-  const maxAccessibleStep: 1 | 2 | 3 | 4 | 5 | 6 = preferencesSaved || initialStep >= 4
-    ? 6
-    : (aiConnected || !!aiConfig.apiKey)
+  // Highest step the user can click into
+  const maxAccessibleStep: SetupStep = resumeReady
+    ? 4
+    : aiConnected || !!aiConfig.apiKey
     ? 3
     : supabaseConnected
     ? 2
@@ -112,7 +113,7 @@ export default function SetupWizard({
           if (data.supabaseUrl) setConnectedSupabaseUrl(data.supabaseUrl);
           if (data.supabaseServiceRoleKey) setConnectedServiceRoleKey(data.supabaseServiceRoleKey);
           if (data.hasAiKey) setAiConnected(true);
-          if (data.hasPreferences) setPreferencesSaved(true);
+          if (data.hasResume) setResumeReady(true);
           if (data.savedSettings) {
             setSavedSettings(data.savedSettings);
             const s = data.savedSettings;
@@ -141,7 +142,7 @@ export default function SetupWizard({
           }
 
           if (data.step && data.step > 1) {
-            setCurrentStep(data.step as 1 | 2 | 3 | 4 | 5);
+            setCurrentStep(clampSetupStep(data.step));
           } else {
             setCurrentStep(2);
           }
@@ -150,7 +151,7 @@ export default function SetupWizard({
       .catch((err) => console.warn("Setup status fetch error:", err));
   }, [initialStep]);
 
-  const updateStepRemote = (step: 1 | 2 | 3 | 4 | 5 | 6) => {
+  const updateStepRemote = (step: SetupStep) => {
     fetch("/api/setup/step", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -158,71 +159,21 @@ export default function SetupWizard({
     }).catch(console.warn);
   };
 
-  const handleStepTransition = (step: 1 | 2 | 3 | 4 | 5 | 6) => {
+  const handleStepTransition = (step: SetupStep) => {
     updateStepRemote(step);
     setCurrentStep(step);
   };
 
-  // Handler: Save Step 3 Job Preferences and advance to Step 4 (Resume Studio)
-  const handleSavePreferences = async (prefs: {
-    queries: string[];
-    location: string;
-    geoId: string;
-    jobTypes: string;
-    workplaceTypes: string;
-    scrapingSources: string[];
-  }) => {
-    setIsSavingPreferences(true);
+  // "No jobs found" → back to step 4 with what was just saved.
+  const handleBroaden = async () => {
     try {
-      let detectedTz = "Asia/Singapore";
-      try {
-        detectedTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Singapore";
-      } catch {}
-      const defTime = getDefaultScheduleTime(detectedTz);
-
-      const res = await fetch("/api/setup/preferences", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          linkedinSearchQueries: prefs.queries,
-          linkedinLocation: prefs.location,
-          linkedinGeoId: prefs.geoId,
-          linkedinJobType: prefs.jobTypes,
-          linkedinFWt: prefs.workplaceTypes,
-          scrapingSources: prefs.scrapingSources,
-          scheduleTimezone: detectedTz,
-          scheduleHour: defTime.hour,
-          scheduleMinute: defTime.minute,
-        }),
-      });
-
+      const res = await fetch("/api/setup/status");
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to save job preferences.");
-      }
-
-      if (data.settings) {
-        setSavedSettings(data.settings);
-      }
-      setPreferencesSaved(true);
-      handleStepTransition(4);
-    } finally {
-      setIsSavingPreferences(false);
-    }
-  };
-
-  // Handler: Finish setup and navigate to dashboard
-  const handleLaunchDashboard = async () => {
-    try {
-      await fetch("/api/setup/finish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ setupCompleted: true }),
-      });
-    } catch (err) {
-      console.warn("Notice calling /api/setup/finish:", err);
-    }
-    window.location.href = "/";
+      if (data?.savedSettings) setSavedSettings(data.savedSettings);
+    } catch {}
+    setFirstRunSince(null);
+    setLookForKey((k) => k + 1);
+    setCurrentStep(4);
   };
 
   return (
@@ -238,20 +189,24 @@ export default function SetupWizard({
           </h1>
           <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
             A few quick steps, then JobTrack finds jobs, scores them against your resume and helps you apply.
-            <span className="font-medium text-foreground-secondary"> Step {currentStep} of 6.</span>
+            {!firstRunSince && (
+              <span className="font-medium text-foreground-secondary"> Step {currentStep} of {SETUP_STEP_COUNT}.</span>
+            )}
           </p>
         </div>
 
         {/* Stepper Progress Bar */}
-        <SetupStepper
-          currentStep={currentStep}
-          onStepClick={(step) => setCurrentStep(step)}
-          maxAccessibleStep={maxAccessibleStep}
-        />
+        {!firstRunSince && (
+          <SetupStepper
+            currentStep={currentStep}
+            onStepClick={(step) => setCurrentStep(step)}
+            maxAccessibleStep={maxAccessibleStep}
+          />
+        )}
 
         {/* Main Step Card Container */}
         <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-xs sm:p-8">
-          {currentStep === 1 && (
+          {!firstRunSince && currentStep === 1 && (
             <Step1Database
               supabaseConnected={supabaseConnected}
               connectedSupabaseUrl={connectedSupabaseUrl}
@@ -266,7 +221,7 @@ export default function SetupWizard({
             />
           )}
 
-          {currentStep === 2 && (
+          {!firstRunSince && currentStep === 2 && (
             <Step2AiEngine
               supabaseConnected={supabaseConnected}
               connectedSupabaseUrl={connectedSupabaseUrl}
@@ -287,46 +242,39 @@ export default function SetupWizard({
             />
           )}
 
-          {currentStep === 3 && (
-            <Step3Preferences
-              initialSettings={savedSettings}
-              onBack={() => setCurrentStep(2)}
-              onNext={handleSavePreferences}
-              isSaving={isSavingPreferences}
-            />
-          )}
+          {firstRunSince ? (
+            <FirstRunScreen since={firstRunSince} onBroaden={handleBroaden} />
+          ) : (
+            <>
+              {currentStep === 3 && (
+                <Step3Resume
+                  onBack={() => setCurrentStep(2)}
+                  onNext={() => {
+                    setResumeReady(true);
+                    handleStepTransition(4);
+                  }}
+                />
+              )}
 
-          {currentStep === 4 && (
-            <Step4SearchStrategy
-              initialSettings={savedSettings}
-              onBack={() => setCurrentStep(3)}
-              onNextStep={() => handleStepTransition(5)}
-            />
-          )}
-
-          {currentStep === 5 && (
-            <Step4ResumeStudio
-              onBack={() => setCurrentStep(4)}
-              onNextStep={() => handleStepTransition(6)}
-            />
-          )}
-
-          {currentStep === 6 && (
-            <Step6Automation
-              onBack={() => setCurrentStep(5)}
-              onFinish={handleLaunchDashboard}
-              supabaseUrl={connectedSupabaseUrl}
-              supabaseServiceRoleKey={connectedServiceRoleKey}
-              llmApiKey={aiConfig.apiKey}
-              llmModel={aiConfig.model}
-              llmTier={aiConfig.tier}
-              llmProvider={aiConfig.provider}
-              initialJobsPerDay={aiConfig.jobsPerDay}
-              initialResumesPerDay={aiConfig.resumesPerDay}
-              initialTimezone={savedSettings?.schedule_timezone}
-              initialScheduleHour={savedSettings?.schedule_hour}
-              initialScheduleMinute={savedSettings?.schedule_minute}
-            />
+              {currentStep === 4 && (
+                <Step4LookFor
+                  key={lookForKey}
+                  initialSettings={savedSettings}
+                  onBack={() => setCurrentStep(3)}
+                  onFinished={(startedAt) => setFirstRunSince(startedAt)}
+                  githubProps={{
+                    supabaseUrl: connectedSupabaseUrl,
+                    supabaseServiceRoleKey: connectedServiceRoleKey,
+                    llmApiKey: aiConfig.apiKey,
+                    llmModel: aiConfig.model,
+                    llmTier: aiConfig.tier,
+                    llmProvider: aiConfig.provider,
+                    initialJobsPerDay: aiConfig.jobsPerDay,
+                    initialResumesPerDay: aiConfig.resumesPerDay,
+                  }}
+                />
+              )}
+            </>
           )}
         </div>
       </div>

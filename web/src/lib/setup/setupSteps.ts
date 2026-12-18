@@ -23,16 +23,17 @@ export function clampSetupStep(value: unknown): SetupStep {
 interface SavedPreferencesLike {
   linkedin_search_queries?: unknown;
   linkedin_geo_id?: unknown;
+  linkedin_location?: unknown;
 }
 
-/** True when at least one search and a location have been saved. */
+/** True when at least one search and a location (preset Geo ID or a typed place) have been saved. */
 export function hasSavedPreferences(settings: SavedPreferencesLike | null | undefined): boolean {
   if (!settings) return false;
   const queries = settings.linkedin_search_queries;
   return (
     Array.isArray(queries) &&
     queries.filter((q) => typeof q === "string" && q.trim()).length >= MIN_SEARCH_QUERIES &&
-    Boolean(settings.linkedin_geo_id)
+    Boolean(settings.linkedin_geo_id || (typeof settings.linkedin_location === "string" && settings.linkedin_location.trim()))
   );
 }
 

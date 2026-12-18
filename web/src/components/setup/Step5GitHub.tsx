@@ -37,7 +37,10 @@ import {
 
 interface Step5GitHubProps {
   onBack: () => void;
-  onFinish: () => void;
+  /** connected is true once the token sync to the user's fork succeeded. */
+  onFinish: (result?: { connected: boolean }) => void;
+  /** Shown inside GitHubAutomationDialog: hides the page header and uses a dialog-style footer. */
+  embedded?: boolean;
   supabaseUrl?: string;
   supabaseServiceRoleKey?: string;
   llmApiKey?: string;
@@ -68,6 +71,7 @@ export function Step5GitHub({
   llmProvider = "gemini",
   initialJobsPerDay,
   initialResumesPerDay,
+  embedded = false,
 }: Step5GitHubProps) {
   // --- Setup Mode State ---
   const [setupMode, setSetupMode] = useState<"auto" | "manual">("auto");
@@ -303,7 +307,7 @@ export function Step5GitHub({
   // Handle Finish button
   const handleCompleteSetup = async () => {
     await persistBatchLimits(jobsPerRun, resumesPerRun);
-    onFinish();
+    onFinish({ connected: syncStatus === "success" });
   };
 
   const tokenCreationUrl =
@@ -330,7 +334,7 @@ export function Step5GitHub({
   return (
     <div className="space-y-6">
       {/* 1. Header Banner */}
-      <div>
+      <div className={embedded ? "hidden" : undefined}>
         <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-soft text-primary-soft-foreground text-[11px] font-bold mb-2">
           <Bot className="w-3.5 h-3.5" />
           Step 6: Cloud Scheduling & Rate-Limit Quotas
@@ -802,6 +806,27 @@ export function Step5GitHub({
       </div>
 
       {/* 6. Sticky Action Footer */}
+      {embedded ? (
+        <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="w-full sm:w-auto px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition"
+          >
+            {syncStatus === "success" ? "Close" : "Cancel"}
+          </button>
+          {syncStatus === "success" && (
+            <button
+              type="button"
+              onClick={handleCompleteSetup}
+              className="w-full sm:w-auto px-6 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-xs"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>Use GitHub for daily runs</span>
+            </button>
+          )}
+        </div>
+      ) : (
       <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
         <button
           type="button"
@@ -832,6 +857,7 @@ export function Step5GitHub({
           <ArrowRight className="w-4 h-4" />
         </button>
       </div>
+      )}
     </div>
   );
 }

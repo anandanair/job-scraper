@@ -17,10 +17,11 @@ describe("clampSetupStep", () => {
 });
 
 describe("hasSavedPreferences", () => {
-  it("needs at least one non-empty search and a location id", () => {
+  it("needs at least one non-empty search and a location", () => {
     expect(hasSavedPreferences({ linkedin_search_queries: ["Designer"], linkedin_geo_id: "1" })).toBe(true);
     expect(hasSavedPreferences({ linkedin_search_queries: ["  "], linkedin_geo_id: "1" })).toBe(false);
     expect(hasSavedPreferences({ linkedin_search_queries: ["Designer"], linkedin_geo_id: "" })).toBe(false);
+    expect(hasSavedPreferences({ linkedin_search_queries: ["Designer"], linkedin_geo_id: "", linkedin_location: "Austin, TX" })).toBe(true);
     expect(hasSavedPreferences(null)).toBe(false);
   });
 });
