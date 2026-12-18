@@ -15,4 +15,6 @@ contextBridge.exposeInMainWorld("jobtrackDesktop", {
   setLaunchAtLogin: (enabled: boolean) =>
     ipcRenderer.invoke("jobtrack:set-launch-at-login", enabled),
   runPipelineNow: () => ipcRenderer.invoke("jobtrack:run-pipeline"),
+  /** Brings the main window back (it may be hidden in the tray), e.g. after a notification click. */
+  showWindow: () => ipcRenderer.invoke("jobtrack:show-window"),
 });

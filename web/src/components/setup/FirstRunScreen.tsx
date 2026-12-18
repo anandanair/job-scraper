@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, ArrowRight, Check, Loader2, PartyPopper, RotateCcw, SearchX } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowRight, Loader2, PartyPopper, RotateCcw, SearchX } from "lucide-react";
 import { FIRST_RUN_SINCE_KEY, FirstRunStatus, friendlyRunError } from "@/lib/setup/firstRun";
+import { notifyFirstMatchesReady } from "@/lib/setup/firstRunNotify";
 import { SetupStepLayout, setupGhostButton, setupPrimaryButton } from "./SetupLayout";
+import { JobFeed, ScoreBadge, SiteList, providerLabel, useTimeLeft } from "./FirstRunParts";
 
 interface FirstRunScreenProps {
   /** ISO time the user pressed "Find my first jobs". */
@@ -13,37 +16,8 @@ interface FirstRunScreenProps {
 
 const POLL_MS = 3000;
 
-type StepState = "waiting" | "active" | "done";
-
-function StepRow({ state, label, detail }: { state: StepState; label: string; detail?: string }) {
-  return (
-    <li className="flex items-center gap-4">
-      <span
-        className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-all duration-500 ${
-          state === "done"
-            ? "bg-success text-success-foreground shadow-sm"
-            : state === "active"
-            ? "bg-primary-soft text-primary ring-2 ring-primary/40"
-            : "bg-muted text-subtle-foreground"
-        }`}
-      >
-        {state === "done" ? (
-          <Check className="size-5" strokeWidth={2.5} />
-        ) : state === "active" ? (
-          <Loader2 className="size-5 animate-spin" />
-        ) : (
-          <span className="size-2 rounded-full bg-current" />
-        )}
-      </span>
-      <span className="min-w-0">
-        <span className={`block text-base font-semibold ${state === "waiting" ? "text-muted-foreground" : "text-foreground"}`}>
-          {label}
-        </span>
-        {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
-      </span>
-    </li>
-  );
-}
+/** Quick-batch target when the worker hasn't reported one yet. */
+const DEFAULT_BATCH_TARGET = 10;
 
 export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScreenProps) {
   const [since, setSince] = useState(initialSince);
@@ -79,6 +53,13 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
   }, [since, startRun]);
 
   const finished = status && (status.stage === "ready" || status.stage === "no_jobs" || status.stage === "failed");
+  const isReady = status?.stage === "ready";
+  const scoredCount = status?.scored ?? 0;
+  const timeLeft = useTimeLeft(status?.etaAt);
+
+  useEffect(() => {
+    if (isReady) notifyFirstMatchesReady(since, scoredCount);
+  }, [isReady, since, scoredCount]);
 
   useEffect(() => {
     if (startError || finished) return;
@@ -171,10 +152,11 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
   }
 
   if (stage === "ready" && status) {
+    const more = Math.max(0, status.found - status.topMatches.length);
     return (
       <SetupStepLayout
         title="Your first matches are ready"
-        description={status.stillWorking ? "We'll keep working on the rest in the background." : "All done for now."}
+        description={status.stillWorking ? "We're still searching in the background." : "All done for now."}
         width="md"
         centered
         footer={
@@ -183,21 +165,51 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
           </button>
         }
       >
-        <div className="relative overflow-hidden rounded-3xl border border-hero-emerald-border bg-linear-to-br from-hero-emerald-start via-hero-emerald-mid to-hero-emerald-end px-6 py-10 text-center animate-card-enter">
+        <div className="relative overflow-hidden rounded-3xl border border-hero-emerald-border bg-linear-to-br from-hero-emerald-start via-hero-emerald-mid to-hero-emerald-end px-5 py-7 sm:px-6 animate-card-enter">
           <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-success/15 blur-3xl" aria-hidden />
-          <span className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-success text-success-foreground shadow-md animate-pop-in">
-            <PartyPopper className="size-8" />
+          <span className="relative mx-auto flex size-14 items-center justify-center rounded-2xl bg-success text-success-foreground shadow-md animate-pop-in">
+            <PartyPopper className="size-7" />
           </span>
-          <div className="relative mt-6 grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-card/80 p-4 shadow-xs">
-              <p className="text-3xl font-bold tabular-nums text-foreground">{status.found}</p>
-              <p className="text-xs text-muted-foreground">{status.found === 1 ? "job found" : "jobs found"}</p>
+          {status.topMatches.length > 0 ? (
+            <ul className="relative mt-6 space-y-2.5">
+              {status.topMatches.map((job) => (
+                <li key={job.job_id}>
+                  <Link
+                    href={`/jobs/${encodeURIComponent(job.job_id)}`}
+                    className="flex items-center gap-3 rounded-2xl bg-card/85 p-3.5 shadow-xs transition-colors hover:bg-card"
+                  >
+                    <ScoreBadge score={job.total_score as number} large />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-foreground">
+                        {job.job_title || "Untitled job"}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[job.company, providerLabel(job.provider)].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="relative mt-6 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-card/80 p-4 text-center shadow-xs">
+                <p className="text-3xl font-bold tabular-nums text-foreground">{status.found}</p>
+                <p className="text-xs text-muted-foreground">{status.found === 1 ? "job found" : "jobs found"}</p>
+              </div>
+              <div className="rounded-2xl bg-card/80 p-4 text-center shadow-xs">
+                <p className="text-3xl font-bold tabular-nums text-foreground">{status.scored}</p>
+                <p className="text-xs text-muted-foreground">scored so far</p>
+              </div>
             </div>
-            <div className="rounded-2xl bg-card/80 p-4 shadow-xs">
-              <p className="text-3xl font-bold tabular-nums text-foreground">{status.scored}</p>
-              <p className="text-xs text-muted-foreground">scored so far</p>
-            </div>
-          </div>
+          )}
+          {status.topMatches.length > 0 && more > 0 && (
+            <p className="relative mt-4 text-center text-sm text-foreground-secondary">
+              {more} more {more === 1 ? "job" : "jobs"} on your dashboard
+              {status.stillWorking ? ", and more on the way." : "."}
+            </p>
+          )}
         </div>
       </SetupStepLayout>
     );
@@ -205,42 +217,69 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
 
   const found = status?.found ?? 0;
   const scored = status?.scored ?? 0;
-  const target = status?.scoreTarget ?? 5;
-  const pct =
-    stage === "searching" ? 20 : Math.min(95, 45 + Math.round((Math.min(scored, target) / Math.max(1, target)) * 50));
+  const target = status?.batchTarget ?? DEFAULT_BATCH_TARGET;
+  const sites = status?.sites ?? [];
+  const jobs = status?.jobs ?? [];
+  const lookingFurther = Boolean(status?.lookingFurther);
+  const pct = Math.max(
+    4,
+    Math.min(95, Math.round(((Math.min(found, target) + Math.min(scored, target)) / (2 * target)) * 100))
+  );
+  const countLine =
+    found === 0
+      ? "Looking for jobs"
+      : `${found} ${found === 1 ? "job" : "jobs"} found · ${scored} scored`;
 
   return (
     <SetupStepLayout
       title="Finding your first jobs"
-      description="This usually takes a few minutes. You can keep this open."
-      width="md"
+      description={
+        lookingFurther
+          ? "The quick search found nothing new, so we're looking further on every site. This can take a while. You can leave this page; we'll keep going."
+          : "You can leave this page. We'll keep going and show your matches on the dashboard."
+      }
+      width="lg"
       centered
       footer={
         <button type="button" onClick={openDashboard} className={`${setupGhostButton} ml-auto`}>
-          Skip and open the dashboard
+          Open the dashboard, keep searching
         </button>
       }
     >
-      <div className="space-y-6 rounded-3xl border border-border/70 bg-linear-to-b from-hero-primary-start to-card p-6 sm:p-8">
-        <div className="h-2 overflow-hidden rounded-full bg-muted">
-          <div className="h-full rounded-full bg-primary transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+      <div className="space-y-5 rounded-3xl border border-border/70 bg-linear-to-b from-hero-primary-start to-card p-5 sm:p-7">
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold text-foreground" aria-live="polite">
+              {countLine}
+            </span>
+            {timeLeft && !lookingFurther && (
+              <span className="text-sm font-medium tabular-nums text-muted-foreground">{timeLeft}</span>
+            )}
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-primary transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+          </div>
         </div>
-        <ol className="space-y-5" aria-live="polite">
-          <StepRow
-            state={stage === "searching" ? "active" : "done"}
-            label="Searching job sites"
-            detail={stage === "searching" ? "Looking through LinkedIn and the other sites you picked" : undefined}
-          />
-          <StepRow
-            state={stage === "searching" ? "waiting" : "done"}
-            label={stage === "searching" ? "Collecting jobs" : `Found ${found} ${found === 1 ? "job" : "jobs"}`}
-          />
-          <StepRow
-            state={stage === "scoring" ? "active" : "waiting"}
-            label="Scoring them against your resume"
-            detail={stage === "scoring" ? `${Math.min(scored, target)} of ${target} done` : undefined}
-          />
-        </ol>
+
+        <div className="grid gap-5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+          <div>
+            {sites.length > 0 ? (
+              <SiteList sites={sites} />
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin text-primary" /> Searching the sites you picked
+              </p>
+            )}
+            {status?.scoringError && (
+              <p className="mt-4 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
+                {status.scoringError}
+              </p>
+            )}
+          </div>
+          <div className="max-h-80 min-h-40 overflow-y-auto rounded-2xl border border-border/60 bg-card/80 px-4">
+            <JobFeed jobs={jobs} scoringOff={Boolean(status?.scoringError)} />
+          </div>
+        </div>
       </div>
     </SetupStepLayout>
   );
