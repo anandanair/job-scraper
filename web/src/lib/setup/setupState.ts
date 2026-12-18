@@ -2,9 +2,10 @@ import fs from "fs";
 import path from "path";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { readEnvKeyFromDisk } from "@/lib/env";
+import { SETUP_STEP_COUNT, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 export interface SetupState {
-  step: 1 | 2 | 3 | 4 | 5 | 6;
+  step: SetupStep;
   isCompleted: boolean;
 }
 
@@ -33,13 +34,11 @@ export async function getSetupState(): Promise<SetupState> {
     const settings = await getAppSettings();
     if (settings) {
       if ((settings as any).setup_completed) {
-        return { step: 6, isCompleted: true };
+        return { step: SETUP_STEP_COUNT, isCompleted: true };
       }
       if ((settings as any).setup_step) {
-        const dbStep = (settings as any).setup_step;
-        if (dbStep >= 1 && dbStep <= 6) {
-          return { step: dbStep as 1 | 2 | 3 | 4 | 5 | 6, isCompleted: false };
-        }
+        // Legacy installs may hold 5 or 6 (old 6-step wizard); clamp into 1-4.
+        return { step: clampSetupStep((settings as any).setup_step), isCompleted: false };
       }
     }
   } catch {
@@ -53,7 +52,7 @@ export async function getSetupState(): Promise<SetupState> {
  * Saves active setup step directly to Supabase app_settings table (Single Source of Truth).
  * Does NOT touch .env files to prevent Next.js dev server hot-restarts.
  */
-export async function saveSetupStep(step: 1 | 2 | 3 | 4 | 5 | 6): Promise<void> {
+export async function saveSetupStep(step: SetupStep): Promise<void> {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       await updateAppSettings({
@@ -79,7 +78,7 @@ export async function saveSetupStep(step: 1 | 2 | 3 | 4 | 5 | 6): Promise<void> 
 export async function markSetupComplete(): Promise<void> {
   try {
     await updateAppSettings({
-      setup_step: 6,
+      setup_step: SETUP_STEP_COUNT,
       setup_completed: true,
     } as any);
   } catch (err: any) {

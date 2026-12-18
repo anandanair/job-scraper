@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
+import { MAX_SEARCH_QUERIES, MIN_SEARCH_QUERIES } from "@/lib/setup/setupSteps";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +23,15 @@ export async function POST(req: Request) {
       scheduleMinute,
     } = body;
 
-    if (!Array.isArray(linkedinSearchQueries) || linkedinSearchQueries.length < 3 || linkedinSearchQueries.length > 5) {
+    const cleanQueries = Array.isArray(linkedinSearchQueries)
+      ? linkedinSearchQueries
+          .filter((q: unknown): q is string => typeof q === "string")
+          .map((q) => q.trim())
+          .filter(Boolean)
+      : [];
+    if (cleanQueries.length < MIN_SEARCH_QUERIES || cleanQueries.length > MAX_SEARCH_QUERIES) {
       return NextResponse.json(
-        { error: "Please provide between 3 and 5 job search queries." },
+        { error: `Add between ${MIN_SEARCH_QUERIES} and ${MAX_SEARCH_QUERIES} job titles to search for.` },
         { status: 400 }
       );
     }
@@ -48,14 +55,14 @@ export async function POST(req: Request) {
 
     // Save preferences to app_settings in Supabase
     const updated = await updateAppSettings({
-      linkedin_search_queries: linkedinSearchQueries,
+      linkedin_search_queries: cleanQueries,
       linkedin_location: finalLocation,
       linkedin_geo_id: String(finalGeoId),
       linkedin_job_type: linkedinJobType,
       linkedin_job_posting_date: linkedinJobPostingDate,
       linkedin_f_wt: linkedinFWt,
       // CareersFuture inherits the exact same queries
-      careers_future_search_queries: linkedinSearchQueries,
+      careers_future_search_queries: cleanQueries,
       careers_future_search_categories: careersFutureSearchCategories,
       careers_future_search_employment_types: careersFutureSearchEmploymentTypes,
       scraping_sources: finalSources,
