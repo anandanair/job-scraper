@@ -48,6 +48,7 @@ import {
 } from "./SettingsPrimitives";
 
 import { AppSelect } from "@/components/ui/app-select";
+import { Checkbox } from "@/components/ui/checkbox";
 const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
@@ -1301,21 +1302,17 @@ export function ScheduleAndLimitsSettings({
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap items-center gap-5">
               <label className="inline-flex items-center gap-2 font-medium text-foreground-secondary cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={forceBypass}
-                  onChange={(e) => setForceBypass(e.target.checked)}
-                  className="size-4 rounded accent-primary"
+                  onCheckedChange={(checked) => setForceBypass(checked)}
                 />
                 <span>Ignore daily limits &amp; schedule checks</span>
               </label>
 
               <label className="inline-flex items-center gap-2 font-medium text-foreground-secondary cursor-pointer">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={dryRun}
-                  onChange={(e) => setDryRun(e.target.checked)}
-                  className="size-4 rounded accent-primary"
+                  onCheckedChange={(checked) => setDryRun(checked)}
                 />
                 <span>Dry run (preview without saving)</span>
               </label>

@@ -37,6 +37,7 @@ import {
 } from "./SetupLayout";
 
 import { AppSelect } from "@/components/ui/app-select";
+import { Checkbox } from "@/components/ui/checkbox";
 export type FinishedAutomationMode = "local" | "github" | "manual";
 
 interface GitHubDialogProps {
@@ -651,12 +652,10 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
                         src.checked ? "border-primary-border bg-primary-soft/40" : "border-border/80 hover:bg-muted/50"
                       } ${src.disabled ? "cursor-default" : "cursor-pointer"}`}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={src.checked}
                         disabled={src.disabled}
-                        onChange={(e) => src.onChange(e.target.checked)}
-                        className="size-4 accent-primary"
+                        onCheckedChange={(checked) => src.onChange(checked)}
                       />
                       <span className="min-w-0">
                         <span className="block text-sm font-medium text-foreground">{src.label}</span>
