@@ -85,6 +85,8 @@ export function Step2AiEngine({
   // Testing & saving state
   const [isTestingAi, setIsTestingAi] = useState(false);
   const [step2Error, setStep2Error] = useState<string | null>(null);
+  // Inline message under the key field when a key test fails.
+  const [keyError, setKeyError] = useState<string | null>(null);
 
   const activeProviderMeta = useMemo(() => {
     const pid: LLMProvider = isKnownProvider(selectedProvider) ? selectedProvider : "gemini";
@@ -124,10 +126,10 @@ export function Step2AiEngine({
     setStep2Error(null);
   };
 
-  const handleTestAndSaveAi = async () => {
+  const handleTestAndSaveAi = async (keyOverride?: string) => {
     const trimmedModel = selectedModelId.trim();
     const trimmedBaseUrl = baseUrl.trim();
-    const trimmedKey = aiApiKey.trim();
+    const trimmedKey = (keyOverride ?? aiApiKey).trim();
 
     if (!isKnownProvider(selectedProvider)) {
       setStep2Error("Please select one of the supported AI providers above.");
@@ -194,6 +196,7 @@ export function Step2AiEngine({
     }
 
     setStep2Error(null);
+    setKeyError(null);
     setIsTestingAi(true);
 
     try {
@@ -240,10 +243,9 @@ export function Step2AiEngine({
         console.warn("Failed to persist AI settings to Supabase:", saveData.error);
       }
 
-      toast.success(
-        `${resolvedModel.name} connection verified & saved (${latencyMs}ms latency)`,
-        { description: "Proceeding to preferences..." },
-      );
+      toast.success(`Your ${activeProviderMeta.shortName} key works`, {
+        description: `${resolvedModel.name} answered in ${latencyMs}ms. Saved.`,
+      });
       await new Promise((resolve) => setTimeout(resolve, 800));
 
       onSuccess({
@@ -258,10 +260,25 @@ export function Step2AiEngine({
         resumesPerDay: calcResumesPerDay,
       });
     } catch (err: any) {
-      toast.error(err.message || "Failed to connect to AI provider.");
+      setKeyError(err.message || "That key didn't work. Check it and try again.");
     } finally {
       setIsTestingAi(false);
     }
+  };
+
+  // Test as soon as a full-looking key is pasted, so people don't have to find the button.
+  const handleKeyPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData("text").trim();
+    if (pasted.length < 20 || /\s/.test(pasted)) return;
+    e.preventDefault();
+    setAiApiKey(pasted);
+    setKeyError(null);
+    const readyToTest =
+      !isTestingAi &&
+      isKnownProvider(selectedProvider) &&
+      Boolean(selectedModelId.trim()) &&
+      (selectedProvider !== "openai_compatible" || Boolean(baseUrl.trim()));
+    if (readyToTest) void handleTestAndSaveAi(pasted);
   };
 
   const canSubmitTest =
@@ -314,7 +331,7 @@ export function Step2AiEngine({
             <div>
               <p className="font-bold text-sm text-success-soft-foreground">AI Engine Already Configured &amp; Verified!</p>
               <p className="text-success-soft-foreground text-[11px] mt-0.5">
-                Configured with <strong>{savedModel || resolvedModel.name}</strong> ({savedTier || effectiveTier} tier). You can update your provider or key below, or continue directly to Step 3.
+                Configured with <strong>{savedModel || resolvedModel.name}</strong> ({savedTier || effectiveTier} tier). You can change it below or just continue.
               </p>
             </div>
           </div>
@@ -323,7 +340,7 @@ export function Step2AiEngine({
             onClick={onNextStep}
             className="px-4 py-2 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
           >
-            <span>Continue to Step 3</span>
+            <span>Continue</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -365,25 +382,38 @@ export function Step2AiEngine({
 
           {/* Dynamic API Key Input */}
           <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold text-foreground-secondary">
-                3. {activeProviderMeta.keyName}
-                {isLocalhostOpenAICompatible && (
-                  <span className="ml-1.5 text-[11px] font-medium text-success-soft-foreground">(Optional for localhost)</span>
-                )}
-              </label>
-              {activeProviderMeta.keyUrl && (
-                <a
-                  href={activeProviderMeta.keyUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary-soft-foreground font-semibold"
-                >
-                  <span>Get API Key at {activeProviderMeta.shortName}</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+            <label className="block text-xs font-bold text-foreground-secondary">
+              3. {activeProviderMeta.keyName}
+              {isLocalhostOpenAICompatible && (
+                <span className="ml-1.5 text-[11px] font-medium text-success-soft-foreground">(Optional for localhost)</span>
               )}
-            </div>
+            </label>
+
+            {!aiConnected && activeProviderMeta.keySteps.length > 0 && (
+              <ol className="mt-2 mb-3 space-y-1.5">
+                {activeProviderMeta.keySteps.map((stepText, idx) => (
+                  <li key={idx} className="flex items-start gap-2 text-xs text-foreground-secondary">
+                    <span className="mt-px flex size-4 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[10px] font-bold text-primary-soft-foreground">
+                      {idx + 1}
+                    </span>
+                    <span>
+                      {stepText}
+                      {idx === 0 && activeProviderMeta.keyUrl && (
+                        <a
+                          href={activeProviderMeta.keyUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-1.5 inline-flex items-center gap-1 font-semibold text-primary hover:text-primary-soft-foreground"
+                        >
+                          Open {activeProviderMeta.shortName}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
 
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-subtle-foreground">
@@ -392,7 +422,12 @@ export function Step2AiEngine({
               <input
                 type={showAiApiKey ? "text" : "password"}
                 value={aiApiKey}
-                onChange={(e) => setAiApiKey(e.target.value)}
+                onChange={(e) => {
+                  setAiApiKey(e.target.value);
+                  setKeyError(null);
+                }}
+                onPaste={handleKeyPaste}
+                aria-invalid={Boolean(keyError)}
                 placeholder={
                   aiConnected && !aiApiKey
                     ? "••••••••••••••••••••••••• (Key already saved & verified)"
@@ -410,6 +445,18 @@ export function Step2AiEngine({
                 {showAiApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+
+            {isTestingAi && (
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Testing your key…
+              </p>
+            )}
+            {keyError && !isTestingAi && (
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs text-danger" role="alert">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-px" />
+                <span>{keyError}</span>
+              </p>
+            )}
 
             <p className="mt-1.5 text-[11px] text-muted-foreground">
               {effectiveTier === "free" && resolvedModel.supportsFreeTier
@@ -448,24 +495,24 @@ export function Step2AiEngine({
             onClick={onNextStep}
             className="flex-1 py-3 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-xs"
           >
-            <span>Continue to Step 3 (Preferences)</span>
+            <span>Continue</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         ) : (
           <button
             type="button"
-            onClick={handleTestAndSaveAi}
+            onClick={() => void handleTestAndSaveAi()}
             disabled={!canSubmitTest}
             className="flex-1 py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-xs"
           >
             {isTestingAi ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying &amp; Saving {activeProviderMeta.name}...</span>
+                <span>Testing your key…</span>
               </>
             ) : (
               <>
-                <span>Test Connection, Save &amp; Continue</span>
+                <span>Test my key and continue</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
