@@ -16,7 +16,7 @@ import {
   Zap,
   Copy,
   Check,
-  Sparkles,
+  ChevronRight,
   Globe,
   Building2,
   Layers,
@@ -836,22 +836,22 @@ export function Step1Database({
                       type="button"
                       onClick={handleConnectExistingProject}
                       disabled={isConfiguringDb || !selectedProjectRef}
-                      className="w-full py-3 bg-success hover:bg-success/90 disabled:bg-border-strong text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-sm"
+                      className={`${setupPrimaryButton} w-full`}
                     >
                       {isConfiguringDb ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{dbConfigStatus || "Configuring Database..."}</span>
+                          <Loader2 className="size-4 animate-spin" />
+                          <span>{dbConfigStatus || "Connecting your database…"}</span>
                         </>
                       ) : (
                         <>
-                          <span>Connect &amp; Auto-Configure Database</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <span>Connect this project</span>
+                          <ArrowRight className="size-4" />
                         </>
                       )}
                     </button>
-                    <p className="text-[11px] text-muted-foreground text-center mt-2">
-                      Retrieves API keys, applies database schema &amp; triggers, and writes .env.local
+                    <p className="mt-2 text-center text-xs text-muted-foreground">
+                      We add JobTrack&apos;s tables and save the keys for you
                     </p>
                   </div>
                 </div>
@@ -861,12 +861,14 @@ export function Step1Database({
               {(projectAction === "create_new" || projects.length === 0) && (
                 <div className="space-y-4">
                   {/* Informational Callout */}
-                  <div className="p-3.5 rounded-xl bg-primary-soft/70 border border-primary-border text-primary-soft-foreground text-xs flex items-start gap-3">
-                    <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-3 rounded-2xl border border-primary-border/70 bg-primary-soft/50 p-4 text-sm text-primary-soft-foreground">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
+                      <Database className="size-4" />
+                    </span>
                     <div>
-                      <p className="font-bold text-xs">Automated Supabase Free Tier Provisioning</p>
-                      <p className="text-[11px] text-primary-soft-foreground/80 mt-0.5 leading-relaxed">
-                        A new project named <strong>&quot;jobtrack&quot;</strong> will be created in your selected organization. PostgreSQL will be provisioned, tables created, and credentials saved automatically.
+                      <p className="font-semibold">We&apos;ll set it all up for you</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-primary-soft-foreground/85">
+                        JobTrack creates a free project called <strong>jobtrack</strong> in your organization, adds its tables and saves the keys. Nothing to copy.
                       </p>
                     </div>
                   </div>
@@ -906,25 +908,24 @@ export function Step1Database({
                       type="button"
                       onClick={handleCreateNewProject}
                       disabled={isConfiguringDb || !patToken.trim()}
-                      className="w-full py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-sm"
+                      className={`${setupPrimaryButton} w-full`}
                     >
                       {isConfiguringDb ? (
                         <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{dbConfigStatus || "Provisioning Database..."}</span>
+                          <Loader2 className="size-4 animate-spin" />
+                          <span>{dbConfigStatus || "Creating your database…"}</span>
                         </>
                       ) : (
                         <>
-                          <Sparkles className="w-4 h-4 text-warning-soft-foreground" />
-                          <span>1-Click Auto-Create &amp; Provision Database</span>
-                          <ArrowRight className="w-4 h-4" />
+                          <Database className="size-4" />
+                          <span>Create my database</span>
                         </>
                       )}
                     </button>
-                    <p className="text-[11px] text-muted-foreground text-center mt-2">
+                    <p className="mt-2 text-center text-xs text-muted-foreground">
                       {selectedOrgId && selectedOrgId !== "__CREATE_NEW_ORG__"
-                        ? `Provisions "jobtrack" inside "${organizations.find((o) => o.id === selectedOrgId)?.name || "selected organization"}" on Supabase Free Tier`
-                        : "Provisions project on Supabase Free Tier and applies SQL schema"}
+                        ? `Free plan · in ${organizations.find((o) => o.id === selectedOrgId)?.name || "your organization"} · takes about a minute`
+                        : "Free plan · takes about a minute"}
                     </p>
                   </div>
                 </div>
@@ -953,10 +954,11 @@ export function Step1Database({
               )}
 
               {/* Collapsible Manual Alternative */}
-              <div className="pt-2 border-t border-border">
-                <details className="text-xs text-muted-foreground">
-                  <summary className="cursor-pointer font-medium hover:text-foreground select-none text-[11px] text-muted-foreground">
-                    Prefer to create or manage the project manually in the Supabase Dashboard? Click here
+              <div className="border-t border-border/70 pt-3">
+                <details className="group text-xs text-muted-foreground">
+                  <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 py-1 text-xs font-medium text-muted-foreground outline-none select-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="size-3.5 transition-transform group-open:rotate-90" />
+                    Rather create the project yourself on Supabase?
                   </summary>
                   <div className="mt-3 bg-muted p-4 rounded-xl border border-border space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -965,17 +967,11 @@ export function Step1Database({
                           1. Open the project creation screen on Supabase:
                         </p>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          {organizations.length > 0
-                            ? `Pre-configured for "${organizations[0].name}"`
-                            : "Opens your Supabase project creation form"}
+                          Pick your organization there, then fill in the form.
                         </p>
                       </div>
                       <a
-                        href={
-                          organizations.length > 0 && organizations[0]?.id
-                            ? `https://supabase.com/dashboard/project/new?orgId=${organizations[0].id}`
-                            : "https://supabase.com/dashboard"
-                        }
+                        href="https://supabase.com/dashboard/new"
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-inverse-hover hover:bg-inverse text-inverse-foreground font-bold rounded-xl text-xs transition shadow-sm shrink-0"
