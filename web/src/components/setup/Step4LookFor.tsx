@@ -3,15 +3,18 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowRight,
+  ArrowLeft,
+  Building2,
   Check,
   ChevronDown,
   Clock,
   Flame,
   GitFork,
   Loader2,
+  MapPin,
   Plus,
-  Search,
+  Rocket,
+  SlidersHorizontal,
   Sparkles,
   X,
   Zap,
@@ -23,6 +26,15 @@ import { MAX_SEARCH_QUERIES, MIN_SEARCH_QUERIES, hasSavedPreferences } from "@/l
 import type { SearchSuggestions } from "@/lib/setup/searchSuggestions";
 import { LocationCombobox } from "./LocationCombobox";
 import { GitHubAutomationDialog } from "./GitHubAutomationDialog";
+import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import {
+  SetupStepLayout,
+  setupCard,
+  setupFieldLabel,
+  setupGhostButton,
+  setupPrimaryButton,
+  stepEyebrow,
+} from "./SetupLayout";
 
 export type FinishedAutomationMode = "local" | "github" | "manual";
 
@@ -61,7 +73,7 @@ const JOB_TYPE_OPTIONS = [
   { code: "I", label: "Internship" },
 ] as const;
 
-const chipBase = "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition";
+const chipBase = "inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold transition";
 const chipOn = "border-primary bg-primary text-primary-foreground shadow-sm";
 const chipOff = "border-border bg-muted text-foreground-secondary hover:bg-surface-raised";
 
@@ -285,364 +297,401 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
     }
   };
 
+  const sourcesSummary = [
+    "LinkedIn",
+    includeCareersFuture && isSingapore ? "MyCareersFuture" : null,
+    includeRemoteOk ? "RemoteOK" : null,
+    includeAts ? "company pages" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const typesSummary = JOB_TYPE_OPTIONS.filter((t) => jobTypes.includes(t.code))
+    .map((t) => t.label)
+    .join(", ");
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-          <Search className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Here&apos;s what we&apos;ll look for</h2>
-          <p className="text-xs text-muted-foreground">
-            {isSuggesting
-              ? "Picking job titles from your resume…"
-              : "We filled this in from your resume. Change anything that's off."}
-          </p>
-        </div>
-      </div>
-
-      {/* Job titles */}
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor="setup-query-input" className="text-sm font-semibold text-foreground">
-            Job titles
-          </label>
-          <span className="text-xs text-muted-foreground">
-            {queries.length} of {MAX_SEARCH_QUERIES}
+    <SetupStepLayout
+      eyebrow={stepEyebrow(4)}
+      title="Here's what we'll look for"
+      description={
+        isSuggesting ? (
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles className="size-3.5 animate-pulse text-primary" /> Picking job titles from your resume…
           </span>
-        </div>
-
-        <div className="flex min-h-9 flex-wrap gap-2">
-          {isSuggesting ? (
-            [0, 1, 2].map((i) => <span key={i} className="h-8 w-36 animate-pulse rounded-full bg-muted" />)
-          ) : queries.length === 0 ? (
-            <p className="py-1.5 text-xs text-subtle-foreground">Add the job titles you want, like “Product Designer”.</p>
-          ) : (
-            queries.map((q, idx) => (
-              <span
-                key={q}
-                className="inline-flex items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft py-1.5 pl-3 pr-1.5 text-xs font-semibold text-primary-soft-foreground"
-              >
-                {q}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQueries(queries.filter((_, i) => i !== idx));
-                    setQueryError(null);
-                  }}
-                  aria-label={`Remove ${q}`}
-                  className="rounded-full p-0.5 text-primary hover:bg-primary/12"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </span>
-            ))
-          )}
-        </div>
-
-        {queries.length < MAX_SEARCH_QUERIES && !isSuggesting && (
-          <div className="flex gap-2">
-            <input
-              id="setup-query-input"
-              type="text"
-              value={queryInput}
-              onChange={(e) => {
-                setQueryInput(e.target.value);
-                setQueryError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addQuery();
-                }
-              }}
-              placeholder="Add a job title and press Enter"
-              aria-invalid={Boolean(queryError)}
-              className="flex-1 rounded-xl border border-input bg-muted px-3.5 py-2.5 text-sm text-foreground focus:border-primary focus:bg-card focus:ring-2 focus:ring-primary"
-            />
-            <button
-              type="button"
-              onClick={addQuery}
-              className="flex items-center gap-1.5 rounded-xl border border-border-strong px-4 py-2.5 text-xs font-semibold text-foreground-secondary hover:bg-muted"
-            >
-              <Plus className="size-3.5" /> Add
-            </button>
+        ) : (
+          "We filled this in from your resume. Change anything that's off."
+        )
+      }
+      footer={
+        <>
+          <button type="button" onClick={onBack} disabled={isSaving} className={setupGhostButton}>
+            <ArrowLeft className="size-4" /> Back
+          </button>
+          <button
+            type="button"
+            onClick={handleFinish}
+            disabled={isSaving || isSuggesting || !isValidTimezone(timezone)}
+            className={`${setupPrimaryButton} ml-auto`}
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="size-4 animate-spin" /> Saving…
+              </>
+            ) : (
+              <>
+                <Rocket className="size-4" /> Find my first jobs
+              </>
+            )}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {/* Job titles */}
+        <section className={setupCard}>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="setup-query-input" className={setupFieldLabel}>
+              Job titles
+            </label>
+            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold tabular-nums text-muted-foreground">
+              {queries.length}/{MAX_SEARCH_QUERIES}
+            </span>
           </div>
-        )}
-        {queryError && <p className="text-xs text-danger">{queryError}</p>}
-      </section>
 
-      {/* Location + workplace */}
-      <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 md:grid-cols-2">
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground">Where</p>
-          <LocationCombobox
-            locations={locationList}
-            selectedLocation={location}
-            onSelect={(loc) => {
-              const resolved = resolveGeoLocation(loc.name, loc.geoId);
-              setLocation(resolved.name);
-              setGeoId(resolved.geoId);
-            }}
-          />
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground">How you want to work</p>
-          <div className="flex flex-wrap gap-2">
-            {WORKPLACE_OPTIONS.map((w) => {
-              const on = workplace.includes(w.code);
+          <div className="mt-3 flex min-h-10 flex-wrap gap-2">
+            {isSuggesting ? (
+              [140, 180, 120].map((w) => (
+                <span key={w} className="h-9 animate-pulse rounded-full bg-muted" style={{ width: w }} />
+              ))
+            ) : queries.length === 0 ? (
+              <p className="py-2 text-sm text-subtle-foreground">Add the job titles you want, like “Product Designer”.</p>
+            ) : (
+              queries.map((q, idx) => (
+                <span
+                  key={q}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-primary-border bg-primary-soft pl-3.5 pr-1.5 text-sm font-medium text-primary-soft-foreground animate-pop-in"
+                >
+                  {q}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQueries(queries.filter((_, i) => i !== idx));
+                      setQueryError(null);
+                    }}
+                    aria-label={`Remove ${q}`}
+                    className="flex size-6 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/15"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </span>
+              ))
+            )}
+          </div>
+
+          {queries.length < MAX_SEARCH_QUERIES && !isSuggesting && (
+            <div className="relative mt-3">
+              <Plus className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-subtle-foreground" />
+              <input
+                id="setup-query-input"
+                type="text"
+                value={queryInput}
+                onChange={(e) => {
+                  setQueryInput(e.target.value);
+                  setQueryError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addQuery();
+                  }
+                }}
+                onBlur={() => queryInput.trim() && addQuery()}
+                placeholder="Add a job title and press Enter"
+                aria-invalid={Boolean(queryError)}
+                className="h-11 w-full rounded-xl border border-input bg-muted/50 pl-10 pr-4 text-sm text-foreground placeholder:text-subtle-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/30"
+              />
+            </div>
+          )}
+          {queryError && <p className="mt-2 text-xs text-danger">{queryError}</p>}
+        </section>
+
+        {/* Location + workplace */}
+        <section className={`${setupCard} grid gap-5 md:grid-cols-2`}>
+          <div className="space-y-2.5">
+            <p className={`${setupFieldLabel} flex items-center gap-1.5`}>
+              <MapPin className="size-4 text-primary" /> Where
+            </p>
+            <LocationCombobox
+              locations={locationList}
+              selectedLocation={location}
+              onSelect={(loc) => {
+                const resolved = resolveGeoLocation(loc.name, loc.geoId);
+                setLocation(resolved.name);
+                setGeoId(resolved.geoId);
+              }}
+            />
+          </div>
+          <div className="space-y-2.5">
+            <p className={`${setupFieldLabel} flex items-center gap-1.5`}>
+              <Building2 className="size-4 text-primary" /> How you want to work
+            </p>
+            <div className={`${segmentTrack} w-full`}>
+              {WORKPLACE_OPTIONS.map((w) => {
+                const on = workplace.includes(w.code);
+                return (
+                  <button
+                    key={w.code}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleCode(workplace, setWorkplace, w.code)}
+                    className={`${segmentItem(on)} flex-1 justify-center py-1.5`}
+                  >
+                    {on && <Check className="size-3" />}
+                    {w.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">Pick one or more.</p>
+          </div>
+        </section>
+
+        {/* Strategy */}
+        <section className={setupCard}>
+          <p className={setupFieldLabel}>How should JobTrack pick jobs for you?</p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup">
+            {[
+              {
+                id: "get_hired_fast" as JobSearchMode,
+                icon: Zap,
+                title: "Get hired fast",
+                text: "Jobs you're most qualified for.",
+              },
+              {
+                id: "dream_hunter" as JobSearchMode,
+                icon: Flame,
+                title: "Find my dream job",
+                text: "Also scores how well each job fits what you want.",
+              },
+            ].map((opt) => {
+              const on = mode === opt.id;
+              const Icon = opt.icon;
               return (
                 <button
-                  key={w.code}
+                  key={opt.id}
                   type="button"
-                  aria-pressed={on}
-                  onClick={() => toggleCode(workplace, setWorkplace, w.code)}
-                  className={`${chipBase} ${on ? chipOn : chipOff}`}
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setMode(opt.id)}
+                  className={`relative flex items-start gap-3 rounded-2xl border p-4 text-left transition-all ${
+                    on
+                      ? "border-primary bg-primary-soft/50 ring-2 ring-primary/20"
+                      : "border-border/80 hover:border-border-strong hover:bg-muted/40"
+                  }`}
                 >
-                  {on && <Check className="size-3" />}
-                  {w.label}
+                  <span
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${
+                      on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <Icon className="size-4" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">{opt.title}</span>
+                    <span className="block text-xs text-muted-foreground">{opt.text}</span>
+                  </span>
+                  {on && (
+                    <span className="absolute right-3 top-3 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                      <Check className="size-3" strokeWidth={3} />
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
-        </div>
-      </section>
+          {mode === "dream_hunter" && (
+            <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground animate-card-enter">
+              <Sparkles className="mt-px size-3.5 shrink-0 text-primary" />
+              We&apos;ll start from your resume. Fine-tune your dream job anytime in Settings.
+            </p>
+          )}
+        </section>
 
-      {/* More options */}
-      <section className="rounded-2xl border border-border bg-card">
-        <button
-          type="button"
-          onClick={() => setMoreOpen((v) => !v)}
-          aria-expanded={moreOpen}
-          className="flex w-full items-center justify-between px-5 py-3.5 text-left"
-        >
-          <span className="text-sm font-semibold text-foreground">More options</span>
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            Job types and job sites
-            <ChevronDown className={`size-4 transition-transform ${moreOpen ? "rotate-180" : ""}`} />
-          </span>
-        </button>
-        {moreOpen && (
-          <div className="space-y-5 border-t border-border px-5 py-4">
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-foreground-secondary">Job types</p>
-              <div className="flex flex-wrap gap-2">
-                {JOB_TYPE_OPTIONS.map((t) => {
-                  const on = jobTypes.includes(t.code);
-                  return (
-                    <button
-                      key={t.code}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleCode(jobTypes, setJobTypes, t.code)}
-                      className={`${chipBase} ${on ? chipOn : chipOff}`}
-                    >
-                      {on && <Check className="size-3" />}
-                      {t.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-foreground-secondary">Job sites</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/50 px-3 py-2.5 text-xs text-foreground-secondary">
-                  <input type="checkbox" checked disabled className="size-4" />
-                  LinkedIn (always on)
-                </label>
-                {isSingapore && (
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-xs text-foreground-secondary hover:bg-muted">
-                    <input
-                      type="checkbox"
-                      checked={includeCareersFuture}
-                      onChange={(e) => setIncludeCareersFuture(e.target.checked)}
-                      className="size-4"
-                    />
-                    MyCareersFuture (Singapore)
-                  </label>
-                )}
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-xs text-foreground-secondary hover:bg-muted">
-                  <input
-                    type="checkbox"
-                    checked={includeRemoteOk}
-                    onChange={(e) => setIncludeRemoteOk(e.target.checked)}
-                    className="size-4"
-                  />
-                  RemoteOK (remote jobs worldwide)
-                </label>
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border px-3 py-2.5 text-xs text-foreground-secondary hover:bg-muted">
-                  <input
-                    type="checkbox"
-                    checked={includeAts}
-                    onChange={(e) => setIncludeAts(e.target.checked)}
-                    className="size-4"
-                  />
-                  Company career pages you pick
-                </label>
-              </div>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Strategy */}
-      <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-        <p className="text-sm font-semibold text-foreground">How should JobTrack pick jobs for you?</p>
-        <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-          {[
-            {
-              id: "get_hired_fast" as JobSearchMode,
-              icon: Zap,
-              title: "Get hired fast",
-              text: "Show the jobs you're most qualified for.",
-            },
-            {
-              id: "dream_hunter" as JobSearchMode,
-              icon: Flame,
-              title: "Find my dream job",
-              text: "Also score how well each job fits what you want.",
-            },
-          ].map((opt) => {
-            const on = mode === opt.id;
-            const Icon = opt.icon;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setMode(opt.id)}
-                className={`flex items-start gap-3 rounded-xl border-2 p-3.5 text-left transition ${
-                  on ? "border-primary bg-primary-soft/40" : "border-border hover:border-border-strong"
-                }`}
-              >
-                <Icon className={`mt-0.5 size-4 shrink-0 ${on ? "text-primary" : "text-muted-foreground"}`} />
-                <span>
-                  <span className="block text-sm font-semibold text-foreground">{opt.title}</span>
-                  <span className="block text-xs text-muted-foreground">{opt.text}</span>
+        {/* More options */}
+        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-xs">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/40"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <SlidersHorizontal className="size-4 text-muted-foreground" /> More options
+              </span>
+              {!moreOpen && (
+                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                  {typesSummary} · {sourcesSummary}
                 </span>
-              </button>
-            );
-          })}
-        </div>
-        {mode === "dream_hunter" && (
-          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-            <Sparkles className="mt-px size-3.5 shrink-0 text-primary" />
-            We&apos;ll start from your resume. Fine-tune your dream job anytime in Settings.
-          </p>
-        )}
-      </section>
+              )}
+            </span>
+            <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${moreOpen ? "rotate-180" : ""}`} />
+          </button>
+          {moreOpen && (
+            <div className="space-y-5 border-t border-border/70 px-5 py-4 animate-card-enter">
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-foreground-secondary">Job types</p>
+                <div className="flex flex-wrap gap-2">
+                  {JOB_TYPE_OPTIONS.map((t) => {
+                    const on = jobTypes.includes(t.code);
+                    return (
+                      <button
+                        key={t.code}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggleCode(jobTypes, setJobTypes, t.code)}
+                        className={`${chipBase} ${on ? chipOn : chipOff}`}
+                      >
+                        {on && <Check className="size-3" />}
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-foreground-secondary">Job sites</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[
+                    { label: "LinkedIn", hint: "Always on", checked: true, disabled: true, onChange: () => {} },
+                    ...(isSingapore
+                      ? [
+                          {
+                            label: "MyCareersFuture",
+                            hint: "Singapore jobs",
+                            checked: includeCareersFuture,
+                            disabled: false,
+                            onChange: setIncludeCareersFuture,
+                          },
+                        ]
+                      : []),
+                    { label: "RemoteOK", hint: "Remote jobs worldwide", checked: includeRemoteOk, disabled: false, onChange: setIncludeRemoteOk },
+                    { label: "Company career pages", hint: "Companies you pick in Settings", checked: includeAts, disabled: false, onChange: setIncludeAts },
+                  ].map((src) => (
+                    <label
+                      key={src.label}
+                      className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
+                        src.checked ? "border-primary-border bg-primary-soft/40" : "border-border/80 hover:bg-muted/50"
+                      } ${src.disabled ? "cursor-default" : "cursor-pointer"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={src.checked}
+                        disabled={src.disabled}
+                        onChange={(e) => src.onChange(e.target.checked)}
+                        className="size-4 accent-primary"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-foreground">{src.label}</span>
+                        <span className="block text-xs text-muted-foreground">{src.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
 
-      {/* Schedule */}
-      <section className="rounded-2xl border border-border bg-muted/40 px-5 py-3.5">
-        {githubConnected ? (
-          <p className="flex items-center gap-2 text-sm text-foreground-secondary">
-            <GitFork className="size-4 text-primary" />
-            Runs every day in the cloud with GitHub.
-          </p>
-        ) : localSupported ? (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="flex items-center gap-2 text-sm text-foreground-secondary">
-                <Clock className="size-4 text-primary" />
-                Runs daily at <strong className="font-semibold text-foreground">{timeLabel}</strong> on this computer
+        {/* Schedule */}
+        <section className="rounded-2xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end px-5 py-4">
+          {githubConnected ? (
+            <p className="flex items-center gap-2.5 text-sm text-foreground-secondary">
+              <span className="flex size-8 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
+                <GitFork className="size-4" />
+              </span>
+              Runs every day in the cloud with GitHub.
+            </p>
+          ) : localSupported ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2.5 text-sm text-foreground-secondary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
+                    <Clock className="size-4" />
+                  </span>
+                  <span>
+                    Runs daily at <strong className="font-semibold text-foreground">{timeLabel}</strong> on this computer
+                    <button
+                      type="button"
+                      onClick={() => setScheduleOpen((v) => !v)}
+                      className="ml-1.5 font-semibold text-primary hover:text-primary-soft-foreground"
+                    >
+                      {scheduleOpen ? "Done" : "Change"}
+                    </button>
+                  </span>
+                </p>
                 <button
                   type="button"
-                  onClick={() => setScheduleOpen((v) => !v)}
-                  className="font-semibold text-primary hover:text-primary-soft-foreground"
+                  onClick={() => setGithubOpen(true)}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                 >
-                  · {scheduleOpen ? "Done" : "Change"}
+                  Run in the cloud with GitHub instead
                 </button>
-              </p>
+              </div>
+              {scheduleOpen && (
+                <div className="grid gap-3 animate-card-enter sm:grid-cols-2">
+                  <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
+                    <span>Time</span>
+                    <select
+                      value={`${scheduleHour}:${scheduleMinute}`}
+                      onChange={(e) => {
+                        const [h, m] = e.target.value.split(":").map(Number);
+                        setScheduleHour(h);
+                        setScheduleMinute(m);
+                      }}
+                      className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-normal text-foreground"
+                    >
+                      {allowedTimes.map((slot) => (
+                        <option key={`${slot.hour24}:${slot.minute}`} value={`${slot.hour24}:${slot.minute}`}>
+                          {slot.label}
+                          {slot.isRecommended ? " (recommended)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
+                    <span>Time zone</span>
+                    <input
+                      value={timezone}
+                      onChange={(e) => {
+                        const tz = e.target.value;
+                        setTimezone(tz);
+                        if (isValidTimezone(tz)) {
+                          const def = getDefaultScheduleTime(tz);
+                          setScheduleHour(def.hour);
+                          setScheduleMinute(def.minute);
+                        }
+                      }}
+                      aria-invalid={!isValidTimezone(timezone)}
+                      className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-normal text-foreground"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-foreground-secondary">Automatic daily runs aren&apos;t available here.</p>
               <button
                 type="button"
                 onClick={() => setGithubOpen(true)}
-                className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                className="text-xs font-semibold text-primary hover:text-primary-soft-foreground"
               >
-                Run in the cloud with GitHub instead
+                Run in the cloud with GitHub
               </button>
             </div>
-            {scheduleOpen && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
-                  <span>Time</span>
-                  <select
-                    value={`${scheduleHour}:${scheduleMinute}`}
-                    onChange={(e) => {
-                      const [h, m] = e.target.value.split(":").map(Number);
-                      setScheduleHour(h);
-                      setScheduleMinute(m);
-                    }}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm font-normal text-foreground"
-                  >
-                    {allowedTimes.map((slot) => (
-                      <option key={`${slot.hour24}:${slot.minute}`} value={`${slot.hour24}:${slot.minute}`}>
-                        {slot.label}
-                        {slot.isRecommended ? " (recommended)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
-                  <span>Time zone</span>
-                  <input
-                    value={timezone}
-                    onChange={(e) => {
-                      const tz = e.target.value;
-                      setTimezone(tz);
-                      if (isValidTimezone(tz)) {
-                        const def = getDefaultScheduleTime(tz);
-                        setScheduleHour(def.hour);
-                        setScheduleMinute(def.minute);
-                      }
-                    }}
-                    aria-invalid={!isValidTimezone(timezone)}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm font-normal text-foreground"
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-foreground-secondary">Automatic daily runs aren&apos;t available here.</p>
-            <button
-              type="button"
-              onClick={() => setGithubOpen(true)}
-              className="text-xs font-semibold text-primary hover:text-primary-soft-foreground"
-            >
-              Run in the cloud with GitHub
-            </button>
-          </div>
-        )}
-      </section>
-
-      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={isSaving}
-          className="rounded-xl border border-border-strong px-5 py-3 text-xs font-semibold text-foreground-secondary transition hover:bg-muted"
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          onClick={handleFinish}
-          disabled={isSaving || isSuggesting || !isValidTimezone(timezone)}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 transition hover:bg-primary/90 disabled:bg-border-strong"
-        >
-          {isSaving ? (
-            <>
-              <Loader2 className="size-4 animate-spin" /> Saving…
-            </>
-          ) : (
-            <>
-              Find my first jobs <ArrowRight className="size-4" />
-            </>
           )}
-        </button>
+        </section>
       </div>
 
       <GitHubAutomationDialog
@@ -651,6 +700,6 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
         onConnected={() => setGithubConnected(true)}
         {...githubProps}
       />
-    </div>
+    </SetupStepLayout>
   );
 }

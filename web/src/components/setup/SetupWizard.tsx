@@ -1,15 +1,14 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Sparkles } from "lucide-react";
-import { SetupStepper } from "./SetupStepper";
+import { SetupMobileHeader, SetupSidebar } from "./SetupLayout";
 import { Step1Database } from "./Step1Database";
 import { Step2AiEngine } from "./Step2AiEngine";
 import { Step3Resume } from "./Step3Resume";
 import { Step4LookFor } from "./Step4LookFor";
 import { FirstRunScreen } from "./FirstRunScreen";
 import { AppSettings } from "@/types";
-import { SETUP_STEP_COUNT, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
+import { SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 interface SetupWizardProps {
   initialStep?: SetupStep;
@@ -177,35 +176,20 @@ export default function SetupWizard({
   };
 
   return (
-    <div className="py-6 px-2 sm:px-4 flex flex-col justify-center">
-      <div className="max-w-7xl mx-auto w-full">
-        {/* Wizard Header */}
-        <div className="text-center mb-8">
-          <span className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-            <Sparkles className="size-5" />
-          </span>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Let&apos;s get you set up
-          </h1>
-          <p className="mx-auto mt-1.5 max-w-xl text-sm text-muted-foreground">
-            A few quick steps, then JobTrack finds jobs, scores them against your resume and helps you apply.
-            {!firstRunSince && (
-              <span className="font-medium text-foreground-secondary"> Step {currentStep} of {SETUP_STEP_COUNT}.</span>
-            )}
-          </p>
-        </div>
+    <div className="flex h-full min-h-0 flex-col gap-3 lg:flex-row">
+      <SetupSidebar
+        currentStep={currentStep}
+        finishing={Boolean(firstRunSince)}
+        maxAccessibleStep={maxAccessibleStep}
+        onStepClick={(step) => setCurrentStep(step)}
+      />
+      <SetupMobileHeader currentStep={currentStep} finishing={Boolean(firstRunSince)} />
 
-        {/* Stepper Progress Bar */}
-        {!firstRunSince && (
-          <SetupStepper
-            currentStep={currentStep}
-            onStepClick={(step) => setCurrentStep(step)}
-            maxAccessibleStep={maxAccessibleStep}
-          />
-        )}
-
-        {/* Main Step Card Container */}
-        <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-xs sm:p-8">
+        {/* Main step panel: each step owns a fixed header/footer and a scrolling body */}
+        <section
+          key={firstRunSince ? "first-run" : currentStep}
+          className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border/70 bg-card shadow-xs"
+        >
           {!firstRunSince && currentStep === 1 && (
             <Step1Database
               supabaseConnected={supabaseConnected}
@@ -276,8 +260,7 @@ export default function SetupWizard({
               )}
             </>
           )}
-        </div>
-      </div>
+        </section>
     </div>
   );
 }

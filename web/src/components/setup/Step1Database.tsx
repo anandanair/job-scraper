@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { SetupStepLayout, setupPrimaryButton, stepEyebrow } from "./SetupLayout";
 import {
   Database,
   Key,
@@ -446,39 +448,34 @@ export function Step1Database({
     currentProject && currentProject.name.toLowerCase() === "jobtrack";
 
   return (
-    <div>
-      <div className="flex items-center gap-3 mb-6">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-          <Database className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Connect your database</h2>
-          <p className="text-xs text-muted-foreground">
-            JobTrack keeps your jobs, resume and settings in your own free Supabase database.
-          </p>
-        </div>
-      </div>
-
-      {/* Already Configured Callout */}
-      {supabaseConnected && (
-        <div className="mb-6 p-4 rounded-xl bg-success-soft border border-success-border text-success-soft-foreground text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-sm text-success-soft-foreground">Database Already Configured &amp; Verified!</p>
-              <p className="text-success-soft-foreground text-[11px] mt-0.5">
-                Connected to Supabase {connectedSupabaseUrl ? `(${connectedSupabaseUrl})` : ""}. All required database tables and triggers are already initialized.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onNextStep}
-            className="px-4 py-2 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
-          >
-            <span>Continue to Step 2</span>
-            <ArrowRight className="w-4 h-4" />
+    <SetupStepLayout
+      eyebrow={stepEyebrow(1)}
+      title="Connect your database"
+      description="JobTrack keeps your jobs, resume and settings in your own free Supabase database."
+      headerAside={
+        supabaseConnected ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-3 py-1 text-xs font-semibold text-success-soft-foreground">
+            <CheckCircle2 className="size-3.5 text-success" /> Connected
+          </span>
+        ) : undefined
+      }
+      footer={
+        supabaseConnected ? (
+          <button type="button" onClick={onNextStep} className={`${setupPrimaryButton} ml-auto`}>
+            Continue <ArrowRight className="size-4" />
           </button>
+        ) : (
+          <p className="text-xs text-muted-foreground">Connect a database above to continue.</p>
+        )
+      }
+    >
+      {/* Already connected */}
+      {supabaseConnected && (
+        <div className="mb-6 flex items-start gap-3 rounded-2xl border border-success-border bg-success-soft/60 p-4 text-sm text-success-soft-foreground">
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
+          <p>
+            Your database is connected{connectedSupabaseUrl ? ` (${connectedSupabaseUrl})` : ""} and ready. Continue, or connect a different one below.
+          </p>
         </div>
       )}
 
@@ -495,22 +492,18 @@ export function Step1Database({
         </div>
       )}
 
-      {/* Tabs for Mode Selection */}
-      <div className="flex items-center border-b border-border mb-6">
+      {/* Mode selection */}
+      <div className={`${segmentTrack} mb-6 w-full sm:w-auto`}>
         <button
           type="button"
           onClick={() => {
             setStep1Mode("token");
             setStep1Error(null);
           }}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
-            step1Mode === "token"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
-          }`}
+          className={`${segmentItem(step1Mode === "token")} flex-1 justify-center py-2 sm:flex-none sm:px-4`}
         >
-          <Zap className="w-3.5 h-3.5" />
-          <span>Auto-Connect via Token (Recommended)</span>
+          <Zap className="size-3.5" />
+          <span>Quick connect (recommended)</span>
         </button>
         <button
           type="button"
@@ -518,14 +511,10 @@ export function Step1Database({
             setStep1Mode("direct");
             setStep1Error(null);
           }}
-          className={`pb-3 px-4 text-xs font-semibold border-b-2 transition flex items-center gap-2 ${
-            step1Mode === "direct"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground-secondary"
-          }`}
+          className={`${segmentItem(step1Mode === "direct")} flex-1 justify-center py-2 sm:flex-none sm:px-4`}
         >
-          <Key className="w-3.5 h-3.5" />
-          <span>Connect with Project URL &amp; Secret Key</span>
+          <Key className="size-3.5" />
+          <span>Paste my keys</span>
         </button>
       </div>
 
@@ -1273,6 +1262,6 @@ export function Step1Database({
           </div>
         </div>
       )}
-    </div>
+    </SetupStepLayout>
   );
 }

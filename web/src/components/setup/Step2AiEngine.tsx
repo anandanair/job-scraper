@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { toast } from "sonner";
 import {
-  Cpu,
+  ArrowLeft,
   CheckCircle2,
   AlertCircle,
   Key,
@@ -25,6 +25,7 @@ import {
   isLocalhostEndpointUrl,
 } from "@/components/ai/ProviderModelSelector";
 import { Step2BudgetCalculator } from "./Step2BudgetCalculator";
+import { SetupStepLayout, setupGhostButton, setupPrimaryButton, stepEyebrow } from "./SetupLayout";
 
 interface Step2AiEngineProps {
   supabaseConnected: boolean;
@@ -52,8 +53,6 @@ interface Step2AiEngineProps {
 }
 
 export function Step2AiEngine({
-  supabaseConnected,
-  connectedSupabaseUrl,
   aiConnected = false,
   savedModel,
   savedProvider,
@@ -288,61 +287,57 @@ export function Step2AiEngine({
     (selectedProvider !== "openai_compatible" || Boolean(baseUrl.trim())) &&
     (Boolean(aiApiKey.trim()) || isLocalhostOpenAICompatible);
 
+  const showContinueOnly = aiConnected && !aiApiKey.trim() && !isLocalhostOpenAICompatible;
+
   return (
-    <div>
-      {/* Header */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-          <Cpu className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Connect your AI</h2>
-          <p className="text-xs text-muted-foreground">
-            Pick the AI service JobTrack uses to score jobs and tailor resumes, then choose a model.
-          </p>
-        </div>
-      </div>
-
-      {/* Step 1 Completion Notice */}
-      {supabaseConnected && (
-        <div className="mb-4 p-3 rounded-xl bg-muted border border-border text-foreground-secondary text-xs flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
-            <span>
-              <strong>Step 1 Complete:</strong> Supabase database connected
-              {connectedSupabaseUrl ? ` (${connectedSupabaseUrl})` : ""}.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-[11px] font-bold text-primary hover:text-primary-soft-foreground underline"
-          >
-            Change Database
+    <SetupStepLayout
+      eyebrow={stepEyebrow(2)}
+      title="Connect your AI"
+      description="Pick the AI service JobTrack uses to score jobs and tailor resumes. Google Gemini has a free tier."
+      width="xl"
+      headerAside={
+        aiConnected ? (
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-3 py-1 text-xs font-semibold text-success-soft-foreground">
+            <CheckCircle2 className="size-3.5 text-success" /> Connected
+          </span>
+        ) : undefined
+      }
+      footer={
+        <>
+          <button type="button" onClick={onBack} className={setupGhostButton}>
+            <ArrowLeft className="size-4" /> Back
           </button>
-        </div>
-      )}
-
-      {/* Already Configured Callout */}
+          {showContinueOnly ? (
+            <button type="button" onClick={onNextStep} className={`${setupPrimaryButton} ml-auto`}>
+              Continue <ArrowRight className="size-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleTestAndSaveAi()}
+              disabled={!canSubmitTest}
+              className={`${setupPrimaryButton} ml-auto`}
+            >
+              {isTestingAi ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" /> Testing your key…
+                </>
+              ) : (
+                <>
+                  Test my key and continue <ArrowRight className="size-4" />
+                </>
+              )}
+            </button>
+          )}
+        </>
+      }
+    >
       {aiConnected && (
-        <div className="mb-5 p-4 rounded-xl bg-success-soft border border-success-border text-success-soft-foreground text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-sm text-success-soft-foreground">AI Engine Already Configured &amp; Verified!</p>
-              <p className="text-success-soft-foreground text-[11px] mt-0.5">
-                Configured with <strong>{savedModel || resolvedModel.name}</strong> ({savedTier || effectiveTier} tier). You can change it below or just continue.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onNextStep}
-            className="px-4 py-2 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-lg transition shadow-sm flex items-center justify-center gap-1.5 shrink-0 text-xs"
-          >
-            <span>Continue</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-success-border bg-success-soft/60 p-4 text-sm text-success-soft-foreground">
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
+          <p>
+            Your AI is set up with <strong>{savedModel || resolvedModel.name}</strong>. Change it below, or just continue.
+          </p>
         </div>
       )}
 
@@ -381,7 +376,7 @@ export function Step2AiEngine({
           />
 
           {/* Dynamic API Key Input */}
-          <div className="bg-card border border-border rounded-xl p-4 shadow-xs">
+          <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
             <label className="block text-xs font-bold text-foreground-secondary">
               3. {activeProviderMeta.keyName}
               {isLocalhostOpenAICompatible && (
@@ -479,46 +474,6 @@ export function Step2AiEngine({
         </div>
       </div>
 
-      {/* ACTION BUTTONS */}
-      <div className="mt-8 pt-5 border-t border-border flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-5 py-3 border border-border-strong text-foreground-secondary font-semibold rounded-xl text-xs hover:bg-muted transition"
-        >
-          Back to Step 1
-        </button>
-
-        {aiConnected && !aiApiKey.trim() && !isLocalhostOpenAICompatible ? (
-          <button
-            type="button"
-            onClick={onNextStep}
-            className="flex-1 py-3 bg-success hover:bg-success/90 text-success-foreground font-bold rounded-xl shadow-md shadow-success/20 transition flex items-center justify-center gap-2 text-xs"
-          >
-            <span>Continue</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void handleTestAndSaveAi()}
-            disabled={!canSubmitTest}
-            className="flex-1 py-3 bg-primary hover:bg-primary/90 disabled:bg-border-strong text-primary-foreground font-bold rounded-xl shadow-md shadow-primary/20 transition flex items-center justify-center gap-2 text-xs"
-          >
-            {isTestingAi ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Testing your key…</span>
-              </>
-            ) : (
-              <>
-                <span>Test my key and continue</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
-        )}
-      </div>
-    </div>
+    </SetupStepLayout>
   );
 }

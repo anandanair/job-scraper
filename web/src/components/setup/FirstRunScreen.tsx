@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, ArrowRight, Check, Loader2, PartyPopper, RotateCcw, SearchX } from "lucide-react";
 import { FIRST_RUN_SINCE_KEY, FirstRunStatus, friendlyRunError } from "@/lib/setup/firstRun";
+import { SetupStepLayout, setupGhostButton, setupPrimaryButton } from "./SetupLayout";
 
 interface FirstRunScreenProps {
   /** ISO time the user pressed "Find my first jobs". */
@@ -16,29 +17,29 @@ type StepState = "waiting" | "active" | "done";
 
 function StepRow({ state, label, detail }: { state: StepState; label: string; detail?: string }) {
   return (
-    <li className="flex items-center gap-3">
+    <li className="flex items-center gap-4">
       <span
-        className={`flex size-7 shrink-0 items-center justify-center rounded-full border ${
+        className={`flex size-10 shrink-0 items-center justify-center rounded-xl transition-all duration-500 ${
           state === "done"
-            ? "border-success-border bg-success-soft text-success"
+            ? "bg-success text-success-foreground shadow-sm"
             : state === "active"
-            ? "border-primary-border bg-primary-soft text-primary"
-            : "border-border bg-muted text-subtle-foreground"
+            ? "bg-primary-soft text-primary ring-2 ring-primary/40"
+            : "bg-muted text-subtle-foreground"
         }`}
       >
         {state === "done" ? (
-          <Check className="size-4" />
+          <Check className="size-5" strokeWidth={2.5} />
         ) : state === "active" ? (
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2 className="size-5 animate-spin" />
         ) : (
-          <span className="size-1.5 rounded-full bg-current" />
+          <span className="size-2 rounded-full bg-current" />
         )}
       </span>
       <span className="min-w-0">
-        <span className={`block text-sm font-semibold ${state === "waiting" ? "text-muted-foreground" : "text-foreground"}`}>
+        <span className={`block text-base font-semibold ${state === "waiting" ? "text-muted-foreground" : "text-foreground"}`}>
           {label}
         </span>
-        {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
+        {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
       </span>
     </li>
   );
@@ -113,121 +114,134 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
 
   if (failedReason) {
     return (
-      <div className="mx-auto max-w-lg space-y-5 py-6 text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-danger-soft text-danger">
-          <AlertCircle className="size-7" />
-        </span>
-        <div>
-          <h2 className="text-xl font-bold text-foreground">We couldn&apos;t finish the first search</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">{failedReason}</p>
+      <SetupStepLayout
+        title="We couldn't finish the first search"
+        description="Your setup is saved. Nothing is lost."
+        width="md"
+        centered
+        footer={
+          <>
+            <button type="button" onClick={openDashboard} className={setupGhostButton}>
+              Go to dashboard
+            </button>
+            <button type="button" onClick={tryAgain} className={`${setupPrimaryButton} ml-auto`}>
+              <RotateCcw className="size-4" /> Try again
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-danger-border bg-danger-soft/50 px-6 py-10 text-center animate-card-enter">
+          <span className="flex size-16 items-center justify-center rounded-2xl bg-card text-danger shadow-sm">
+            <AlertCircle className="size-8" />
+          </span>
+          <p className="max-w-md text-sm text-foreground-secondary">{failedReason}</p>
         </div>
-        <div className="flex flex-col-reverse justify-center gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={openDashboard}
-            className="rounded-xl border border-border-strong px-5 py-3 text-sm font-semibold text-foreground-secondary hover:bg-muted"
-          >
-            Go to dashboard
-          </button>
-          <button
-            type="button"
-            onClick={tryAgain}
-            className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90"
-          >
-            <RotateCcw className="size-4" /> Try again
-          </button>
-        </div>
-      </div>
+      </SetupStepLayout>
     );
   }
 
   if (stage === "no_jobs") {
     return (
-      <div className="mx-auto max-w-lg space-y-5 py-6 text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-warning-soft text-warning">
-          <SearchX className="size-7" />
-        </span>
-        <div>
-          <h2 className="text-xl font-bold text-foreground">No jobs found for these searches</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Try broader job titles, another location, or more ways of working.
+      <SetupStepLayout
+        title="No jobs found for these searches"
+        description="Try broader job titles, another place, or more ways of working."
+        width="md"
+        centered
+        footer={
+          <>
+            <button type="button" onClick={openDashboard} className={setupGhostButton}>
+              Go to dashboard anyway
+            </button>
+            <button type="button" onClick={onBroaden} className={`${setupPrimaryButton} ml-auto`}>
+              Broaden my searches <ArrowRight className="size-4" />
+            </button>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-warning-border bg-warning-soft/50 px-6 py-10 text-center animate-card-enter">
+          <span className="flex size-16 items-center justify-center rounded-2xl bg-card text-warning shadow-sm">
+            <SearchX className="size-8" />
+          </span>
+          <p className="max-w-md text-sm text-foreground-secondary">
+            Job sites change every day, so a small tweak usually helps. You can also try again later.
           </p>
         </div>
-        <div className="flex flex-col-reverse justify-center gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={openDashboard}
-            className="rounded-xl border border-border-strong px-5 py-3 text-sm font-semibold text-foreground-secondary hover:bg-muted"
-          >
-            Go to dashboard anyway
-          </button>
-          <button
-            type="button"
-            onClick={onBroaden}
-            className="flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary/90"
-          >
-            Broaden my searches
-          </button>
-        </div>
-      </div>
+      </SetupStepLayout>
     );
   }
 
   if (stage === "ready" && status) {
     return (
-      <div className="mx-auto max-w-lg space-y-5 py-6 text-center">
-        <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success">
-          <PartyPopper className="size-7" />
-        </span>
-        <div>
-          <h2 className="text-xl font-bold text-foreground">Your first matches are ready</h2>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            We found {status.found} {status.found === 1 ? "job" : "jobs"} and scored {status.scored} so far.
-            {status.stillWorking && " We'll keep working on the rest in the background."}
-          </p>
+      <SetupStepLayout
+        title="Your first matches are ready"
+        description={status.stillWorking ? "We'll keep working on the rest in the background." : "All done for now."}
+        width="md"
+        centered
+        footer={
+          <button type="button" onClick={openDashboard} className={`${setupPrimaryButton} ml-auto`}>
+            Open dashboard <ArrowRight className="size-4" />
+          </button>
+        }
+      >
+        <div className="relative overflow-hidden rounded-3xl border border-hero-emerald-border bg-linear-to-br from-hero-emerald-start via-hero-emerald-mid to-hero-emerald-end px-6 py-10 text-center animate-card-enter">
+          <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-success/15 blur-3xl" aria-hidden />
+          <span className="relative mx-auto flex size-16 items-center justify-center rounded-2xl bg-success text-success-foreground shadow-md animate-pop-in">
+            <PartyPopper className="size-8" />
+          </span>
+          <div className="relative mt-6 grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-card/80 p-4 shadow-xs">
+              <p className="text-3xl font-bold tabular-nums text-foreground">{status.found}</p>
+              <p className="text-xs text-muted-foreground">{status.found === 1 ? "job found" : "jobs found"}</p>
+            </div>
+            <div className="rounded-2xl bg-card/80 p-4 shadow-xs">
+              <p className="text-3xl font-bold tabular-nums text-foreground">{status.scored}</p>
+              <p className="text-xs text-muted-foreground">scored so far</p>
+            </div>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={openDashboard}
-          className="mx-auto flex items-center justify-center gap-2 rounded-xl bg-primary px-8 py-3 text-sm font-bold text-primary-foreground shadow-md shadow-primary/20 hover:bg-primary/90"
-        >
-          Open dashboard <ArrowRight className="size-4" />
-        </button>
-      </div>
+      </SetupStepLayout>
     );
   }
 
   const found = status?.found ?? 0;
   const scored = status?.scored ?? 0;
   const target = status?.scoreTarget ?? 5;
+  const pct =
+    stage === "searching" ? 20 : Math.min(95, 45 + Math.round((Math.min(scored, target) / Math.max(1, target)) * 50));
 
   return (
-    <div className="mx-auto max-w-md space-y-6 py-6">
-      <div className="text-center">
-        <h2 className="text-xl font-bold text-foreground">Finding your first jobs</h2>
-        <p className="mt-1.5 text-sm text-muted-foreground">This usually takes a few minutes. You can keep this open.</p>
-      </div>
-      <ol className="space-y-4 rounded-2xl border border-border bg-muted/30 p-5" aria-live="polite">
-        <StepRow
-          state={stage === "searching" ? "active" : "done"}
-          label="Searching job sites"
-          detail={stage === "searching" ? "Looking through LinkedIn and the other sites you picked" : undefined}
-        />
-        <StepRow
-          state={stage === "searching" ? "waiting" : "done"}
-          label={stage === "searching" ? "Collecting jobs" : `Found ${found} ${found === 1 ? "job" : "jobs"}`}
-        />
-        <StepRow
-          state={stage === "scoring" ? "active" : "waiting"}
-          label="Scoring them against your resume"
-          detail={stage === "scoring" ? `${Math.min(scored, target)} of ${target} done` : undefined}
-        />
-      </ol>
-      <p className="text-center text-xs text-muted-foreground">
-        <button type="button" onClick={openDashboard} className="underline-offset-2 hover:text-foreground hover:underline">
+    <SetupStepLayout
+      title="Finding your first jobs"
+      description="This usually takes a few minutes. You can keep this open."
+      width="md"
+      centered
+      footer={
+        <button type="button" onClick={openDashboard} className={`${setupGhostButton} ml-auto`}>
           Skip and open the dashboard
         </button>
-      </p>
-    </div>
+      }
+    >
+      <div className="space-y-6 rounded-3xl border border-border/70 bg-linear-to-b from-hero-primary-start to-card p-6 sm:p-8">
+        <div className="h-2 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-primary transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+        </div>
+        <ol className="space-y-5" aria-live="polite">
+          <StepRow
+            state={stage === "searching" ? "active" : "done"}
+            label="Searching job sites"
+            detail={stage === "searching" ? "Looking through LinkedIn and the other sites you picked" : undefined}
+          />
+          <StepRow
+            state={stage === "searching" ? "waiting" : "done"}
+            label={stage === "searching" ? "Collecting jobs" : `Found ${found} ${found === 1 ? "job" : "jobs"}`}
+          />
+          <StepRow
+            state={stage === "scoring" ? "active" : "waiting"}
+            label="Scoring them against your resume"
+            detail={stage === "scoring" ? `${Math.min(scored, target)} of ${target} done` : undefined}
+          />
+        </ol>
+      </div>
+    </SetupStepLayout>
   );
 }

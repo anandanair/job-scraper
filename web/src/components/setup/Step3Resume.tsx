@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   Briefcase,
   CheckCircle2,
@@ -12,6 +13,13 @@ import {
 } from "lucide-react";
 import { SetupResumeSummary, summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
 import { RESUME_REVIEW_PENDING_KEY } from "@/lib/setup/firstRun";
+import {
+  SetupStepLayout,
+  setupGhostButton,
+  setupPrimaryButton,
+  setupSecondaryButton,
+  stepEyebrow,
+} from "./SetupLayout";
 
 interface Step3ResumeProps {
   onBack: () => void;
@@ -127,90 +135,111 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
   };
 
   const openPicker = () => inputRef.current?.click();
+  const showSummary = Boolean(summary && !error && !isUploading && !isLoadingExisting);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-          <FileText className="w-6 h-6" />
-        </div>
-        <div>
-          <h2 className="text-xl font-bold tracking-tight text-foreground">Add your resume</h2>
-          <p className="text-xs text-muted-foreground">
-            JobTrack reads it to score every job and to suggest what to search for.
-          </p>
-        </div>
-      </div>
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        className="hidden"
-        onChange={handleFileInput}
-      />
-
-      {isLoadingExisting ? (
-        <div className="flex h-48 items-center justify-center rounded-2xl border border-border bg-muted/40">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        </div>
-      ) : isUploading ? (
-        <div className="flex h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-primary-border bg-primary-soft/40 text-center">
-          <Loader2 className="size-7 animate-spin text-primary" />
-          <p className="text-sm font-semibold text-foreground" aria-live="polite">
-            {READING_MESSAGES[readingIdx]}
-          </p>
-          <p className="text-xs text-muted-foreground">{fileName} · this usually takes 10–30 seconds</p>
-        </div>
-      ) : summary && !error ? (
-        <div className="rounded-2xl border border-success-border bg-success-soft/50 p-5">
-          <div className="flex items-start gap-3">
-            <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-success" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-foreground">
-                {summary.name ? `Got it, ${summary.name.split(" ")[0]}.` : "Got it."} Does this look right?
-              </p>
-              <dl className="mt-3 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-xl border border-border bg-card p-3">
-                  <dt className="text-[11px] text-muted-foreground">Latest role</dt>
-                  <dd className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                    <Briefcase className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{summary.latestRole || "Not found"}</span>
-                  </dd>
-                  {summary.latestCompany && (
-                    <dd className="truncate text-xs text-muted-foreground">{summary.latestCompany}</dd>
-                  )}
-                </div>
-                <div className="rounded-xl border border-border bg-card p-3">
-                  <dt className="text-[11px] text-muted-foreground">Jobs found</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-foreground">{summary.experienceCount}</dd>
-                </div>
-                <div className="rounded-xl border border-border bg-card p-3">
-                  <dt className="text-[11px] text-muted-foreground">Skills found</dt>
-                  <dd className="mt-0.5 text-sm font-semibold text-foreground">{summary.skillsCount}</dd>
-                </div>
-              </dl>
-              <button
-                type="button"
-                onClick={openPicker}
-                className="mt-3 text-xs font-semibold text-primary hover:text-primary-soft-foreground"
-              >
-                Use a different file
+    <SetupStepLayout
+      eyebrow={stepEyebrow(3)}
+      title="Add your resume"
+      description="JobTrack reads it to score every job and to suggest what to search for."
+      width="md"
+      footer={
+        <>
+          <button type="button" onClick={onBack} disabled={isUploading} className={setupGhostButton}>
+            <ArrowLeft className="size-4" /> Back
+          </button>
+          {showSummary && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => finish(true)} className={setupSecondaryButton}>
+                Fix later in Resume Studio
+              </button>
+              <button type="button" onClick={() => finish(false)} className={setupPrimaryButton}>
+                Looks right <ArrowRight className="size-4" />
               </button>
             </div>
+          )}
+        </>
+      }
+    >
+      <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleFileInput} />
+
+      {isLoadingExisting ? (
+        <div className="flex h-72 items-center justify-center rounded-3xl border border-border/70 bg-muted/40">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        </div>
+      ) : isUploading ? (
+        <div className="relative flex h-72 flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border border-hero-primary-border bg-linear-to-br from-hero-primary-start via-hero-primary-mid to-hero-primary-end text-center">
+          <div className="relative">
+            <span className="absolute inset-0 animate-ping rounded-2xl bg-primary/20" aria-hidden />
+            <span className="relative flex size-16 items-center justify-center rounded-2xl bg-card text-primary shadow-md">
+              <FileText className="size-8" />
+            </span>
+          </div>
+          <div>
+            <p className="text-base font-semibold text-foreground" aria-live="polite">
+              {READING_MESSAGES[readingIdx]}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{fileName} · usually 10–30 seconds</p>
           </div>
         </div>
+      ) : showSummary && summary ? (
+        <div className="space-y-4 animate-card-enter">
+          <div className="relative overflow-hidden rounded-3xl border border-hero-emerald-border bg-linear-to-br from-hero-emerald-start via-hero-emerald-mid to-hero-emerald-end p-6">
+            <div className="flex items-center gap-4">
+              <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-success text-success-foreground shadow-md">
+                <CheckCircle2 className="size-7" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-lg font-bold text-foreground">
+                  {summary.name ? `Nice to meet you, ${summary.name.split(" ")[0]}.` : "Got it."}
+                </p>
+                <p className="text-sm text-foreground-secondary">Here&apos;s what we read. Does it look right?</p>
+              </div>
+            </div>
+          </div>
+
+          <dl className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs sm:col-span-3">
+              <dt className="text-xs font-medium text-muted-foreground">Latest role</dt>
+              <dd className="mt-1 flex items-center gap-2 text-base font-semibold text-foreground">
+                <Briefcase className="size-4 shrink-0 text-primary" />
+                <span className="truncate">{summary.latestRole || "Not found"}</span>
+                {summary.latestCompany && (
+                  <span className="truncate text-sm font-normal text-muted-foreground">at {summary.latestCompany}</span>
+                )}
+              </dd>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
+              <dt className="text-xs font-medium text-muted-foreground">Jobs</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">{summary.experienceCount}</dd>
+            </div>
+            <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
+              <dt className="text-xs font-medium text-muted-foreground">Skills</dt>
+              <dd className="mt-1 text-2xl font-bold tabular-nums text-foreground">{summary.skillsCount}</dd>
+            </div>
+            <button
+              type="button"
+              onClick={openPicker}
+              className="flex flex-col items-start justify-center rounded-2xl border border-dashed border-border-strong p-4 text-left transition-colors hover:border-primary/60 hover:bg-muted/60"
+            >
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <UploadCloud className="size-4 text-primary" /> Use another file
+              </span>
+              <span className="mt-0.5 text-xs text-muted-foreground">Replaces this one</span>
+            </button>
+          </dl>
+        </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {error && (
             <div
-              className="flex items-start gap-3 rounded-xl border border-danger-border bg-danger-soft p-4 text-xs text-danger-soft-foreground"
+              className="flex items-start gap-3 rounded-2xl border border-danger-border bg-danger-soft p-4 text-sm text-danger-soft-foreground animate-card-enter"
               role="alert"
             >
               <AlertCircle className="mt-0.5 size-5 shrink-0 text-danger" />
               <div>
                 <p className="font-semibold">That didn&apos;t work</p>
-                <p className="mt-0.5">{error}</p>
+                <p className="mt-0.5 text-xs">{error}</p>
               </div>
             </div>
           )}
@@ -223,52 +252,29 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={handleDrop}
-            className={`flex h-56 w-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed text-center transition ${
+            className={`group relative flex h-72 w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-3xl border-2 border-dashed text-center transition-all ${
               isDragging
-                ? "border-primary bg-primary-soft/50"
-                : "border-border-strong bg-muted/40 hover:border-primary/60 hover:bg-muted"
+                ? "scale-[1.01] border-primary bg-primary-soft/60"
+                : "border-border-strong bg-linear-to-br from-hero-primary-start via-card to-hero-primary-end hover:border-primary/60"
             }`}
           >
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-primary-soft text-primary">
-              <UploadCloud className="size-6" />
+            <span className="flex size-16 items-center justify-center rounded-2xl bg-card text-primary shadow-md ring-1 ring-border/60 transition-transform group-hover:-translate-y-1">
+              <UploadCloud className="size-8" />
             </span>
-            <span className="text-sm font-semibold text-foreground">
-              {error ? "Try another file" : "Drop your resume here, or click to choose"}
+            <span>
+              <span className="block text-base font-semibold text-foreground">
+                {error ? "Try another file" : "Drop your resume here"}
+              </span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                or <span className="font-semibold text-primary">choose a file</span> · PDF up to 10 MB
+              </span>
             </span>
-            <span className="text-xs text-muted-foreground">PDF, up to 10 MB</span>
           </button>
+          <p className="text-center text-xs text-muted-foreground">
+            Tip: a PDF saved from Word or Google Docs reads best.
+          </p>
         </div>
       )}
-
-      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          disabled={isUploading}
-          className="rounded-xl border border-border-strong px-5 py-3 text-xs font-semibold text-foreground-secondary transition hover:bg-muted"
-        >
-          Back
-        </button>
-        {summary && !error && !isUploading && (
-          <>
-            <button
-              type="button"
-              onClick={() => finish(true)}
-              className="rounded-xl border border-border-strong px-5 py-3 text-xs font-semibold text-foreground-secondary transition hover:bg-muted"
-            >
-              Fix later in Resume Studio
-            </button>
-            <button
-              type="button"
-              onClick={() => finish(false)}
-              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-bold text-primary-foreground shadow-md shadow-primary/20 transition hover:bg-primary/90"
-            >
-              <span>Looks right</span>
-              <ArrowRight className="size-4" />
-            </button>
-          </>
-        )}
-      </div>
-    </div>
+    </SetupStepLayout>
   );
 }
