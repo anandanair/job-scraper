@@ -709,6 +709,8 @@ export interface DreamJobProfile {
   culture_priorities?: string[]; // "wlb" | "ai_rd" | "autonomy" | "equity" | "mentorship"
   blacklisted_companies?: string[];
   target_ats_companies?: string[]; // Greenhouse/Lever/Ashby slugs e.g. ["grab", "stripe", "carousell"]
+  /** "What are you looking for?" in the user's own words (setup step 4 / Settings → Job search). */
+  search_intent?: string;
 }
 
 // --- On-Demand Outreach & Networking Interfaces ---

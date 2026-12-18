@@ -129,7 +129,8 @@ export function normalizeSuggestions(raw: unknown, fallback: SearchSuggestions):
 
   return {
     queries,
-    location: cleanLocation(obj.location) || fallback.location,
+    // Location always comes from the resume, never from the AI.
+    location: fallback.location,
     dreamProfile: {
       target_titles: queries,
       target_seniorities: aiSeniorities.length > 0 ? Array.from(new Set(aiSeniorities)) : fallback.dreamProfile.target_seniorities,
@@ -139,7 +140,8 @@ export function normalizeSuggestions(raw: unknown, fallback: SearchSuggestions):
   };
 }
 
-export function buildSuggestionPrompt(resume: ResumeLike): string {
+export function buildSuggestionPrompt(resume: ResumeLike, intent = ""): string {
+  const wants = intent.trim().slice(0, 600);
   const roles = (resume.experience || [])
     .filter((e) => e && !e.hidden && e.job_title)
     .slice(0, 5)
@@ -148,7 +150,12 @@ export function buildSuggestionPrompt(resume: ResumeLike): string {
   const skills = (resume.skills || []).slice(0, 30).join(", ");
 
   return `Suggest job searches for this candidate on LinkedIn.
-
+${wants ? `
+What the candidate says they want (their own words; follow it, it matters more than the resume):
+"""
+${wants}
+"""
+` : ""}
 Recent roles (newest first):
 ${roles || "- none listed"}
 
@@ -158,8 +165,7 @@ Skills: ${skills || "-"}
 Summary: ${(resume.summary || "").slice(0, 600) || "-"}
 
 Rules:
-- "queries": 3 to 5 short job titles people actually search for (2-4 words each). Start with their current title, then close variants, then at most one realistic step up. No company names, no seniority higher than one step above their current level.
-- "location": the city or country from the resume as written, or "" if unknown.
+- "queries": exactly 5 short job titles people actually search for (2-4 words each), best first. ${wants ? "Match what the candidate wants (role type, direction, career change) while staying realistic for their experience." : "Start with their current title, then close variants, then at most one realistic step up."} No company names, no seniority higher than one step above their current level.
 - "seniorities": 1-2 of junior, mid, senior, lead, manager that fit the roles they should target.
 - "favorite_tech": up to 8 of their strongest tools/skills, taken from the skills list.
 
@@ -170,11 +176,10 @@ export const SUGGESTION_JSON_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
     queries: { type: "array", items: { type: "string" } },
-    location: { type: "string" },
     seniorities: { type: "array", items: { type: "string", enum: [...SENIORITIES] } },
     favorite_tech: { type: "array", items: { type: "string" } },
   },
-  required: ["queries", "location", "seniorities", "favorite_tech"],
+  required: ["queries", "seniorities", "favorite_tech"],
   additionalProperties: false,
 };
 
@@ -201,12 +206,13 @@ export type SuggestionLLM = (options: {
 /** AI suggestions with rules fallback. Never throws. */
 export async function suggestSearchesFromResume(
   resume: ResumeLike,
-  llm: SuggestionLLM
+  llm: SuggestionLLM,
+  intent = ""
 ): Promise<SearchSuggestions> {
   const fallback = buildRuleSuggestions(resume);
   try {
     const raw = await llm({
-      prompt: buildSuggestionPrompt(resume),
+      prompt: buildSuggestionPrompt(resume, intent),
       systemPrompt: "You help job seekers pick realistic job-title searches. Output strict, valid JSON.",
       jsonMode: true,
       jsonSchema: SUGGESTION_JSON_SCHEMA,

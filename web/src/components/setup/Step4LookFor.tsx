@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -133,30 +133,55 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
   const [githubConnected, setGithubConnected] = useState(initialSettings?.automation_mode === "github");
   const [githubOpen, setGithubOpen] = useState(false);
 
-  const [isSuggesting, setIsSuggesting] = useState(!hasSaved);
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  // "What are you looking for?" in the user's own words; drives title suggestions and scoring.
+  const [intent, setIntent] = useState(
+    ((initialSettings?.dream_job_profile as Partial<DreamJobProfile> | undefined)?.search_intent as string) || ""
+  );
+  const [lastSuggestedFor, setLastSuggestedFor] = useState<string | null>(hasSaved ? intent : null);
 
-  // Prefill from the resume when nothing is saved yet.
-  const didSuggest = useRef(false);
+  const suggestTitles = async (useIntent: boolean) => {
+    setIsSuggesting(true);
+    setQueryError(null);
+    try {
+      const res = await fetch("/api/setup/suggestions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: useIntent ? intent.trim() : "" }),
+      });
+      const data = await res.json().catch(() => null);
+      const s: SearchSuggestions | undefined = data?.suggestions;
+      if (!res.ok || !s) throw new Error(data?.error);
+      if (s.queries.length > 0) setQueries(s.queries.slice(0, MAX_SEARCH_QUERIES));
+      setSuggestedProfile(s.dreamProfile);
+      setLastSuggestedFor(useIntent ? intent.trim() : "");
+    } catch {
+      toast.error("Couldn't suggest job titles right now", { description: "Add your own below, or try again." });
+      setLastSuggestedFor((v) => v ?? "");
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
+  // "Where" starts with the city from the resume (no AI) when nothing is saved yet.
   useEffect(() => {
-    if (hasSaved || didSuggest.current) return;
-    didSuggest.current = true;
-    fetch("/api/setup/suggestions", { method: "POST" })
+    if (initialSettings?.linkedin_location) return;
+    let alive = true;
+    fetch("/api/base-resume")
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const s: SearchSuggestions | undefined = data?.suggestions;
-        if (!s) return;
-        if (s.queries.length > 0) setQueries(s.queries.slice(0, MAX_SEARCH_QUERIES));
-        if (s.location) {
-          const resolved = resolveGeoLocation(s.location, null);
-          setLocation(resolved.name);
-          setGeoId(resolved.geoId);
-        }
-        setSuggestedProfile(s.dreamProfile);
+      .then((resume) => {
+        const city = typeof resume?.location === "string" ? resume.location.trim() : "";
+        if (!alive || !city) return;
+        const resolved = resolveGeoLocation(city, null);
+        setLocation(resolved.name);
+        setGeoId(resolved.geoId);
       })
-      .catch(() => {})
-      .finally(() => setIsSuggesting(false));
-  }, [hasSaved]);
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [initialSettings?.linkedin_location]);
 
   useEffect(() => {
     let alive = true;
@@ -273,7 +298,12 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
       const automationMode: FinishedAutomationMode = githubConnected ? "github" : localSupported ? "local" : "manual";
       await postJson("/api/settings", {
         job_search_mode: mode,
-        ...(mode === "dream_hunter" ? { dream_job_profile: buildDreamProfile() } : {}),
+        dream_job_profile: {
+          ...(mode === "dream_hunter"
+            ? buildDreamProfile()
+            : ((initialSettings?.dream_job_profile || {}) as Partial<DreamJobProfile>)),
+          search_intent: intent.trim(),
+        },
         schedule_timezone: timezone,
         schedule_hour: scheduleHour,
         schedule_minute: scheduleMinute,
@@ -314,15 +344,7 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
     <SetupStepLayout
       eyebrow={stepEyebrow(4)}
       title="Here's what we'll look for"
-      description={
-        isSuggesting ? (
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="size-3.5 animate-pulse text-primary" /> Picking job titles from your resume…
-          </span>
-        ) : (
-          "We filled this in from your resume. Change anything that's off."
-        )
-      }
+      description="Tell us what you want, and we'll suggest job titles from that and your resume."
       footer={
         <>
           <button type="button" onClick={onBack} disabled={isSaving} className={setupGhostButton}>
@@ -331,7 +353,7 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
           <button
             type="button"
             onClick={handleFinish}
-            disabled={isSaving || isSuggesting || !isValidTimezone(timezone)}
+            disabled={isSaving || isSuggesting || queries.length === 0 || !isValidTimezone(timezone)}
             className={`${setupPrimaryButton} ml-auto`}
           >
             {isSaving ? (
@@ -348,6 +370,46 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
       }
     >
       <div className="space-y-4">
+        {/* What are you looking for */}
+        <section className={setupCard}>
+          <label htmlFor="setup-intent" className={setupFieldLabel}>
+            What are you looking for?
+          </label>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            In your own words. We use it to suggest job titles and to score jobs for you.
+          </p>
+          <textarea
+            id="setup-intent"
+            value={intent}
+            onChange={(e) => setIntent(e.target.value.slice(0, 600))}
+            rows={3}
+            placeholder="e.g. Moving into product operations, remote or hybrid, no on-call support roles"
+            className="mt-3 w-full resize-none rounded-xl border border-input bg-muted/40 px-3.5 py-3 text-sm text-foreground placeholder:text-subtle-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/30"
+          />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void suggestTitles(true)}
+              disabled={isSuggesting || !intent.trim() || (lastSuggestedFor !== null && lastSuggestedFor === intent.trim())}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50"
+            >
+              {isSuggesting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
+              {lastSuggestedFor === null ? "Suggest titles" : "Update titles"}
+            </button>
+            {lastSuggestedFor === null && (
+              <button
+                type="button"
+                onClick={() => void suggestTitles(false)}
+                disabled={isSuggesting}
+                className="inline-flex h-9 items-center rounded-full px-3 text-sm font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+              >
+                Skip, use my resume
+              </button>
+            )}
+            <span className="ml-auto text-[11px] tabular-nums text-subtle-foreground">{intent.length}/600</span>
+          </div>
+        </section>
+
         {/* Job titles */}
         <section className={setupCard}>
           <div className="flex items-center justify-between gap-2">
@@ -365,7 +427,11 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
                 <span key={w} className="h-9 animate-pulse rounded-full bg-muted" style={{ width: w }} />
               ))
             ) : queries.length === 0 ? (
-              <p className="py-2 text-sm text-subtle-foreground">Add the job titles you want, like “Product Designer”.</p>
+              <p className="py-2 text-sm text-subtle-foreground">
+                {lastSuggestedFor === null
+                  ? "Your job titles show up here. Suggest them above, or type your own."
+                  : "Add the job titles you want, like “Product Designer”."}
+              </p>
             ) : (
               queries.map((q, idx) => (
                 <span

@@ -508,6 +508,29 @@ export function JobSearchSettings({ settings, onChange }: JobSearchSettingsProps
           </div>
         </SettingsCard>
 
+        {/* What the user is looking for (used for title suggestions and scoring) */}
+        <SettingsCard className="lg:col-span-12 space-y-2">
+          <div>
+            <label htmlFor="settings-search-intent" className="text-sm font-semibold text-foreground">
+              What are you looking for?
+            </label>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              In your own words. Find my dream job counts it in the dream score; Get Hired Fast adds a note to jobs
+              that clash with it.
+            </p>
+          </div>
+          <textarea
+            id="settings-search-intent"
+            rows={3}
+            value={(baseProfile.search_intent as string | undefined) || ""}
+            onChange={(e) =>
+              onChange("dream_job_profile", { ...baseProfile, search_intent: e.target.value.slice(0, 600) })
+            }
+            placeholder="e.g. Moving into product operations, remote or hybrid, no on-call support roles"
+            className="w-full resize-none rounded-xl border border-input bg-muted/40 px-3.5 py-2.5 text-sm text-foreground placeholder:text-subtle-foreground focus:border-primary focus:bg-card focus:outline-none focus:ring-2 focus:ring-ring/30"
+          />
+        </SettingsCard>
+
         {/* Target Job Titles */}
         <SettingsCard className="lg:col-span-7 space-y-4">
           <div className="flex items-start justify-between gap-2">

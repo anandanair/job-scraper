@@ -62,7 +62,7 @@ describe("normalizeSuggestions", () => {
     const s = normalizeSuggestions(
       {
         queries: ["Frontend Engineer", "frontend engineer", "React Developer", "UI Engineer", "Web Developer", "Lead Frontend Engineer", "Extra"],
-        location: "Singapore",
+        location: "Somewhere else",
         seniorities: ["senior", "wizard"],
         favorite_tech: ["React"],
       },
@@ -72,6 +72,8 @@ describe("normalizeSuggestions", () => {
     expect(s.queries[0]).toBe("Frontend Engineer");
     expect(s.dreamProfile.target_seniorities).toEqual(["senior"]);
     expect(s.dreamProfile.target_titles).toEqual(s.queries);
+    // Location never comes from the AI.
+    expect(s.location).toBe("Singapore");
     expect(s.source).toBe("ai");
   });
 
