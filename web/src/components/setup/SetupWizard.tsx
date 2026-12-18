@@ -8,7 +8,7 @@ import { Step3Resume } from "./Step3Resume";
 import { Step4LookFor } from "./Step4LookFor";
 import { FirstRunScreen } from "./FirstRunScreen";
 import { AppSettings } from "@/types";
-import { SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
+import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 interface SetupWizardProps {
   initialStep?: SetupStep;
@@ -69,12 +69,9 @@ export default function SetupWizard({
     tier: initialAiTier || "free",
     maxRpm: 4,
     requestDelaySeconds: 15,
-    jobsPerDay:
-      (initialSettings?.max_jobs_per_search?.daily_jobs as number) ||
-      (initialSettings?.jobs_to_score_per_run ? initialSettings.jobs_to_score_per_run * 6 : 10),
-    resumesPerDay:
-      (initialSettings?.max_jobs_per_search?.daily_resumes as number) ||
-      (initialSettings?.jobs_to_customize_per_run ? initialSettings.jobs_to_customize_per_run * 6 : 2),
+    // Only a daily volume the user picked counts; per-run defaults from the database would show as 60 / 12.
+    jobsPerDay: (initialSettings?.max_jobs_per_search?.daily_jobs as number) || DEFAULT_DAILY_JOBS,
+    resumesPerDay: (initialSettings?.max_jobs_per_search?.daily_resumes as number) || DEFAULT_DAILY_RESUMES,
   });
 
   const [resumeReady, setResumeReady] = useState(initialStep >= 4);
@@ -128,14 +125,10 @@ export default function SetupWizard({
               jobsPerDay:
                 typeof s.max_jobs_per_search?.daily_jobs === "number"
                   ? s.max_jobs_per_search.daily_jobs
-                  : s.jobs_to_score_per_run
-                  ? s.jobs_to_score_per_run * 6
                   : prev.jobsPerDay,
               resumesPerDay:
                 typeof s.max_jobs_per_search?.daily_resumes === "number"
                   ? s.max_jobs_per_search.daily_resumes
-                  : s.jobs_to_customize_per_run
-                  ? s.jobs_to_customize_per_run * 6
                   : prev.resumesPerDay,
             }));
           }

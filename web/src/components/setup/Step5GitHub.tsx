@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
+import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/setup/setupSteps";
 import {
   Bot,
   Copy,
@@ -100,8 +101,8 @@ export function Step5GitHub({
 
   // --- Daily Volume Sliders ---
   // Defaults to initial values from Step 2 or 10 jobs/day & 2 resumes/day
-  const [jobsPerDay, setJobsPerDay] = useState(() => initialJobsPerDay || 10);
-  const [resumesPerDay, setResumesPerDay] = useState(() => initialResumesPerDay || 2);
+  const [jobsPerDay, setJobsPerDay] = useState(() => initialJobsPerDay || DEFAULT_DAILY_JOBS);
+  const [resumesPerDay, setResumesPerDay] = useState(() => initialResumesPerDay || DEFAULT_DAILY_RESUMES);
   const [costOptions, setCostOptions] = useState<CostCalculationOptions | undefined>(undefined);
 
   // Computed batch limits per run (both run every 4 hours = 6 runs/day)

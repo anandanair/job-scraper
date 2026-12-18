@@ -8,6 +8,10 @@ export type SetupStep = 1 | 2 | 3 | 4;
 
 export const SETUP_STEP_COUNT = 4;
 
+/** Daily AI volume suggested in setup until the user picks their own. */
+export const DEFAULT_DAILY_JOBS = 20;
+export const DEFAULT_DAILY_RESUMES = 4;
+
 /** Job-title searches allowed in setup and settings. */
 export const MIN_SEARCH_QUERIES = 1;
 export const MAX_SEARCH_QUERIES = 5;

@@ -25,6 +25,7 @@ import {
   isLocalhostEndpointUrl,
 } from "@/components/ai/ProviderModelSelector";
 import { Step2BudgetCalculator } from "./Step2BudgetCalculator";
+import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/setup/setupSteps";
 import { SetupStepLayout, setupGhostButton, setupPrimaryButton, stepEyebrow } from "./SetupLayout";
 
 interface Step2AiEngineProps {
@@ -78,8 +79,8 @@ export function Step2AiEngine({
   const [showAiApiKey, setShowAiApiKey] = useState(false);
 
   // Stable volume sliders: Initialized once to 10 jobs + 2 resumes (16 calls/day)
-  const [calcJobsPerDay, setCalcJobsPerDay] = useState(() => savedJobsPerDay || 10);
-  const [calcResumesPerDay, setCalcResumesPerDay] = useState(() => savedResumesPerDay || 2);
+  const [calcJobsPerDay, setCalcJobsPerDay] = useState(() => savedJobsPerDay || DEFAULT_DAILY_JOBS);
+  const [calcResumesPerDay, setCalcResumesPerDay] = useState(() => savedResumesPerDay || DEFAULT_DAILY_RESUMES);
 
   // Testing & saving state
   const [isTestingAi, setIsTestingAi] = useState(false);
@@ -372,13 +373,13 @@ export function Step2AiEngine({
               setStep2Error(null);
             }}
             onTierChange={setUserTierPreference}
-            compactGrid
+
           />
 
           {/* Dynamic API Key Input */}
           <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
             <label className="block text-xs font-bold text-foreground-secondary">
-              3. {activeProviderMeta.keyName}
+              {activeProviderMeta.keyName}
               {isLocalhostOpenAICompatible && (
                 <span className="ml-1.5 text-[11px] font-medium text-success-soft-foreground">(Optional for localhost)</span>
               )}

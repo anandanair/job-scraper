@@ -2,8 +2,8 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import {
-  CheckCircle2,
   AlertTriangle,
+  ChevronDown,
   ShieldCheck,
   Zap,
   Lock,
@@ -31,7 +31,6 @@ interface ProviderModelSelectorProps {
   onCustomModelChange: (modelId: string) => void;
   onBaseUrlChange: (baseUrl: string) => void;
   onTierChange: (tier: LLMTier) => void;
-  compactGrid?: boolean;
 }
 
 export function isLocalhostEndpointUrl(urlStr?: string | null): boolean {
@@ -55,7 +54,7 @@ export function ProviderModelSelector({
   onCustomModelChange,
   onBaseUrlChange,
   onTierChange,
-  compactGrid = false,
+
 }: ProviderModelSelectorProps) {
   const knownProvider = isKnownProvider(provider);
   const activeProvider: LLMProvider = knownProvider ? provider : "gemini";
@@ -109,41 +108,40 @@ export function ProviderModelSelector({
     onSelectProvider(targetProvider, nextModel, "");
   };
 
+  const [showAllModels, setShowAllModels] = useState(false);
+  const MODEL_PREVIEW_COUNT = 4;
+  const visibleModels = useMemo(() => {
+    if (showAllModels || providerModels.length <= MODEL_PREVIEW_COUNT) return providerModels;
+    const first = providerModels.slice(0, MODEL_PREVIEW_COUNT);
+    // Always keep the chosen model visible.
+    if (selectedCuratedModel && !first.some((m) => m.id === selectedCuratedModel.id)) {
+      return [...first.slice(0, MODEL_PREVIEW_COUNT - 1), selectedCuratedModel];
+    }
+    return first;
+  }, [providerModels, showAllModels, selectedCuratedModel]);
+  const hiddenCount = providerModels.length - visibleModels.length;
+
+  const sectionLabel = "text-sm font-semibold text-foreground";
+  const inputClass =
+    "block h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-mono text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30";
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {/* Legacy / Unsupported Provider Alert */}
       {!knownProvider && provider && (
-        <div className="p-3.5 rounded-xl bg-warning-soft border border-warning/50 text-warning-soft-foreground text-xs flex items-start gap-2.5">
-          <AlertTriangle className="w-4 h-4 text-warning shrink-0 mt-0.5" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-warning-border bg-warning-soft p-3.5 text-xs text-warning-soft-foreground">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
           <div>
-            <p className="font-bold">
-              Unsupported or Legacy Provider Detected (&ldquo;{provider}&rdquo;)
-            </p>
-            <p className="mt-0.5 text-warning-soft-foreground">
-              Please select one of the supported providers below and save your settings to reactivate AI scoring and tailoring.
-            </p>
+            <p className="font-semibold">&ldquo;{provider}&rdquo; isn&apos;t supported anymore</p>
+            <p className="mt-0.5">Pick one of the services below and save to turn AI scoring back on.</p>
           </div>
         </div>
       )}
 
-      {/* Step 1: Choose Provider */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <label className="block text-sm font-semibold text-foreground">
-            1. Provider
-          </label>
-          <span className="text-xs text-muted-foreground">
-            Direct provider connections
-          </span>
-        </div>
-
-        <div
-          className={`grid gap-2.5 ${
-            compactGrid
-              ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-              : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
-          }`}
-        >
+      {/* AI service */}
+      <section className="space-y-3">
+        <p className={sectionLabel}>AI service</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="AI service">
           {PROVIDER_ORDER.map((pid) => {
             const def = PROVIDER_DEFINITIONS[pid];
             const isSelected = knownProvider && activeProvider === pid;
@@ -151,303 +149,249 @@ export function ProviderModelSelector({
               <button
                 key={pid}
                 type="button"
+                role="radio"
+                aria-checked={isSelected}
                 onClick={() => handleProviderClick(pid)}
-                className={`p-3 rounded-xl border text-left transition flex flex-col justify-between ${
+                className={`inline-flex h-10 items-center gap-2 rounded-full border pl-1.5 pr-4 text-sm font-semibold transition-all ${
                   isSelected
-                    ? "border-primary bg-primary-soft/60 ring-2 ring-primary/20 shadow-xs"
-                    : "border-border hover:border-border-strong bg-card hover:bg-muted/60"
+                    ? "border-primary bg-primary-soft/60 text-foreground ring-2 ring-primary/20"
+                    : "border-border bg-card text-foreground-secondary hover:border-border-strong hover:bg-muted/60"
                 }`}
               >
-                <div>
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="text-xs font-extrabold text-foreground">{def.shortName}</span>
-                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />}
-                  </div>
-                  <p className="text-[11px] text-muted-foreground leading-snug line-clamp-2">
-                    {def.tagline}
-                  </p>
-                </div>
-                <div className="mt-2.5 pt-2 border-t border-border flex items-center justify-between gap-1">
-                  <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      pid === "gemini"
-                        ? "bg-success-soft text-success-soft-foreground"
-                        : pid === "openai_compatible"
-                        ? "bg-surface-raised text-foreground-secondary"
-                        : "bg-primary-soft text-primary-soft-foreground"
-                    }`}
-                  >
-                    {def.tierHighlight}
+                <span
+                  className={`flex size-7 items-center justify-center rounded-full text-[11px] font-bold ${
+                    isSelected ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                  }`}
+                  aria-hidden
+                >
+                  {pid === "openai_compatible" ? <Globe className="size-3.5" /> : def.shortName.charAt(0)}
+                </span>
+                {pid === "openai_compatible" ? "Other" : def.shortName}
+                {pid === "gemini" && (
+                  <span className="rounded-full bg-success-soft px-1.5 py-0.5 text-[10px] font-bold text-success-soft-foreground">
+                    Free
                   </span>
-                  <span className="text-[10px] font-mono text-subtle-foreground truncate">{def.sdkBadge}</span>
-                </div>
+                )}
               </button>
             );
           })}
         </div>
-      </div>
+        <p className="text-xs text-muted-foreground">{PROVIDER_BLURBS[activeProvider]}</p>
+      </section>
 
-      {/* Step 2: Select Model (or Endpoint + Model for OpenAI-Compatible) */}
-      <div className="space-y-3">
+      {/* Model */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <label className="block text-sm font-semibold text-foreground">
-            2. {providerDef.supportsCuratedModels ? `${providerDef.shortName} model` : "Endpoint & model"}
-          </label>
+          <p className={sectionLabel}>{providerDef.supportsCuratedModels ? "Model" : "Service and model"}</p>
           {providerDef.supportsCuratedModels && (
             <button
               type="button"
               onClick={() => {
                 const next = !useCustomModelInput;
                 setUseCustomModelInput(next);
-                if (!next && providerModels[0]) {
-                  onSelectModel(providerModels[0]);
-                }
+                if (!next && providerModels[0]) onSelectModel(providerModels[0]);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-soft-foreground"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
             >
-              <SlidersHorizontal className="w-3 h-3" />
-              <span>{useCustomModelInput ? "Pick from curated models" : "Enter custom model ID"}</span>
+              <SlidersHorizontal className="size-3" />
+              {useCustomModelInput ? "Pick from the list" : "Use another model ID"}
             </button>
           )}
         </div>
 
         {providerDef.supportsCuratedModels && !useCustomModelInput ? (
-          <div
-            className={`grid gap-3 ${
-              compactGrid
-                ? "grid-cols-1 sm:grid-cols-2 max-h-[340px] overflow-y-auto pr-1"
-                : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-            }`}
-          >
-            {providerModels.map((m) => {
+          <div className="overflow-hidden rounded-2xl border border-border/80 bg-card" role="radiogroup" aria-label="Model">
+            {visibleModels.map((m, idx) => {
               const isSelected = model === m.id;
               return (
-                <div
+                <button
                   key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
                   onClick={() => onSelectModel(m)}
-                  className={`p-3.5 rounded-xl border text-left cursor-pointer transition flex flex-col justify-between ${
-                    isSelected
-                      ? "border-primary bg-primary-soft/50 ring-2 ring-primary/20 shadow-xs"
-                      : "border-border hover:border-border-strong bg-card hover:bg-muted/50"
-                  }`}
+                  className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${
+                    idx > 0 ? "border-t border-border/70" : ""
+                  } ${isSelected ? "bg-primary-soft/40" : "hover:bg-muted/50"}`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-1.5 mb-1.5">
-                      <span className="text-[10px] font-mono text-muted-foreground truncate">
-                        {m.id.replace(/^accounts\/fireworks\/models\//, "")}
-                      </span>
+                  <span
+                    className={`mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                      isSelected ? "border-primary" : "border-border-strong"
+                    }`}
+                    aria-hidden
+                  >
+                    {isSelected && <span className="size-2 rounded-full bg-primary" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-foreground">{m.name}</span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                           m.badgeType === "free"
-                            ? "bg-success-soft text-success-soft-foreground border-success-border"
+                            ? "bg-success-soft text-success-soft-foreground"
                             : m.badgeType === "budget"
-                            ? "bg-blue-soft text-blue-soft-foreground border-blue-border"
-                            : "bg-purple-soft text-purple-soft-foreground border-purple-border"
+                            ? "bg-blue-soft text-blue-soft-foreground"
+                            : "bg-purple-soft text-purple-soft-foreground"
                         }`}
                       >
                         {m.badge}
                       </span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-sm font-bold text-foreground">{m.name}</h4>
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
-                    </div>
-
-                    <p className="text-xs text-muted-foreground mt-1 leading-snug line-clamp-2">
-                      {m.description}
-                    </p>
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-raised text-muted-foreground border border-border">
-                        {formatTokenLimit(m.capabilities.contextWindow)} ctx •{" "}
-                        {formatTokenLimit(m.capabilities.maxOutputTokens)} out
-                      </span>
-                      {m.capabilities.supportsThinking && (
-                        <span
-                          title={
-                            m.capabilities.supportedEfforts?.length
-                              ? `Efforts: ${m.capabilities.supportedEfforts.join(", ")}`
-                              : "Thinking supported"
-                          }
-                          className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-primary-soft text-primary-soft-foreground"
-                        >
-                          Thinking
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground gap-2">
-                    <span className="font-mono truncate">{m.rateLimitNote}</span>
-                    <span className="font-semibold text-subtle-foreground shrink-0">
-                      {m.supportsFreeTier ? "Free / Paid" : "Paid"}
                     </span>
-                  </div>
-                </div>
+                    <span
+                      className={`mt-0.5 block text-xs text-muted-foreground ${isSelected ? "" : "line-clamp-1"}`}
+                    >
+                      {m.description}
+                    </span>
+                    {isSelected && (
+                      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-subtle-foreground animate-card-enter">
+                        <span>{formatTokenLimit(m.capabilities.contextWindow)} context</span>
+                        {m.capabilities.supportsThinking && <span>Thinks before answering</span>}
+                        <span>{m.supportsFreeTier ? "Free or paid" : "Paid only"}</span>
+                      </span>
+                    )}
+                  </span>
+                </button>
               );
             })}
+            {hiddenCount > 0 || showAllModels ? (
+              <button
+                type="button"
+                onClick={() => setShowAllModels((v) => !v)}
+                className="flex w-full items-center justify-center gap-1 border-t border-border/70 px-4 py-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+              >
+                <ChevronDown className={`size-3.5 transition-transform ${showAllModels ? "rotate-180" : ""}`} />
+                {showAllModels ? "Show fewer" : `Show ${hiddenCount} more`}
+              </button>
+            ) : null}
           </div>
         ) : providerDef.supportsCuratedModels && useCustomModelInput ? (
-          <div className="p-4 bg-muted border border-border rounded-xl space-y-2.5">
-            <label className="block text-xs font-bold text-foreground-secondary">
-              Custom {providerDef.name} Model ID
-            </label>
+          <div className="space-y-2 rounded-2xl border border-border/80 bg-muted/30 p-4">
+            <label className="block text-xs font-semibold text-foreground-secondary">{providerDef.name} model ID</label>
             <input
               type="text"
               value={model}
               onChange={(e) => onCustomModelChange(e.target.value)}
               placeholder={providerDef.modelPlaceholder}
-              className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              className={inputClass}
             />
-            <p className="text-[11px] text-muted-foreground">
-              Enter any valid model ID supported by {providerDef.name} (routed directly via{" "}
-              <code className="bg-border px-1 py-0.5 rounded text-foreground-secondary">{providerDef.sdkBadge}</code>).
-            </p>
+            <p className="text-xs text-muted-foreground">Any model ID that {providerDef.name} offers.</p>
           </div>
         ) : (
           /* OpenAI-Compatible Endpoint + Model */
-          <div className="p-4 bg-muted border border-border rounded-xl space-y-4">
-            <div>
-              <span className="mb-2 block text-xs font-semibold text-foreground-secondary">
-                Quick Presets
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {OPENAI_COMPATIBLE_PRESETS.map((preset) => {
-                  const isActive = (baseUrl || "").replace(/\/+$/, "") === preset.baseUrl;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        onBaseUrlChange(preset.baseUrl);
-                        if (!model || OPENAI_COMPATIBLE_PRESETS.some((p) => p.defaultModel === model)) {
-                          onCustomModelChange(preset.defaultModel);
-                        }
-                      }}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition inline-flex items-center gap-1.5 ${
-                        isActive
-                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                          : "bg-card text-foreground-secondary border-border-strong hover:border-primary/50"
-                      }`}
-                    >
-                      <Globe className="w-3 h-3" />
-                      <span>{preset.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="space-y-4 rounded-2xl border border-border/80 bg-muted/30 p-4">
+            <div className="flex flex-wrap gap-2">
+              {OPENAI_COMPATIBLE_PRESETS.map((preset) => {
+                const isActive = (baseUrl || "").replace(/\/+$/, "") === preset.baseUrl;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      onBaseUrlChange(preset.baseUrl);
+                      if (!model || OPENAI_COMPATIBLE_PRESETS.some((p) => p.defaultModel === model)) {
+                        onCustomModelChange(preset.defaultModel);
+                      }
+                    }}
+                    className={`inline-flex h-8 items-center rounded-full border px-3.5 text-xs font-semibold transition ${
+                      isActive
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-card text-foreground-secondary hover:border-border-strong"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-foreground-secondary mb-1">
-                  Endpoint Base URL
-                </label>
+                <label className="mb-1 block text-xs font-semibold text-foreground-secondary">Service address</label>
                 <input
                   type="url"
                   value={baseUrl || ""}
                   onChange={(e) => onBaseUrlChange(e.target.value)}
                   placeholder="https://openrouter.ai/api/v1"
-                  className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={inputClass}
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-foreground-secondary mb-1">
-                  Model Identifier
-                </label>
+                <label className="mb-1 block text-xs font-semibold text-foreground-secondary">Model ID</label>
                 <input
                   type="text"
                   value={model}
                   onChange={(e) => onCustomModelChange(e.target.value)}
                   placeholder={providerDef.modelPlaceholder}
-                  className="block w-full px-3 py-2 bg-card border border-border-strong rounded-lg text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                  className={inputClass}
                 />
               </div>
             </div>
-
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Calls <code className="bg-border px-1 py-0.5 rounded text-foreground-secondary">chat.completions.create</code> via the official{" "}
-              <code className="bg-border px-1 py-0.5 rounded text-foreground-secondary">openai</code> SDK. Localhost servers (e.g. Ollama) do not require an API key.
+            <p className="text-xs text-muted-foreground">
+              Works with any OpenAI-style service. Ollama on this computer doesn&apos;t need a key.
             </p>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Step 3: Billing Tier Switcher (when selected curated model supports Free Tier) */}
+      {/* Plan */}
       {selectedCuratedModel?.supportsFreeTier ? (
-        <div className="bg-card border border-border rounded-xl p-4 shadow-xs space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-foreground">
-              3. Billing tier for {selectedCuratedModel.name}
-            </span>
-            <span className="text-xs text-muted-foreground">
-              {tier === "free" ? "Free AI Studio tier" : "Paid account"}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => onTierChange("free")}
-              className={`p-3 rounded-lg border text-left transition flex items-center justify-between ${
-                tier === "free"
-                  ? "border-success bg-success-soft/70 text-success-soft-foreground ring-1 ring-success"
-                  : "border-border hover:border-border-strong bg-card text-muted-foreground"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-success shrink-0" />
-                <div>
-                  <span className="text-xs font-bold block">Free Tier (Unbilled)</span>
-                  <span className="text-[10px] text-muted-foreground block">
-                    ~{selectedCuratedModel.freeRpd} RPD • 100% Free
+        <section className="space-y-3">
+          <p className={sectionLabel}>Your plan with {providerDef.shortName}</p>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan">
+            {(
+              [
+                {
+                  id: "free" as LLMTier,
+                  icon: ShieldCheck,
+                  title: "Free",
+                  text: `About ${selectedCuratedModel.freeRpd} AI requests a day`,
+                },
+                {
+                  id: "paid" as LLMTier,
+                  icon: Zap,
+                  title: "Paid",
+                  text: `$${selectedCuratedModel.paidInputCostPerM} in / $${selectedCuratedModel.paidOutputCostPerM} out per 1M tokens`,
+                },
+              ]
+            ).map((opt) => {
+              const on = tier === opt.id;
+              const Icon = opt.icon;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => onTierChange(opt.id)}
+                  className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition-all ${
+                    on ? "border-primary bg-primary-soft/40 ring-2 ring-primary/15" : "border-border hover:bg-muted/50"
+                  }`}
+                >
+                  <Icon className={`mt-0.5 size-4 shrink-0 ${on ? "text-primary" : "text-muted-foreground"}`} />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">{opt.title}</span>
+                    <span className="block text-xs text-muted-foreground">{opt.text}</span>
                   </span>
-                </div>
-              </div>
-              {tier === "free" && <CheckCircle2 className="w-4 h-4 text-success shrink-0" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onTierChange("paid")}
-              className={`p-3 rounded-lg border text-left transition flex items-center justify-between ${
-                tier === "paid"
-                  ? "border-primary bg-primary-soft/70 text-primary-soft-foreground ring-1 ring-primary"
-                  : "border-border hover:border-border-strong bg-card text-muted-foreground"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Zap className="w-4 h-4 text-primary shrink-0" />
-                <div>
-                  <span className="text-xs font-bold block">Paid Tier (Pay-As-You-Go)</span>
-                  <span className="text-[10px] text-muted-foreground block">
-                    ${selectedCuratedModel.paidInputCostPerM} in / ${selectedCuratedModel.paidOutputCostPerM} out MTok
-                  </span>
-                </div>
-              </div>
-              {tier === "paid" && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
-            </button>
+                </button>
+              );
+            })}
           </div>
-        </div>
+        </section>
       ) : selectedCuratedModel ? (
-        <div className="bg-muted border border-border rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <Lock className="w-4 h-4 text-muted-foreground shrink-0" />
-            <div>
-              <span className="font-bold text-foreground-secondary block">
-                Pay-As-You-Go Only for {selectedCuratedModel.name}
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                Billed at ${selectedCuratedModel.paidInputCostPerM} input / ${selectedCuratedModel.paidOutputCostPerM} output per million tokens.
-              </span>
-            </div>
-          </div>
-          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-border text-foreground-secondary shrink-0">
-            Paid Only
-          </span>
-        </div>
+        <p className="flex items-center gap-2 rounded-xl bg-muted/50 px-3.5 py-2.5 text-xs text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" />
+          Needs a paid {providerDef.shortName} account · ${selectedCuratedModel.paidInputCostPerM} in / $
+          {selectedCuratedModel.paidOutputCostPerM} out per 1M tokens
+        </p>
       ) : null}
     </div>
   );
 }
+
+/** One plain line under the service pills. */
+const PROVIDER_BLURBS: Record<LLMProvider, string> = {
+  gemini: "Google's AI. Has a free plan, so it's the easiest place to start.",
+  openai: "The company behind ChatGPT. You pay for what you use.",
+  anthropic: "The company behind Claude. You pay for what you use.",
+  fireworks: "Fast open models at low prices. You pay for what you use.",
+  openai_compatible: "OpenRouter, DeepSeek, Together AI, Ollama on this computer, or any other OpenAI-style service.",
+};

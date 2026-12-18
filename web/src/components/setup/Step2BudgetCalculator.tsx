@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/setup/setupSteps";
 import { Calculator, ShieldCheck, Zap, AlertTriangle, Info, AlertOctagon } from "lucide-react";
 import {
   ModelDefinition,
@@ -86,7 +87,7 @@ export function Step2BudgetCalculator({
           />
           <div className="flex justify-between text-[10px] text-subtle-foreground mt-1 font-mono">
             <span>1 job</span>
-            <span>10 (Default)</span>
+            <span>{DEFAULT_DAILY_JOBS} (suggested)</span>
             <span>60 jobs/day</span>
           </div>
         </div>
@@ -110,7 +111,7 @@ export function Step2BudgetCalculator({
           />
           <div className="flex justify-between text-[10px] text-subtle-foreground mt-1 font-mono">
             <span>1 resume</span>
-            <span>2 (Default)</span>
+            <span>{DEFAULT_DAILY_RESUMES} (suggested)</span>
             <span>10 resumes/day</span>
           </div>
           <p className="text-[10px] text-subtle-foreground mt-1.5 leading-snug">
