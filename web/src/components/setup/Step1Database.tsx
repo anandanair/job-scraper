@@ -22,6 +22,7 @@ import {
   Layers,
   PlusCircle,
   RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
 
 interface SupabaseProject {
@@ -523,79 +524,62 @@ export function Step1Database({
         <div className="space-y-5">
           {/* Instructions Card (shown when token is not yet validated) */}
           {!tokenValidated && (
-            <div className="bg-muted rounded-xl p-5 border border-border">
-              <h3 className="text-xs font-bold text-foreground-secondary mb-3">
-                How to generate your token in 30 seconds:
-              </h3>
+            <div className="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold text-foreground">Get a Supabase access token</h3>
+                <a
+                  href="https://supabase.com/dashboard/account/tokens"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  Open Supabase tokens
+                  <ExternalLink className="size-3" />
+                </a>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                New to Supabase? Sign up for free on that page first. It takes about a minute.
+              </p>
 
-              <div className="space-y-2.5 text-xs text-foreground-secondary">
-                <div className="flex items-start gap-2">
-                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
-                    1
-                  </span>
-                  <div>
-                    Click to open{" "}
-                    <a
-                      href="https://supabase.com/dashboard/account/tokens"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-bold text-primary underline inline-flex items-center gap-1"
-                    >
-                      <span>Supabase Account Tokens</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-                </div>
+              <ol className="mt-4 space-y-3">
+                {[
+                  <>
+                    Click <strong>Generate new token</strong> and name it{" "}
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">JobTrack</code>.
+                    Leave <em>Expires in</em> as it is.
+                  </>,
+                  <>
+                    Under <strong>Resource access</strong>, choose <strong>Organization</strong>, then pick your
+                    organization from the list.
+                  </>,
+                  <>
+                    Under <strong>Permissions</strong>, choose the <strong>Full access</strong> preset.
+                  </>,
+                  <>
+                    Click <strong>Review access</strong>, then <strong>Create token</strong>.
+                  </>,
+                  <>
+                    Copy the token (it starts with{" "}
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">sbp_</code>)
+                    and paste it below. Supabase shows it only once.
+                  </>,
+                ].map((content, idx) => (
+                  <li key={idx} className="flex items-start gap-3 text-sm text-foreground-secondary">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-soft text-xs font-bold text-primary-soft-foreground">
+                      {idx + 1}
+                    </span>
+                    <span className="pt-0.5 leading-relaxed">{content}</span>
+                  </li>
+                ))}
+              </ol>
 
-                <div className="flex items-start gap-2">
-                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
-                    2
-                  </span>
-                  <div>
-                    Click <strong>&quot;Generate new token&quot;</strong>:
-                    <ul className="mt-1 space-y-0.5 text-[11px] text-muted-foreground list-disc list-inside">
-                      <li>Name: type <code className="bg-border px-1 py-0.5 rounded font-mono text-primary-soft-foreground font-bold">JobTrack</code></li>
-                      <li>Expires in: change from default (7 days) to <strong>No expiration</strong> (or 1 year)</li>
-                    </ul>
-                  </div>
-                </div>
-
-                {/* Pro-Tip for Legacy Token */}
-                <div className="ml-7 p-3 rounded-lg bg-warning-soft border border-warning-border text-warning-soft-foreground text-xs">
-                  <p className="font-bold flex items-center gap-1.5 text-warning-soft-foreground">
-                    <Zap className="w-3.5 h-3.5 text-warning" />
-                    Pro-Tip: Click &quot;Create legacy token&quot; for instant 1-click access
-                  </p>
-                  <p className="mt-1 leading-relaxed text-[11px] text-warning-soft-foreground">
-                    In the token popup, look under <em>Resource access</em> and click{" "}
-                    <strong className="underline">Create legacy token</strong>. Enter name <code className="bg-warning/12 px-1 py-0.5 rounded font-mono text-warning-soft-foreground font-bold">JobTrack</code>, set <em>Expires in</em> to <strong>No expiration</strong>, and click Generate.
-                  </p>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
-                    3
-                  </span>
-                  <div>
-                    Click <strong>Copy</strong> to copy the generated token immediately.
-                    <p className="mt-0.5 text-[11px] text-warning-soft-foreground font-medium">
-                      ⚠️ Important: Supabase only shows the token value once! Copy it before clicking &quot;Done&quot;.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2">
-                  <span className="font-bold bg-primary/12 text-primary-soft-foreground w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px]">
-                    4
-                  </span>
-                  <div>
-                    Paste the copied token (starts with{" "}
-                    <code className="bg-border px-1 py-0.5 rounded text-primary-soft-foreground font-mono text-[11px]">
-                      sbp_...
-                    </code>
-                    ) into the field below:
-                  </div>
-                </div>
+              <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border/70 bg-muted/50 p-3 text-xs text-muted-foreground">
+                <ShieldCheck className="mt-px size-4 shrink-0 text-primary" />
+                <p>
+                  Supabase marks this token as high risk because it can manage your projects. JobTrack only uses it
+                  while setting up your database and never saves it. You can delete the token in Supabase once
+                  setup is done.
+                </p>
               </div>
             </div>
           )}

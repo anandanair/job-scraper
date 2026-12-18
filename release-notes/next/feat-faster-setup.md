@@ -17,6 +17,7 @@ summary: Setup is now four short steps, fills itself in from your resume, and en
 
 ### Improved
 
+- Up-to-date Supabase steps — The database step now matches Supabase's current token page, keeps the default expiry, and explains that the token is only used during setup and never saved.
 - Easier AI keys — Each AI service now shows how to get a key in three short steps, and your key is tested as soon as you paste it.
 - Fewer choices up front — Job types, job sites and the daily schedule start with sensible defaults. Change them under "More options" or in Settings.
 - One job title is enough — You no longer need at least three job titles to finish setup.
