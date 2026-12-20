@@ -85,8 +85,10 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
+     * - api/data/restore (backup upload: the proxy would buffer the body and cut it at
+     *   10 MB; the route applies the same request guard itself)
      * Static chunks contain NEXT_PUBLIC_* values only (Supabase URL + anon key).
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/data/restore).*)",
   ],
 };

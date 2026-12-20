@@ -16,6 +16,7 @@ import { DreamJobSettings } from "./DreamJobSettings";
 import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
+import { DataSettings } from "./DataSettings";
 import { SavedAnswersSettings } from "./SavedAnswersSettings";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -329,12 +330,14 @@ export default function SettingsClient({
 
           {activeTab === "logs" && <ExecutionLogsTab />}
 
+          {activeTab === "data" && <DataSettings />}
+
           {activeTab === "appearance" && <AppearanceSettings />}
         </div>
       </div>
 
       {/* Conditional Floating Save Bar */}
-      {activeTab !== "logs" && activeTab !== "appearance" && (
+      {activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && (
         <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}

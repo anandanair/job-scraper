@@ -42,7 +42,10 @@ export default function SetupWizard({
   initialAiBaseUrl,
   initialAiTier,
   initialSettings = null,
+  initialDbMode = null,
+  localDbSupported = true,
 }: SetupWizardProps) {
+  const [dbMode, setDbMode] = useState<"local" | "supabase" | null>(initialDbMode);
   const [currentStep, setCurrentStep] = useState<SetupStep>(initialStep);
   // Set once "Find my first jobs" saved everything: the wizard shows the first-run screen.
   const [firstRunSince, setFirstRunSince] = useState<string | null>(null);
@@ -101,6 +104,7 @@ export default function SetupWizard({
     fetch("/api/setup/status")
       .then((res) => res.json())
       .then((data) => {
+        if (data && "dbMode" in data) setDbMode(data.dbMode ?? null);
         if (data && data.missingTables && data.missingTables.length > 0) {
           setMissingTables(data.missingTables);
           setSupabaseConnected(false);
@@ -193,10 +197,21 @@ export default function SetupWizard({
               connectedSupabaseUrl={connectedSupabaseUrl}
               connectedServiceRoleKey={connectedServiceRoleKey}
               initialMissingTables={missingTables}
+              dbMode={dbMode}
+              localDbSupported={localDbSupported}
               onConnected={(url) => {
+                setDbMode("supabase");
                 setSupabaseConnected(true);
                 setMissingTables([]);
                 if (url) setConnectedSupabaseUrl(url);
+              }}
+              onLocalReady={() => {
+                setDbMode("local");
+                setSupabaseConnected(true);
+                setMissingTables([]);
+                setConnectedSupabaseUrl("");
+                setConnectedServiceRoleKey("");
+                handleStepTransition(2);
               }}
               onNextStep={() => handleStepTransition(2)}
             />
@@ -241,6 +256,7 @@ export default function SetupWizard({
                 <Step4LookFor
                   key={lookForKey}
                   initialSettings={savedSettings}
+                  localDatabase={dbMode === "local"}
                   onBack={() => setCurrentStep(3)}
                   onFinished={(startedAt) => setFirstRunSince(startedAt)}
                   githubProps={{

@@ -42,6 +42,11 @@ export function getPgliteStampPath(): string {
   return path.join(getLocalDbRoot(), "db-pglite-version");
 }
 
+/** When the last backup was downloaded (Settings → Data). */
+export function getLastExportPath(): string {
+  return path.join(getLocalDbRoot(), "db-last-export");
+}
+
 export interface HostInfo {
   pid: number;
   pgPort: number;

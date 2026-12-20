@@ -11,6 +11,7 @@ import {
   Flame,
   GitFork,
   Loader2,
+  Lock,
   MapPin,
   Plus,
   Rocket,
@@ -54,6 +55,8 @@ interface GitHubDialogProps {
 interface Step4LookForProps {
   initialSettings?: AppSettings | null;
   githubProps: GitHubDialogProps;
+  /** Data is kept on this computer: GitHub cloud runs can't reach it. */
+  localDatabase?: boolean;
   onBack: () => void;
   /**
    * Everything is saved and setup is marked complete; start the first run.
@@ -93,7 +96,13 @@ function splitCodes(value: string | null | undefined, fallback: string[]): strin
   return codes.length > 0 ? codes : fallback;
 }
 
-export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished }: Step4LookForProps) {
+export function Step4LookFor({
+  initialSettings,
+  githubProps,
+  localDatabase = false,
+  onBack,
+  onFinished,
+}: Step4LookForProps) {
   const hasSaved = hasSavedPreferences(initialSettings);
 
   // --- What to search ---
@@ -706,13 +715,22 @@ export function Step4LookFor({ initialSettings, githubProps, onBack, onFinished 
                     </button>
                   </span>
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setGithubOpen(true)}
-                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                >
-                  Run in the cloud with GitHub instead
-                </button>
+                {localDatabase ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground/80"
+                    title="Running in the cloud with GitHub needs your data in the cloud."
+                  >
+                    <Lock className="size-3" /> Run in the cloud with GitHub · Needs your data in the cloud
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setGithubOpen(true)}
+                    className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  >
+                    Run in the cloud with GitHub instead
+                  </button>
+                )}
               </div>
               {scheduleOpen && (
                 <div className="grid gap-3 animate-card-enter sm:grid-cols-2">
