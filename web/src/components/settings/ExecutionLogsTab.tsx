@@ -14,7 +14,7 @@ import {
   Radio,
 } from "lucide-react";
 import { AutomationRun, AutomationWorkflowId } from "@/types";
-import { createClient } from "@/utils/supabase/client";
+import { subscribeToTable } from "@/lib/realtime/subscribe";
 import { useSearchParams } from "next/navigation";
 import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel";
 import { RunHistoryRow } from "./RunHistoryRow";
@@ -121,57 +121,30 @@ export function ExecutionLogsTab() {
       return;
     }
 
-    let supabase: ReturnType<typeof createClient>;
-    try {
-      supabase = createClient();
-    } catch (err) {
-      console.warn("[ExecutionLogsTab] Supabase client unavailable:", err);
-      setConnectionStatus("offline");
-      return;
-    }
-
-    setConnectionStatus("connecting");
-
-    const channel = supabase
-      .channel("jobtrack-realtime-automation-runs")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "automation_runs",
-        },
-        (payload) => {
-          if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-            const incoming = payload.new as AutomationRun;
-            if (!incoming?.id) return;
-            setAllRuns((prev) => {
-              const without = prev.filter((item) => item.id !== incoming.id);
-              const next = [incoming, ...without];
-              next.sort(
-                (a, b) =>
-                  new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
-              );
-              return next.slice(0, 100);
-            });
-          } else if (payload.eventType === "DELETE") {
-            const deletedId = (payload.old as { id?: string } | null)?.id;
-            if (!deletedId) return;
-            setAllRuns((prev) => prev.filter((item) => item.id !== deletedId));
-          }
+    return subscribeToTable({
+      table: "automation_runs",
+      channelName: "jobtrack-realtime-automation-runs",
+      onStatus: setConnectionStatus,
+      onChange: (payload) => {
+        if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
+          const incoming = payload.new as unknown as AutomationRun | null;
+          if (!incoming?.id) return;
+          setAllRuns((prev) => {
+            const without = prev.filter((item) => item.id !== incoming.id);
+            const next = [incoming, ...without];
+            next.sort(
+              (a, b) =>
+                new Date(b.started_at).getTime() - new Date(a.started_at).getTime()
+            );
+            return next.slice(0, 100);
+          });
+        } else if (payload.eventType === "DELETE") {
+          const deletedId = (payload.old as { id?: string } | null)?.id;
+          if (!deletedId) return;
+          setAllRuns((prev) => prev.filter((item) => item.id !== deletedId));
         }
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") setConnectionStatus("live");
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          setConnectionStatus("offline");
-        }
-      });
-
-    return () => {
-      channel.unsubscribe();
-      supabase.removeChannel(channel);
-    };
+      },
+    });
   }, [realtimeEnabled]);
 
   useEffect(() => {

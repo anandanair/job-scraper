@@ -10,7 +10,7 @@ import React, {
   ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/utils/supabase/client";
+import { subscribeToTable } from "@/lib/realtime/subscribe";
 
 export type RealtimeUpdateType =
   | "new_jobs"
@@ -113,106 +113,85 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
   }, []);
 
   useEffect(() => {
-    let supabase: ReturnType<typeof createClient>;
-    try {
-      supabase = createClient();
-    } catch (err) {
-      console.warn("[RealtimeJobsProvider] Supabase client unavailable:", err);
-      return;
-    }
+    const unsubscribe = subscribeToTable({
+      table: "jobs",
+      channelName: "jobtrack-realtime-jobs",
+      onChange: (payload) => {
+        const newRow = payload.new as any;
+        const oldRow = payload.old as any;
+        const targetJobId = newRow?.job_id || oldRow?.job_id;
 
-    const channel = supabase
-      .channel("jobtrack-realtime-jobs")
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "jobs",
-        },
-        (payload) => {
-          const newRow = payload.new as any;
-          const oldRow = payload.old as any;
-          const targetJobId = newRow?.job_id || oldRow?.job_id;
-
-          // Ignore mutations originating from this user's clicks in this tab
-          if (targetJobId && recentlyMutatedTimers.current.has(targetJobId)) {
-            return;
-          }
-
-          let matchedBackgroundEvent = false;
-
-          if (payload.eventType === "INSERT") {
-            if (newRow && newRow.is_active !== false) {
-              accumulatedEventsRef.current.inserts += 1;
-              matchedBackgroundEvent = true;
-            }
-          } else if (payload.eventType === "UPDATE") {
-            if (
-              newRow?.customized_resume_id &&
-              (!oldRow || !oldRow.customized_resume_id)
-            ) {
-              accumulatedEventsRef.current.customized += 1;
-              matchedBackgroundEvent = true;
-            } else if (
-              newRow?.resume_score !== null &&
-              newRow?.resume_score !== undefined &&
-              (!oldRow ||
-                oldRow.resume_score === null ||
-                oldRow.resume_score === undefined ||
-                oldRow.resume_score !== newRow.resume_score)
-            ) {
-              accumulatedEventsRef.current.scored += 1;
-              matchedBackgroundEvent = true;
-            }
-          }
-
-          if (!matchedBackgroundEvent) {
-            return;
-          }
-
-          // Debounce updates by 2s to group batch jobs
-          if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
-          }
-
-          debounceTimerRef.current = setTimeout(() => {
-            const { inserts, scored, customized } =
-              accumulatedEventsRef.current;
-            const total = inserts + scored + customized;
-            if (total === 0) return;
-
-            let type: RealtimeUpdateType = "general";
-            let msg = "";
-
-            if (inserts > 0 && scored === 0 && customized === 0) {
-              type = "new_jobs";
-              msg = `✨ ${inserts} new job${inserts === 1 ? "" : "s"} discovered`;
-            } else if (scored > 0 && inserts === 0 && customized === 0) {
-              type = "scored";
-              msg = `🎯 ${scored} job${scored === 1 ? "" : "s"} newly evaluated with AI`;
-            } else if (customized > 0 && inserts === 0 && scored === 0) {
-              type = "customized";
-              msg = `📄 ${customized} new tailored resume${customized === 1 ? "" : "s"} ready`;
-            } else {
-              type = "general";
-              msg = `✨ ${total} new job update${total === 1 ? "" : "s"} available`;
-            }
-
-            setPendingCount(total);
-            setPendingType(type);
-            setPendingMessage(msg);
-            setHasUpdates(true);
-          }, 2000);
+        // Ignore mutations originating from this user's clicks in this tab
+        if (targetJobId && recentlyMutatedTimers.current.has(targetJobId)) {
+          return;
         }
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") {
-          // Connected cleanly to Supabase Realtime
-        } else if (status === "CHANNEL_ERROR") {
-          console.warn("[RealtimeJobsProvider] WebSocket subscription error");
+
+        let matchedBackgroundEvent = false;
+
+        if (payload.eventType === "INSERT") {
+          if (newRow && newRow.is_active !== false) {
+            accumulatedEventsRef.current.inserts += 1;
+            matchedBackgroundEvent = true;
+          }
+        } else if (payload.eventType === "UPDATE") {
+          if (
+            newRow?.customized_resume_id &&
+            (!oldRow || !oldRow.customized_resume_id)
+          ) {
+            accumulatedEventsRef.current.customized += 1;
+            matchedBackgroundEvent = true;
+          } else if (
+            newRow?.resume_score !== null &&
+            newRow?.resume_score !== undefined &&
+            (!oldRow ||
+              oldRow.resume_score === null ||
+              oldRow.resume_score === undefined ||
+              oldRow.resume_score !== newRow.resume_score)
+          ) {
+            accumulatedEventsRef.current.scored += 1;
+            matchedBackgroundEvent = true;
+          }
         }
-      });
+
+        if (!matchedBackgroundEvent) {
+          return;
+        }
+
+        // Debounce updates by 2s to group batch jobs
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+        }
+
+        debounceTimerRef.current = setTimeout(() => {
+          const { inserts, scored, customized } =
+            accumulatedEventsRef.current;
+          const total = inserts + scored + customized;
+          if (total === 0) return;
+
+          let type: RealtimeUpdateType = "general";
+          let msg = "";
+
+          if (inserts > 0 && scored === 0 && customized === 0) {
+            type = "new_jobs";
+            msg = `✨ ${inserts} new job${inserts === 1 ? "" : "s"} discovered`;
+          } else if (scored > 0 && inserts === 0 && customized === 0) {
+            type = "scored";
+            msg = `🎯 ${scored} job${scored === 1 ? "" : "s"} newly evaluated with AI`;
+          } else if (customized > 0 && inserts === 0 && scored === 0) {
+            type = "customized";
+            msg = `📄 ${customized} new tailored resume${customized === 1 ? "" : "s"} ready`;
+          } else {
+            type = "general";
+            msg = `✨ ${total} new job update${total === 1 ? "" : "s"} available`;
+          }
+
+          setPendingCount(total);
+          setPendingType(type);
+          setPendingMessage(msg);
+          setHasUpdates(true);
+        }, 2000);
+      },
+    });
 
     return () => {
       if (debounceTimerRef.current) {
@@ -220,8 +199,7 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
       }
       recentlyMutatedTimers.current.forEach((timer) => clearTimeout(timer));
       recentlyMutatedTimers.current.clear();
-      channel.unsubscribe();
-      supabase.removeChannel(channel);
+      unsubscribe();
     };
   }, []);
 
