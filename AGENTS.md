@@ -81,6 +81,13 @@ Every AI assistant working in this repository MUST follow these three operationa
    - Habit moments (streaks, flames, daily-goal wins) use the `streak` family (`text-streak`, `bg-streak-soft text-streak-soft-foreground border-streak-border`), which changes with the color theme. Use `warning` only for real warnings.
    - Hero banners use soft tinted gradients derived from the palette: `bg-linear-to-r from-hero-{primary|streak|emerald|rose|sky}-start via-hero-…-mid to-hero-…-end border-hero-…-border text-foreground`. Charts use `chart-1` (= primary) … `chart-5`.
    - To force one theme on a subtree, add the `light` or `dark` class: resume paper previews use `light` (always white paper); terminals/code blocks use `dark` (always dark). The navbar has a one-click light/dark icon (`components/ThemeToggle.tsx`); color theme and System live in Settings → Appearance. App font is Figtree (`font-sans`).
+10. **Two Database Modes, One Data API (Local PGlite / Supabase)**:
+   - All data access goes through supabase-js from `createSupabaseServerClient()` / `createSupabaseStaticClient()` (`web/src/utils/supabase/server.ts`). Never use `pg` or raw SQL for app data outside `web/src/lib/db/local/`; in local mode those clients run through the translator in `web/src/lib/db/local/rest/`.
+   - A query that uses a PostgREST feature the translator doesn't support yet fails loudly in local mode (`PGRST100`). Add the support **and** a contract test in `web/src/lib/db/local/rest/localFetch.test.ts` in the same change.
+   - Every migration (`ALL_MIGRATIONS`, `init.sql`) must also run on PGlite: no `CREATE EXTENSION`, nothing Supabase-only beyond the shimmed roles, publication and schemas. `bootstrap.test.ts` checks this.
+   - Local clients share one PGlite session through the db-host: send one statement per request with inlined literals. Never use `SET`, bind parameters or multi-statement transactions from a local client.
+   - Browser live updates use `subscribeToTable()` (`web/src/lib/realtime/subscribe.ts`), never a raw Supabase channel. A new table needs a `change_log` trigger (a new `LOCAL_MIGRATIONS` entry) and an entry in `CHANGE_TABLES`.
+   - Details: [`memory/context.md`](memory/context.md) §11.
 
 ---
 
@@ -113,6 +120,7 @@ Always run commands from the project root:
   - `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL`
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   - `SUPABASE_SERVICE_ROLE_KEY`
+  - `JOBTRACK_DB_MODE` (`local` | `supabase`; written by setup. Missing = Supabase when credentials exist)
   *(Note: All AI settings, API keys, and job preferences reside exclusively in the Supabase `app_settings` table)*
 
 For in-depth details on database schemas, types, and component architectures, see [`memory/context.md`](memory/context.md).

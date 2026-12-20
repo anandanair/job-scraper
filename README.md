@@ -43,9 +43,10 @@ Most job tools either wrap a single ChatGPT prompt around a resume or require br
 
 ## 🚀 Quick Start
 
-> **Before you start, you'll only need two free things** (the in-app setup wizard walks you through both):
-> 1. A free **[Supabase](https://supabase.com)** account *(stores your jobs, resume, and settings — JobTrack sets up the tables for you automatically)*.
-> 2. An **AI API key** *(such as a free [Google AI Studio](https://aistudio.google.com/) Gemini key, OpenAI, Anthropic, Fireworks, or local **Ollama**)*.
+> **Before you start, you'll only need one free thing** (the in-app setup wizard walks you through it):
+> - An **AI API key** *(such as a free [Google AI Studio](https://aistudio.google.com/) Gemini key, OpenAI, Anthropic, Fireworks, or local **Ollama**)*.
+>
+> Your jobs, resume and settings are kept **on your computer** by default — no database account needed. Want to use JobTrack on more than one computer, or run searches in the cloud with GitHub? Pick **Sync across devices** in setup to use a free **[Supabase](https://supabase.com)** account instead.
 
 ### Option 1: Desktop App & Portable ZIP *(Recommended — No Node.js, Git, or Terminal Required)*
 
@@ -226,8 +227,8 @@ cd job-scraper
 npm run install:web
 ```
 
-2. **Initialize Supabase**: Create a free project at [Supabase](https://supabase.com), open the **SQL Editor**, paste [`supabase_setup/init.sql`](supabase_setup/init.sql), and click **Run**.
-3. **Configure environment** in `web/.env.local` (all AI keys and preferences live in Supabase `app_settings`):
+2. **Database**: nothing to do for the default local database — choose **On this computer** in setup (data lives in `.jobtrack/db`; set `JOBTRACK_DB_MODE=local` to skip the choice). For Supabase instead: create a free project at [Supabase](https://supabase.com), open the **SQL Editor**, paste [`supabase_setup/init.sql`](supabase_setup/init.sql), and click **Run**.
+3. **Supabase only — configure environment** in `web/.env.local` (all AI keys and preferences live in `app_settings`):
    ```env
    NEXT_PUBLIC_SUPABASE_URL="https://<YOUR_PROJECT_ID>.supabase.co"
    NEXT_PUBLIC_SUPABASE_ANON_KEY="sb_publishable_..."
@@ -244,7 +245,7 @@ npm run install:web
 
 ## 🧙‍♂️ 6-Step Setup Wizard (`/setup`)
 
-1. **Step 1 — Database Setup**: Connect Supabase credentials and verify/apply schema tables.
+1. **Step 1 — Your data**: Keep it **On this computer** (default, nothing to sign up for; back up and restore in Settings → Data) or **Sync across devices** with a free Supabase project (enables GitHub cloud runs).
 2. **Step 2 — AI Engine**: Pick **Gemini**, **OpenAI**, **Anthropic**, **Fireworks AI**, or **OpenAI-Compatible** (`Ollama`, `OpenRouter`, etc.), test live latency, and estimate monthly token costs.
 3. **Step 3 — Job Preferences**: Configure prioritized search queries, global locations (with automatic LinkedIn `geoId` resolution), job types, and active sources (`LinkedIn`, `CareersFuture`, `Direct ATS`, `RemoteOK`).
 4. **Step 4 — Search Strategy**: Choose **Get Hired Fast** or **Dream Hunter** (with stack preferences, dealbreakers, salary floor, and one-click auto-populate from your resume).
