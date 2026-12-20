@@ -6,6 +6,7 @@ import {
   unregisterLocalSchedule,
 } from "@/lib/system/local-scheduler";
 import { getPackagedMode } from "@/lib/paths";
+import { isLocalMode } from "@/lib/db/mode";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 
@@ -83,6 +84,14 @@ export async function POST(request: Request) {
     };
 
     const action = body.action;
+
+    // GitHub runs in the cloud and cannot reach a database on this computer.
+    if (body.mode === "github" && isLocalMode()) {
+      return NextResponse.json(
+        { success: false, error: "Running in the cloud with GitHub needs your data in the cloud." },
+        { status: 409 }
+      );
+    }
 
     if (action === "enable") {
       const reg = registerLocalSchedule();

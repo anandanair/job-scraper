@@ -33,6 +33,8 @@ interface SchemaStatusResponse {
   pendingMigrations?: PendingMigration[];
   sql?: string;
   sqlEditorUrl?: string;
+  /** Local database: updates apply on their own; this only reports a failure. */
+  local?: boolean;
 }
 
 export default function SchemaUpdateBanner() {
@@ -54,9 +56,16 @@ export default function SchemaUpdateBanner() {
     fetch("/api/system/schema-status")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: SchemaStatusResponse | null) => {
-        if (!cancelled && data?.hasPendingMigrations) {
-          setStatus(data);
+        if (cancelled || !data?.hasPendingMigrations) return;
+        if (data.local) {
+          toast.error("Couldn't update your data", {
+            id: "local-db-update-failed",
+            description: "Restart JobTrack to try again.",
+            duration: 15000,
+          });
+          return;
         }
+        setStatus(data);
       })
       .catch(() => {});
 

@@ -1,27 +1,25 @@
 import { NextResponse } from "next/server";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
-import { createClient } from "@supabase/supabase-js";
 import fs from "fs";
 import path from "path";
 import { currentDir } from "@/lib/paths";
-import { getSupabaseEnvCredentials } from "@/lib/env";
+import { getDatabaseStatus } from "@/lib/setup/databaseStatus";
 import { getSetupState } from "@/lib/setup/setupState";
 import { hasSavedPreferences, resolvePendingSetupStep } from "@/lib/setup/setupSteps";
 
 export const dynamic = "force-dynamic";
 
-function getEnvCredentials() {
-  return getSupabaseEnvCredentials();
-}
-
 export async function GET() {
   try {
-    const { url, serviceKey } = getEnvCredentials();
+    const db = await getDatabaseStatus();
+    const url = db.supabaseUrl;
+    const serviceKey = db.serviceKey;
 
-    // 1. If no Supabase URL or Key -> Step 1 is pending
-    if (!url || !serviceKey) {
+    // 1. No database chosen yet -> Step 1 is pending
+    if (!db.mode || !db.client) {
       return NextResponse.json({
         step: 1,
+        dbMode: db.mode,
         supabaseConnected: false,
         missingTables: [],
         hasAiKey: false,
@@ -30,41 +28,16 @@ export async function GET() {
       });
     }
 
-    // 2. Validate Supabase connection and verify tables exist
+    // 2. The database answers and every core table exists
     let supabaseConnected = false;
-    let missingTables: string[] = [];
+    const missingTables = db.missingTables;
     let hasAiKey = false;
     let hasResume = false;
     let savedSettings: any = null;
 
     try {
-      const supabase = createClient(url, serviceKey, {
-        auth: { persistSession: false },
-      });
-
-      // Verify that all core database tables exist
-      const checkTable = async (tableName: string) => {
-        const { error } = await supabase.from(tableName).select("*").limit(1);
-        return !error || error.code === "PGRST116";
-      };
-
-      const [hasJobs, hasAppSettings, hasBaseResume, hasStyles] = await Promise.all([
-        checkTable("jobs"),
-        checkTable("app_settings"),
-        checkTable("base_resume"),
-        checkTable("resume_style_settings"),
-      ]);
-
-      missingTables = Object.entries({
-        jobs: hasJobs,
-        app_settings: hasAppSettings,
-        base_resume: hasBaseResume,
-        resume_style_settings: hasStyles,
-      })
-        .filter(([_, exists]) => !exists)
-        .map(([name]) => name);
-
-      const allCoreTablesExist = missingTables.length === 0;
+      const supabase = db.client;
+      const allCoreTablesExist = db.connected;
 
       if (allCoreTablesExist) {
         supabaseConnected = true;
@@ -106,7 +79,7 @@ export async function GET() {
         }
       }
     } catch (dbErr) {
-      console.warn("Could not query Supabase during status check:", dbErr);
+      console.warn("Could not query the database during status check:", dbErr);
     }
 
     // Determine current pending step
@@ -125,6 +98,7 @@ export async function GET() {
 
     return NextResponse.json({
       step: pendingStep,
+      dbMode: db.mode,
       supabaseConnected,
       missingTables,
       supabaseUrl: url,

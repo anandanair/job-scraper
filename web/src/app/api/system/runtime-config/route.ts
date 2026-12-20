@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readEnvFiles } from "@/lib/env";
 import { getPackagedMode } from "@/lib/paths";
+import { getDbMode } from "@/lib/db/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,6 @@ export async function GET() {
       diskEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       "",
     packagedMode: getPackagedMode(),
+    dbMode: getDbMode(),
   });
 }

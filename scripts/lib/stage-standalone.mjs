@@ -146,8 +146,10 @@ export function stageStandaloneApp({ repoRoot, targetAppDir, skipBuild = false }
 
   // Turbopack standalone tracing can omit subfiles/transitive deps of serverExternalPackages
   // (e.g. fontkit/dist/main.cjs, pdfkit/js/data/*.afm, impit native bindings).
+  // The local database host (dist-workers/db-host.cjs) loads PGlite (WASM + data files) and
+  // pglite-socket from node_modules at runtime; pg is used by the server and every worker.
   copyExternalPackageTree(
-    ["pdfkit", "impit", "pdfjs-dist"],
+    ["pdfkit", "impit", "pdfjs-dist", "@electric-sql/pglite", "@electric-sql/pglite-socket", "pg"],
     path.join(webDir, "node_modules"),
     path.join(targetWebDir, "node_modules")
   );

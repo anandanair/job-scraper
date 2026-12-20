@@ -362,6 +362,52 @@ async function waitForPidExit(pid, log) {
   await sleep(500);
 }
 
+/**
+ * Stops the local database host (web/scripts/db-host.ts) before files are swapped. It is a
+ * detached process that outlives the server; it holds the runtime's node binary and the old
+ * PGlite files open, and must close the database cleanly. A newer app would also respawn it,
+ * but only after the swap. Reads <dataDir>/.jobtrack/db-host.json (see web/src/lib/db/local/paths.ts).
+ */
+async function stopLocalDbHost(dataDir, log) {
+  let info;
+  try {
+    info = JSON.parse(fs.readFileSync(path.join(dataDir, ".jobtrack", "db-host.json"), "utf8"));
+  } catch {
+    return;
+  }
+  const pid = Number(info?.pid);
+  if (!pid || !isPidAlive(pid) || !info.controlPort || !info.token) return;
+  log.info(`Stopping the local database (PID ${pid})...`);
+  await new Promise((resolve) => {
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: info.controlPort,
+        path: "/shutdown",
+        method: "POST",
+        headers: { Authorization: `Bearer ${info.token}`, "Content-Length": 0 },
+        timeout: 2000,
+      },
+      (res) => {
+        res.resume();
+        res.on("end", resolve);
+      }
+    );
+    req.on("timeout", () => req.destroy());
+    req.on("error", resolve);
+    req.on("close", resolve);
+    req.end();
+  });
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    if (!isPidAlive(pid)) return;
+    await sleep(100);
+  }
+  log.warn(`Local database PID ${pid} still running after 5s; forcing termination.`);
+  killTree(pid);
+  await sleep(500);
+}
+
 // ---------------------------------------------------------------------------
 // Network
 // ---------------------------------------------------------------------------
@@ -1151,6 +1197,7 @@ async function runUpdate(opts) {
 
   try {
     if (opts.waitPid) await waitForPidExit(opts.waitPid, log);
+    await stopLocalDbHost(dataDir, log);
     if (interactive) statusServer = await startStatusServer(opts.port, status, log);
 
     // 1. Download

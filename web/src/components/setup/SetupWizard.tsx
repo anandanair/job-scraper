@@ -23,6 +23,10 @@ interface SetupWizardProps {
   initialAiBaseUrl?: string | null;
   initialAiTier?: "free" | "paid";
   initialSettings?: AppSettings | null;
+  /** Database mode already chosen ("local" | "supabase"), or null before setup. */
+  initialDbMode?: "local" | "supabase" | null;
+  /** False on Vercel: only the Supabase option is offered. */
+  localDbSupported?: boolean;
 }
 
 export default function SetupWizard({

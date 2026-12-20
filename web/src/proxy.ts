@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { readEnvKeyFromDisk } from "@/lib/env";
+import { getDbMode } from "@/lib/db/mode";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 
-function isSupabaseConfigured(): boolean {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL) {
-    return true;
-  }
-  return Boolean(readEnvKeyFromDisk("NEXT_PUBLIC_SUPABASE_URL") || readEnvKeyFromDisk("SUPABASE_URL"));
+/** A database has been chosen: local, or Supabase (credentials present). */
+function hasDatabase(): boolean {
+  return getDbMode() !== null;
 }
 
 const ALLOWED_HOSTS = parseAllowedHosts(process.env.JOBTRACK_ALLOWED_HOSTS);
@@ -45,10 +43,8 @@ export function proxy(request: NextRequest) {
   }
 
   // 2. Check setup completion status:
-  const hasSupabase = isSupabaseConfigured();
-
-  // If Supabase is not configured at all, redirect to /setup
-  if (!hasSupabase) {
+  // If no database has been set up yet, redirect to /setup
+  if (!hasDatabase()) {
     if (pathname === "/setup" || pathname.startsWith("/setup/")) {
       return NextResponse.next();
     }
@@ -77,8 +73,8 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // If cookie is not present yet, but Supabase IS configured:
-  // Allow the request to pass to server components (which verify against app_settings in Supabase)
+  // If cookie is not present yet, but a database IS configured:
+  // Allow the request to pass to server components (which verify against app_settings)
   return NextResponse.next();
 }
 

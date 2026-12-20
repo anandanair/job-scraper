@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
 import { readEnvFiles } from "@/lib/env";
+import { getDbMode } from "@/lib/db/mode";
 import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
 
 // App font (mapped to Tailwind's font-sans in globals.css).
@@ -54,6 +55,7 @@ export default function RootLayout({
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       diskEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       "",
+    dbMode: getDbMode(),
   };
   const runtimeConfigScript = `window.__JOBTRACK_RUNTIME__=${JSON.stringify(
     runtimeConfig

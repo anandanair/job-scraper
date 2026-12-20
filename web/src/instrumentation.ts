@@ -19,6 +19,14 @@ export async function register() {
       return;
     }
 
+    // Local mode: start the database host now and keep it running while the app is open.
+    const { isLocalMode } = await import("@/lib/db/mode");
+    if (isLocalMode()) {
+      const { ensureDbHost, startKeepalive } = await import("@/lib/db/local/hostClient");
+      await ensureDbHost();
+      startKeepalive();
+    }
+
     // Older setup versions copied the service-role key into NEXT_PUBLIC_SUPABASE_ANON_KEY, which
     // inlines it into the browser bundle. Warn loudly so the user can rotate it.
     const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
