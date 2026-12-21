@@ -8,6 +8,7 @@
  * release-notes/next/ merged, else the version's CHANGELOG.md section cleaned
  * up. --finalize writes the merged fragments to release-notes/<version>.md and
  * deletes them, so the next release starts empty. Run from the repository root.
+ * The body ends with a "which file do I download?" guide (not in the preview).
  */
 import fs from "fs";
 import path from "path";
@@ -18,6 +19,7 @@ import {
   renderReleaseBody,
   renderReleaseTitle,
 } from "../src/lib/whats-new/notes";
+import { renderDownloadGuide } from "../src/lib/whats-new/downloads";
 
 function arg(name: string): string | null {
   const i = process.argv.indexOf(name);
@@ -66,6 +68,8 @@ if (curated) {
   const section = extractChangelogSection(changelog, version);
   body = section ? cleanAutoChangelog(section) : `Shortlisted v${version}`;
 }
+
+if (!preview) body = `${body}\n\n${renderDownloadGuide(version)}`;
 
 const title = preview ? "Shortlisted (next release)" : renderReleaseTitle(version, curated);
 
