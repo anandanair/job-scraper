@@ -2,6 +2,15 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.6.1](https://github.com/anandanair/shortlisted/compare/v3.6.0...v3.6.1) (2026-12-21)
+
+
+### Fixed
+
+* **release:** build only the job's chip in each Mac release job ([22b6202](https://github.com/anandanair/shortlisted/commit/22b6202699d3176f8949bd7343d8fbb34d7c83fa))
+* **release:** build only the job's chip in each Mac release job ([660a056](https://github.com/anandanair/shortlisted/commit/660a0561d59e80404d1f60f682b831801e46e8a0))
+* **release:** keep releases as drafts until every file is uploaded ([20282a3](https://github.com/anandanair/shortlisted/commit/20282a3c5c35710b2ebb43439a06a65790749464))
+
 ## [3.6.0](https://github.com/anandanair/shortlisted/compare/v3.5.0...v3.6.0) (2026-12-21)
 
 
