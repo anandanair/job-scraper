@@ -6,7 +6,7 @@ import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { createStepReporter } from "../src/lib/activity/stepProgress";
 import { IMPIT_FIX_HINT, ImpersonationUnavailableError } from "../src/lib/impit-client";
 import { LinkedInRunGuard, guardedLinkedInFetch } from "../src/lib/scraper/linkedin-transport";
-import { getCooldown, recordBlock, recordClean } from "../src/lib/scraper/cooldowns";
+import { getCooldown } from "../src/lib/scraper/cooldowns";
 
 const INACTIVE_KEYWORDS = [
   "this job is no longer available",
@@ -17,14 +17,14 @@ const INACTIVE_KEYWORDS = [
 ];
 
 /**
- * LinkedIn checks for one run: stop at the first rate limit / block (and pause LinkedIn across
- * runs) instead of firing every remaining check into it.
+ * LinkedIn checks for one run: stop at the first rate limit / block instead of firing every
+ * remaining check into it. The unchecked jobs are simply checked next run. This never writes the
+ * shared LinkedIn pause, so a throttled check can't pause job search; it only respects it.
  */
 interface LinkedInCheckState {
   guard: LinkedInRunGuard;
   /** Why LinkedIn checks are off for this run (pause from an earlier run, missing impit). */
   disabledReason: string | null;
-  checked: number;
 }
 
 /** true = open, false = closed, null = couldn't tell (try again later), "unchecked" = no way to check this provider. */
@@ -121,7 +121,6 @@ async function checkJobActive(
 
   const url = `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId.trim()}`;
   try {
-    linkedin.checked++;
     const { result, action } = await guardedLinkedInFetch(url, "liveness", linkedin.guard, { timeoutMs: 20_000 });
     if (!result || action !== "continue") {
       return null; // Blocked, sign-in wall or odd page: never mark a job closed on that
@@ -183,7 +182,8 @@ async function runJobManager(ctx?: TelemetryContext) {
 
   console.log(`Checking status of ${jobsToCheck.length} active jobs...`);
 
-  const linkedin: LinkedInCheckState = { guard: new LinkedInRunGuard(), disabledReason: null, checked: 0 };
+  // No waiting on rate limits here: unchecked jobs just wait for the next run.
+  const linkedin: LinkedInCheckState = { guard: new LinkedInRunGuard({ waitBudgetMs: 0 }), disabledReason: null };
   const paused = await getCooldown(supabase, "linkedin");
   if (paused) {
     linkedin.disabledReason = `paused until ${paused.until.toISOString()} after an earlier ${paused.state}`;
@@ -258,11 +258,9 @@ async function runJobManager(ctx?: TelemetryContext) {
   }
 
   if (linkedin.guard.stopped) {
-    const { state, status, retryAfterMs } = linkedin.guard.stopped;
-    const until = await recordBlock(supabase, "linkedin", state, status, retryAfterMs);
-    console.warn(`[LinkedIn] LinkedIn pushed back (${state}); LinkedIn checks are paused until ${until.toISOString()}.`);
-  } else if (linkedin.checked > 0 && !linkedin.disabledReason) {
-    await recordClean(supabase, "linkedin");
+    console.log(
+      `[LinkedIn] LinkedIn pushed back (${linkedin.guard.stopped.state}); the remaining LinkedIn jobs will be checked next run.`
+    );
   }
 
   console.log("=== Job Liveness Check Finished ===");

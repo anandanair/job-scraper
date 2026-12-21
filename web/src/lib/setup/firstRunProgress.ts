@@ -173,7 +173,14 @@ export type SiteEvent =
       company?: string | null;
     }
   | { kind: "rate_limited" }
+  | { kind: "cooling_down"; seconds: number; attempt: number }
   | { kind: "blocked"; reason: string; until: string | null; message: string };
+
+/** "45 seconds", "2 minutes". */
+function waitLabel(seconds: number): string {
+  if (seconds < 90) return `${Math.max(1, Math.round(seconds))} seconds`;
+  return `${Math.round(seconds / 60)} minutes`;
+}
 
 /**
  * Job pages likely still to open: enough to reach the target at the success rate seen so far,
@@ -189,8 +196,8 @@ export function pagesStillToTry(e: { index: number; total: number; attempted?: n
 }
 
 /** Updates a site's progress from a funnel event, with plain-language detail. */
-export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
-  if (e.kind !== "rate_limited") site.cooldownUntil = null;
+export function applySiteEvent(site: SiteProgress, e: SiteEvent, now: number = Date.now()): void {
+  if (e.kind !== "cooling_down" && e.kind !== "rate_limited") site.cooldownUntil = null;
   if (e.kind === "searching") {
     site.searchesLeft = e.total - e.index;
     site.detail = `Searching "${e.query}" (${e.index + 1} of ${e.total})`;
@@ -203,9 +210,15 @@ export function applySiteEvent(site: SiteProgress, e: SiteEvent): void {
     site.detail = e.title ? `Reading "${e.title}"${e.company ? ` at ${e.company}` : ""}` : "Reading job details";
   } else if (e.kind === "rate_limited") {
     site.rateLimited = true;
+  } else if (e.kind === "cooling_down") {
+    site.rateLimited = true;
+    site.rateLimits = (site.rateLimits ?? 0) + 1;
+    site.cooldownUntil = new Date(now + e.seconds * 1000).toISOString();
+    site.detail = `${site.label} asked us to slow down, so we're waiting ${waitLabel(e.seconds)} to keep your access safe`;
   } else if (e.kind === "blocked") {
-    // The site stops for this run (no in-run waiting), so nothing is left to estimate.
-    if (e.reason !== "no_impersonation") site.rateLimits = (site.rateLimits ?? 0) + 1;
+    // The site stops for this run, so nothing is left to estimate. Waits already counted
+    // as slow-downs; a stop that wasn't preceded by one (hard block, earlier pause) counts once.
+    if (e.reason !== "no_impersonation" && !site.rateLimits) site.rateLimits = 1;
     site.searchesLeft = 0;
     site.pagesLeft = 0;
     site.detail = e.message;

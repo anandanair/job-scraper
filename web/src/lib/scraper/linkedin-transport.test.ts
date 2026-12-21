@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  LONG_BREAK_MS,
   LinkedInRunGuard,
+  RUN_WAIT_BUDGET_MS,
   SOFT_EMPTY_LIMIT,
+  THROTTLE_WAITS_MS,
   acceptLanguageFor,
   classifyLinkedInResponse,
   describeLinkedInBlock,
@@ -111,30 +114,65 @@ const res = (state: LinkedInFetchResult["state"], status: number | null = 200): 
   retryAfterMs: null,
 });
 
+const noJitter = () => 0;
+
 describe("LinkedInRunGuard", () => {
-  it("stops at the first rate limit, block or sign-in wall", () => {
-    for (const state of ["throttled", "blocked", "authwall"] as const) {
-      const guard = new LinkedInRunGuard();
-      expect(guard.observe(res("ok"))).toBe("continue");
-      expect(guard.observe(res(state, 429))).toBe("stop");
+  it("waits 1, 2, 4 min, then 10-min breaks, for a request that keeps getting throttled", () => {
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+    const waits = [0, 1, 2, 3, 4].map((attempt) => guard.decide(res("throttled", 429), attempt));
+    expect(waits).toEqual([
+      { action: "wait", waitMs: THROTTLE_WAITS_MS[0] },
+      { action: "wait", waitMs: THROTTLE_WAITS_MS[1] },
+      { action: "wait", waitMs: THROTTLE_WAITS_MS[2] },
+      { action: "wait", waitMs: LONG_BREAK_MS },
+      { action: "wait", waitMs: LONG_BREAK_MS },
+    ]);
+    expect(guard.slowed).toBe(true);
+    expect(guard.stopped).toBeNull();
+  });
+
+  it("honours a Retry-After longer than the step", () => {
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+    expect(guard.decide({ ...res("throttled", 429), retryAfterMs: 300_000 }, 0)).toEqual({ action: "wait", waitMs: 300_000 });
+  });
+
+  it("stops once the run's waiting budget would be exceeded", () => {
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+    let attempt = 0;
+    let decision = guard.decide(res("throttled", 429), attempt);
+    while (decision.action === "wait") decision = guard.decide(res("throttled", 429), ++attempt);
+    expect(decision.action).toBe("stop");
+    expect(guard.waitedMs).toBeLessThanOrEqual(RUN_WAIT_BUDGET_MS);
+    expect(guard.stopped).toEqual({ state: "throttled", status: 429, retryAfterMs: null });
+    expect(guard.decide(res("ok"), 0).action).toBe("stop");
+  });
+
+  it("stops at once on a hard block or sign-in wall", () => {
+    for (const state of ["blocked", "authwall"] as const) {
+      const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+      expect(guard.decide(res(state, 999), 0).action).toBe("stop");
       expect(guard.stopped?.state).toBe(state);
-      expect(guard.observe(res("ok"))).toBe("stop");
     }
   });
 
-  it("skips one odd empty answer but stops on repeated ones", () => {
-    const guard = new LinkedInRunGuard();
-    expect(guard.observe(res("soft_empty"))).toBe("skip");
-    expect(guard.observe(res("ok"))).toBe("continue");
-    for (let i = 1; i < SOFT_EMPTY_LIMIT; i++) expect(guard.observe(res("soft_empty"))).toBe("skip");
-    expect(guard.observe(res("soft_empty"))).toBe("stop");
-    expect(guard.stopped?.state).toBe("soft_empty");
+  it("never waits with a zero budget", () => {
+    const guard = new LinkedInRunGuard({ waitBudgetMs: 0, jitterMs: noJitter });
+    expect(guard.decide(res("throttled", 429), 0).action).toBe("stop");
   });
 
-  it("skips network errors without stopping", () => {
+  it("skips one odd empty answer, but waits like a throttle on repeated ones", () => {
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+    expect(guard.decide(res("soft_empty"), 0).action).toBe("skip");
+    expect(guard.decide(res("ok"), 0).action).toBe("continue");
+    for (let i = 1; i < SOFT_EMPTY_LIMIT; i++) expect(guard.decide(res("soft_empty"), 0).action).toBe("skip");
+    expect(guard.decide(res("soft_empty"), 0)).toEqual({ action: "wait", waitMs: THROTTLE_WAITS_MS[0] });
+  });
+
+  it("skips network errors without stopping or waiting", () => {
     const guard = new LinkedInRunGuard();
-    expect(guard.observe(res("error", null))).toBe("skip");
+    expect(guard.decide(res("error", null), 0).action).toBe("skip");
     expect(guard.stopped).toBeNull();
+    expect(guard.waitedMs).toBe(0);
   });
 });
 
@@ -160,29 +198,39 @@ function fakeClient(responses: Array<{ status: number; body?: string; url?: stri
 
 describe("guardedLinkedInFetch", () => {
   afterEach(() => setLinkedInClientForTests(null));
-  const noWait = vi.fn(async () => {});
 
-  it("waits and retries once when a 429 asks for a few seconds", async () => {
-    const { client, calls } = fakeClient([{ status: 429, retryAfter: "3" }, { status: 200, body: CARD_FRAGMENT }]);
+  it("waits out throttles and retries the same request", async () => {
+    const { client, calls } = fakeClient([
+      { status: 429 },
+      { status: 429 },
+      { status: 200, body: CARD_FRAGMENT },
+    ]);
     setLinkedInClientForTests(client);
-    const guard = new LinkedInRunGuard();
-    const { action, result } = await guardedLinkedInFetch("https://x/search", "search", guard, {}, noWait);
+    const cooldowns: Array<[number, number]> = [];
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter, onCooldown: (s, a) => cooldowns.push([s, a]) });
+    const waited: number[] = [];
+    const { action, result } = await guardedLinkedInFetch("https://x/search", "search", guard, {}, async (ms) => {
+      waited.push(ms);
+    });
     expect(action).toBe("continue");
     expect(result?.state).toBe("ok");
-    expect(calls).toHaveLength(2);
-    expect(noWait).toHaveBeenCalledWith(3500);
+    expect(calls).toEqual(["https://x/search", "https://x/search", "https://x/search"]);
+    expect(waited).toEqual([60_000, 120_000]);
+    expect(cooldowns).toEqual([
+      [60, 1],
+      [120, 2],
+    ]);
+    expect(guard.slowed).toBe(true);
   });
 
-  it("stops without retrying when a 429 asks for longer (or says nothing)", async () => {
-    const { client, calls } = fakeClient([{ status: 429, retryAfter: "120" }]);
+  it("stops without retrying on a hard block, and sends nothing more", async () => {
+    const { client, calls } = fakeClient([{ status: 999 }]);
     setLinkedInClientForTests(client);
-    const guard = new LinkedInRunGuard();
-    const { action } = await guardedLinkedInFetch("https://x/search", "search", guard, {}, noWait);
-    expect(action).toBe("stop");
-    expect(calls).toHaveLength(1);
-    expect(guard.stopped).toEqual({ state: "throttled", status: 429, retryAfterMs: 120_000 });
-    // Nothing more is sent once stopped
-    expect((await guardedLinkedInFetch("https://x/next", "search", guard, {}, noWait)).action).toBe("stop");
+    const guard = new LinkedInRunGuard({ jitterMs: noJitter });
+    const wait = vi.fn(async () => {});
+    expect((await guardedLinkedInFetch("https://x/search", "search", guard, {}, wait)).action).toBe("stop");
+    expect(wait).not.toHaveBeenCalled();
+    expect((await guardedLinkedInFetch("https://x/next", "search", guard, {}, wait)).action).toBe("stop");
     expect(calls).toHaveLength(1);
   });
 
@@ -219,7 +267,7 @@ describe("plain-language messages", () => {
     const until = new Date("2026-12-21T11:00:00Z");
     const opts = { now, timeZone: "UTC" };
     expect(describeLinkedInBlock("throttled", until, opts)).toBe(
-      "LinkedIn asked us to slow down, so we paused LinkedIn to keep your access safe. We'll try again after 11:00 AM UTC."
+      "LinkedIn kept asking us to slow down, even after we waited, so we paused LinkedIn to keep your access safe. We'll try again after 11:00 AM UTC."
     );
     expect(describeLinkedInBlock("login_wall", until, opts)).toMatch(/asking us to sign in/);
     expect(describeLinkedInBlock("blocked", until, opts)).toMatch(/blocking requests from this network/);

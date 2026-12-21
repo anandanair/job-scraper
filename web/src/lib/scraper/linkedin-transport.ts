@@ -5,7 +5,9 @@
  *   of trusting `res.ok`: LinkedIn often answers a block with HTTP 200 and a login page.
  * - Uses impit's Chrome impersonation only. If impit can't load, requests throw
  *   `ImpersonationUnavailableError` rather than going out as plain Node `fetch()`.
- * - `LinkedInRunGuard` is the circuit breaker: the first real block stops LinkedIn for the run.
+ * - `LinkedInRunGuard` is the patience and circuit breaker: throttles are waited out and the
+ *   same request retried (1, 2, 4 min, then 10-min breaks, up to 45 min a run); hard blocks and
+ *   the sign-in wall stop LinkedIn for the run at once.
  */
 import { BrowserHttpClient, createBrowserHttpClient, IMPIT_FIX_HINT } from "../impit-client";
 import { PRESET_GEO_LOCATIONS, resolveGeoLocation } from "../setup/geoLocations";
@@ -211,9 +213,12 @@ export async function linkedInFetch(
   };
 }
 
-/** A 429 that asks for at most this long is worth one short wait and retry. */
-export const SHORT_RETRY_AFTER_MAX_MS = 10_000;
-/** Suspiciously empty answers in a row before we treat it as a block. */
+/** Waits after a "slow down" answer, per request: 1 min, 2 min, 4 min, then 10-min breaks. */
+export const THROTTLE_WAITS_MS = [60_000, 120_000, 240_000];
+export const LONG_BREAK_MS = 10 * 60_000;
+/** Total waiting one run may spend on LinkedIn throttles before it stops and pauses LinkedIn. */
+export const RUN_WAIT_BUDGET_MS = 45 * 60_000;
+/** Suspiciously empty answers in a row before we treat them like a "slow down". */
 export const SOFT_EMPTY_LIMIT = 2;
 
 export interface LinkedInStop {
@@ -222,34 +227,83 @@ export interface LinkedInStop {
   retryAfterMs: number | null;
 }
 
+export interface LinkedInRunGuardOptions {
+  /** Total throttle waiting allowed this run. 0 = never wait (stop at the first throttle). Default 45 min. */
+  waitBudgetMs?: number;
+  /** Called before each wait (seconds, 1-based wait number for this request). */
+  onCooldown?: (seconds: number, attempt: number) => void;
+  /** Extra random wait added to each pause (default 2–8 s). */
+  jitterMs?: () => number;
+}
+
 /**
- * Circuit breaker for one run. Feed it every response; once it trips, `stopped` is set
- * and callers must send no more LinkedIn requests this run.
+ * Patience and circuit breaker for one run. Throttles (429, repeated empty answers) are waited
+ * out and the same request is retried, until the run's waiting budget is spent. Hard blocks
+ * (999 / 403 / CAPTCHA) and the sign-in wall stop at once. Once `stopped` is set, callers must
+ * send no more LinkedIn requests this run.
  */
 export class LinkedInRunGuard {
   stopped: LinkedInStop | null = null;
+  /** Set after the first throttle: callers slow their pace for the rest of the run. */
+  slowed = false;
+  /** Throttle waiting spent so far this run. */
+  waitedMs = 0;
+  /** How many times this run waited for LinkedIn. */
+  cooldowns = 0;
+  readonly waitBudgetMs: number;
   private softEmptyStreak = 0;
+  private readonly onCooldown?: (seconds: number, attempt: number) => void;
+  private readonly jitterMs: () => number;
 
-  /** "continue": use the response. "skip": ignore this one item. "stop": LinkedIn is done for this run. */
-  observe(result: LinkedInFetchResult): "continue" | "skip" | "stop" {
-    if (this.stopped) return "stop";
+  constructor(options: LinkedInRunGuardOptions = {}) {
+    this.waitBudgetMs = options.waitBudgetMs ?? RUN_WAIT_BUDGET_MS;
+    this.onCooldown = options.onCooldown;
+    this.jitterMs = options.jitterMs ?? (() => 2_000 + Math.random() * 6_000);
+  }
+
+  /**
+   * What to do with one answer. "wait" comes with how long; the caller sleeps and retries the
+   * same request. `attempt` is how many waits this request already had.
+   */
+  decide(
+    result: LinkedInFetchResult,
+    attempt: number
+  ): { action: "continue" | "skip" | "stop" } | { action: "wait"; waitMs: number } {
+    if (this.stopped) return { action: "stop" };
     switch (result.state) {
       case "ok":
       case "end_of_results":
       case "not_found":
         this.softEmptyStreak = 0;
-        return "continue";
+        return { action: "continue" };
       case "error":
-        return "skip";
+        return { action: "skip" };
+      case "blocked":
+      case "authwall":
+        this.stopped = { state: result.state, status: result.status, retryAfterMs: result.retryAfterMs };
+        return { action: "stop" };
       case "soft_empty":
         this.softEmptyStreak++;
-        if (this.softEmptyStreak < SOFT_EMPTY_LIMIT) return "skip";
-        this.stopped = { state: "soft_empty", status: result.status, retryAfterMs: null };
-        return "stop";
+        if (this.softEmptyStreak < SOFT_EMPTY_LIMIT) return { action: "skip" };
+        return this.throttleWait(result, attempt);
       default:
-        this.stopped = { state: result.state as LinkedInBlockState, status: result.status, retryAfterMs: result.retryAfterMs };
-        return "stop";
+        return this.throttleWait(result, attempt);
     }
+  }
+
+  private throttleWait(result: LinkedInFetchResult, attempt: number): { action: "stop" } | { action: "wait"; waitMs: number } {
+    const step = attempt < THROTTLE_WAITS_MS.length ? THROTTLE_WAITS_MS[attempt] : LONG_BREAK_MS;
+    const waitMs = Math.max(step, result.retryAfterMs ?? 0) + this.jitterMs();
+    if (this.waitedMs + waitMs > this.waitBudgetMs) {
+      const state: LinkedInBlockState = result.state === "soft_empty" ? "soft_empty" : "throttled";
+      this.stopped = { state, status: result.status, retryAfterMs: result.retryAfterMs };
+      return { action: "stop" };
+    }
+    this.slowed = true;
+    this.waitedMs += waitMs;
+    this.cooldowns++;
+    this.onCooldown?.(Math.round(waitMs / 1000), attempt + 1);
+    return { action: "wait", waitMs };
   }
 }
 
@@ -257,9 +311,14 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function waitText(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 90 ? `${s}s` : `${Math.round(s / 60)} min`;
+}
+
 /**
- * `linkedInFetch` behind the run guard: waits and retries once if a 429 asks for ≤ 10 s,
- * otherwise trips the guard. Returns the response and what the caller should do with it.
+ * `linkedInFetch` behind the run guard: waits out throttles and retries the same request until
+ * the run's waiting budget is spent. Returns the final response and what the caller should do.
  */
 export async function guardedLinkedInFetch(
   url: string,
@@ -269,24 +328,36 @@ export async function guardedLinkedInFetch(
   wait: (ms: number) => Promise<unknown> = sleep
 ): Promise<{ result: LinkedInFetchResult | null; action: "continue" | "skip" | "stop" }> {
   if (guard.stopped) return { result: null, action: "stop" };
-  let result = await linkedInFetch(url, kind, options);
-  if (result.state === "throttled" && result.retryAfterMs !== null && result.retryAfterMs <= SHORT_RETRY_AFTER_MAX_MS) {
-    console.log(`[LinkedIn] HTTP 429 with Retry-After ${Math.ceil(result.retryAfterMs / 1000)}s. Waiting once before retrying...`);
-    await wait(result.retryAfterMs + 500);
-    result = await linkedInFetch(url, kind, options);
+
+  for (let attempt = 0; ; attempt++) {
+    const result = await linkedInFetch(url, kind, options);
+    console.log(`[LinkedIn] ${kind} answer: ${result.state}${result.status !== null ? ` (HTTP ${result.status})` : ""}`);
+    const decision = guard.decide(result, attempt);
+
+    if (decision.action === "wait") {
+      console.log(
+        `[LinkedIn] LinkedIn asked us to slow down (${result.state}). Waiting ${waitText(decision.waitMs)} before retrying ` +
+          `(wait ${attempt + 1} for this request; ${waitText(guard.waitedMs)} of ${waitText(guard.waitBudgetMs)} used this run)...`
+      );
+      await wait(decision.waitMs);
+      continue;
+    }
+
+    if (decision.action === "stop") {
+      const why =
+        result.state === "throttled" || result.state === "soft_empty"
+          ? `still throttled after waiting ${waitText(guard.waitedMs)} this run`
+          : result.state;
+      console.warn(
+        `[LinkedIn] Stopping LinkedIn for this run: ${why}` +
+          (result.status !== null ? ` (HTTP ${result.status})` : "") +
+          (result.finalUrl && result.state === "authwall" ? ` at ${result.finalUrl}` : "")
+      );
+    } else if (decision.action === "skip" && result.state !== "error") {
+      console.log(`[LinkedIn] Unexpected ${result.state} answer (HTTP ${result.status}); skipping this one.`);
+    }
+    return { result, action: decision.action };
   }
-  const action = guard.observe(result);
-  console.log(`[LinkedIn] ${kind} answer: ${result.state}${result.status !== null ? ` (HTTP ${result.status})` : ""}`);
-  if (action === "stop") {
-    console.warn(
-      `[LinkedIn] Stopping LinkedIn for this run: ${result.state}` +
-        (result.status !== null ? ` (HTTP ${result.status})` : "") +
-        (result.finalUrl && result.state === "authwall" ? ` at ${result.finalUrl}` : "")
-    );
-  } else if (action === "skip" && result.state !== "error") {
-    console.log(`[LinkedIn] Unexpected ${result.state} answer (HTTP ${result.status}); skipping this one.`);
-  }
-  return { result, action };
 }
 
 // ---- Plain-language explanations -------------------------------------------------------------
@@ -327,5 +398,5 @@ export function describeLinkedInBlock(
   }
   if (reason === "login_wall") return `LinkedIn started asking us to sign in, so we paused LinkedIn to keep your access safe.${when}`;
   if (reason === "blocked") return `LinkedIn is blocking requests from this network for now, so we paused LinkedIn.${when}`;
-  return `LinkedIn asked us to slow down, so we paused LinkedIn to keep your access safe.${when}`;
+  return `LinkedIn kept asking us to slow down, even after we waited, so we paused LinkedIn to keep your access safe.${when}`;
 }

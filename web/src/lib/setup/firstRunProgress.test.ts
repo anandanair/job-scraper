@@ -60,6 +60,29 @@ describe("siteRemainingMs", () => {
 describe("cooldowns and failed job pages", () => {
   const t0 = Date.parse("2026-12-18T20:00:00.000Z");
 
+  it("counts the wait the site is in, then expects one more", () => {
+    const s = site({ searchesLeft: 0, pagesLeft: 3 });
+    applySiteEvent(s, { kind: "cooling_down", seconds: 120, attempt: 2 }, t0);
+    expect(s.rateLimits).toBe(1);
+    expect(s.detail).toMatch(/waiting 2 minutes to keep your access safe/);
+    // 2 min wait + 3 pages × 20s, no extra cushion while already waiting
+    expect(siteRemainingMs(s, LI, t0)).toBe(120_000 + 60_000);
+    // Halfway through the wait
+    expect(siteRemainingMs(s, LI, t0 + 60_000)).toBe(60_000 + 60_000);
+    // Wait over: the next fetch clears it, and one more wait is likely
+    applySiteEvent(s, { kind: "fetching", index: 1, total: 4, attempted: 2, candidates: 10 }, t0 + 120_000);
+    expect(s.cooldownUntil).toBeNull();
+    expect(siteRemainingMs(s, LI, t0 + 120_000)).toBe(s.pagesLeft * 20_000 + RATE_LIMIT_CUSHION_MS);
+  });
+
+  it("doesn't count a stop twice after waits", () => {
+    const s = site({});
+    applySiteEvent(s, { kind: "cooling_down", seconds: 60, attempt: 1 }, t0);
+    applySiteEvent(s, { kind: "cooling_down", seconds: 120, attempt: 2 }, t0);
+    applySiteEvent(s, { kind: "blocked", reason: "throttled", until: null, message: "LinkedIn kept asking us to slow down" }, t0);
+    expect(s.rateLimits).toBe(2);
+  });
+
   it("counts a cooldown left over in an older run row", () => {
     const s = site({ searchesLeft: 0, pagesLeft: 3, rateLimited: true, cooldownUntil: new Date(t0 + 120_000).toISOString() });
     // 2 min cooldown + 3 pages × 20s, no extra cushion while already cooling down

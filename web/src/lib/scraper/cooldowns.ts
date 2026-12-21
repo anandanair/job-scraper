@@ -11,12 +11,15 @@ import type { LinkedInBlockState } from "./linkedin-transport";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** First pause after "slow down" (429 or repeated empty answers); doubles per repeat. */
-export const THROTTLE_BASE_MS = 60 * MINUTE;
-export const THROTTLE_MAX_MS = 12 * HOUR;
+/**
+ * First pause after a run spent its whole waiting budget on "slow down" answers (429 or
+ * repeated empty answers); doubles per repeat.
+ */
+export const THROTTLE_BASE_MS = 30 * MINUTE;
+export const THROTTLE_MAX_MS = 4 * HOUR;
 /** First pause after a hard block (999 / 403 / sign-in wall); doubles per repeat. */
-export const BLOCK_BASE_MS = 6 * HOUR;
-export const BLOCK_MAX_MS = 24 * HOUR;
+export const BLOCK_BASE_MS = 2 * HOUR;
+export const BLOCK_MAX_MS = 12 * HOUR;
 
 export type CooldownSource = "linkedin";
 export type CooldownEnvironment = "local" | "github";

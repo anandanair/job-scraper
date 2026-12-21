@@ -1,7 +1,7 @@
 ### Improved
 
 <!-- icon: shield -->
-- Safer LinkedIn searches — When LinkedIn asks us to slow down or starts blocking, Shortlisted stops right away and pauses LinkedIn for a while instead of retrying for minutes. The job site card tells you why and when it will try again. Your other job sites keep running.
+- Steadier LinkedIn searches — When LinkedIn asks us to slow down, Shortlisted waits it out and picks up exactly where it left off, then keeps a gentler pace for the rest of the search. Only if LinkedIn keeps refusing, or starts blocking, does it pause LinkedIn for a while, and the job site card tells you why and when it will try again.
 
 ### Fixed
 

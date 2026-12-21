@@ -33,6 +33,12 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min;
 }
 
+/** Normal pause, or a slower one once LinkedIn has asked us to slow down this run. */
+function paceSeconds(guard: LinkedInRunGuard, normal: [number, number], slowed: [number, number]): number {
+  const [min, max] = guard.slowed ? slowed : normal;
+  return randomBetween(min, max);
+}
+
 function timeoutMs(config?: LinkedInConfig): number {
   return Math.max(5, config?.requestTimeoutSeconds ?? 30) * 1000;
 }
@@ -56,7 +62,7 @@ export interface FetchLinkedInPhase1Options {
 /**
  * 1. Fetch job card candidates (ID, title, company, location, posted date) from LinkedIn guest search API.
  * Supports adaptive pagination: stops early once enough unseen candidates are found, or paginates deeper (up to adaptiveMaxStart) when yield is low.
- * Stops at once (and trips the guard) on a rate limit, block or sign-in wall.
+ * Rate limits are waited out by the guard; a hard block, sign-in wall or spent waiting budget stops it.
  */
 export async function fetchLinkedInJobIds(
   searchQuery: string,
@@ -96,7 +102,7 @@ export async function fetchLinkedInJobIds(
     }${fWtParam}${sortByParam}&start=${start}`;
 
     if (start > 0) {
-      const sleepTime = randomBetween(8.0, 16.0);
+      const sleepTime = paceSeconds(guard, [8.0, 16.0], [15.0, 25.0]);
       console.log(`[LinkedIn] Waiting for ${sleepTime.toFixed(2)}s before next search page...`);
       await sleep(sleepTime * 1000);
     }
@@ -181,18 +187,20 @@ export async function fetchLinkedInJobIds(
  * 2. Fetch detailed information for a single LinkedIn job posting ID.
  * Returns null when the page can't be used; check `guard.stopped` to tell a block from a bad page.
  * Throws ImpersonationUnavailableError when impit can't load.
+ * Without a guard it never waits on a rate limit (the job importer must answer quickly);
+ * the funnel passes its patient guard.
  */
 export async function fetchLinkedInJobDetails(
   jobId: string,
   candidateFallback?: CandidateJob,
   config?: LinkedInConfig,
-  guard: LinkedInRunGuard = new LinkedInRunGuard()
+  guard: LinkedInRunGuard = new LinkedInRunGuard({ waitBudgetMs: 0 })
 ): Promise<ScrapedJob | null> {
   if (guard.stopped) return null;
   const minDelay = config?.detailFetchMinDelay ?? 12.0;
   const maxDelay = config?.detailFetchMaxDelay ?? 22.0;
 
-  const sleepTime = randomBetween(minDelay, maxDelay);
+  const sleepTime = paceSeconds(guard, [minDelay, maxDelay], [Math.max(minDelay, 20.0), Math.max(maxDelay, 35.0)]);
   console.log(`[LinkedIn] Waiting ${sleepTime.toFixed(2)}s before fetching details for job ID: ${jobId}...`);
   await sleep(sleepTime * 1000);
 
@@ -371,8 +379,9 @@ function messageTimeZone(): string | undefined {
  * 1. Runs adaptive Phase 1 across ALL configured queries first.
  * 2. Merges, deduplicates, and triages the global pool (deterministic + optional 1-call LLM title triage).
  * 3. Applies a strict quality floor and fetches Phase 2 job details ONLY for top qualifying candidates.
- * The first rate limit, block or sign-in wall stops all LinkedIn requests for the run and pauses
- * LinkedIn across runs (scraper_cooldowns); whatever was collected before it is still used.
+ * Rate limits are waited out and the same request retried. A hard block, the sign-in wall, or
+ * spending the whole waiting budget stops all LinkedIn requests for the run and pauses LinkedIn
+ * across runs (scraper_cooldowns); whatever was collected before it is still used.
  */
 export async function runLinkedInGlobalFunnel(
   options: LinkedInGlobalFunnelOptions
@@ -435,7 +444,10 @@ export async function runLinkedInGlobalFunnel(
     return { jobs: [], metrics: emptyMetrics, blocked };
   }
 
-  const guard = new LinkedInRunGuard();
+  // Patient: throttles are waited out (1, 2, 4 min, then 10-min breaks, up to 45 min a run).
+  const guard = new LinkedInRunGuard({
+    onCooldown: (seconds, attempt) => hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt }),
+  });
   const detailedNewJobs: ScrapedJob[] = [];
   let metrics: LinkedInFunnelMetrics = emptyMetrics;
 
@@ -499,7 +511,8 @@ export async function runLinkedInGlobalFunnel(
       perQueryYield[query] = { raw: candidates.length, selected: 0 };
 
       if (i < queries.length - 1 && !guard.stopped) {
-        const queryDelay = randomBetween(config.searchQueryMinDelay, config.searchQueryMaxDelay);
+        const cushion = guard.slowed ? 10 : 0;
+        const queryDelay = randomBetween(config.searchQueryMinDelay + cushion, config.searchQueryMaxDelay + cushion);
         console.log(`[LinkedIn] Waiting ${queryDelay.toFixed(2)}s before next Phase 1 query...`);
         await sleep(queryDelay * 1000);
       }

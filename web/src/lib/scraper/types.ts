@@ -35,6 +35,8 @@ export type SourceProgressEvent =
       company?: string | null;
     }
   | { kind: "rate_limited" }
+  /** The site asked us to slow down; we're waiting `seconds` before retrying (wait number `attempt` for this request). */
+  | { kind: "cooling_down"; seconds: number; attempt: number }
   /** The site pushed back (or can't be reached safely), so this source stops for now. */
   | { kind: "blocked"; reason: SourceBlockReason; until: string | null; message: string };
 
