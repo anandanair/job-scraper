@@ -14,6 +14,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { DemoProvider } from "@/components/demo/DemoProvider";
 import { DemoBanner } from "@/components/demo/DemoBanner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { DesktopThemeReporter } from "@/components/desktop/DesktopThemeReporter";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
 import { STORAGE_MIGRATION_SCRIPT } from "@/lib/storage-migration";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
@@ -79,6 +80,7 @@ export default function RootLayout({
         className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden
       >
         <ThemeProvider>
+        <DesktopThemeReporter />
         <ConfirmDialogProvider>
         <DemoProvider>
         <CoverLetterProvider>

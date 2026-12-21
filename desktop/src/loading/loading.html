@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Shortlisted</title>
+<!--
+  Startup screen of the desktop app, shown from the first moment until the local server is
+  ready (desktop/src/main.ts). Colors come in the query string (desktop/src/windowTheme.ts);
+  state changes and buttons go through window.shortlistedDesktop.startup (preload.ts).
+-->
+<style>
+  :root {
+    --bg: #F3F6F4;
+    --fg: #16231E;
+    --muted: #5D6D66;
+    --primary: #0E8A65;
+    color-scheme: light;
+  }
+  :root.dark { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    max-width: 420px;
+    padding: 24px;
+    margin-top: -40px;
+  }
+  .logo {
+    width: 72px;
+    height: 72px;
+    border-radius: 18px;
+    animation: fade-in 200ms ease-out both;
+  }
+  h1 {
+    margin: 16px 0 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    animation: fade-in 200ms ease-out both;
+  }
+  .status {
+    margin-top: 28px;
+    min-height: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  /* Fast starts switch to the app before this appears, so the spinner never flickers. */
+  .loading { animation: fade-in 250ms ease-out 300ms both; display: flex; flex-direction: column; align-items: center; }
+  .spinner {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 3px solid color-mix(in srgb, var(--primary) 22%, transparent);
+    border-top-color: var(--primary);
+    animation: spin 0.8s linear infinite;
+  }
+  .loading p { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
+  .slow { min-height: 18px; font-size: 13px !important; margin-top: 4px !important; opacity: 0; transition: opacity 300ms; }
+  .slow.show { opacity: 1; }
+  .error { display: none; animation: fade-in 200ms ease-out both; flex-direction: column; align-items: center; }
+  body.failed .loading { display: none; }
+  body.failed .error { display: flex; }
+  .error h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .error p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; justify-content: center; }
+  button {
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
+    background: transparent;
+    color: var(--fg);
+    cursor: pointer;
+  }
+  button:hover { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: var(--bg); }
+  button.primary:hover { background: color-mix(in srgb, var(--primary) 88%, var(--fg)); }
+  button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .spinner { animation-duration: 2s; }
+    .logo, h1, .loading, .error { animation-duration: 1ms; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo-mark.png" alt="">
+  <h1>Shortlisted</h1>
+  <div class="status" role="status" aria-live="polite">
+    <div class="loading">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Starting Shortlisted…</p>
+      <p class="slow" id="slow">Taking longer than usual…</p>
+    </div>
+    <div class="error">
+      <h2>Shortlisted couldn't start</h2>
+      <p id="error-message"></p>
+      <div class="actions">
+        <button class="primary" id="retry" type="button">Try again</button>
+        <button id="open-log" type="button">Open log</button>
+        <button id="quit" type="button">Quit</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script>
+  (function () {
+    var HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+    var params = new URLSearchParams(location.search);
+    var root = document.documentElement;
+    ["bg", "fg", "muted", "primary"].forEach(function (key) {
+      var value = params.get(key);
+      if (value && HEX.test(value)) root.style.setProperty("--" + key, value);
+    });
+    if (params.get("dark") === "1") root.classList.add("dark");
+
+    var api = window.shortlistedDesktop && window.shortlistedDesktop.startup;
+    var slow = document.getElementById("slow");
+    var retry = document.getElementById("retry");
+    var slowTimer = null;
+
+    function startSlowTimer() {
+      clearTimeout(slowTimer);
+      slow.classList.remove("show");
+      slowTimer = setTimeout(function () { slow.classList.add("show"); }, 10000);
+    }
+
+    function render(state) {
+      if (state && state.status === "error") {
+        clearTimeout(slowTimer);
+        document.getElementById("error-message").textContent = state.message || "";
+        document.body.classList.add("failed");
+        retry.disabled = false;
+        retry.focus();
+      } else {
+        document.body.classList.remove("failed");
+        startSlowTimer();
+      }
+    }
+
+    startSlowTimer();
+    if (!api) return;
+    api.onState(render);
+    api.getState().then(render);
+
+    retry.addEventListener("click", function () {
+      retry.disabled = true;
+      api.retry();
+    });
+    document.getElementById("open-log").addEventListener("click", function () { api.openLog(); });
+    document.getElementById("quit").addEventListener("click", function () { api.quit(); });
+  })();
+</script>
+</body>
+</html>

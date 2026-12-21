@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Compiles desktop/src/{main,preload}.ts into desktop/dist-electron/ using esbuild.
+ * Compiles desktop/src/{main,preload}.ts into desktop/dist-electron/ using esbuild, and copies
+ * the startup loading screen (desktop/src/loading/) with the app logo next to them.
  */
 
 import fs from "node:fs";
@@ -34,6 +35,17 @@ async function main() {
     tsconfig: path.join(desktopDir, "tsconfig.json"),
     logLevel: "info",
   });
+
+  const loadingOut = path.join(outDir, "loading");
+  fs.mkdirSync(loadingOut, { recursive: true });
+  fs.copyFileSync(
+    path.join(desktopDir, "src", "loading", "loading.html"),
+    path.join(loadingOut, "loading.html")
+  );
+  fs.copyFileSync(
+    path.join(repoRoot, "web", "public", "logo-mark.png"),
+    path.join(loadingOut, "logo-mark.png")
+  );
 }
 
 main().catch((err) => {
