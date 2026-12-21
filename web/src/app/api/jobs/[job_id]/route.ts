@@ -10,6 +10,7 @@ import {
 } from "@/lib/supabase/queries";
 import { Job, StatusHistoryEntry } from "@/types";
 import { parseStatusHistory } from "@/lib/applied-status";
+import { applyPassReasonRules } from "@/lib/jobs/pass-reason";
 
 // Handler for PATCH requests to update a job
 export async function PATCH(
@@ -36,6 +37,10 @@ export async function PATCH(
     // `note` is a transient field consumed by the history entry below;
     // the persisted column is `notes`.
     const { note, ...updates } = body;
+
+    // Pass reasons are a fixed list; changing interest away from "passed" (e.g. Undo) clears it.
+    const passReasonError = applyPassReasonRules(updates);
+    if (passReasonError) return NextResponse.json({ error: passReasonError }, { status: 400 });
 
     // Append to the status history timeline whenever the status changes.
     // History is always rebuilt from the DB so concurrent updates are preserved.

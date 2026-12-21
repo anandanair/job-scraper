@@ -49,6 +49,7 @@ import { ApplyKitPanel } from "./ApplyKitPanel";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
 import { homeCard } from "@/components/shared/surfaces";
+import { usePassReason } from "@/components/jobs/pass/PassReasonDialog";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
   ssr: false,
@@ -159,6 +160,7 @@ export function DailyApplyHub({
 
   // Pass/Snooze undo (shown as a Sonner toast with an Undo action; "Z" also undoes)
   const [undoRecord, setUndoRecord] = useState<UndoRecord | null>(null);
+  const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
 
   // Modals
   const [intelJob, setIntelJob] = useState<Job | null>(null);
@@ -390,12 +392,13 @@ export function DailyApplyHub({
           id: UNDO_TOAST_ID,
           duration: 8000,
           action: { label: "Undo", onClick: () => void undoJob(record) },
+          ...(record.type === "pass" ? { cancel: tellUsWhy(record.job) } : {}),
           onDismiss: releaseRecord,
           onAutoClose: releaseRecord,
         },
       );
     },
-    [undoJob],
+    [undoJob, tellUsWhy],
   );
 
   const handleMoveToSprintFromDialog = () => {
@@ -948,6 +951,7 @@ export function DailyApplyHub({
           onCancel={handleDismissLockPrompt}
         />
       )}
+      {passReasonDialog}
     </div>
   );
 }

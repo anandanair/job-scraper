@@ -15,6 +15,7 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
+import { usePassReason } from "@/components/jobs/pass/PassReasonDialog";
 
 import { AppSelect } from "@/components/ui/app-select";
 const TABS: {
@@ -74,6 +75,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { markJobMutated } = useRealtimeJobs();
+  const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
 
   const [jobs, setJobs] = useState<Job[]>(initialJobs);
   const [total, setTotal] = useState(initialTotal);
@@ -213,6 +215,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
             else toast.error("Couldn't undo");
           },
         },
+        cancel: tellUsWhy(job),
         duration: 8000,
       });
     } catch {
@@ -439,6 +442,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
       </div>
 
       <JobImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
+      {passReasonDialog}
     </div>
   );
 }

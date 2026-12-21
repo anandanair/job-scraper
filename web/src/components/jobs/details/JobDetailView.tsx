@@ -29,6 +29,7 @@ import MatchCard from "./MatchCard";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
+import { usePassReason } from "@/components/jobs/pass/PassReasonDialog";
 
 export interface JobDetailViewProps {
   initialJob: Job;
@@ -71,6 +72,7 @@ export default function JobDetailView({
   };
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUpdatingInterest, setIsUpdatingInterest] = useState(false);
+  const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
   const [isGeneratingResume, setIsGeneratingResume] = useState(false);
   const [isRescoring, setIsRescoring] = useState(false);
   const [isOutreachOpen, setIsOutreachOpen] = useState(false);
@@ -303,6 +305,7 @@ export default function JobDetailView({
               else toast.error("Couldn't undo");
             },
           },
+          cancel: tellUsWhy(job),
           duration: 8000,
         });
         return;
@@ -550,6 +553,7 @@ export default function JobDetailView({
         onRescore={handleRescore}
         isRescoring={isRescoring}
       />
+      {passReasonDialog}
     </>
   );
 

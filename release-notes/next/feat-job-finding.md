@@ -8,6 +8,8 @@
 
 ### Improved
 
+- Tell us why — When you pass on a job, the message now has a "Tell us why" button. One tap records the reason, so you can see which searches bring the wrong jobs.
+
 - Fewer repeat checks — Jobs that were skipped before aren't checked again on the next search, unless you change your searches or filters.
 
 ### Before you update
