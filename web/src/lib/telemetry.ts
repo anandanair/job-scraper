@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../utils/supabase/server";
 import { AutomationWorkflowId, AutomationRunStatus } from "../types";
 
 export interface TelemetryContext {
+  /** This run's automation_runs id (chosen up front, so it is known even if the first insert failed). */
+  runId: string;
   setSummary: (summary: string) => void;
   setMetric: (key: string, value: any) => void;
   setMetrics: (metrics: Record<string, any>) => void;
@@ -115,6 +118,7 @@ export async function withTelemetry<T>(
 
   // 4. Create Initial Database Record (if Supabase configured)
   let runId: string | null = null;
+  const plannedRunId = randomUUID();
   const supabase = isSupabaseConfigured() ? createSupabaseStaticClient() : null;
 
   if (supabase) {
@@ -122,6 +126,7 @@ export async function withTelemetry<T>(
       const { data, error } = await supabase
         .from("automation_runs")
         .insert({
+          id: plannedRunId,
           workflow_name: options.workflowName,
           workflow_id: options.workflowId,
           status: "running",
@@ -144,6 +149,7 @@ export async function withTelemetry<T>(
   }
 
   const ctx: TelemetryContext = {
+    runId: plannedRunId,
     setSummary: (s: string) => {
       summary = s;
       metricsDirty = true;
@@ -310,6 +316,7 @@ export async function withTelemetry<T>(
         await supabase.from("automation_runs").update(updatePayload).eq("id", runId);
       } else {
         await supabase.from("automation_runs").insert({
+          id: plannedRunId,
           workflow_name: options.workflowName,
           workflow_id: options.workflowId,
           trigger_type: triggerType,
