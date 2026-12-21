@@ -37,7 +37,11 @@ export async function POST(request: Request) {
         const idMatch = cleanUrl.match(/\/jobs\/(?:view\/)?(\d+)/);
         if (idMatch && idMatch[1]) {
           extractedJobId = idMatch[1];
-          const linkedinData = await fetchLinkedInJobDetails(extractedJobId);
+          // A LinkedIn block or missing impit just means "fill in the details by hand".
+          const linkedinData = await fetchLinkedInJobDetails(extractedJobId).catch((err) => {
+            console.log(`[Import] LinkedIn details unavailable: ${err?.message || err}`);
+            return null;
+          });
           if (linkedinData) {
             finalTitle = finalTitle || linkedinData.job_title || "";
             finalCompany = finalCompany || linkedinData.company || "";

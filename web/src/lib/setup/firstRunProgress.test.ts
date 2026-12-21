@@ -60,19 +60,34 @@ describe("siteRemainingMs", () => {
 describe("cooldowns and failed job pages", () => {
   const t0 = Date.parse("2026-12-18T20:00:00.000Z");
 
-  it("counts the cooldown the site is waiting out, then expects one more", () => {
-    const s = site({ searchesLeft: 0, pagesLeft: 3 });
-    applySiteEvent(s, { kind: "cooling_down", seconds: 120, attempt: 2, maxAttempts: 3 }, t0);
-    expect(s.rateLimits).toBe(1);
-    expect(s.detail).toMatch(/pausing for 2 minutes .* \(try 2 of 3\)/);
+  it("counts a cooldown left over in an older run row", () => {
+    const s = site({ searchesLeft: 0, pagesLeft: 3, rateLimited: true, cooldownUntil: new Date(t0 + 120_000).toISOString() });
     // 2 min cooldown + 3 pages × 20s, no extra cushion while already cooling down
     expect(siteRemainingMs(s, LI, t0)).toBe(120_000 + 60_000);
-    // Halfway through the wait
-    expect(siteRemainingMs(s, LI, t0 + 60_000)).toBe(60_000 + 60_000);
-    // Wait over: the next fetch clears it, and one more cooldown is likely
-    applySiteEvent(s, { kind: "fetching", index: 1, total: 4, attempted: 2, candidates: 10 }, t0 + 120_000);
+    // The next event clears it
+    applySiteEvent(s, { kind: "fetching", index: 1, total: 4, attempted: 2, candidates: 10 });
     expect(s.cooldownUntil).toBeNull();
-    expect(siteRemainingMs(s, LI, t0 + 120_000)).toBe(s.pagesLeft * 20_000 + RATE_LIMIT_CUSHION_MS);
+  });
+
+  it("stops the site with a plain message when it is blocked", () => {
+    const s = site({ searchesLeft: 2, pagesLeft: 5 });
+    applySiteEvent(s, {
+      kind: "blocked",
+      reason: "throttled",
+      until: new Date(t0 + 3_600_000).toISOString(),
+      message: "LinkedIn asked us to slow down, so we paused LinkedIn to keep your access safe.",
+    });
+    expect(s.rateLimits).toBe(1);
+    expect(s.searchesLeft).toBe(0);
+    expect(s.pagesLeft).toBe(0);
+    expect(s.detail).toMatch(/asked us to slow down/);
+    expect(siteRemainingMs(s, LI, t0)).toBe(0);
+  });
+
+  it("doesn't count a missing browser part as a rate limit", () => {
+    const s = site({});
+    applySiteEvent(s, { kind: "blocked", reason: "no_impersonation", until: null, message: "LinkedIn was skipped" });
+    expect(s.rateLimits ?? 0).toBe(0);
   });
 
   it("plans for failed pages using the success rate so far", () => {

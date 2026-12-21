@@ -78,7 +78,9 @@ function siteLine(site: SiteProgress): string {
   if (site.state === "searching") return site.detail || "Searching";
   if (site.state === "queued") return "Starting in a moment";
   if (site.state === "done") {
-    return site.found === 0 ? "No new jobs this time" : site.found === 1 ? "Found 1 new job" : `Found ${site.found} new jobs`;
+    const found = site.found === 0 ? "No new jobs this time" : site.found === 1 ? "Found 1 new job" : `Found ${site.found} new jobs`;
+    // A site can finish with jobs and still have stopped early (e.g. LinkedIn asked us to slow down).
+    return site.error ? `${found}. ${site.error}` : found;
   }
   return site.error || (site.state === "failed" ? "Didn't work this time" : "Skipped");
 }

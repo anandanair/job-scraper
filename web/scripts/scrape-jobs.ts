@@ -14,6 +14,7 @@ import {
   countScrapedToday,
   SAFE_MAX_SCRAPE_PER_SOURCE,
   LinkedInFunnelMetrics,
+  LinkedInBlockInfo,
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
 import {
@@ -212,6 +213,7 @@ async function runScraper(ctx?: any) {
 
   let totalNewJobsSaved = 0;
   let linkedinFunnelMetrics: LinkedInFunnelMetrics | null = null;
+  let linkedinBlocked: LinkedInBlockInfo | null = null;
   let cfFunnelStats: { discovered: number; unseen: number; saved: number } | null = null;
 
   const needsBaseResume =
@@ -268,7 +270,14 @@ async function runScraper(ctx?: any) {
         useLlmTriage: Boolean(settings.hasLlmApiKey),
         hooks: siteHooks("linkedin"),
       });
-      siteFinished("linkedin", "done");
+      // A block keeps the jobs found before it; with none, the site shows why it stopped.
+      // (The funnel already logs a fresh block as a warning; an earlier pause is just noted.)
+      linkedinBlocked = funnelResult.blocked ?? null;
+      if (linkedinBlocked && funnelResult.jobs.length === 0) {
+        siteFinished("linkedin", "skipped", linkedinBlocked.message);
+      } else {
+        siteFinished("linkedin", "done", linkedinBlocked?.message);
+      }
 
       linkedinFunnelMetrics = funnelResult.metrics;
 
@@ -507,6 +516,13 @@ async function runScraper(ctx?: any) {
       metricsPayload.linkedin_strictness = linkedinFunnelMetrics.strictness;
       metricsPayload.linkedin_llm_triage = linkedinFunnelMetrics.llm_triage_used;
     }
+    if (linkedinBlocked) {
+      metricsPayload.linkedin_blocked = {
+        reason: linkedinBlocked.reason,
+        until: linkedinBlocked.until,
+        paused_before: linkedinBlocked.pausedBefore,
+      };
+    }
 
     if (cfFunnelStats) {
       metricsPayload.cf_saved = cfFunnelStats.saved;
@@ -517,11 +533,12 @@ async function runScraper(ctx?: any) {
     const funnelNote = linkedinFunnelMetrics
       ? ` LinkedIn funnel: ${linkedinFunnelMetrics.discovered_raw} discovered -> ${linkedinFunnelMetrics.unique_candidates} unseen -> ${linkedinFunnelMetrics.passed_quality_floor} passed (${linkedinFunnelMetrics.strictness}) -> ${linkedinFunnelMetrics.details_fetched} fetched.`
       : "";
+    const blockedNote = linkedinBlocked ? ` ${linkedinBlocked.message}` : "";
 
     ctx.setSummary(
       cli.dryRun
-        ? `Dry-run completed across ${activeSources.join(", ")}.${funnelNote}`
-        : `Scraped and saved ${totalNewJobsSaved} new job listing(s) across ${activeSources.join(", ")}.${funnelNote}`
+        ? `Dry-run completed across ${activeSources.join(", ")}.${funnelNote}${blockedNote}`
+        : `Scraped and saved ${totalNewJobsSaved} new job listing(s) across ${activeSources.join(", ")}.${funnelNote}${blockedNote}`
     );
   }
 }

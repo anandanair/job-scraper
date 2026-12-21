@@ -1,11 +1,11 @@
 import * as cheerio from "cheerio";
-import { BrowserHttpClient, createBrowserHttpClient } from "../impit-client";
 import {
   ScrapedJob,
   CandidateJob,
   LinkedInConfig,
   LinkedInFunnelMetrics,
   LinkedInFunnelResult,
+  LinkedInBlockInfo,
   FunnelHooks,
 } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
@@ -15,20 +15,15 @@ import { resolveGeoLocation } from "../setup/geoLocations";
 import { triageLinkedInCandidates } from "./linkedin-triage";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, Resume } from "@/types";
-
-let linkedinSession: BrowserHttpClient | null = null;
-
-function getLinkedInClient(): BrowserHttpClient {
-  if (!linkedinSession) {
-    linkedinSession = createBrowserHttpClient({
-      label: "LinkedIn",
-      onImpitReady: () => {
-        console.log("[LinkedIn] Initialized persistent Impit Chrome session with native TLS/JA4 impersonation.");
-      },
-    });
-  }
-  return linkedinSession;
-}
+import { ImpersonationUnavailableError, IMPIT_FIX_HINT } from "../impit-client";
+import {
+  LinkedInRunGuard,
+  acceptLanguageFor,
+  blockReasonFor,
+  describeLinkedInBlock,
+  guardedLinkedInFetch,
+} from "./linkedin-transport";
+import { currentEnvironment, getCooldown, recordBlock, recordClean } from "./cooldowns";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,19 +33,30 @@ function randomBetween(min: number, max: number): number {
   return Math.random() * (max - min) + min;
 }
 
+function timeoutMs(config?: LinkedInConfig): number {
+  return Math.max(5, config?.requestTimeoutSeconds ?? 30) * 1000;
+}
+
+/** The card's `<time datetime="2026-12-20">` as an ISO timestamp, or null. */
+export function parseCardPostedAt(datetime: string | undefined | null): string | null {
+  if (!datetime || !/^\d{4}-\d{2}-\d{2}/.test(datetime.trim())) return null;
+  const at = Date.parse(datetime.trim());
+  return Number.isNaN(at) ? null : new Date(at).toISOString();
+}
+
 export interface FetchLinkedInPhase1Options {
   existingIds?: Set<string>;
   companyTitleKeys?: Set<string>;
   targetBuffer?: number;
   adaptiveMaxStart?: number;
-  onRateLimit?: () => void;
-  /** Called when a 429 makes us wait before retrying (seconds, retry attempt, max attempts). */
-  onCooldown?: (seconds: number, attempt: number, maxAttempts: number) => void;
+  /** Circuit breaker shared across the run; once it trips no more requests are sent. */
+  guard?: LinkedInRunGuard;
 }
 
 /**
- * 1. Fetch job card candidates (ID, title, company, location) from LinkedIn guest search API.
+ * 1. Fetch job card candidates (ID, title, company, location, posted date) from LinkedIn guest search API.
  * Supports adaptive pagination: stops early once enough unseen candidates are found, or paginates deeper (up to adaptiveMaxStart) when yield is low.
+ * Stops at once (and trips the guard) on a rate limit, block or sign-in wall.
  */
 export async function fetchLinkedInJobIds(
   searchQuery: string,
@@ -65,8 +71,8 @@ export async function fetchLinkedInJobIds(
   const targetBuffer = adaptiveOptions?.targetBuffer;
   const existingIds = adaptiveOptions?.existingIds;
   const companyTitleKeys = adaptiveOptions?.companyTitleKeys;
+  const guard = adaptiveOptions?.guard ?? new LinkedInRunGuard();
   let unseenFound = 0;
-  let hadRateLimit = false;
 
   // Resolve canonical location and prevent stale/mismatched Singapore Geo ID
   const resolved = resolveGeoLocation(location, config.geoId);
@@ -76,13 +82,13 @@ export async function fetchLinkedInJobIds(
 
   const fWtParam = config.f_WT ? `&f_WT=${encodeURIComponent(config.f_WT)}` : "";
   const sortByParam = `&sortBy=${config.sortBy === "recent" ? "DD" : "R"}`;
-  const client = getLinkedInClient();
+  const fetchOptions = { timeoutMs: timeoutMs(config), acceptLanguage: acceptLanguageFor(location, config.geoId) };
 
   console.log(
     `[LinkedIn] --- Phase 1: Scraping Candidate IDs for "${searchQuery}" (Location: "${effectiveLocation}", GeoID: ${effectiveGeoId || "none"}, Sort: ${config.sortBy === "recent" ? "Recent" : "Relevance"}, Max Start: ${maxStart}) ---`
   );
 
-  while (start <= maxStart) {
+  while (start <= maxStart && !guard.stopped) {
     const targetUrl = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
       searchQuery
     )}&location=${encodeURIComponent(effectiveLocation)}${geoIdParam}&f_TPR=${config.jobPostingDate}&f_JT=${
@@ -90,65 +96,26 @@ export async function fetchLinkedInJobIds(
     }${fWtParam}${sortByParam}&start=${start}`;
 
     if (start > 0) {
-      const sleepTime = hadRateLimit ? randomBetween(15.0, 24.0) : randomBetween(8.0, 16.0);
+      const sleepTime = randomBetween(8.0, 16.0);
       console.log(`[LinkedIn] Waiting for ${sleepTime.toFixed(2)}s before next search page...`);
       await sleep(sleepTime * 1000);
     }
 
     console.log(`[LinkedIn] Scraping URL: ${targetUrl}`);
+    const { result, action } = await guardedLinkedInFetch(targetUrl, "search", guard, fetchOptions);
 
-    let responseText: string | null = null;
-    let retries = 0;
-
-    while (retries <= config.maxRetries) {
-      try {
-        const res = await client.fetch(targetUrl, {
-          method: "GET",
-          headers: {
-            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "same-origin",
-            "Upgrade-Insecure-Requests": "1",
-          },
-        });
-
-        if (res.status === 429) {
-          hadRateLimit = true;
-          adaptiveOptions?.onRateLimit?.();
-          retries++;
-          if (retries <= config.maxRetries) {
-            const waitTime = config.retryDelaySeconds * Math.pow(2, retries - 1) + randomBetween(2, 8);
-            console.warn(`[LinkedIn] HTTP 429: Too Many Requests. Cooling down attempt ${retries}/${config.maxRetries} for ${waitTime.toFixed(2)}s...`);
-            adaptiveOptions?.onCooldown?.(waitTime, retries, config.maxRetries);
-            await sleep(waitTime * 1000);
-            continue;
-          } else {
-            console.error(`[LinkedIn] HTTP 429 exceeded maximum retries (${config.maxRetries}).`);
-            break;
-          }
-        }
-
-        if (!res.ok) {
-          console.error(`[LinkedIn] HTTP Error fetching search page: Status ${res.status}`);
-          break;
-        }
-
-        responseText = await res.text();
-        break;
-      } catch (err) {
-        console.error(`[LinkedIn] Request exception while fetching search page:`, err);
-        break;
+    if (action !== "continue" || !result) {
+      if (result?.state === "error") {
+        console.log(`[LinkedIn] Request failed at start=${start} (${result.error || `HTTP ${result.status}`}). Stopping this search.`);
       }
+      break;
     }
-
-    if (!responseText || !responseText.trim()) {
+    if (result.state === "end_of_results") {
       console.log(`[LinkedIn] Received empty response at start=${start}. Stopping pagination.`);
       break;
     }
 
-    const $ = cheerio.load(responseText);
+    const $ = cheerio.load(result.html);
     const jobElements = $("li").toArray();
 
     if (jobElements.length === 0) {
@@ -161,37 +128,31 @@ export async function fetchLinkedInJobIds(
 
     for (const el of jobElements) {
       const $el = $(el);
-      const baseCard = $el.find("div.base-card");
-      const jobUrn = baseCard.attr("data-entity-urn");
+      const jobUrn = $el.find("[data-entity-urn]").first().attr("data-entity-urn");
+      const match = jobUrn?.match(/urn:li:jobPosting:(\d+)/);
+      const jobId = match?.[1];
 
-      if (jobUrn && jobUrn.includes("jobPosting:")) {
-        try {
-          const parts = jobUrn.split(":");
-          const jobId = parts[3];
+      if (jobId && !seenIds.has(jobId)) {
+        const title = $el.find("h3.base-search-card__title").text().replace(/\s+/g, " ").trim() || null;
+        const company = $el.find("h4.base-search-card__subtitle").text().replace(/\s+/g, " ").trim() || null;
+        const loc = $el.find("span.job-search-card__location").text().replace(/\s+/g, " ").trim() || null;
+        const postedAt = parseCardPostedAt($el.find("time[datetime]").first().attr("datetime"));
 
-          if (jobId && !seenIds.has(jobId)) {
-            const title = $el.find("h3.base-search-card__title").text().trim() || null;
-            const company = $el.find("h4.base-search-card__subtitle").text().trim() || null;
-            const loc = $el.find("span.job-search-card__location").text().trim() || null;
+        seenIds.add(jobId);
+        candidateJobs.push({
+          job_id: jobId,
+          job_title: title,
+          company,
+          location: loc,
+          posted_at: postedAt,
+        });
+        jobsFoundThisIteration++;
 
-            seenIds.add(jobId);
-            candidateJobs.push({
-              job_id: jobId,
-              job_title: title,
-              company,
-              location: loc,
-            });
-            jobsFoundThisIteration++;
-
-            const isKnownId = existingIds?.has(jobId) ?? false;
-            const comboKey = company && title ? `${company.toLowerCase()}:::${title.toLowerCase()}` : null;
-            const isKnownCombo = comboKey ? (companyTitleKeys?.has(comboKey) ?? false) : false;
-            if (!isKnownId && !isKnownCombo) {
-              unseenFound++;
-            }
-          }
-        } catch (parseErr) {
-          console.warn(`[LinkedIn] Could not parse job ID from URN: ${jobUrn}`, parseErr);
+        const isKnownId = existingIds?.has(jobId) ?? false;
+        const comboKey = company && title ? `${company.toLowerCase()}:::${title.toLowerCase()}` : null;
+        const isKnownCombo = comboKey ? (companyTitleKeys?.has(comboKey) ?? false) : false;
+        if (!isKnownId && !isKnownCombo) {
+          unseenFound++;
         }
       }
     }
@@ -209,13 +170,6 @@ export async function fetchLinkedInJobIds(
       break;
     }
 
-    if (hadRateLimit && typeof targetBuffer === "number" && unseenFound >= Math.min(8, targetBuffer)) {
-      console.log(
-        `[LinkedIn] Stopping pagination after page with ${unseenFound} unseen candidates due to prior HTTP 429 throttle.`
-      );
-      break;
-    }
-
     start += Math.max(jobElements.length, 10);
   }
 
@@ -225,70 +179,42 @@ export async function fetchLinkedInJobIds(
 
 /**
  * 2. Fetch detailed information for a single LinkedIn job posting ID.
+ * Returns null when the page can't be used; check `guard.stopped` to tell a block from a bad page.
+ * Throws ImpersonationUnavailableError when impit can't load.
  */
 export async function fetchLinkedInJobDetails(
   jobId: string,
   candidateFallback?: CandidateJob,
   config?: LinkedInConfig,
-  /** Called when a 429 makes us wait before retrying (seconds, retry attempt, max attempts). */
-  onCooldown?: (seconds: number, attempt: number, maxAttempts: number) => void
+  guard: LinkedInRunGuard = new LinkedInRunGuard()
 ): Promise<ScrapedJob | null> {
+  if (guard.stopped) return null;
   const minDelay = config?.detailFetchMinDelay ?? 12.0;
   const maxDelay = config?.detailFetchMaxDelay ?? 22.0;
-  const maxRetries = config?.maxRetries ?? 3;
-  const retryDelay = config?.retryDelaySeconds ?? 60;
 
   const sleepTime = randomBetween(minDelay, maxDelay);
   console.log(`[LinkedIn] Waiting ${sleepTime.toFixed(2)}s before fetching details for job ID: ${jobId}...`);
   await sleep(sleepTime * 1000);
 
   const detailUrl = `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId}`;
-  const client = getLinkedInClient();
+  const { result, action } = await guardedLinkedInFetch(detailUrl, "detail", guard, {
+    timeoutMs: timeoutMs(config),
+    acceptLanguage: acceptLanguageFor(config?.location, config?.geoId),
+  });
 
-  let responseText: string | null = null;
-  let retries = 0;
-
-  while (retries <= maxRetries) {
-    try {
-      const res = await client.fetch(detailUrl, {
-        method: "GET",
-        headers: {
-          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9",
-        },
-      });
-
-      if (res.status === 429) {
-        retries++;
-        if (retries <= maxRetries) {
-          const waitTime = retryDelay * Math.pow(2, retries - 1) + randomBetween(2, 8);
-          console.warn(`[LinkedIn] HTTP 429 on job ID ${jobId}. Cooling down attempt ${retries}/${maxRetries} for ${waitTime.toFixed(2)}s...`);
-          onCooldown?.(waitTime, retries, maxRetries);
-          await sleep(waitTime * 1000);
-          continue;
-        } else {
-          console.error(`[LinkedIn] HTTP 429 exceeded retries for job ID ${jobId}.`);
-          return null;
-        }
-      }
-
-      if (!res.ok) {
-        console.error(`[LinkedIn] HTTP error ${res.status} fetching details for job ID ${jobId}.`);
-        return null;
-      }
-
-      responseText = await res.text();
-      break;
-    } catch (err) {
-      console.error(`[LinkedIn] Exception fetching details for job ID ${jobId}:`, err);
-      return null;
+  if (action !== "continue" || !result) {
+    if (result?.state === "error") {
+      console.log(`[LinkedIn] Could not fetch details for job ID ${jobId} (${result.error || `HTTP ${result.status}`}).`);
     }
-  }
-
-  if (!responseText || !responseText.trim()) {
-    console.warn(`[LinkedIn] Empty response text for job ID ${jobId}.`);
     return null;
   }
+  if (result.state === "not_found") {
+    console.log(`[LinkedIn] Job ID ${jobId} is no longer on LinkedIn (HTTP ${result.status}).`);
+    return null;
+  }
+
+  const responseText = result.html;
+  const postedAt = candidateFallback?.posted_at || new Date().toISOString();
 
   try {
     const $ = cheerio.load(responseText);
@@ -407,7 +333,7 @@ export async function fetchLinkedInJobDetails(
       location,
       provider: "linkedin",
       description: markdown,
-      posted_at: new Date().toISOString(),
+      posted_at: postedAt,
       salary_min: salaryMin,
       salary_max: salaryMax,
       salary_currency: salaryCurrency,
@@ -434,11 +360,19 @@ export interface LinkedInGlobalFunnelOptions {
   hooks?: FunnelHooks;
 }
 
+/** GitHub runs log in UTC, so name the zone there; local runs use the computer's own time. */
+function messageTimeZone(): string | undefined {
+  return currentEnvironment() === "github" ? "UTC" : undefined;
+}
+
 /**
  * Smart Global LinkedIn Funnel:
+ * 0. Skips LinkedIn entirely while an earlier rate limit / block pause is in force.
  * 1. Runs adaptive Phase 1 across ALL configured queries first.
  * 2. Merges, deduplicates, and triages the global pool (deterministic + optional 1-call LLM title triage).
  * 3. Applies a strict quality floor and fetches Phase 2 job details ONLY for top qualifying candidates.
+ * The first rate limit, block or sign-in wall stops all LinkedIn requests for the run and pauses
+ * LinkedIn across runs (scraper_cooldowns); whatever was collected before it is still used.
  */
 export async function runLinkedInGlobalFunnel(
   options: LinkedInGlobalFunnelOptions
@@ -482,146 +416,132 @@ export async function runLinkedInGlobalFunnel(
     return { jobs: [], metrics: emptyMetrics };
   }
 
-  const { existingIds, companyTitleKeys } = await getExistingJobsCache(supabase);
-  const targetBuffer = Math.max(10, Math.ceil((remainingQuota * 2) / queries.length));
-  const adaptiveMaxStart = Math.max(config.maxStart, 50);
+  const announce = (blocked: LinkedInBlockInfo) => {
+    hooks?.onProgress?.({ kind: "blocked", reason: blocked.reason, until: blocked.until, message: blocked.message });
+    return blocked;
+  };
 
-  const batches: QueryCandidateBatch[] = [];
-  const perQueryYield: Record<string, { raw: number; selected: number }> = {};
-  let rateLimitedInPhase1 = false;
-
-  for (let i = 0; i < queries.length; i++) {
-    const query = queries[i];
-    console.log(`\n------------------------------------------------------------`);
-    console.log(`[LinkedIn] Phase 1 Query (${i + 1}/${queries.length}): "${query}" (Adaptive buffer: ${targetBuffer})`);
-    console.log(`------------------------------------------------------------`);
-    hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
-
-    const candidates = await fetchLinkedInJobIds(query, location, config, {
-      existingIds,
-      companyTitleKeys,
-      targetBuffer,
-      adaptiveMaxStart,
-      onRateLimit: () => {
-        rateLimitedInPhase1 = true;
-        hooks?.onProgress?.({ kind: "rate_limited" });
-      },
-      onCooldown: (seconds, attempt, maxAttempts) =>
-        hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt, maxAttempts }),
+  // 0. An earlier run hit a block: don't touch LinkedIn until the pause ends.
+  const paused = await getCooldown(supabase, "linkedin");
+  if (paused) {
+    const reason = blockReasonFor(paused.state);
+    const blocked = announce({
+      reason,
+      until: paused.until.toISOString(),
+      message: describeLinkedInBlock(reason, paused.until, { pausedBefore: true, timeZone: messageTimeZone() }),
+      pausedBefore: true,
     });
-
-    batches.push({ query, queryIndex: i, candidates });
-    perQueryYield[query] = { raw: candidates.length, selected: 0 };
-
-    if (i < queries.length - 1) {
-      const cushion = rateLimitedInPhase1 ? 10 : 0;
-      const queryDelay = randomBetween(config.searchQueryMinDelay + cushion, config.searchQueryMaxDelay + cushion);
-      console.log(`[LinkedIn] Waiting ${queryDelay.toFixed(2)}s before next Phase 1 query...`);
-      await sleep(queryDelay * 1000);
-    }
+    console.log(`[LinkedIn] Skipping LinkedIn: paused until ${paused.until.toISOString()} after an earlier ${paused.state}.`);
+    return { jobs: [], metrics: emptyMetrics, blocked };
   }
 
-  console.log(`\n[LinkedIn] --- Global Hybrid Triage (Strictness: ${strictness}) ---`);
-  hooks?.onProgress?.({
-    kind: "triaging",
-    candidates: batches.reduce((sum, b) => sum + b.candidates.length, 0),
-  });
-  const triage = await triageLinkedInCandidates({
-    batches,
-    queries,
-    existingIds,
-    companyTitleKeys,
-    baseResume,
-    dreamJobProfile,
-    strictness,
-    useLlmTriage,
-  });
-
-  console.log(
-    `[LinkedIn Funnel] Discovered: ${triage.discoveredRaw} raw cards -> ` +
-      `${triage.skippedAlreadyInDb} already in DB -> ` +
-      `${triage.uniqueCandidates} unique unseen -> ` +
-      `${triage.hardRejected} hard-rejected -> ` +
-      `${triage.passedQualityFloor} passed "${strictness}" quality floor ` +
-      `(LLM triage: ${triage.llmTriageUsed ? "active" : "deterministic fallback"}).`
-  );
-
-  if (triage.sampleRejections.length > 0) {
-    console.log("[LinkedIn Funnel] Sample filtered-out candidates:");
-    for (const rej of triage.sampleRejections) {
-      console.log(`  - [Score ${rej.score}] "${rej.job_title}" @ ${rej.company || "Unknown"} -> ${rej.reason}`);
-    }
-  }
-
-  if (triage.winners.length === 0) {
-    console.log("[LinkedIn Funnel] No candidates cleared the strict quality floor. Skipping Phase 2.");
-    return {
-      jobs: [],
-      metrics: {
-        ...emptyMetrics,
-        queries_executed: queries.length,
-        discovered_raw: triage.discoveredRaw,
-        unique_candidates: triage.uniqueCandidates,
-        skipped_already_in_db: triage.skippedAlreadyInDb,
-        hard_rejected: triage.hardRejected,
-        llm_triage_used: triage.llmTriageUsed,
-        passed_quality_floor: 0,
-        rejected_below_floor: triage.rejectedBelowFloor,
-        per_query_yield: perQueryYield,
-        sample_rejections: triage.sampleRejections,
-      },
-    };
-  }
-
-  const targetCount = Math.min(remainingQuota, triage.winners.length);
-  if (targetCount < remainingQuota) {
-    console.log(
-      `[LinkedIn Funnel] Strict quality floor found ${triage.winners.length}/${remainingQuota} qualifying jobs (skipping ${triage.rejectedBelowFloor} lower-fit candidates).`
-    );
-  }
-
-  console.log(`\n[LinkedIn] --- Phase 2: Fetching Job Details (Target: up to ${targetCount} of ${triage.winners.length} Qualifying Jobs) ---`);
+  const guard = new LinkedInRunGuard();
   const detailedNewJobs: ScrapedJob[] = [];
+  let metrics: LinkedInFunnelMetrics = emptyMetrics;
 
-  let attempted = 0;
-  for (const candidate of triage.winners) {
-    if (detailedNewJobs.length >= remainingQuota) {
-      break;
-    }
-    console.log(
-      `[LinkedIn] Fetching [${candidate.job_id}] "${candidate.job_title}" @ ${candidate.company || "Unknown"} (Score: ${candidate.finalScore}, Queries: ${candidate.matchedQueries.join(", ")})`
-    );
-    hooks?.onProgress?.({
-      kind: "fetching",
-      index: detailedNewJobs.length,
-      total: targetCount,
-      attempted,
-      candidates: triage.winners.length,
-      title: candidate.job_title,
-      company: candidate.company,
+  try {
+    metrics = await runFunnelSteps();
+  } catch (err) {
+    if (!(err instanceof ImpersonationUnavailableError)) throw err;
+    console.warn(`[LinkedIn] Skipping LinkedIn: browser impersonation (impit) could not load (${err.reason}). ${IMPIT_FIX_HINT}`);
+    const blocked = announce({
+      reason: "no_impersonation",
+      until: null,
+      message: describeLinkedInBlock("no_impersonation", null),
+      pausedBefore: false,
     });
-    attempted++;
-    const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config, (seconds, attempt, maxAttempts) =>
-      hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt, maxAttempts })
-    );
-    if (details && details.description) {
-      detailedNewJobs.push(details);
-      await hooks?.onJob?.(details);
-      const primaryQuery = queries[candidate.bestQueryIndex] || candidate.matchedQueries[0];
-      if (primaryQuery && perQueryYield[primaryQuery]) {
-        perQueryYield[primaryQuery].selected += 1;
+    return { jobs: detailedNewJobs, metrics, blocked };
+  }
+
+  if (guard.stopped) {
+    const { state, status, retryAfterMs } = guard.stopped;
+    const until = await recordBlock(supabase, "linkedin", state, status, retryAfterMs);
+    const reason = blockReasonFor(state);
+    const blocked = announce({
+      reason,
+      until: until.toISOString(),
+      message: describeLinkedInBlock(reason, until, { timeZone: messageTimeZone() }),
+      pausedBefore: false,
+    });
+    console.warn(`[LinkedIn] ${blocked.message}`);
+    return { jobs: detailedNewJobs, metrics, blocked };
+  }
+
+  await recordClean(supabase, "linkedin");
+  return { jobs: detailedNewJobs, metrics };
+
+  async function runFunnelSteps(): Promise<LinkedInFunnelMetrics> {
+    const { existingIds, companyTitleKeys } = await getExistingJobsCache(supabase);
+    const targetBuffer = Math.max(10, Math.ceil((remainingQuota * 2) / queries.length));
+    const adaptiveMaxStart = Math.max(config.maxStart, 50);
+
+    const batches: QueryCandidateBatch[] = [];
+    const perQueryYield: Record<string, { raw: number; selected: number }> = {};
+    let queriesExecuted = 0;
+
+    for (let i = 0; i < queries.length && !guard.stopped; i++) {
+      const query = queries[i];
+      console.log(`\n------------------------------------------------------------`);
+      console.log(`[LinkedIn] Phase 1 Query (${i + 1}/${queries.length}): "${query}" (Adaptive buffer: ${targetBuffer})`);
+      console.log(`------------------------------------------------------------`);
+      hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
+
+      const candidates = await fetchLinkedInJobIds(query, location, config, {
+        existingIds,
+        companyTitleKeys,
+        targetBuffer,
+        adaptiveMaxStart,
+        guard,
+      });
+      queriesExecuted++;
+
+      batches.push({ query, queryIndex: i, candidates });
+      perQueryYield[query] = { raw: candidates.length, selected: 0 };
+
+      if (i < queries.length - 1 && !guard.stopped) {
+        const queryDelay = randomBetween(config.searchQueryMinDelay, config.searchQueryMaxDelay);
+        console.log(`[LinkedIn] Waiting ${queryDelay.toFixed(2)}s before next Phase 1 query...`);
+        await sleep(queryDelay * 1000);
       }
     }
-  }
 
-  console.log(`[LinkedIn] --- Finished Phase 2: Successfully fetched details for ${detailedNewJobs.length} job(s) ---`);
+    const totalCandidates = batches.reduce((sum, b) => sum + b.candidates.length, 0);
+    if (totalCandidates === 0) {
+      return { ...emptyMetrics, queries_executed: queriesExecuted, per_query_yield: perQueryYield };
+    }
 
-  return {
-    jobs: detailedNewJobs,
-    metrics: {
-      queries_executed: queries.length,
+    console.log(`\n[LinkedIn] --- Global Hybrid Triage (Strictness: ${strictness}) ---`);
+    hooks?.onProgress?.({ kind: "triaging", candidates: totalCandidates });
+    const triage = await triageLinkedInCandidates({
+      batches,
+      queries,
+      existingIds,
+      companyTitleKeys,
+      baseResume,
+      dreamJobProfile,
       strictness,
-      sort_by: sortBy,
+      useLlmTriage,
+    });
+
+    console.log(
+      `[LinkedIn Funnel] Discovered: ${triage.discoveredRaw} raw cards -> ` +
+        `${triage.skippedAlreadyInDb} already in DB -> ` +
+        `${triage.uniqueCandidates} unique unseen -> ` +
+        `${triage.hardRejected} hard-rejected -> ` +
+        `${triage.passedQualityFloor} passed "${strictness}" quality floor ` +
+        `(LLM triage: ${triage.llmTriageUsed ? "active" : "deterministic fallback"}).`
+    );
+
+    if (triage.sampleRejections.length > 0) {
+      console.log("[LinkedIn Funnel] Sample filtered-out candidates:");
+      for (const rej of triage.sampleRejections) {
+        console.log(`  - [Score ${rej.score}] "${rej.job_title}" @ ${rej.company || "Unknown"} -> ${rej.reason}`);
+      }
+    }
+
+    const baseMetrics: LinkedInFunnelMetrics = {
+      ...emptyMetrics,
+      queries_executed: queriesExecuted,
       discovered_raw: triage.discoveredRaw,
       unique_candidates: triage.uniqueCandidates,
       skipped_already_in_db: triage.skippedAlreadyInDb,
@@ -629,14 +549,60 @@ export async function runLinkedInGlobalFunnel(
       llm_triage_used: triage.llmTriageUsed,
       passed_quality_floor: triage.passedQualityFloor,
       rejected_below_floor: triage.rejectedBelowFloor,
-      details_fetched: detailedNewJobs.length,
-      jobs_saved: 0,
-      daily_cap: dailyCap,
-      remaining_quota: remainingQuota,
       per_query_yield: perQueryYield,
       sample_rejections: triage.sampleRejections,
-    },
-  };
+    };
+
+    if (triage.winners.length === 0) {
+      console.log("[LinkedIn Funnel] No candidates cleared the strict quality floor. Skipping Phase 2.");
+      return { ...baseMetrics, passed_quality_floor: 0 };
+    }
+    if (guard.stopped) {
+      console.log("[LinkedIn Funnel] LinkedIn stopped during search, so job details can't be fetched this run.");
+      return baseMetrics;
+    }
+
+    const targetCount = Math.min(remainingQuota, triage.winners.length);
+    if (targetCount < remainingQuota) {
+      console.log(
+        `[LinkedIn Funnel] Strict quality floor found ${triage.winners.length}/${remainingQuota} qualifying jobs (skipping ${triage.rejectedBelowFloor} lower-fit candidates).`
+      );
+    }
+
+    console.log(`\n[LinkedIn] --- Phase 2: Fetching Job Details (Target: up to ${targetCount} of ${triage.winners.length} Qualifying Jobs) ---`);
+
+    let attempted = 0;
+    for (const candidate of triage.winners) {
+      if (detailedNewJobs.length >= remainingQuota || guard.stopped) {
+        break;
+      }
+      console.log(
+        `[LinkedIn] Fetching [${candidate.job_id}] "${candidate.job_title}" @ ${candidate.company || "Unknown"} (Score: ${candidate.finalScore}, Queries: ${candidate.matchedQueries.join(", ")})`
+      );
+      hooks?.onProgress?.({
+        kind: "fetching",
+        index: detailedNewJobs.length,
+        total: targetCount,
+        attempted,
+        candidates: triage.winners.length,
+        title: candidate.job_title,
+        company: candidate.company,
+      });
+      attempted++;
+      const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config, guard);
+      if (details && details.description) {
+        detailedNewJobs.push(details);
+        await hooks?.onJob?.(details);
+        const primaryQuery = queries[candidate.bestQueryIndex] || candidate.matchedQueries[0];
+        if (primaryQuery && perQueryYield[primaryQuery]) {
+          perQueryYield[primaryQuery].selected += 1;
+        }
+      }
+    }
+
+    console.log(`[LinkedIn] --- Finished Phase 2: Successfully fetched details for ${detailedNewJobs.length} job(s) ---`);
+    return { ...baseMetrics, details_fetched: detailedNewJobs.length };
+  }
 }
 
 /**
@@ -648,9 +614,9 @@ export async function processLinkedInQuery(
   supabase: SupabaseClient | null | undefined,
   config: LinkedInConfig,
   limit?: number
-): Promise<ScrapedJob[]> {
+): Promise<LinkedInFunnelResult> {
   const effectiveLimit = limit && limit > 0 ? limit : 10;
-  const result = await runLinkedInGlobalFunnel({
+  return runLinkedInGlobalFunnel({
     queries: [searchQuery],
     location,
     supabase,
@@ -659,5 +625,4 @@ export async function processLinkedInQuery(
     remainingQuota: effectiveLimit,
     useLlmTriage: false,
   });
-  return result.jobs;
 }
