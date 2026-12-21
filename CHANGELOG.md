@@ -2,6 +2,23 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.6.0](https://github.com/anandanair/shortlisted/compare/v3.5.0...v3.6.0) (2026-12-21)
+
+
+### Added
+
+* **desktop:** show a loading screen as soon as the app opens ([f60fd58](https://github.com/anandanair/shortlisted/commit/f60fd58d9a7da67ac55bf17e1c195180f06503fc))
+* **linkedin:** request classifier, run circuit breaker and persisted cooldowns ([a9cdea1](https://github.com/anandanair/shortlisted/commit/a9cdea1fc152f2cf6b8e7cd138dcef7e9a178b2d))
+
+
+### Fixed
+
+* **job-manager:** light LinkedIn liveness check with breaker; skip non-LinkedIn IDs ([44b2d55](https://github.com/anandanair/shortlisted/commit/44b2d55233d53a7a13b6b40a9edf8cc6c6271950))
+* **linkedin:** stop at the first block and pause across runs ([ba34791](https://github.com/anandanair/shortlisted/commit/ba347919d8510f19987c7383e37e1ef6efc3a07f))
+* **linkedin:** wait out throttles and retry the same request instead of stopping ([dbed7b9](https://github.com/anandanair/shortlisted/commit/dbed7b94857fbf9dc4f9ed269da8ef7c6fb4db52))
+* **release:** add a download guide to release pages and clearer Mac installer names ([c678161](https://github.com/anandanair/shortlisted/commit/c6781613d4d3a7a8dca7323fce6373febc454827))
+* **release:** add a download guide to release pages and clearer Mac installer names ([c4ec254](https://github.com/anandanair/shortlisted/commit/c4ec254832bba29481942fb6a9bbf66312167b36))
+
 ## [3.5.0](https://github.com/anandanair/shortlisted/compare/v3.4.0...v3.5.0) (2026-12-21)
 
 
