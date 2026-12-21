@@ -28,6 +28,8 @@ import ActivityHeatmap from "@/components/analytics/ActivityHeatmap";
 import OutcomesCard from "@/components/analytics/OutcomesCard";
 import BestMatchesCard from "@/components/analytics/BestMatchesCard";
 import JobPipelineCard from "@/components/analytics/JobPipelineCard";
+import SearchPerformanceCard from "@/components/analytics/SearchPerformanceCard";
+import { getSearchPerformance } from "@/lib/sightings/performance-server";
 
 export const dynamic = "force-dynamic";
 
@@ -59,13 +61,14 @@ export default async function AnalyticsPage() {
   ).padStart(2, "0")}`;
 
   // Each call fails soft so the page still renders (with zeros) when one is unavailable.
-  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker] = await Promise.all([
+  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker, searchPerf] = await Promise.all([
     getCachedDashboardStats(serverToday).catch(() => null),
     getAppSettings().catch(() => null),
     getJobsTabCounts().catch(() => null),
     getTopScoredJobs(1, 6).catch(() => [] as Awaited<ReturnType<typeof getTopScoredJobs>>),
     getLastScrapedAt().catch(() => null),
     getAppliedTrackerJobs().catch(() => null),
+    getSearchPerformance(30),
   ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
@@ -148,6 +151,8 @@ export default async function AnalyticsPage() {
           />
 
           <OutcomesCard byStatus={counts.byStatus} funnel={buildProgressFunnel(jobs)} />
+
+          {searchPerf && <SearchPerformanceCard perf={searchPerf} />}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <div className="min-w-0 lg:col-span-3">

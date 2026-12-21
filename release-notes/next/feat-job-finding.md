@@ -6,9 +6,12 @@
 <!-- icon: target -->
 - Missed-job check — After each search, Shortlisted scores a few jobs its filters skipped. If one turns out to be a good match, it's added to your jobs and the run report tells you. You can also open any skip reason in the run report, see the jobs, and check one yourself.
 
+<!-- icon: chart -->
+- How your searches did — A new Analytics card shows, for each search, how many jobs it found and how many were good matches, and flags searches that haven't found any. You can copy or share these numbers (no job titles, companies or resume details) to help improve Shortlisted.
+
 ### Improved
 
-- Tell us why — When you pass on a job, the message now has a "Tell us why" button. One tap records the reason, so you can see which searches bring the wrong jobs.
+- Tell us why — When you pass on a job, the message now has a "Tell us why" button. One tap saves the reason with the job.
 
 - Fewer repeat checks — Jobs that were skipped before aren't checked again on the next search, unless you change your searches or filters.
 
