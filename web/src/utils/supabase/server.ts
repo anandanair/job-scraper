@@ -1,10 +1,12 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { readEnvKeyFromDisk } from "@/lib/env";
 import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
 import { getDbMode, isDatabaseConfigured } from "@/lib/db/mode";
-import { getLocalSupabaseClient } from "@/lib/db/local/client";
+import { getLocalFetch, LOCAL_SUPABASE_URL } from "@/lib/db/local/client";
+import { isDemoAvailable, resolveDbProfile } from "@/lib/demo/profile";
+import { profileRoutingFetch } from "@/lib/demo/routingFetch";
 
 let legacyMigrationChecked = false;
 
@@ -47,9 +49,36 @@ function getCredentials() {
   };
 }
 
+/**
+ * Wraps a client's fetch so a browser in demo mode reads and writes the demo workspace
+ * (lib/demo/) instead of the user's data. Hosted deployments have no demo mode.
+ */
+function withDemoRouting(realFetch: typeof fetch): typeof fetch {
+  if (!isDemoAvailable()) return realFetch;
+  return profileRoutingFetch(realFetch, {
+    resolveProfile: resolveDbProfile,
+    demoFetch: () => getLocalFetch("demo"),
+  }) as typeof fetch;
+}
+
+let localClient: SupabaseClient | null = null;
+
+/**
+ * Local mode: the same supabase-js API, answered by the local database (lib/db/local),
+ * or by the demo workspace's database for a browser in demo mode.
+ */
+function getRoutedLocalClient(): SupabaseClient {
+  if (!localClient) {
+    localClient = createSupabaseClient(LOCAL_SUPABASE_URL, "local", {
+      global: { fetch: withDemoRouting(getLocalFetch("real") as typeof fetch) },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+  }
+  return localClient;
+}
+
 export async function createSupabaseServerClient() {
-  // Local mode: the same supabase-js API, answered by the local database (lib/db/local).
-  if (getDbMode() === "local") return getLocalSupabaseClient() as ReturnType<typeof createServerClient>;
+  if (getDbMode() === "local") return getRoutedLocalClient() as ReturnType<typeof createServerClient>;
   const cookieStore = await cookies();
   const { url, key } = getCredentials();
 
@@ -57,6 +86,7 @@ export async function createSupabaseServerClient() {
     url,
     key,
     {
+      global: { fetch: withDemoRouting(fetch) },
       cookies: {
         getAll() {
           return cookieStore.getAll();
@@ -79,9 +109,9 @@ export async function createSupabaseServerClient() {
 
 // Client for static / cached operations that do not require cookies or user session
 export function createSupabaseStaticClient() {
-  if (getDbMode() === "local") return getLocalSupabaseClient();
+  if (getDbMode() === "local") return getRoutedLocalClient();
   const { url, key } = getCredentials();
-  return createSupabaseClient(url, key);
+  return createSupabaseClient(url, key, { global: { fetch: withDemoRouting(fetch) } });
 }
 
 /**

@@ -4,10 +4,13 @@ import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { resolveStoredApiKey } from "@/lib/security/settings-secrets";
 import { legacyPerRunBatch } from "@/lib/daily-limits";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     const {

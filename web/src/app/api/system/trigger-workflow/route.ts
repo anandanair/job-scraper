@@ -6,6 +6,7 @@ import { AutomationWorkflowId } from "@/types";
 import { getPackagedMode, getWebDir } from "@/lib/paths";
 import { isMoveInProgress } from "@/lib/db/move/lock";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -353,6 +354,8 @@ export async function GET(request: NextRequest) {
  * Spawns a background workflow worker process locally with in-memory live log capture.
  */
 export async function POST(request: NextRequest) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     pruneDeadProcesses();
 
@@ -575,6 +578,8 @@ export async function POST(request: NextRequest) {
  * Cancels a currently running local workflow.
  */
 export async function DELETE(request: NextRequest) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     pruneDeadProcesses();
 

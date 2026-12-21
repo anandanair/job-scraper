@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { saveSetupStep } from "@/lib/setup/setupState";
 import { SETUP_STEP_COUNT, clampSetupStep } from "@/lib/setup/setupSteps";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     const step = Number(body?.step);

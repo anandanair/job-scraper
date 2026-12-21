@@ -7,6 +7,7 @@ import {
   tryAutoApplyMigrations,
   getSupabaseSqlEditorUrl,
 } from "@/lib/setup/migrations";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -90,6 +91,8 @@ export async function GET() {
  * the database to report the true remaining state.
  */
 export async function POST() {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const supabase = createSupabaseStaticClient();
     const status = await getMigrationStatus(supabase, isDatabaseConfigured());

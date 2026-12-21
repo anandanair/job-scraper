@@ -5,10 +5,13 @@ import { createClient } from "@supabase/supabase-js";
 import { saveSetupStep } from "@/lib/setup/setupState";
 import { getDbMode } from "@/lib/db/mode";
 import { setPendingTarget } from "@/lib/db/move/target";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     const token = body?.token?.trim();

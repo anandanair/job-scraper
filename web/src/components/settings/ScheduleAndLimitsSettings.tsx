@@ -49,6 +49,7 @@ import {
 
 import { AppSelect } from "@/components/ui/app-select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DemoLock } from "@/components/demo/DemoLock";
 const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
@@ -660,6 +661,7 @@ export function ScheduleAndLimitsSettings({
     (localSched?.enabled ? "local" : !repoInfo.isUpstream && !localDatabase ? "github" : "manual");
 
   return (
+    <DemoLock note="Schedules and runs act on your own data, so they're turned off in demo mode.">
     <div className="space-y-5">
       <GitHubAutomationDialog
         open={githubDialogOpen}
@@ -1340,5 +1342,6 @@ export function ScheduleAndLimitsSettings({
 
       <RunReportPanel target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
+    </DemoLock>
   );
 }

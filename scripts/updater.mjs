@@ -388,13 +388,23 @@ async function waitForPidExit(pid, log) {
  * detached process that outlives the server; it holds the runtime's node binary and the old
  * PGlite files open, and must close the database cleanly. A newer app would also respawn it,
  * but only after the swap. Reads <dataDir>/.shortlisted/db-host.json (see web/src/lib/db/local/paths.ts),
- * or .jobtrack/ on an install the app hasn't moved over yet.
+ * or .jobtrack/ on an install the app hasn't moved over yet. The demo workspace has its own
+ * host (.shortlisted/demo/db-host.json), stopped the same way.
  */
 async function stopLocalDbHost(dataDir, log) {
+  await stopDbHostFrom(
+    [META_DIR_NAME, LEGACY_META_DIR_NAME].map((dir) => path.join(dataDir, dir, "db-host.json")),
+    "local database",
+    log
+  );
+  await stopDbHostFrom([path.join(dataDir, META_DIR_NAME, "demo", "db-host.json")], "demo database", log);
+}
+
+async function stopDbHostFrom(infoFiles, label, log) {
   let info;
-  for (const dir of [META_DIR_NAME, LEGACY_META_DIR_NAME]) {
+  for (const file of infoFiles) {
     try {
-      info = JSON.parse(fs.readFileSync(path.join(dataDir, dir, "db-host.json"), "utf8"));
+      info = JSON.parse(fs.readFileSync(file, "utf8"));
       if (info?.pid && isPidAlive(Number(info.pid))) break;
     } catch {
       info = undefined;
@@ -403,7 +413,7 @@ async function stopLocalDbHost(dataDir, log) {
   if (!info) return;
   const pid = Number(info?.pid);
   if (!pid || !isPidAlive(pid) || !info.controlPort || !info.token) return;
-  log.info(`Stopping the local database (PID ${pid})...`);
+  log.info(`Stopping the ${label} (PID ${pid})...`);
   await new Promise((resolve) => {
     const req = http.request(
       {
@@ -429,7 +439,7 @@ async function stopLocalDbHost(dataDir, log) {
     if (!isPidAlive(pid)) return;
     await sleep(100);
   }
-  log.warn(`Local database PID ${pid} still running after 5s; forcing termination.`);
+  log.warn(`${label} PID ${pid} still running after 5s; forcing termination.`);
   killTree(pid);
   await sleep(500);
 }

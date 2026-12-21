@@ -12,6 +12,7 @@ import {
   Sparkles,
   BookMarked,
   HardDrive,
+  FlaskConical,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,7 +24,8 @@ export type SettingsTabId =
   | "schedule"
   | "logs"
   | "data"
-  | "appearance";
+  | "appearance"
+  | "demo";
 
 export function resolveSettingsTab(raw: string | null | undefined): SettingsTabId {
   switch (raw) {
@@ -46,6 +48,8 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
       return "data";
     case "appearance":
       return "appearance";
+    case "demo":
+      return "demo";
     default:
       return "search";
   }
@@ -82,6 +86,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     items: [
       { id: "data", label: "Data", icon: HardDrive },
       { id: "appearance", label: "Appearance", icon: Palette },
+      { id: "demo", label: "Demo mode", icon: FlaskConical },
     ],
   },
 ];

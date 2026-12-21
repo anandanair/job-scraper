@@ -6,6 +6,8 @@ import { isSameLLMTarget, redactAppSettings } from "@/lib/security/settings-secr
 import { isValidTimezone } from "@/lib/schedule-utils";
 import { clampDailyApplyGoal, sanitizeScreeningVault } from "@/lib/daily-sprint";
 import { AppSettings } from "@/types";
+import { isDemoRequest } from "@/lib/demo/profile";
+import { AI_SETTING_KEYS } from "@/lib/demo/aiSettings";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -46,6 +48,12 @@ export async function POST(request: Request) {
 
     const body: Partial<AppSettings> & Record<string, unknown> = { ...raw };
     for (const key of PROTECTED_KEYS) delete body[key];
+
+    // A demo uses the user's real AI settings and can't change them: the form sends every
+    // field back, so AI fields are dropped rather than refused.
+    if (await isDemoRequest()) {
+      for (const key of AI_SETTING_KEYS) delete body[key];
+    }
 
     const current = await getAppSettings();
 

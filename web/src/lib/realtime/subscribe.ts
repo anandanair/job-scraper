@@ -1,12 +1,15 @@
 "use client";
 
 import { createClient } from "@/utils/supabase/client";
+import { readDemoCookieInBrowser } from "@/lib/demo/cookie";
 
 /**
  * Live table changes for the browser, in either database mode:
  * - Supabase: a Realtime `postgres_changes` channel.
  * - Local: polls /api/local/changes (the local change_log) while the tab is visible.
  * Events keep Realtime's shape ({ eventType, new, old }) so handlers work in both modes.
+ * Demo mode always polls: the endpoint then answers from the demo workspace, so changes in
+ * the user's real data (e.g. a scheduled run) never show up in a demo.
  */
 
 export type LiveTable = "jobs" | "automation_runs";
@@ -33,7 +36,7 @@ export interface SubscribeOptions {
 /** Starts a subscription; returns the function that stops it. */
 export function subscribeToTable(opts: SubscribeOptions): () => void {
   const mode = typeof window !== "undefined" ? window.__SHORTLISTED_RUNTIME__?.dbMode : undefined;
-  return mode === "local" ? subscribeLocal(opts) : subscribeSupabase(opts);
+  return mode === "local" || readDemoCookieInBrowser() ? subscribeLocal(opts) : subscribeSupabase(opts);
 }
 
 function subscribeSupabase(opts: SubscribeOptions): () => void {

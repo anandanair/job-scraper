@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Cloud, Copy, Download, FolderOpen, HardDrive, Loader2, Upload } from "lucide-react";
+import { Cloud, Copy, Download, FlaskConical, FolderOpen, HardDrive, Loader2, Upload } from "lucide-react";
+import { useDemoMode } from "@/components/demo/DemoProvider";
 import { RestoreBackupButton } from "@/components/data/RestoreBackupButton";
 import { MoveDataDialog } from "@/components/data/MoveDataDialog";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
@@ -37,6 +38,7 @@ export function DataSettings() {
   const [info, setInfo] = useState<DataInfo | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const { isDemo } = useDemoMode();
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +94,26 @@ export function DataSettings() {
       toast.error("Couldn't copy the folder path");
     }
   };
+
+  if (isDemo) {
+    // The real folder path, backups and moves belong to the user's own data.
+    return (
+      <div className="space-y-5">
+        <SettingsSectionHeader title="Data" description="Where Shortlisted keeps your jobs, resumes and settings." />
+        <SettingsCard className="flex items-start gap-3 text-sm">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info">
+            <FlaskConical className="size-4" />
+          </span>
+          <div className="space-y-1">
+            <p className="font-semibold text-foreground">You&apos;re in demo mode</p>
+            <p className="text-muted-foreground">
+              Backups, restoring and moving data work on your own data, so they&apos;re turned off here. Exit the demo to use them.
+            </p>
+          </div>
+        </SettingsCard>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

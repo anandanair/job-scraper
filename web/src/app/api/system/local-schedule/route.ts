@@ -9,6 +9,7 @@ import { notifyDesktopControl } from "@/lib/system/desktop-control";
 import { isLocalMode } from "@/lib/db/mode";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = (await request.json().catch(() => ({}))) as {
       action?: "enable" | "disable" | "run-now" | "first-run" | "set-mode";

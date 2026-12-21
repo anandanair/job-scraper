@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { detectInstallEnvironment, UPSTREAM_OWNER, UPSTREAM_REPO } from "@/lib/system/releases";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = (await request.json().catch(() => ({}))) as {
       token?: string;

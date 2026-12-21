@@ -24,6 +24,9 @@ import { normalizeLinksList } from "@/lib/resume-sections";
 import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { createSupabaseServerClient, createSupabaseStaticClient } from "@/utils/supabase/server";
+import { resolveDbProfile, runWithProfile } from "@/lib/demo/profile";
+import { overlayRealAiSettingsIfDemo, withoutAiSettings } from "@/lib/demo/aiSettings";
+import type { DbProfile } from "@/lib/db/local/profile";
 import { unstable_cache } from "next/cache";
 import { PostgrestError } from "@supabase/supabase-js";
 
@@ -1127,9 +1130,11 @@ export async function getDashboardStats(
  * Automatically serves instant responses from cache.
  * Revalidates in the background after 5 minutes or on-demand via tag 'dashboard-stats'.
  */
-export const getCachedDashboardStats = unstable_cache(
-  async (localDateString: string) => {
-    return await getDashboardStats(localDateString);
+const cachedDashboardStats = unstable_cache(
+  async (localDateString: string, profile: DbProfile) => {
+    // The demo cookie can't be read inside a cache scope: pass the profile in (it is also
+    // part of the cache key, so demo and real stats are cached apart).
+    return await runWithProfile(profile, () => getDashboardStats(localDateString));
   },
   ["dashboard-stats-cache"],
   {
@@ -1137,6 +1142,10 @@ export const getCachedDashboardStats = unstable_cache(
     tags: ["dashboard-stats"],
   }
 );
+
+export async function getCachedDashboardStats(localDateString: string): Promise<DashboardStats> {
+  return cachedDashboardStats(localDateString, await resolveDbProfile());
+}
 
 /**
  * Gets the most recent job scrape timestamp (latest scraped_at across all jobs).
@@ -1516,8 +1525,13 @@ export async function deleteResumeStyleById(id: string): Promise<boolean> {
 
 /**
  * Fetches the active application settings from the 'app_settings' table.
+ * In demo mode: the demo workspace's settings with the user's real AI settings merged in.
  */
 export async function getAppSettings(): Promise<AppSettings | null> {
+  return overlayRealAiSettingsIfDemo(await readAppSettingsRow());
+}
+
+async function readAppSettingsRow(): Promise<AppSettings | null> {
   try {
     const supabase = createSupabaseStaticClient();
     const { data, error } = await supabase
@@ -1552,10 +1566,12 @@ export async function getAppSettings(): Promise<AppSettings | null> {
 export async function updateAppSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
   const supabase = createSupabaseStaticClient();
   const current = await getAppSettings();
+  const isDemo = (await resolveDbProfile()) === "demo";
 
   const targetId = current?.id || "00000000-0000-0000-0000-000000000001";
   const payload = {
-    ...settings,
+    // A demo borrows the real AI settings; they are never written to the demo database.
+    ...(isDemo ? withoutAiSettings(settings) : settings),
     id: targetId,
     updated_at: new Date().toISOString(),
   };

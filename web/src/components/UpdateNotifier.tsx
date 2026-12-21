@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { compareVersions } from "@/lib/whats-new/version";
 import { updatePrefs, useUpdateStatus } from "@/lib/app-update-client";
+import { readDemoCookieInBrowser } from "@/lib/demo/cookie";
 
 /** How recent an updater run must be to count as "just updated" on first visit. */
 const RECENT_UPDATE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -23,7 +24,7 @@ export default function UpdateNotifier() {
   const handled = useRef(false);
 
   useEffect(() => {
-    if (!status || onSetup || handled.current) return;
+    if (!status || onSetup || handled.current || readDemoCookieInBrowser()) return;
     handled.current = true;
 
     const current = status.currentVersion;

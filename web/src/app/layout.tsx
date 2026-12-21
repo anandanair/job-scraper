@@ -11,6 +11,8 @@ import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvider";
 import { Toaster } from "@/components/ui/sonner";
+import { DemoProvider } from "@/components/demo/DemoProvider";
+import { DemoBanner } from "@/components/demo/DemoBanner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
 import { STORAGE_MIGRATION_SCRIPT } from "@/lib/storage-migration";
@@ -78,10 +80,12 @@ export default function RootLayout({
       >
         <ThemeProvider>
         <ConfirmDialogProvider>
+        <DemoProvider>
         <CoverLetterProvider>
           {/* Live activity: one poller + side panel, opened from the navbar pill or dashboard banner */}
           <LiveActivityProvider>
           <Navbar /> {/* Fixed at top */}
+          <DemoBanner />
           <UpdateNotifier />
           <SchemaUpdateBanner />
           <RealtimeJobsProvider>
@@ -95,6 +99,7 @@ export default function RootLayout({
           <Footer />
           <Toaster />
         </CoverLetterProvider>
+        </DemoProvider>
         </ConfirmDialogProvider>
         </ThemeProvider>
       </body>

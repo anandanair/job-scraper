@@ -1,7 +1,7 @@
 /**
  * Shortlisted local database host.
  *
- * One detached process per data folder owns the PGlite database and shares it with every
+ * One detached process per database folder owns the PGlite database and shares it with every
  * other Shortlisted process (the app server, the scheduled pipeline, workers) over the
  * Postgres wire protocol on 127.0.0.1. Clients start it on demand (lib/db/local/hostClient.ts);
  * it exits after a quiet period, on /shutdown, or on SIGINT/SIGTERM, always closing the
@@ -12,6 +12,9 @@
  *   POST /shutdown  -> closes the database and exits
  *   POST /export    -> gzipped tarball of the data folder
  *   POST /restore   -> body: a tarball from /export; replaces the database
+ *
+ * SHORTLISTED_DB_PROFILE=demo starts the host for the demo workspace instead: its own
+ * folder (<metaDir>/demo/), lock and db-host.json (see lib/db/local/paths.ts).
  */
 import crypto from "crypto";
 import fs from "fs";
@@ -38,6 +41,7 @@ import { compareVersions, PGLITE_VERSION } from "../src/lib/db/local/version";
 import { getFullInitSql } from "../src/lib/setup/schema";
 import { getLocalAppVersion } from "../src/lib/system/releases";
 import { appEnv } from "../src/lib/env-compat";
+import { processDbProfile } from "../src/lib/db/local/profile";
 
 const IDLE_EXIT_MS = Number(appEnv("DB_HOST_IDLE_MS")) || 15 * 60_000;
 const IDLE_CHECK_MS = Math.min(30_000, Math.max(1_000, Math.floor(IDLE_EXIT_MS / 4)));
@@ -349,7 +353,7 @@ async function main(): Promise<void> {
   });
 
   const dbDir = getLocalDbDir();
-  log(`Opening ${dbDir} (PGlite ${PGLITE_VERSION}).`);
+  log(`Opening ${dbDir} (PGlite ${PGLITE_VERSION}, ${processDbProfile()} data).`);
   db = await openDatabase(dbDir);
   socketServer = await startSocketServer(db, 0);
   controlServer = await startControlServer();

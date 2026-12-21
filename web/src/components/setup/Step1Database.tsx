@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { SetupStepLayout, setupCard, setupPrimaryButton, stepEyebrow } from "./SetupLayout";
+import { SetupStepLayout, setupCard, setupGhostButton, setupPrimaryButton, stepEyebrow } from "./SetupLayout";
+import { useDemoMode } from "@/components/demo/DemoProvider";
 import { RestoreBackupButton } from "@/components/data/RestoreBackupButton";
 import { SupabaseConnectPanel } from "./SupabaseConnectPanel";
-import { CheckCircle2, ArrowRight, Loader2, Check, ShieldCheck, HardDrive, Cloud } from "lucide-react";
+import { CheckCircle2, ArrowRight, Loader2, Check, ShieldCheck, HardDrive, Cloud, FlaskConical } from "lucide-react";
 
 type DataChoice = "local" | "supabase";
 
@@ -85,6 +86,7 @@ export function Step1Database({
 
 
   const showLocal = choice === "local";
+  const { enableDemo, busy: demoBusy } = useDemoMode();
 
   return (
     <SetupStepLayout
@@ -103,7 +105,13 @@ export function Step1Database({
         ) : undefined
       }
       footer={
-        showLocal ? (
+        <>
+        {localDbSupported && (
+          <button type="button" onClick={enableDemo} disabled={demoBusy} className={setupGhostButton}>
+            <FlaskConical className="size-4" /> Try a demo first
+          </button>
+        )}
+        {showLocal ? (
           <button
             type="button"
             onClick={handleUseLocal}
@@ -125,8 +133,9 @@ export function Step1Database({
             Continue <ArrowRight className="size-4" />
           </button>
         ) : (
-          <p className="text-xs text-muted-foreground">Connect a database above to continue.</p>
-        )
+          <p className="ml-auto text-xs text-muted-foreground">Connect a database above to continue.</p>
+        )}
+        </>
       }
     >
       {localDbSupported && (

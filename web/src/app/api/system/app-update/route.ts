@@ -18,6 +18,7 @@ import { getDataDir } from "@/lib/paths";
 import { newestMetaFile } from "@/lib/meta-dir";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { titleFromReleaseName } from "@/lib/whats-new/notes";
+import { demoGuard } from "@/lib/demo/guard";
 
 /** When the updater last ran here and whether it finished (from its log). */
 function readLastUpdate(repoRoot: string): { at: string; ok: boolean } | null {
@@ -114,6 +115,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const env = detectInstallEnvironment();
 
