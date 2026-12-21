@@ -1,6 +1,7 @@
 /**
- * Scoring one job against the master resume: shared by the batch scorer (scripts/score-jobs.ts)
- * and the first-run worker (scripts/first-run.ts), which scores jobs one by one as they are found.
+ * Scoring one job against the master resume: shared by the batch scorer (scripts/score-jobs.ts),
+ * the first-run worker (scripts/first-run.ts), which scores jobs one by one as they are found, and
+ * the spot check of skipped jobs (evaluate without saving, then save only good matches).
  */
 import fs from "fs";
 import path from "path";
@@ -155,47 +156,81 @@ export async function recordScoreFailure(ctx: ScoringContext, jobId: string, mes
     .eq("job_id", jobId);
 }
 
+export type JobEvaluation = NonNullable<Awaited<ReturnType<typeof evaluateJobFit>>>;
+
+/** What evaluating a job needs: no write access or attempt tracking. */
+export type EvaluationContext = Pick<
+  ScoringContext,
+  "supabase" | "baseResumeText" | "dbSettings" | "searchMode" | "refreshCompanyIntel" | "companyIntelMemo"
+>;
+
+/** Stage 1 company intel in Dream Hunter mode, once per company per run. */
+async function companyIntelFor(ctx: EvaluationContext, job: ScoreableJob) {
+  if (ctx.searchMode !== "dream_hunter" || !job.company) return null;
+  const memoKey = job.company.trim().toLowerCase();
+  if (ctx.companyIntelMemo.has(memoKey)) return ctx.companyIntelMemo.get(memoKey);
+  try {
+    const intel = await getCompanyIntelligence(
+      job.company,
+      job.location || "Singapore",
+      ctx.supabase,
+      Boolean(ctx.refreshCompanyIntel),
+      { applicationUrl: job.application_url, jobTitle: job.job_title }
+    );
+    ctx.companyIntelMemo.set(memoKey, intel);
+    return intel;
+  } catch (intelErr: any) {
+    console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
+    return null;
+  }
+}
+
+/**
+ * Scores one job against the resume without saving anything. Returns null when the AI gave no
+ * usable result; throws on provider errors. Used by the scorer, the spot check and "Check this job".
+ */
+export async function evaluateScoreableJob(ctx: EvaluationContext, job: ScoreableJob): Promise<JobEvaluation | null> {
+  const companyIntel = await companyIntelFor(ctx, job);
+  return evaluateJobFit(
+    ctx.baseResumeText,
+    {
+      job_id: job.job_id,
+      job_title: job.job_title,
+      company: job.company,
+      level: job.level ?? undefined,
+      description: job.description,
+      salary_min: job.salary_min,
+      salary_max: job.salary_max,
+      salary_currency: job.salary_currency,
+      salary_period: job.salary_period,
+    },
+    ctx.dbSettings?.dream_job_profile,
+    ctx.searchMode,
+    companyIntel
+  );
+}
+
+/** The jobs columns a successful evaluation writes. */
+export function buildScoreUpdate(
+  evalResult: JobEvaluation,
+  columns: { hasScoredAtColumn: boolean; attemptTracking: boolean },
+  now: Date = new Date()
+): Record<string, unknown> {
+  return {
+    resume_score: evalResult.resume_score,
+    dream_score: evalResult.dream_score,
+    total_score: evalResult.total_score,
+    score_breakdown: evalResult.score_breakdown,
+    resume_score_stage: "initial",
+    ...(columns.hasScoredAtColumn ? { scored_at: now.toISOString() } : {}),
+    ...(columns.attemptTracking ? { score_attempts: 0, last_score_error: null } : {}),
+  };
+}
+
 /** Scores one job and saves the result (or records the failure). Never throws. */
 export async function scoreAndSaveJob(ctx: ScoringContext, job: ScoreableJob): Promise<ScoreJobResult> {
   try {
-    let companyIntel = null;
-    if (ctx.searchMode === "dream_hunter" && job.company) {
-      const memoKey = job.company.trim().toLowerCase();
-      if (ctx.companyIntelMemo.has(memoKey)) {
-        companyIntel = ctx.companyIntelMemo.get(memoKey);
-      } else {
-        try {
-          companyIntel = await getCompanyIntelligence(
-            job.company,
-            job.location || "Singapore",
-            ctx.supabase,
-            Boolean(ctx.refreshCompanyIntel),
-            { applicationUrl: job.application_url, jobTitle: job.job_title }
-          );
-          ctx.companyIntelMemo.set(memoKey, companyIntel);
-        } catch (intelErr: any) {
-          console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
-        }
-      }
-    }
-
-    const evalResult = await evaluateJobFit(
-      ctx.baseResumeText,
-      {
-        job_id: job.job_id,
-        job_title: job.job_title,
-        company: job.company,
-        level: job.level ?? undefined,
-        description: job.description,
-        salary_min: job.salary_min,
-        salary_max: job.salary_max,
-        salary_currency: job.salary_currency,
-        salary_period: job.salary_period,
-      },
-      ctx.dbSettings?.dream_job_profile,
-      ctx.searchMode,
-      companyIntel
-    );
+    const evalResult = await evaluateScoreableJob(ctx, job);
 
     if (evalResult === null) {
       const message = "AI evaluation returned no usable result";
@@ -216,15 +251,7 @@ export async function scoreAndSaveJob(ctx: ScoringContext, job: ScoreableJob): P
 
     const { error: updateError } = await ctx.supabase
       .from("jobs")
-      .update({
-        resume_score: evalResult.resume_score,
-        dream_score: evalResult.dream_score,
-        total_score: evalResult.total_score,
-        score_breakdown: evalResult.score_breakdown,
-        resume_score_stage: "initial",
-        ...(ctx.hasScoredAtColumn ? { scored_at: new Date().toISOString() } : {}),
-        ...(ctx.attemptTracking ? { score_attempts: 0, last_score_error: null } : {}),
-      })
+      .update(buildScoreUpdate(evalResult, ctx))
       .eq("job_id", job.job_id);
 
     if (updateError) {
