@@ -2,6 +2,14 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.3.1](https://github.com/anandanair/job-scraper/compare/v3.3.0...v3.3.1) (2026-12-21)
+
+
+### Fixed
+
+* **test:** type the cloud gate test env without a ProcessEnv cast ([1935014](https://github.com/anandanair/job-scraper/commit/19350144935933cfe674993d4f2b74d588ca5ad3))
+* **test:** type the cloud gate test env without a ProcessEnv cast ([3f49962](https://github.com/anandanair/job-scraper/commit/3f4996248b24d112a84584e74e13a23c786b7243))
+
 ## [3.3.0](https://github.com/anandanair/job-scraper/compare/v3.2.0...v3.3.0) (2026-12-21)
 
 
