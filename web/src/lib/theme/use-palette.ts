@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { DEFAULT_PALETTE, PALETTE_STORAGE_KEY, isPaletteId, type PaletteId } from "./palettes";
 
-const CHANGE_EVENT = "jobtrack:palette-change";
+const CHANGE_EVENT = "shortlisted:palette-change";
 
 function readPalette(): PaletteId {
   const attr = document.documentElement.getAttribute("data-palette");

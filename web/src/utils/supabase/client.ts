@@ -2,7 +2,7 @@ import { createBrowserClient } from "@supabase/ssr";
 
 declare global {
   interface Window {
-    __JOBTRACK_RUNTIME__?: {
+    __SHORTLISTED_RUNTIME__?: {
       supabaseUrl?: string;
       supabaseAnonKey?: string;
       /** "local" when data lives in the local database (no Supabase Realtime). */
@@ -19,7 +19,7 @@ declare global {
  */
 export function createClient() {
   const runtime =
-    typeof window !== "undefined" ? window.__JOBTRACK_RUNTIME__ : undefined;
+    typeof window !== "undefined" ? window.__SHORTLISTED_RUNTIME__ : undefined;
   const url =
     runtime?.supabaseUrl?.trim() || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey =

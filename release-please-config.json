@@ -54,7 +54,7 @@
   ],
   "packages": {
     ".": {
-      "package-name": "jobtrack",
+      "package-name": "shortlisted",
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
         {

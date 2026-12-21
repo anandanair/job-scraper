@@ -6,6 +6,7 @@ import { isSameLLMTarget } from "@/lib/security/settings-secrets";
 import { markSetupComplete } from "@/lib/setup/setupState";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { SETUP_STEP_COUNT } from "@/lib/setup/setupSteps";
+import { LEGACY_SETUP_COOKIE, SETUP_COOKIE, SETUP_COOKIE_OPTIONS } from "@/lib/setup/setup-cookie";
 
 export const dynamic = "force-dynamic";
 
@@ -121,12 +122,8 @@ export async function POST(req: Request) {
       message: "Setup completed successfully.",
     });
 
-    response.cookies.set("jobtrack_setup_complete", "true", {
-      path: "/",
-      maxAge: 60 * 60 * 24 * 365, // 1 year
-      sameSite: "lax",
-      httpOnly: false, // Accessible to client-side if needed
-    });
+    response.cookies.set(SETUP_COOKIE, "true", SETUP_COOKIE_OPTIONS);
+    response.cookies.delete(LEGACY_SETUP_COOKIE);
 
     return response;
   } catch (error: any) {

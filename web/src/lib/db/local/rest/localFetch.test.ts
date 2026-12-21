@@ -8,7 +8,7 @@ import { createLocalFetch } from "./localFetch";
 
 /**
  * Contract tests: the real supabase-js query builder, through the local fetch translator,
- * against PGlite with the real schema. One case per query pattern JobTrack uses.
+ * against PGlite with the real schema. One case per query pattern Shortlisted uses.
  */
 
 let db: PGlite;
@@ -20,7 +20,7 @@ beforeAll(async () => {
   db = await PGlite.create();
   await bootstrapLocalDatabase(db, getFullInitSql());
   const localFetch = createLocalFetch(async (sql) => (await db.query<Record<string, unknown>>(sql)).rows);
-  supabase = createClient("http://jobtrack.local", "local", {
+  supabase = createClient("http://shortlisted.local", "local", {
     global: { fetch: localFetch },
     auth: { persistSession: false, autoRefreshToken: false },
   });

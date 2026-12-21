@@ -1,5 +1,5 @@
 /** Fired after a cover letter is written, saved or deleted, so open views can refresh. */
-export const COVER_LETTER_CHANGED = "jobtrack:cover-letter-changed";
+export const COVER_LETTER_CHANGED = "shortlisted:cover-letter-changed";
 
 export interface CoverLetterChangedDetail {
   jobId: string;

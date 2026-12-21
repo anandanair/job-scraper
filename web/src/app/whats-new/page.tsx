@@ -12,9 +12,9 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "What's new · JobTrack" };
+export const metadata: Metadata = { title: "What's new · Shortlisted" };
 
-const CHANGELOG_URL = "https://github.com/anandanair/job-scraper/blob/main/CHANGELOG.md";
+const CHANGELOG_URL = "https://github.com/anandanair/shortlisted/blob/main/CHANGELOG.md";
 
 export default async function WhatsNewPage({
   searchParams,
@@ -80,7 +80,7 @@ export default async function WhatsNewPage({
                   </div>
                   <div>
                     <h2 className="text-lg font-bold tracking-tight text-foreground">
-                      You&apos;re on JobTrack {shortVersion}
+                      You&apos;re on Shortlisted {shortVersion}
                     </h2>
                     <p className="text-sm text-muted-foreground">
                       Everything updated, and your jobs and settings are just as you left them. Here&apos;s what changed.
@@ -150,7 +150,7 @@ export default async function WhatsNewPage({
                 <CloudOff className="size-6 text-subtle-foreground" />
                 <p className="font-semibold text-foreground">No release notes here yet</p>
                 <p className="max-w-sm text-sm text-muted-foreground">
-                  Notes start with JobTrack 3. Earlier changes are in the full changelog.
+                  Notes start with version 3. Earlier changes are in the full changelog.
                 </p>
               </div>
             )}

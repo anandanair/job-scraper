@@ -545,7 +545,7 @@ export function Step4LookFor({
 
         {/* Strategy */}
         <section className={setupCard}>
-          <p className={setupFieldLabel}>How should JobTrack pick jobs for you?</p>
+          <p className={setupFieldLabel}>How should Shortlisted pick jobs for you?</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup">
             {[
               {

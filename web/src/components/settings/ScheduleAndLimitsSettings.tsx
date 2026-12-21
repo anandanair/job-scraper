@@ -330,10 +330,10 @@ export function ScheduleAndLimitsSettings({
   const [repoInfo, setRepoInfo] = useState<GitRepoInfo>({
     detected: false,
     owner: null,
-    repo: "job-scraper",
+    repo: "shortlisted",
     isUpstream: true,
     upstreamOwner: "anandanair",
-    upstreamRepo: "job-scraper",
+    upstreamRepo: "shortlisted",
   });
   const [currentTimeStr, setCurrentTimeStr] = useState("");
   const [runningWorkflows, setRunningWorkflows] = useState<RunningWorkflowInfo[]>([]);
@@ -416,10 +416,10 @@ export function ScheduleAndLimitsSettings({
           setRepoInfo({
             detected: data.detected,
             owner: data.owner,
-            repo: data.repo || "job-scraper",
+            repo: data.repo || "shortlisted",
             isUpstream: data.isUpstream,
             upstreamOwner: data.upstreamOwner || "anandanair",
-            upstreamRepo: data.upstreamRepo || "job-scraper",
+            upstreamRepo: data.upstreamRepo || "shortlisted",
           });
         }
       })
@@ -675,7 +675,7 @@ export function ScheduleAndLimitsSettings({
       />
       <SettingsSectionHeader
         title="Schedule & limits"
-        description="Control when JobTrack runs automatically, daily AI limits, manual tasks, and app updates."
+        description="Control when Shortlisted runs automatically, daily AI limits, manual tasks, and app updates."
         action={
           onNavigateToLogs ? (
             <button
@@ -1191,7 +1191,7 @@ export function ScheduleAndLimitsSettings({
                 </span>
               </div>
               <p className="pt-1 text-[11px] text-subtle-foreground">
-                These are daily limits wherever JobTrack runs. Each run only does what&apos;s left for the day. Cover
+                These are daily limits wherever Shortlisted runs. Each run only does what&apos;s left for the day. Cover
                 letters, answers, outreach and interview prep use AI only when you click them.
               </p>
             </div>

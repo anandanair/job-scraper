@@ -1,5 +1,5 @@
 /**
- * What JobTrack is doing in the background, in plain words: groups recent automation_runs
+ * What Shortlisted is doing in the background, in plain words: groups recent automation_runs
  * rows into one "session" (e.g. find → score → tailor → clean up) for the Live activity panel
  * and the dashboard banner. Each step is a run report (runReport.ts). Pure, so the API route
  * and tests share it.

@@ -33,7 +33,7 @@ export function GitHubAutomationDialog({
   return (
     <AppDialog open={open} onOpenChange={onOpenChange} size="2xl">
       <AppDialogHeader
-        title="Run JobTrack in the cloud with GitHub"
+        title="Run Shortlisted in the cloud with GitHub"
         description="Daily runs happen on GitHub's servers, even when this computer is off. You need a free GitHub account."
         icon={<GitFork className="size-5" />}
         tone="brand"

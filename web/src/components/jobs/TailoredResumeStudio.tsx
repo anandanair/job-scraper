@@ -65,7 +65,7 @@ const SavedPdfView = dynamic(() => import("@/components/resume/SavedPdfView"), {
   loading: () => null,
 });
 
-const EDITOR_OPEN_KEY = "jobtrack-tailor-editor-open";
+const EDITOR_OPEN_KEY = "shortlisted-tailor-editor-open";
 
 interface TailoredResumeStudioProps {
   jobId: string;

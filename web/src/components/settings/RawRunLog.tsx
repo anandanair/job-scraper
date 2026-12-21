@@ -198,7 +198,7 @@ export function RawRunLog({ run }: { run: AutomationRun }) {
     const unsubscribe = subscribeToTable({
       table: "automation_runs",
       filter: `workflow_id=eq.${run.workflow_id}`,
-      channelName: `jobtrack-realtime-run-${run.workflow_id}-${Date.now()}`,
+      channelName: `shortlisted-realtime-run-${run.workflow_id}-${Date.now()}`,
       onChange: (payload) => {
         if ((payload.eventType === "INSERT" || payload.eventType === "UPDATE") && payload.new) {
           applyTelemetryRow(payload.new as unknown as AutomationRun);

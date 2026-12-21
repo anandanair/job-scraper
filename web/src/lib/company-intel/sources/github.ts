@@ -4,7 +4,7 @@ import { EntityContext, extractDomainHost } from "../validators";
 
 const GH_HEADERS = {
   Accept: "application/vnd.github+json",
-  "User-Agent": "JobTrack/2.0 (Company Intelligence)",
+  "User-Agent": "Shortlisted/2.0 (Company Intelligence)",
 };
 
 const IGNORED_GH_ORGS = new Set([
@@ -36,7 +36,7 @@ export async function fetchCompanyGitHubActivity(
   try {
     // Domain may come from a scraped application URL: guard against SSRF.
     const homeRes = await safeFetch(`https://${domain}`, {
-      headers: { "User-Agent": "Mozilla/5.0 (compatible; JobTrack/2.0)" },
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; Shortlisted/2.0)" },
       timeoutMs: 4500,
     });
     if (homeRes.ok) {

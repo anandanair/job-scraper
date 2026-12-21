@@ -247,11 +247,11 @@ export function renderReleaseBody(curated: string): string {
   return `${summary}${body.trim()}`.trim();
 }
 
-/** Title for the GitHub Release, e.g. "JobTrack v3.0.0 · A calmer way to apply". */
+/** Title for the GitHub Release, e.g. "Shortlisted v3.0.0 · A calmer way to apply". */
 export function renderReleaseTitle(version: string, curated: string | null): string {
   const tag = `v${version.replace(/^v/i, "")}`;
   const title = curated ? splitFrontmatter(curated).data.title : "";
-  return title ? `JobTrack ${tag} · ${title}` : `JobTrack ${tag}`;
+  return title ? `Shortlisted ${tag} · ${title}` : `Shortlisted ${tag}`;
 }
 
 /** Pulls the human title back out of a release name built by renderReleaseTitle. */

@@ -434,7 +434,7 @@ export function DreamJobSettings({ settings, onChange }: DreamJobSettingsProps) 
     <div className="space-y-5">
       <SettingsSectionHeader
         title="Match criteria"
-        description="Choose how JobTrack scores each role and what matters most in your next job."
+        description="Choose how Shortlisted scores each role and what matters most in your next job."
       />
 
       {/* 1. Search Mode */}

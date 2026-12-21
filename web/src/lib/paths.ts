@@ -1,6 +1,8 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
+import { APP_NAME, APP_SLUG, LEGACY_APP_NAME, LEGACY_PORTABLE_MARKER, LEGACY_SLUG, PORTABLE_MARKER } from "./brand";
+import { appEnv } from "./env-compat";
 
 export type PackagedMode = "portable" | "electron";
 
@@ -17,9 +19,17 @@ export function currentDir(): string {
   return path.resolve(/*turbopackIgnore: true*/ process.cwd());
 }
 
+/** True when dir holds a portable package marker (current or pre-rename name). */
+export function hasPortableMarker(dir: string): boolean {
+  return (
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, PORTABLE_MARKER)) ||
+    fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, LEGACY_PORTABLE_MARKER))
+  );
+}
+
 function hasRuntimeMarkers(dir: string): boolean {
   return (
-    fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, ".jobtrack-portable")) ||
+    hasPortableMarker(dir) ||
     fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "supabase_setup", "init.sql")) ||
     (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "web", "package.json")) &&
       (fs.existsSync(/*turbopackIgnore: true*/ path.join(dir, "package.json")) ||
@@ -29,11 +39,11 @@ function hasRuntimeMarkers(dir: string): boolean {
 }
 
 /**
- * Resolves the root containing JobTrack's runtime files (package.json,
+ * Resolves the root containing the app's runtime files (package.json,
  * supabase_setup/, release-notes/, dist-workers/, etc.).
  */
 export function getRuntimeRoot(cwd: string = currentDir()): string {
-  const explicit = process.env.JOBTRACK_RUNTIME_DIR?.trim();
+  const explicit = appEnv("RUNTIME_DIR")?.trim();
   if (explicit) return path.resolve(explicit);
 
   const candidates = [
@@ -48,15 +58,15 @@ export function getRuntimeRoot(cwd: string = currentDir()): string {
 }
 
 /**
- * Detects whether JobTrack is running as a packaged Portable or Electron build.
+ * Detects whether the app is running as a packaged Portable or Electron build.
  */
 export function getPackagedMode(cwd: string = currentDir()): PackagedMode | null {
-  const raw = (process.env.JOBTRACK_PACKAGED || "").trim().toLowerCase();
+  const raw = (appEnv("PACKAGED") || "").trim().toLowerCase();
   if (raw === "electron") return "electron";
   if (raw === "portable" || raw === "1" || raw === "true") return "portable";
 
   const runtimeRoot = getRuntimeRoot(cwd);
-  if (fs.existsSync(/*turbopackIgnore: true*/ path.join(runtimeRoot, ".jobtrack-portable"))) {
+  if (hasPortableMarker(runtimeRoot)) {
     return "portable";
   }
   return null;
@@ -66,30 +76,42 @@ export function isPackagedRuntime(cwd: string = currentDir()): boolean {
   return getPackagedMode(cwd) !== null;
 }
 
-/**
- * Standard OS-native writable App Data directory for packaged installs.
- */
-export function getDefaultAppDataDir(): string {
+function appDataDirFor(name: string, slug: string): string {
   if (process.platform === "win32") {
     const appData =
       process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
-    return path.join(appData, "JobTrack");
+    return path.join(appData, name);
   }
   if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", "JobTrack");
+    return path.join(os.homedir(), "Library", "Application Support", name);
   }
   return path.join(
     process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
-    "jobtrack"
+    slug
   );
 }
 
 /**
- * Resolves the writable directory for user credentials (.env.local) and logs (.jobtrack/).
- * Packaged builds use OS App Data (or JOBTRACK_DATA_DIR); dev/Git installs use the repo root.
+ * Standard OS-native writable App Data directory for packaged installs.
+ */
+export function getDefaultAppDataDir(): string {
+  return appDataDirFor(APP_NAME, APP_SLUG);
+}
+
+/**
+ * The App Data directory packaged installs used before the rename to Shortlisted (v3.4).
+ * The desktop app and the portable launcher move it to getDefaultAppDataDir() on first launch.
+ */
+export function getLegacyAppDataDir(): string {
+  return appDataDirFor(LEGACY_APP_NAME, LEGACY_SLUG);
+}
+
+/**
+ * Resolves the writable directory for user credentials (.env.local) and logs (.shortlisted/).
+ * Packaged builds use OS App Data (or SHORTLISTED_DATA_DIR); dev/Git installs use the repo root.
  */
 export function getDataDir(cwd: string = currentDir()): string {
-  const explicit = process.env.JOBTRACK_DATA_DIR?.trim();
+  const explicit = appEnv("DATA_DIR")?.trim();
   if (explicit) return path.resolve(explicit);
 
   if (isPackagedRuntime(cwd)) {
@@ -118,13 +140,14 @@ export function getWebDir(cwd: string = currentDir()): string {
 }
 
 /**
- * One-time non-destructive migration of Supabase credentials from a legacy ~/JobTrack
+ * One-time non-destructive migration of Supabase credentials from a git install (~/Shortlisted
+ * or the pre-rename ~/JobTrack)
  * install into the packaged OS App Data directory.
  */
 export function migrateLegacyEnvIfNeeded(
   extraCandidates: string[] = []
 ): { migrated: boolean; source?: string; target?: string } {
-  if (!isPackagedRuntime() && !process.env.JOBTRACK_DATA_DIR?.trim()) {
+  if (!isPackagedRuntime() && !appEnv("DATA_DIR")?.trim()) {
     return { migrated: false };
   }
 
@@ -135,13 +158,12 @@ export function migrateLegacyEnvIfNeeded(
   }
 
   const runtimeRoot = getRuntimeRoot();
-  const defaultInstallDir = path.join(os.homedir(), "JobTrack");
+  const installDirs = [path.join(os.homedir(), APP_NAME), path.join(os.homedir(), LEGACY_APP_NAME)];
   const candidates = [
     ...extraCandidates,
     path.join(runtimeRoot, "web", ".env.local"),
     path.join(runtimeRoot, ".env.local"),
-    path.join(defaultInstallDir, "web", ".env.local"),
-    path.join(defaultInstallDir, ".env"),
+    ...installDirs.flatMap((dir) => [path.join(dir, "web", ".env.local"), path.join(dir, ".env")]),
   ];
 
   for (const src of candidates) {

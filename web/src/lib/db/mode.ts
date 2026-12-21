@@ -1,13 +1,15 @@
 import { readEnvFiles } from "@/lib/env";
 
 /**
- * Where JobTrack keeps its data.
+ * Where the app keeps its data.
  * - "local": PGlite on this computer, served by the db-host process (see lib/db/local/).
  * - "supabase": a Supabase project (URL + service-role key in the env file).
  */
 export type DbMode = "local" | "supabase";
 
-export const DB_MODE_ENV_KEY = "JOBTRACK_DB_MODE";
+export const DB_MODE_ENV_KEY = "SHORTLISTED_DB_MODE";
+/** The pre-rename key; still read from older .env files (rewritten on startup). */
+export const LEGACY_DB_MODE_ENV_KEY = "JOBTRACK_DB_MODE";
 
 function readSetting(key: string): string {
   const fromProcess = process.env[key]?.trim();
@@ -35,11 +37,14 @@ export function resolveDbMode(explicit: string, hasSupabase: boolean): DbMode | 
 
 /**
  * The active mode, or null when setup has not chosen one yet.
- * An explicit JOBTRACK_DB_MODE wins; otherwise Supabase credentials mean Supabase
+ * An explicit SHORTLISTED_DB_MODE (or the pre-rename JOBTRACK_DB_MODE) wins; otherwise Supabase credentials mean Supabase
  * (every install from before local mode existed, and GitHub Actions).
  */
 export function getDbMode(): DbMode | null {
-  return resolveDbMode(readSetting(DB_MODE_ENV_KEY), hasSupabaseCredentials());
+  return resolveDbMode(
+    readSetting(DB_MODE_ENV_KEY) || readSetting(LEGACY_DB_MODE_ENV_KEY),
+    hasSupabaseCredentials()
+  );
 }
 
 export function isLocalMode(): boolean {

@@ -60,7 +60,7 @@ async function discoverBoardFromDomain(domain: string): Promise<DetectedBoard | 
     try {
       // Domain may come from a scraped application URL: guard against SSRF.
       const res = await safeFetch(url, {
-        headers: { "User-Agent": "Mozilla/5.0 (compatible; JobTrack/2.0)" },
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; Shortlisted/2.0)" },
         timeoutMs: 4000,
       });
       if (!res.ok) continue;

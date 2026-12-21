@@ -1,22 +1,33 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getEnvFilePaths } from "./env";
 import {
   getDataDir,
   getDefaultAppDataDir,
+  getLegacyAppDataDir,
   getPackagedMode,
   getRuntimeRoot,
   isPackagedRuntime,
   migrateLegacyEnvIfNeeded,
 } from "./paths";
 
-const SAVED_ENV = {
-  JOBTRACK_PACKAGED: process.env.JOBTRACK_PACKAGED,
-  JOBTRACK_DATA_DIR: process.env.JOBTRACK_DATA_DIR,
-  JOBTRACK_RUNTIME_DIR: process.env.JOBTRACK_RUNTIME_DIR,
-};
+const ENV_KEYS = [
+  "SHORTLISTED_PACKAGED",
+  "SHORTLISTED_DATA_DIR",
+  "SHORTLISTED_RUNTIME_DIR",
+  "JOBTRACK_PACKAGED",
+  "JOBTRACK_DATA_DIR",
+  "JOBTRACK_RUNTIME_DIR",
+];
+const SAVED_ENV = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
+
+function clearAppEnv() {
+  for (const k of ENV_KEYS) delete process.env[k];
+}
+
+beforeEach(clearAppEnv);
 
 afterEach(() => {
   for (const [k, v] of Object.entries(SAVED_ENV)) {
@@ -27,10 +38,6 @@ afterEach(() => {
 
 describe("paths & packaged runtime resolution", () => {
   it("defaults to unpackaged dev mode when markers are absent", () => {
-    delete process.env.JOBTRACK_PACKAGED;
-    delete process.env.JOBTRACK_DATA_DIR;
-    delete process.env.JOBTRACK_RUNTIME_DIR;
-
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jt-paths-dev-"));
     try {
       expect(getPackagedMode(tmp)).toBeNull();
@@ -40,12 +47,11 @@ describe("paths & packaged runtime resolution", () => {
     }
   });
 
-  it("detects portable mode from .jobtrack-portable marker", () => {
-    delete process.env.JOBTRACK_PACKAGED;
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "jt-paths-port-"));
+  it.each([".shortlisted-portable", ".jobtrack-portable"])("detects portable mode from the %s marker", (marker) => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sl-paths-port-"));
     try {
-      fs.writeFileSync(path.join(tmp, ".jobtrack-portable"), '{"version":"1.0.0"}', "utf-8");
-      process.env.JOBTRACK_RUNTIME_DIR = tmp;
+      fs.writeFileSync(path.join(tmp, marker), '{"version":"1.0.0"}', "utf-8");
+      process.env.SHORTLISTED_RUNTIME_DIR = tmp;
 
       expect(getRuntimeRoot()).toBe(tmp);
       expect(getPackagedMode()).toBe("portable");
@@ -56,11 +62,34 @@ describe("paths & packaged runtime resolution", () => {
     }
   });
 
-  it("routes env files to JOBTRACK_DATA_DIR when packaged", () => {
+  it("names the app data folder Shortlisted, and the pre-rename one JobTrack", () => {
+    const current = path.basename(getDefaultAppDataDir()).toLowerCase();
+    const legacy = path.basename(getLegacyAppDataDir()).toLowerCase();
+    expect(current).toBe("shortlisted");
+    expect(legacy).toBe("jobtrack");
+    expect(path.dirname(getDefaultAppDataDir())).toBe(path.dirname(getLegacyAppDataDir()));
+  });
+
+  it("still reads the pre-rename JOBTRACK_* variables", () => {
+    const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "sl-legacy-env-"));
+    try {
+      process.env.JOBTRACK_PACKAGED = "portable";
+      process.env.JOBTRACK_DATA_DIR = tmpData;
+      expect(getPackagedMode()).toBe("portable");
+      expect(getDataDir()).toBe(path.resolve(tmpData));
+
+      process.env.SHORTLISTED_DATA_DIR = path.join(tmpData, "new");
+      expect(getDataDir()).toBe(path.resolve(tmpData, "new"));
+    } finally {
+      fs.rmSync(tmpData, { recursive: true, force: true });
+    }
+  });
+
+  it("routes env files to SHORTLISTED_DATA_DIR when packaged", () => {
     const tmpData = fs.mkdtempSync(path.join(os.tmpdir(), "jt-data-"));
     try {
-      process.env.JOBTRACK_PACKAGED = "electron";
-      process.env.JOBTRACK_DATA_DIR = tmpData;
+      process.env.SHORTLISTED_PACKAGED = "electron";
+      process.env.SHORTLISTED_DATA_DIR = tmpData;
 
       expect(getPackagedMode()).toBe("electron");
       const { webEnvPath, rootEnvPath } = getEnvFilePaths();
@@ -84,9 +113,9 @@ describe("paths & packaged runtime resolution", () => {
         "utf-8"
       );
 
-      process.env.JOBTRACK_PACKAGED = "portable";
-      process.env.JOBTRACK_DATA_DIR = dataDir;
-      process.env.JOBTRACK_RUNTIME_DIR = path.join(tmpRoot, "legacy");
+      process.env.SHORTLISTED_PACKAGED = "portable";
+      process.env.SHORTLISTED_DATA_DIR = dataDir;
+      process.env.SHORTLISTED_RUNTIME_DIR = path.join(tmpRoot, "legacy");
 
       const first = migrateLegacyEnvIfNeeded([legacyEnv]);
       expect(first.migrated).toBe(true);

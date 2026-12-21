@@ -51,7 +51,7 @@ export async function runPendingMigrations(
       appliedCount: 0,
       remaining: status.pending.length,
       reason:
-        "The exec_migration booster is not installed. Apply the pending SQL from the JobTrack dashboard banner once to enable automatic migrations.",
+        "The exec_migration booster is not installed. Apply the pending SQL from the Shortlisted dashboard banner once to enable automatic migrations.",
     };
   }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * JobTrack Portable Package Builder (Phase 1)
+ * Shortlisted Portable Package Builder
  *
  * Usage:
  *   node scripts/build-portable.mjs [--platform win32|darwin] [--arch x64|arm64] [--skip-build] [--use-local-node] [--zip]
@@ -12,6 +12,12 @@ import https from "node:https";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { copyDir, runOrThrow, stageStandaloneApp } from "./lib/stage-standalone.mjs";
+import {
+  LAUNCHER_NAMES,
+  LEGACY_LAUNCHER_NAMES,
+  macLauncherScript,
+  windowsLauncherScript,
+} from "./portable-launcher.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
@@ -33,7 +39,7 @@ function readVersion() {
 
 function downloadToFile(url, destPath) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, { headers: { "User-Agent": "JobTrack-Builder" } }, (res) => {
+    const req = https.get(url, { headers: { "User-Agent": "Shortlisted-Builder" } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         downloadToFile(res.headers.location, destPath).then(resolve, reject);
         return;
@@ -160,7 +166,7 @@ async function main() {
   const version = readVersion();
   const shortOs = platform === "win32" ? "win" : platform === "darwin" ? "mac" : platform;
   const distBase = path.join(repoRoot, "dist");
-  const stageName = `JobTrack-portable-${shortOs}-${arch}`;
+  const stageName = `Shortlisted-portable-${shortOs}-${arch}`;
   const stageDir = path.join(distBase, stageName);
   const appDir = path.join(stageDir, "app");
   const runtimeDir = path.join(stageDir, "runtime");
@@ -180,8 +186,12 @@ async function main() {
     null,
     2
   );
-  fs.writeFileSync(path.join(appDir, ".jobtrack-portable"), marker, "utf-8");
-  fs.writeFileSync(path.join(stageDir, ".jobtrack-portable"), marker, "utf-8");
+  // Both marker names: a v3.3 updater only copies .jobtrack-portable into an existing package.
+  // TODO(rename cleanup, after 2027-06-21): drop the legacy marker and launcher.
+  for (const markerName of [".shortlisted-portable", ".jobtrack-portable"]) {
+    fs.writeFileSync(path.join(appDir, markerName), marker, "utf-8");
+    fs.writeFileSync(path.join(stageDir, markerName), marker, "utf-8");
+  }
 
   fs.copyFileSync(
     path.join(repoRoot, "scripts", "portable-launcher.mjs"),
@@ -194,33 +204,17 @@ async function main() {
 
   await stageNodeRuntime({ platform, arch, runtimeDir, useLocalNode, nodeVersion });
 
+  // The new launcher, plus the old name a v3.3 updater copies over (same contents).
   if (platform === "win32") {
-    const bat = [
-      "@echo off",
-      "setlocal",
-      'title JobTrack',
-      'cd /d "%~dp0"',
-      'if not exist "runtime\\node.exe" (',
-      '  echo [ERROR] Bundled runtime\\node.exe not found.',
-      "  pause",
-      "  exit /b 1",
-      ")",
-      '"%~dp0runtime\\node.exe" "%~dp0scripts\\portable-launcher.mjs" %*',
-      "if %errorlevel% neq 0 pause",
-      "",
-    ].join("\r\n");
-    fs.writeFileSync(path.join(stageDir, "JobTrack.bat"), bat, "utf-8");
+    for (const name of [LAUNCHER_NAMES.win32, LEGACY_LAUNCHER_NAMES.win32]) {
+      fs.writeFileSync(path.join(stageDir, name), windowsLauncherScript(), "utf-8");
+    }
   } else {
-    const cmd = [
-      "#!/usr/bin/env bash",
-      'DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
-      'cd "$DIR"',
-      'exec "$DIR/runtime/node" "$DIR/scripts/portable-launcher.mjs" "$@"',
-      "",
-    ].join("\n");
-    const cmdPath = path.join(stageDir, "JobTrack.command");
-    fs.writeFileSync(cmdPath, cmd, "utf-8");
-    fs.chmodSync(cmdPath, 0o755);
+    for (const name of [LAUNCHER_NAMES.other, LEGACY_LAUNCHER_NAMES.other]) {
+      const cmdPath = path.join(stageDir, name);
+      fs.writeFileSync(cmdPath, macLauncherScript(), "utf-8");
+      fs.chmodSync(cmdPath, 0o755);
+    }
   }
 
   console.log(`[build-portable] Portable bundle ready: ${stageDir}`);

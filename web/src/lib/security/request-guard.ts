@@ -1,12 +1,12 @@
 /**
- * Request guard for JobTrack's API route handlers.
+ * Request guard for Shortlisted's API route handlers.
  *
- * JobTrack's API has no user authentication: it is a single-user app that is meant to
+ * Shortlisted's API has no user authentication: it is a single-user app that is meant to
  * run on the user's own machine and uses the Supabase service-role key on the server.
  * The guard keeps that API reachable only by the app's own pages and local scripts:
  *
  *  1. Host allowlist (DNS-rebinding defence): when self-hosted, the Host header must be
- *     a loopback name or one listed in JOBTRACK_ALLOWED_HOSTS.
+ *     a loopback name or one listed in SHORTLISTED_ALLOWED_HOSTS.
  *  2. Cross-site browser requests are rejected (CSRF defence): `Sec-Fetch-Site: cross-site`
  *     or an `Origin` whose host differs from the request's Host.
  *
@@ -20,7 +20,7 @@ export interface GuardInput {
   host: string | null;
   origin: string | null;
   secFetchSite: string | null;
-  /** Extra hostnames (no port) allowed in the Host header, e.g. from JOBTRACK_ALLOWED_HOSTS. */
+  /** Extra hostnames (no port) allowed in the Host header, e.g. from SHORTLISTED_ALLOWED_HOSTS. */
   allowedHosts?: string[];
   /** True on hosted platforms (e.g. Vercel) where the Host allowlist cannot be known ahead of time. */
   isHosted?: boolean;
@@ -61,7 +61,7 @@ export function checkApiRequest(input: GuardInput): GuardResult {
       return {
         ok: false,
         status: 403,
-        reason: `Host "${hostname || "(missing)"}" is not allowed. Add it to JOBTRACK_ALLOWED_HOSTS to permit access.`,
+        reason: `Host "${hostname || "(missing)"}" is not allowed. Add it to SHORTLISTED_ALLOWED_HOSTS to permit access.`,
       };
     }
   }

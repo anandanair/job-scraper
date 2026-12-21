@@ -1,8 +1,8 @@
 {
-  "name": "jobtrack-desktop",
+  "name": "shortlisted-desktop",
   "version": "3.3.1",
   "private": true,
-  "description": "JobTrack Desktop Application (Electron shell)",
+  "description": "Shortlisted Desktop Application (Electron shell)",
   "main": "dist-electron/main.js",
   "scripts": {
     "build:main": "node ../scripts/build-desktop-main.mjs",

@@ -904,7 +904,7 @@ ON CONFLICT DO NOTHING;`,
     id: "20261218_02_jobs_scored_at",
     title: "Daily Scoring Limit",
     description:
-      "Adds jobs.scored_at so the daily job-scoring limit counts jobs scored today, wherever JobTrack runs.",
+      "Adds jobs.scored_at so the daily job-scoring limit counts jobs scored today, wherever Shortlisted runs.",
     sql: `ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "scored_at" timestamp with time zone;
 CREATE INDEX IF NOT EXISTS "idx_jobs_scored_at" ON "public"."jobs" ("scored_at") WHERE "scored_at" IS NOT NULL;
 COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored by AI (counts toward the daily scoring limit).';`,

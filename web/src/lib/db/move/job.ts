@@ -85,10 +85,10 @@ export interface StartMoveOptions {
   usePrevious?: boolean;
 }
 
-const store = globalThis as typeof globalThis & { __jobtrackMoveStatus?: MoveStatus | null };
+const store = globalThis as typeof globalThis & { __shortlistedMoveStatus?: MoveStatus | null };
 
 export function getMoveStatus(): MoveStatus | null {
-  return store.__jobtrackMoveStatus ?? null;
+  return store.__shortlistedMoveStatus ?? null;
 }
 
 function isRunning(status: MoveStatus | null): boolean {
@@ -166,12 +166,12 @@ async function schemaProblem(client: SupabaseClient, side: "source" | "dest", wh
   if (status.state === "unreachable") return `Couldn't reach ${where}: ${status.error || "no answer"}.`;
   if (status.state !== "pending") return null;
   if (side === "source") {
-    return `${where} needs a database update first. Restart JobTrack and try again.`;
+    return `${where} needs a database update first. Restart Shortlisted and try again.`;
   }
   // The destination is migrated at the start of the move; it only needs the migration helper.
   return status.boosterAvailable
     ? null
-    : `${where} doesn't have JobTrack's tables yet. Connect it again to set them up.`;
+    : `${where} doesn't have Shortlisted's tables yet. Connect it again to set them up.`;
 }
 
 async function readAutomation(client: SupabaseClient): Promise<{
@@ -247,8 +247,8 @@ export async function checkMove(direction: MoveDirection, options: StartMoveOpti
 // Move
 
 function update(patch: Partial<MoveStatus>): void {
-  const current = store.__jobtrackMoveStatus;
-  if (current) store.__jobtrackMoveStatus = { ...current, ...patch };
+  const current = store.__shortlistedMoveStatus;
+  if (current) store.__shortlistedMoveStatus = { ...current, ...patch };
 }
 
 async function backUpLocal(): Promise<string> {
@@ -329,7 +329,7 @@ async function runMove(direction: MoveDirection, options: StartMoveOptions): Pro
       const where = direction === "to-supabase" ? "on this computer" : "in your Supabase project";
       update({
         warnings: [
-          `Left out ${skippedColumns.length === 1 ? "a field" : "fields"} this version of JobTrack doesn't use: ` +
+          `Left out ${skippedColumns.length === 1 ? "a field" : "fields"} this version of Shortlisted doesn't use: ` +
             `${skippedColumns.join(", ")}. ${skippedColumns.length === 1 ? "It stays" : "They stay"} in the copy ${where}.`,
         ],
       });
@@ -385,7 +385,7 @@ export function startMove(direction: MoveDirection, options: StartMoveOptions = 
     startedAt: new Date().toISOString(),
     finishedAt: null,
   };
-  store.__jobtrackMoveStatus = status;
+  store.__shortlistedMoveStatus = status;
   void runMove(direction, options);
   return status;
 }

@@ -102,7 +102,7 @@ export async function fetchRemoteOkJobs(
       urls.map((u) =>
         fetch(u, {
           headers: {
-            "User-Agent": "JobTrack/2.0 (Open Source Job Discovery Engine)",
+            "User-Agent": "Shortlisted/2.0 (Open Source Job Discovery Engine)",
             Accept: "application/json",
           },
           signal: AbortSignal.timeout(20000),
@@ -125,7 +125,7 @@ export async function fetchRemoteOkJobs(
     if (itemsMap.size === 0) {
       const res = await fetch("https://remoteok.com/api", {
         headers: {
-          "User-Agent": "JobTrack/2.0 (Open Source Job Discovery Engine)",
+          "User-Agent": "Shortlisted/2.0 (Open Source Job Discovery Engine)",
           Accept: "application/json",
         },
         signal: AbortSignal.timeout(20000),

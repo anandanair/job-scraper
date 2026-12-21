@@ -14,6 +14,6 @@ body:
     id: solution
     attributes:
       label: Proposed Solution
-      description: Describe how you envision this working in JobTrack.
+      description: Describe how you envision this working in Shortlisted.
     validations:
       required: true

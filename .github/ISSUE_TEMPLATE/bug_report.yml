@@ -29,7 +29,7 @@ body:
   - type: dropdown
     id: deployment
     attributes:
-      label: How are you running JobTrack?
+      label: How are you running Shortlisted?
       options:
         - Local (Windows - install.ps1 / start.bat)
         - Local (macOS / Linux - install.sh / start.sh)

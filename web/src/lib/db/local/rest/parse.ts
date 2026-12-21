@@ -2,7 +2,7 @@ import { badRequest, unsupported } from "./errors";
 
 /**
  * Parses the PostgREST requests supabase-js sends into a small request model.
- * Only the features JobTrack uses are accepted; anything else fails loudly (unsupported()).
+ * Only the features Shortlisted uses are accepted; anything else fails loudly (unsupported()).
  */
 
 export type SelectItem =

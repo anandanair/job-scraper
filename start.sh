@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# JobTrack Daily Launcher for macOS and Linux
+# Shortlisted Daily Launcher for macOS and Linux
 set -e
 
 GREEN='\033[0;32m'
@@ -13,10 +13,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 if [ ! -f "web/package.json" ]; then
-    if [ -f "job-scraper/web/package.json" ]; then
+    if [ -f "shortlisted/web/package.json" ]; then
+        cd shortlisted
+    elif [ -f "job-scraper/web/package.json" ]; then
         cd job-scraper
     else
-        echo -e "${RED}[ERROR] JobTrack directory not found!${NC}"
+        echo -e "${RED}[ERROR] Shortlisted directory not found!${NC}"
         echo "Please run ./install.sh first to set up the project."
         exit 1
     fi
@@ -25,7 +27,7 @@ fi
 REPO_ROOT="$(pwd)"
 
 echo -e "${BLUE}============================================================${NC}"
-echo -e "${BLUE}      JobTrack: Autonomous Job Scraper & AI Studio          ${NC}"
+echo -e "${BLUE}      Shortlisted: your AI job search agent          ${NC}"
 echo -e "${BLUE}============================================================${NC}"
 echo ""
 
@@ -35,10 +37,10 @@ if ! command -v node &> /dev/null; then
     exit 1
 fi
 
-# 1. Reuse already-running JobTrack server if port 3000 is healthy
+# 1. Reuse already-running Shortlisted server if port 3000 is healthy
 if [ -f "scripts/launch-helper.mjs" ] && node scripts/launch-helper.mjs --check-running --port 3000 >/dev/null 2>&1; then
-    echo -e "${GREEN}[*] JobTrack is already running on http://localhost:3000.${NC}"
-    echo -e "${BLUE}[*] Opening JobTrack in your browser...${NC}"
+    echo -e "${GREEN}[*] Shortlisted is already running on http://localhost:3000.${NC}"
+    echo -e "${BLUE}[*] Opening Shortlisted in your browser...${NC}"
     if [[ "$OSTYPE" == "darwin"* ]]; then
         open "http://localhost:3000" || true
     elif command -v xdg-open &> /dev/null; then
@@ -63,8 +65,8 @@ if [ "$RUN_SCRIPT" != "start" ] && [ "$RUN_SCRIPT" != "dev" ]; then
 fi
 
 echo ""
-echo -e "${BLUE}[*] Starting JobTrack server ($RUN_SCRIPT) on http://localhost:3000...${NC}"
-echo -e "    (Updates are managed safely inside the JobTrack web app)."
+echo -e "${BLUE}[*] Starting Shortlisted server ($RUN_SCRIPT) on http://localhost:3000...${NC}"
+echo -e "    (Updates are managed safely inside the Shortlisted web app)."
 echo -e "    Press Ctrl+C in this terminal to stop the server."
 echo ""
 

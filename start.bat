@@ -1,7 +1,7 @@
 @echo off
 setlocal enabledelayedexpansion
 
-title JobTrack (Press Ctrl+C to Stop)
+title Shortlisted (Press Ctrl+C to Stop)
 
 :: Resolve directory containing this script
 set "SCRIPT_DIR=%~dp0"
@@ -9,11 +9,14 @@ if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 cd /d "%SCRIPT_DIR%"
 
 if not exist "web\package.json" (
-    if exist "job-scraper\web\package.json" (
+    if exist "shortlisted\web\package.json" (
+        set "SCRIPT_DIR=%SCRIPT_DIR%\shortlisted"
+        cd /d "!SCRIPT_DIR!"
+    ) else if exist "job-scraper\web\package.json" (
         set "SCRIPT_DIR=%SCRIPT_DIR%\job-scraper"
         cd /d "!SCRIPT_DIR!"
     ) else (
-        echo [ERROR] JobTrack files not found!
+        echo [ERROR] Shortlisted files not found!
         echo Please run install.bat first to set up the project.
         pause
         exit /b 1
@@ -21,7 +24,7 @@ if not exist "web\package.json" (
 )
 
 echo ============================================================
-echo       JobTrack: Autonomous Job Scraper ^& AI Studio
+echo       Shortlisted: your AI job search agent
 echo ============================================================
 echo.
 
@@ -37,8 +40,8 @@ if %errorlevel% neq 0 (
 :: 2. Reuse already-running server if port 3000 is already healthy
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try { $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/system/health' -UseBasicParsing -TimeoutSec 2; if ($r.StatusCode -eq 200) { exit 0 } else { exit 1 } } catch { exit 1 }" >nul 2>&1
 if %errorlevel% equ 0 (
-    echo [*] JobTrack is already running on http://localhost:3000.
-    echo [*] Opening JobTrack in your browser...
+    echo [*] Shortlisted is already running on http://localhost:3000.
+    echo [*] Opening Shortlisted in your browser...
     start "" "http://localhost:3000"
     exit /b 0
 )
@@ -55,9 +58,9 @@ set "RUN_SCRIPT=start"
 if not exist "web\.next\BUILD_ID" set "RUN_SCRIPT=dev"
 
 echo.
-echo [*] Starting JobTrack server on http://localhost:3000 (%RUN_SCRIPT%)...
+echo [*] Starting Shortlisted server on http://localhost:3000 (%RUN_SCRIPT%)...
 echo [*] Opening http://localhost:3000 once ready...
-echo [*] Keep this window open while using JobTrack. (Press Ctrl+C to stop)
+echo [*] Keep this window open while using Shortlisted. (Press Ctrl+C to stop)
 echo ------------------------------------------------------------
 echo.
 
@@ -69,6 +72,6 @@ call npm run %RUN_SCRIPT%
 
 if %errorlevel% neq 0 (
     echo.
-    echo [ERROR] The JobTrack server stopped with an error code: %errorlevel%
+    echo [ERROR] The Shortlisted server stopped with an error code: %errorlevel%
     pause
 )

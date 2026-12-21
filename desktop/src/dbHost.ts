@@ -1,10 +1,10 @@
 import fs from "fs";
-import path from "path";
+import { metaFileCandidates } from "./migrate";
 
 /**
  * The local database host (web/scripts/db-host.ts) runs as its own detached process on
  * Electron's binary. Quitting or updating must stop it cleanly: an abrupt kill risks an
- * unflushed database and keeps JobTrack.exe locked while the installer swaps files.
+ * unflushed database and keeps the app's exe locked while the installer swaps files.
  * Matches HostInfo in web/src/lib/db/local/paths.ts.
  */
 interface HostInfo {
@@ -14,14 +14,16 @@ interface HostInfo {
 }
 
 function readHostInfo(dataDir: string): HostInfo | null {
-  try {
-    const raw = fs.readFileSync(path.join(dataDir, ".jobtrack", "db-host.json"), "utf8");
-    const info = JSON.parse(raw) as Partial<HostInfo>;
-    if (!info.pid || !info.controlPort || !info.token) return null;
-    return info as HostInfo;
-  } catch {
-    return null;
+  // .jobtrack/ until the first launch after the rename moved it (see migrate.ts)
+  for (const file of metaFileCandidates(dataDir, "db-host.json")) {
+    try {
+      const info = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<HostInfo>;
+      if (info.pid && info.controlPort && info.token) return info as HostInfo;
+    } catch {
+      // try the other location
+    }
   }
+  return null;
 }
 
 function isPidAlive(pid: number): boolean {
@@ -51,5 +53,5 @@ export async function stopLocalDbHost(dataDir: string, timeoutMs = 5000): Promis
     if (!isPidAlive(info.pid)) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  console.warn(`[JobTrack Desktop] Database host (PID ${info.pid}) did not stop in time.`);
+  console.warn(`[Shortlisted Desktop] Database host (PID ${info.pid}) did not stop in time.`);
 }

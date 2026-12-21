@@ -13,6 +13,8 @@ import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvid
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
 import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
+import { STORAGE_MIGRATION_SCRIPT } from "@/lib/storage-migration";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { readEnvFiles } from "@/lib/env";
 import { getDbMode } from "@/lib/db/mode";
 import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
@@ -29,10 +31,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JobTrack",
-  applicationName: "JobTrack",
-  description: "Track and manage job applications scraped from LinkedIn.",
-  appleWebApp: { title: "JobTrack" },
+  title: APP_NAME,
+  applicationName: APP_NAME,
+  description: `${APP_NAME}: ${APP_TAGLINE.toLowerCase()}. Finds jobs, scores how well they fit, tailors your resume and tracks your applications.`,
+  appleWebApp: { title: APP_NAME },
 };
 
 export default function RootLayout({
@@ -57,13 +59,15 @@ export default function RootLayout({
       "",
     dbMode: getDbMode(),
   };
-  const runtimeConfigScript = `window.__JOBTRACK_RUNTIME__=${JSON.stringify(
+  const runtimeConfigScript = `window.__SHORTLISTED_RUNTIME__=${JSON.stringify(
     runtimeConfig
   ).replace(/</g, "\\u003c")};`;
 
   return (
     <html lang="en" data-palette={DEFAULT_PALETTE} suppressHydrationWarning>
       <head>
+        {/* Carries saved choices over from the JobTrack-era storage keys; must run first. */}
+        <script dangerouslySetInnerHTML={{ __html: STORAGE_MIGRATION_SCRIPT }} />
         {/* Applies the saved color theme before first paint. */}
         <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
         {/* Exposes public Supabase Realtime config for prebuilt packaged runtimes. */}

@@ -110,7 +110,7 @@ export function stageStandaloneApp({ repoRoot, targetAppDir, skipBuild = false }
   if (!skipBuild) {
     console.log("[stage-standalone] Building Next.js standalone bundle...");
     runOrThrow("npm", ["--prefix", "web", "run", "build:standalone"], repoRoot, {
-      JOBTRACK_BUILD_TARGET: "standalone",
+      SHORTLISTED_BUILD_TARGET: "standalone",
     });
     console.log("[stage-standalone] Bundling background workers...");
     runOrThrow("node", ["scripts/build-workers.mjs"], repoRoot);

@@ -1,7 +1,7 @@
 import type { HabitState } from "@/types";
 
 /** Window event fired when today's apply progress or streak changes (e.g. after "Mark applied"). */
-export const HABIT_CHANGED_EVENT = "jobtrack:habit-changed";
+export const HABIT_CHANGED_EVENT = "shortlisted:habit-changed";
 
 export interface HabitSnapshot {
   dailyApplyGoal: number;
@@ -10,7 +10,7 @@ export interface HabitSnapshot {
 }
 
 /** Window event fired when the number of applications needing action changes. */
-export const NEEDS_ACTION_EVENT = "jobtrack:needs-action";
+export const NEEDS_ACTION_EVENT = "shortlisted:needs-action";
 
 export function emitNeedsAction(count: number) {
   if (typeof window === "undefined") return;

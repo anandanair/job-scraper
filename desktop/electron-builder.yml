@@ -1,6 +1,9 @@
+# Kept from before the rename to Shortlisted on purpose: the NSIS upgrade GUID and the Windows
+# AppUserModelID come from appId, so changing it would install a second copy instead of
+# upgrading existing ones. Must match APP_USER_MODEL_ID in desktop/src/brand.ts.
 appId: com.jobtrack.app
-productName: JobTrack
-copyright: Copyright © 2026 JobTrack
+productName: Shortlisted
+copyright: Copyright © 2026 Shortlisted
 directories:
   output: dist
 files:
@@ -14,19 +17,19 @@ extraResources:
 publish:
   provider: github
   owner: anandanair
-  repo: job-scraper
+  repo: shortlisted
 win:
   target:
     - target: nsis
       arch:
         - x64
-  icon: ../assets/jobtrack.ico
+  icon: ../assets/shortlisted.ico
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
-  shortcutName: JobTrack
-  artifactName: JobTrack-Setup-${version}.${ext}
+  shortcutName: Shortlisted
+  artifactName: Shortlisted-Setup-${version}.${ext}
 mac:
   category: public.app-category.productivity
   icon: ../web/public/web-app-manifest-512x512.png
@@ -41,4 +44,4 @@ mac:
       arch:
         - arm64
         - x64
-  artifactName: JobTrack-${version}-${arch}.${ext}
+  artifactName: Shortlisted-${version}-${arch}.${ext}

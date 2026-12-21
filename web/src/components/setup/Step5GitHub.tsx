@@ -82,10 +82,10 @@ export function Step5GitHub({
   const [repoInfo, setRepoInfo] = useState<GitRepoInfo>({
     detected: false,
     owner: null,
-    repo: "job-scraper",
+    repo: "shortlisted",
     isUpstream: true,
     upstreamOwner: "anandanair",
-    upstreamRepo: "job-scraper",
+    upstreamRepo: "shortlisted",
   });
   const [isLoadingRepo, setIsLoadingRepo] = useState(true);
 
@@ -313,7 +313,7 @@ export function Step5GitHub({
   };
 
   const tokenCreationUrl =
-    "https://github.com/settings/tokens/new?scopes=repo,workflow&description=JobTrack+Automation";
+    "https://github.com/settings/tokens/new?scopes=repo,workflow&description=Shortlisted+Automation";
 
   const effectiveForkOwner =
     syncResult?.username || manualUsername.trim() || (repoInfo.owner && !repoInfo.isUpstream ? repoInfo.owner : "your-username");

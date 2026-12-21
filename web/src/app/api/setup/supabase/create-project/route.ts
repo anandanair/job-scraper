@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { APP_NAME, SUPABASE_PROJECT_NAME } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
     const body = await req.json();
     const token = body?.token?.trim();
     const region = body?.region?.trim() || "ap-southeast-1"; // Default Singapore / Asia
-    const projectName = body?.projectName?.trim() || "jobtrack";
+    const projectName = body?.projectName?.trim() || SUPABASE_PROJECT_NAME;
     let targetOrgId = body?.organizationId?.trim();
 
     if (!token) {
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
       const createOrgRes = await fetch("https://api.supabase.com/v1/organizations", {
         method: "POST",
         headers,
-        body: JSON.stringify({ name: "JobTrack Org" }),
+        body: JSON.stringify({ name: `${APP_NAME} Org` }),
       });
 
       if (!createOrgRes.ok) {
@@ -90,7 +91,7 @@ export async function POST(req: Request) {
         const createOrgRes = await fetch("https://api.supabase.com/v1/organizations", {
           method: "POST",
           headers,
-          body: JSON.stringify({ name: "JobTrack Org" }),
+          body: JSON.stringify({ name: `${APP_NAME} Org` }),
         });
 
         if (!createOrgRes.ok) {

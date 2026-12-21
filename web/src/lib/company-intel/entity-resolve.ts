@@ -118,7 +118,7 @@ async function fetchWikidataLabels(ids: string[]): Promise<Record<string, string
   const url = `${WIKIDATA_API}?action=wbgetentities&ids=${encodeURIComponent(unique.join("|"))}&props=labels&languages=en&format=json`;
   try {
     const res = await fetch(url, {
-      headers: { "User-Agent": "JobTrack/2.0 (Company Intelligence)" },
+      headers: { "User-Agent": "Shortlisted/2.0 (Company Intelligence)" },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return {};
@@ -163,7 +163,7 @@ export async function resolveCompanyEntity(
   try {
     const searchUrl = `${WIKIDATA_API}?action=wbsearchentities&search=${encodeURIComponent(cleanName)}&language=en&limit=5&format=json`;
     const searchRes = await fetch(searchUrl, {
-      headers: { "User-Agent": "JobTrack/2.0 (Company Intelligence)" },
+      headers: { "User-Agent": "Shortlisted/2.0 (Company Intelligence)" },
       signal: AbortSignal.timeout(4000),
     });
     if (!searchRes.ok) return base;
@@ -175,7 +175,7 @@ export async function resolveCompanyEntity(
     const ids = candidates.map((c) => c.id).filter(Boolean).slice(0, 5);
     const entitiesUrl = `${WIKIDATA_API}?action=wbgetentities&ids=${encodeURIComponent(ids.join("|"))}&props=labels|aliases|claims&languages=en&format=json`;
     const entRes = await fetch(entitiesUrl, {
-      headers: { "User-Agent": "JobTrack/2.0 (Company Intelligence)" },
+      headers: { "User-Agent": "Shortlisted/2.0 (Company Intelligence)" },
       signal: AbortSignal.timeout(4000),
     });
     if (!entRes.ok) return base;

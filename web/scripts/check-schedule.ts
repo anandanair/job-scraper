@@ -18,7 +18,7 @@ import { AppSettings } from "../src/types";
  */
 async function main() {
   console.log("============================================================");
-  console.log("            JobTrack Schedule Gatekeeper Check             ");
+  console.log("            Shortlisted Schedule Gatekeeper Check             ");
   console.log("============================================================");
 
   const args = process.argv.slice(2);

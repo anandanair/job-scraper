@@ -1,12 +1,12 @@
 @echo off
 setlocal enabledelayedexpansion
 
-title JobTrack Installer
+title Shortlisted Installer
 
 cd /d "%~dp0"
 
 echo ============================================================
-echo     JobTrack: Autonomous Job Scraper ^& AI Studio
+echo     Shortlisted: your AI job search agent
 echo                   One-Click Local Installer
 echo ============================================================
 echo.
@@ -29,7 +29,7 @@ if %errorlevel% neq 0 (
         )
     )
     echo.
-    echo [ERROR] Node.js is required to run JobTrack.
+    echo [ERROR] Node.js is required to run Shortlisted.
     echo Please download and install Node.js LTS from: https://nodejs.org
     echo After installation completes, re-run this script.
     echo.
@@ -41,8 +41,10 @@ for /f "tokens=*" %%v in ('node -v') do set NODE_VERSION=%%v
 echo     Found Node.js %NODE_VERSION%
 echo.
 
-:: 2. Determine standardized installation directory (%USERPROFILE%\JobTrack)
-set "TARGET_DIR=%USERPROFILE%\JobTrack"
+:: 2. Determine standardized installation directory (%USERPROFILE%\Shortlisted)
+set "TARGET_DIR=%USERPROFILE%\Shortlisted"
+:: Installs from before the rename to Shortlisted live in %USERPROFILE%\JobTrack: update them in place.
+if not exist "%TARGET_DIR%\web\package.json" if exist "%USERPROFILE%\JobTrack\web\package.json" set "TARGET_DIR=%USERPROFILE%\JobTrack"
 set "IS_DOWNLOADS=0"
 echo "%CD%" | findstr /i "\\Downloads\\" >nul && set "IS_DOWNLOADS=1"
 echo "%CD%" | findstr /i "\\Downloads" >nul && (
@@ -55,7 +57,7 @@ if exist "web\package.json" if "%IS_DOWNLOADS%"=="0" (
 )
 
 if exist "%TARGET_DIR%\web\package.json" (
-    echo [*] Using standardized JobTrack directory: %TARGET_DIR%
+    echo [*] Using existing install directory: %TARGET_DIR%
     cd /d "%TARGET_DIR%"
     goto :HAVE_FILES
 )
@@ -67,20 +69,26 @@ if exist "web\package.json" if "%IS_DOWNLOADS%"=="1" (
     goto :HAVE_FILES
 )
 
+if exist "shortlisted\web\package.json" if "%IS_DOWNLOADS%"=="0" (
+    cd /d "%~dp0shortlisted"
+    set "TARGET_DIR=%CD%"
+    goto :HAVE_FILES
+)
+
 if exist "job-scraper\web\package.json" if "%IS_DOWNLOADS%"=="0" (
     cd /d "%~dp0job-scraper"
     set "TARGET_DIR=%CD%"
     goto :HAVE_FILES
 )
 
-echo [*] Installing JobTrack into %TARGET_DIR%...
+echo [*] Installing Shortlisted into %TARGET_DIR%...
 where git >nul 2>&1
 if %errorlevel% equ 0 (
     echo [*] Cloning via Git...
-    git clone https://github.com/anandanair/job-scraper.git "%TARGET_DIR%"
+    git clone https://github.com/anandanair/shortlisted.git "%TARGET_DIR%"
 ) else (
     echo [*] Git not found. Downloading repository archive via PowerShell...
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/job-scraper/archive/refs/heads/main.zip' -OutFile '%TEMP%\job-scraper.zip'; Unblock-File -Path '%TEMP%\job-scraper.zip' -ErrorAction SilentlyContinue; Expand-Archive -Path '%TEMP%\job-scraper.zip' -DestinationPath '%TEMP%\jt_extract' -Force; New-Item -ItemType Directory -Path (Split-Path '%TARGET_DIR%' -Parent) -Force | Out-Null; Move-Item -Path '%TEMP%\jt_extract\job-scraper-main' -Destination '%TARGET_DIR%' -Force; Get-ChildItem -Path '%TARGET_DIR%' -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue; Remove-Item -Path '%TEMP%\job-scraper.zip', '%TEMP%\jt_extract' -Recurse -Force"
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12; Write-Host 'Downloading repository...'; Invoke-WebRequest -Uri 'https://github.com/anandanair/shortlisted/archive/refs/heads/main.zip' -OutFile '%TEMP%\shortlisted.zip'; Unblock-File -Path '%TEMP%\shortlisted.zip' -ErrorAction SilentlyContinue; Expand-Archive -Path '%TEMP%\shortlisted.zip' -DestinationPath '%TEMP%\sl_extract' -Force; New-Item -ItemType Directory -Path (Split-Path '%TARGET_DIR%' -Parent) -Force | Out-Null; $src = Get-ChildItem -Path '%TEMP%\sl_extract' -Directory | Select-Object -First 1; Move-Item -Path $src.FullName -Destination '%TARGET_DIR%' -Force; Get-ChildItem -Path '%TARGET_DIR%' -Recurse -File -ErrorAction SilentlyContinue | Unblock-File -ErrorAction SilentlyContinue; Remove-Item -Path '%TEMP%\shortlisted.zip', '%TEMP%\sl_extract' -Recurse -Force"
 )
 
 if not exist "%TARGET_DIR%\web\package.json" (
@@ -117,26 +125,26 @@ set "DESKTOP_DIR="
 for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"`) do set "DESKTOP_DIR=%%D"
 if not defined DESKTOP_DIR set "DESKTOP_DIR=%USERPROFILE%\Desktop"
 if exist "%DESKTOP_DIR%" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\JobTrack.lnk'); $s.TargetPath = '%TARGET_DIR%\start.bat'; $s.WorkingDirectory = '%TARGET_DIR%'; $s.Description = 'Launch JobTrack Dashboard'; if (Test-Path '%TARGET_DIR%\assets\jobtrack.ico') { $s.IconLocation = '%TARGET_DIR%\assets\jobtrack.ico,0' }; $s.Save()" >nul 2>&1
-    if exist "%DESKTOP_DIR%\JobTrack.lnk" (
-        echo     Created 'JobTrack' shortcut on your Desktop!
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$ws = New-Object -ComObject WScript.Shell; $s = $ws.CreateShortcut('%DESKTOP_DIR%\Shortlisted.lnk'); $s.TargetPath = '%TARGET_DIR%\start.bat'; $s.WorkingDirectory = '%TARGET_DIR%'; $s.Description = 'Launch Shortlisted, your AI job search agent'; if (Test-Path '%TARGET_DIR%\assets\shortlisted.ico') { $s.IconLocation = '%TARGET_DIR%\assets\shortlisted.ico,0' }; $s.Save(); Remove-Item -Path '%DESKTOP_DIR%\JobTrack.lnk' -Force -ErrorAction SilentlyContinue" >nul 2>&1
+    if exist "%DESKTOP_DIR%\Shortlisted.lnk" (
+        echo     Created 'Shortlisted' shortcut on your Desktop!
     )
 )
 
 :: 5. Launch web server and browser
 echo.
 echo ============================================================
-echo  [SUCCESS] JobTrack installation is complete!
+echo  [SUCCESS] Shortlisted installation is complete!
 echo  Installed to: %TARGET_DIR%
-echo  Desktop shortcut created: JobTrack
+echo  Desktop shortcut created: Shortlisted
 echo ============================================================
 echo.
-echo [*] Starting JobTrack (%RUN_SCRIPT%) on http://localhost:3000...
+echo [*] Starting Shortlisted (%RUN_SCRIPT%) on http://localhost:3000...
 echo [*] Waiting for server readiness before opening http://localhost:3000/setup...
-echo [*] Keep this window open while using JobTrack (Press Ctrl+C to stop).
+echo [*] Keep this window open while using Shortlisted (Press Ctrl+C to stop).
 echo.
 
-title JobTrack Server (Press Ctrl+C to stop)
+title Shortlisted Server (Press Ctrl+C to stop)
 
 if exist "scripts\launch-helper.mjs" (
     start /b "" node "scripts\launch-helper.mjs" --wait-open "http://localhost:3000/setup" --port 3000

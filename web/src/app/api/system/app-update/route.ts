@@ -15,12 +15,14 @@ import {
   UPSTREAM_REPO,
 } from "@/lib/system/releases";
 import { getDataDir } from "@/lib/paths";
+import { newestMetaFile } from "@/lib/meta-dir";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { titleFromReleaseName } from "@/lib/whats-new/notes";
 
 /** When the updater last ran here and whether it finished (from its log). */
 function readLastUpdate(repoRoot: string): { at: string; ok: boolean } | null {
-  const logPath = path.join(repoRoot, ".jobtrack", "last-update.log");
+  const logPath = newestMetaFile(repoRoot, "last-update.log");
+  if (!logPath) return null;
   try {
     const stat = fs.statSync(logPath);
     const text = fs.readFileSync(logPath, "utf-8");
@@ -129,7 +131,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Desktop app updates are handled by the JobTrack desktop updater.",
+            "Desktop app updates are handled by the Shortlisted desktop updater.",
         },
         { status: 400 }
       );
@@ -169,7 +171,7 @@ export async function POST(request: Request) {
     // Copy updater to OS temp dir so it can replace files (and itself) cleanly on Windows.
     const tempUpdater = path.join(
       os.tmpdir(),
-      `jobtrack-updater-${Date.now()}.mjs`
+      `shortlisted-updater-${Date.now()}.mjs`
     );
     fs.copyFileSync(sourceUpdater, tempUpdater);
 
@@ -207,7 +209,7 @@ export async function POST(request: Request) {
       args.push("--stash");
     }
 
-    // Lets the page follow this run in .jobtrack/update-status.json.
+    // Lets the page follow this run in .shortlisted/update-status.json.
     const updateId = crypto.randomUUID();
     args.push("--update-id", updateId);
 
@@ -217,7 +219,7 @@ export async function POST(request: Request) {
     let updaterNode = process.execPath;
     if (isPortable && process.platform === "win32") {
       try {
-        const tempNode = path.join(os.tmpdir(), `jobtrack-node-${Date.now()}.exe`);
+        const tempNode = path.join(os.tmpdir(), `shortlisted-node-${Date.now()}.exe`);
         fs.copyFileSync(process.execPath, tempNode);
         updaterNode = tempNode;
       } catch (copyErr) {
@@ -243,7 +245,7 @@ export async function POST(request: Request) {
       started: true,
       updateId,
       targetTag: rawTag,
-      message: "Updating JobTrack and restarting server...",
+      message: "Updating Shortlisted and restarting server...",
     });
   } catch (err: any) {
     return NextResponse.json(

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AnswerLibraryEntry } from "@/types";
 
 /** Fired after any change to the answer library so every open view reloads it. */
-export const ANSWER_LIBRARY_CHANGED = "jobtrack:answer-library-changed";
+export const ANSWER_LIBRARY_CHANGED = "shortlisted:answer-library-changed";
 
 export function announceLibraryChange() {
   window.dispatchEvent(new Event(ANSWER_LIBRARY_CHANGED));

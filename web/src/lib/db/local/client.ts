@@ -1,9 +1,10 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { runLocalSql } from "./hostClient";
 import { createLocalFetch, type LocalFetch } from "./rest/localFetch";
+import { appEnv } from "@/lib/env-compat";
 
 /** Placeholder origin; requests never leave the process (see localFetch). */
-export const LOCAL_SUPABASE_URL = "http://jobtrack.local";
+export const LOCAL_SUPABASE_URL = "http://shortlisted.local";
 
 let client: SupabaseClient | null = null;
 let localFetch: LocalFetch | null = null;
@@ -15,7 +16,7 @@ let localFetch: LocalFetch | null = null;
 export function getLocalSupabaseClient(): SupabaseClient {
   if (!client) {
     localFetch = createLocalFetch(async (sql) => (await runLocalSql(sql)).rows, {
-      debug: process.env.JOBTRACK_DEBUG_LOCAL_SQL === "1",
+      debug: appEnv("DEBUG_LOCAL_SQL") === "1",
     });
     client = createClient(LOCAL_SUPABASE_URL, "local", {
       global: { fetch: localFetch },

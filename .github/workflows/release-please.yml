@@ -23,7 +23,7 @@ concurrency:
 jobs:
   release-please:
     # Users' forks receive this workflow via Sync Fork; only the primary repo releases.
-    if: github.repository == 'anandanair/job-scraper'
+    if: github.repository == 'anandanair/shortlisted'
     runs-on: ubuntu-latest
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}

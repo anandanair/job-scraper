@@ -80,7 +80,7 @@ function plural(n: number, word: string): string {
 function progressText(status: MoveStatus): string {
   if (status.state === "checking") return "Getting ready…";
   if (status.state === "backing-up") return "Backing up the data already on this computer…";
-  if (status.state === "switching") return "Switching JobTrack over…";
+  if (status.state === "switching") return "Switching Shortlisted over…";
   const label = (status.table && TABLE_LABELS[status.table]) || status.table || "data";
   if (status.phase === "clearing") return "Making room for your data…";
   if (status.phase === "verifying") return `Checking ${label}…`;
@@ -221,8 +221,8 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
         title={toSupabase ? "Move your data to Supabase" : "Move your data to this computer"}
         description={
           toSupabase
-            ? "Copies everything to your Supabase project and switches JobTrack to it. The copy on this computer stays as it is."
-            : "Copies everything to this computer and switches JobTrack to it. Your Supabase project stays as it is."
+            ? "Copies everything to your Supabase project and switches Shortlisted to it. The copy on this computer stays as it is."
+            : "Copies everything to this computer and switches Shortlisted to it. Your Supabase project stays as it is."
         }
         icon={toSupabase ? <Cloud className="size-5" /> : <HardDrive className="size-5" />}
         tone="brand"
@@ -324,7 +324,7 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
                 />
               </div>
             )}
-            <p className="text-xs text-muted-foreground">Keep JobTrack open until this finishes.</p>
+            <p className="text-xs text-muted-foreground">Keep Shortlisted open until this finishes.</p>
           </div>
         )}
 
@@ -334,7 +334,7 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
               <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" />
               <div className="space-y-1">
                 <p className="font-semibold">Your data is now {toSupabase ? "in Supabase" : "on this computer"}.</p>
-                <p>Reload JobTrack to start using it.</p>
+                <p>Reload Shortlisted to start using it.</p>
               </div>
             </div>
             {!toSupabase && (
@@ -375,7 +375,7 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
             <div className="space-y-1">
               <p className="font-semibold">The move didn&apos;t finish.</p>
               <p>{status.error}</p>
-              <p>Nothing changed: JobTrack still uses {sourceName}.</p>
+              <p>Nothing changed: Shortlisted still uses {sourceName}.</p>
             </div>
           </div>
         )}
@@ -405,7 +405,7 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
           )}
           {step === "done" && (
             <button type="button" onClick={() => window.location.reload()} className={primaryButton}>
-              <RefreshCw className="size-4" /> Reload JobTrack
+              <RefreshCw className="size-4" /> Reload Shortlisted
             </button>
           )}
           {step === "failed" && (

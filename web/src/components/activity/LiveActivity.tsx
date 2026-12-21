@@ -88,7 +88,7 @@ function LiveActivityPanel() {
       <SheetContent side="right" className={RUN_SHEET_CLASS}>
         <SheetHeader className="border-b border-border/70 px-5 py-4">
           <SheetTitle className="text-base font-semibold">Live activity</SheetTitle>
-          <SheetDescription>What JobTrack is doing in the background.</SheetDescription>
+          <SheetDescription>What Shortlisted is doing in the background.</SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
@@ -99,7 +99,7 @@ function LiveActivityPanel() {
               </span>
               <p className="text-sm font-semibold text-foreground">Nothing is running right now</p>
               <p className="max-w-xs text-sm text-muted-foreground text-pretty">
-                When JobTrack finds, scores or tailors jobs, you can follow it here as it happens.
+                When Shortlisted finds, scores or tailors jobs, you can follow it here as it happens.
               </p>
             </div>
           ) : (

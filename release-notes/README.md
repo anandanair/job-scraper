@@ -1,6 +1,6 @@
 # Release notes
 
-These notes are written for people who use JobTrack. They become the GitHub Release text and the app's **What's new** page (`/whats-new`).
+These notes are written for people who use Shortlisted. They become the GitHub Release text and the app's **What's new** page (`/whats-new`).
 
 ## How it works
 
@@ -32,7 +32,7 @@ A feature adds cards (`Title — text`, with a spaced em dash), and an optional 
 ### What's New
 
 <!-- icon: bell -->
-- Follow-up reminders — JobTrack tells you when it's time to check in on an application.
+- Follow-up reminders — Shortlisted tells you when it's time to check in on an application.
 
 ### Improved
 

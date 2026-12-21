@@ -12,7 +12,7 @@
 export type PaletteId = "jade" | "lagoon" | "berry" | "periwinkle" | "classic";
 
 export const DEFAULT_PALETTE: PaletteId = "jade";
-export const PALETTE_STORAGE_KEY = "jobtrack-palette";
+export const PALETTE_STORAGE_KEY = "shortlisted-palette";
 
 type ModeColors = {
   background: string;

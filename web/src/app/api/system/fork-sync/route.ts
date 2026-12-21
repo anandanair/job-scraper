@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { detectInstallEnvironment, UPSTREAM_OWNER } from "@/lib/system/releases";
+import { detectInstallEnvironment, UPSTREAM_OWNER, UPSTREAM_REPO } from "@/lib/system/releases";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
 
     const env = detectInstallEnvironment(savedOwner, savedRepo);
     const owner = body.owner?.trim() || env.originOwner;
-    const repo = body.repo?.trim() || env.originRepo || "job-scraper";
+    const repo = body.repo?.trim() || env.originRepo || UPSTREAM_REPO;
 
     if (!owner || owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase()) {
       return NextResponse.json(
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const headers = {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
-      "User-Agent": "JobTrack-ForkSync",
+      "User-Agent": "Shortlisted-ForkSync",
       "X-GitHub-Api-Version": "2022-11-28",
       "Content-Type": "application/json",
     };

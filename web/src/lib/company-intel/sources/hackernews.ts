@@ -43,7 +43,7 @@ export async function fetchHackerNewsPulse(
 
   try {
     const res = await fetch(`${ALGOLIA_SEARCH_BY_DATE}?${params.toString()}`, {
-      headers: { "User-Agent": "JobTrack/2.0 (Company Intelligence)" },
+      headers: { "User-Agent": "Shortlisted/2.0 (Company Intelligence)" },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];

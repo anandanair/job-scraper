@@ -5,7 +5,7 @@ import { ActivityRunInput, buildActivity, STALE_RUNNING_MS } from "@/lib/activit
 export const dynamic = "force-dynamic";
 
 /**
- * What JobTrack is doing in the background right now (or just finished), in plain words.
+ * What Shortlisted is doing in the background right now (or just finished), in plain words.
  * GET /api/activity → { activity }
  */
 export async function GET() {

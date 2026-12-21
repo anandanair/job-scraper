@@ -1,7 +1,7 @@
 /**
  * Daily AI work limits (jobs scored / resumes tailored per day).
  *
- * The limit is a daily total wherever JobTrack runs: each worker run checks what
+ * The limit is a daily total wherever Shortlisted runs: each worker run checks what
  * was already done today (in the schedule time zone) and only does the rest.
  * `jobs_to_*_per_run` stay in app_settings for older GitHub forks that haven't
  * synced yet; current workers ignore them.

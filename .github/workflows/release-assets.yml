@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build_portable:
-    if: github.repository == 'anandanair/job-scraper'
+    if: github.repository == 'anandanair/shortlisted'
     strategy:
       fail-fast: false
       matrix:
@@ -27,15 +27,18 @@ jobs:
           - os: windows-latest
             platform: win32
             arch: x64
-            artifact_name: JobTrack-portable-win-x64.zip
+            artifact_name: Shortlisted-portable-win-x64.zip
+            legacy_name: JobTrack-portable-win-x64.zip
           - os: macos-15
             platform: darwin
             arch: arm64
-            artifact_name: JobTrack-portable-mac-arm64.zip
+            artifact_name: Shortlisted-portable-mac-arm64.zip
+            legacy_name: JobTrack-portable-mac-arm64.zip
           - os: macos-15-intel
             platform: darwin
             arch: x64
-            artifact_name: JobTrack-portable-mac-x64.zip
+            artifact_name: Shortlisted-portable-mac-x64.zip
+            legacy_name: JobTrack-portable-mac-x64.zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -63,12 +66,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ inputs.tag }}
           ASSET_PATH: dist/${{ matrix.artifact_name }}
+          LEGACY_PATH: dist/${{ matrix.legacy_name }}
         # Windows runners default to PowerShell, where "$TAG_NAME" is an (empty) PS variable.
         shell: bash
-        run: gh release upload "$TAG_NAME" "$ASSET_PATH" --clobber
+        # The same zip is also uploaded under its JobTrack name: updaters from before the rename
+        # to Shortlisted (v3.3 and older) only look for that name.
+        # TODO(rename cleanup, after 2027-06-21): stop uploading the legacy copy.
+        run: |
+          cp "$ASSET_PATH" "$LEGACY_PATH"
+          gh release upload "$TAG_NAME" "$ASSET_PATH" "$LEGACY_PATH" --clobber
 
   build_desktop:
-    if: github.repository == 'anandanair/job-scraper'
+    if: github.repository == 'anandanair/shortlisted'
     strategy:
       fail-fast: false
       matrix:
@@ -168,7 +177,7 @@ jobs:
     # latest-mac.yml. Uploading both would let the last one overwrite the other and
     # strand one architecture on its old version, so merge them into one file.
     needs: build_desktop
-    if: github.repository == 'anandanair/job-scraper'
+    if: github.repository == 'anandanair/shortlisted'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout release tag
