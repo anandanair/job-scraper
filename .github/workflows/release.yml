@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   publish_release:
-    if: github.repository == 'anandanair/job-scraper'
+    if: github.repository == 'anandanair/shortlisted'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

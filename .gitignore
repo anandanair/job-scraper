@@ -25,6 +25,7 @@ desktop/dist/
 desktop/dist-electron/
 web/*.tsbuildinfo
 web/.installed-lock-hash
+.shortlisted/
 .jobtrack/
 next-env.d.ts
 npm-debug.log*

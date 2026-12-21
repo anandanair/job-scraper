@@ -23,8 +23,11 @@ export async function register() {
     const schedule = migrateLegacySchedule();
     if (schedule.migrated) console.log("[Shortlisted] Moved the hourly background task to its new name.");
     else if (schedule.error) console.warn("[Shortlisted] Couldn't rename the hourly background task:", schedule.error);
-  } catch (renameErr: any) {
-    console.warn("[Shortlisted] Rename migration skipped:", renameErr?.message || renameErr);
+  } catch (renameErr) {
+    console.warn(
+      "[Shortlisted] Rename migration skipped:",
+      renameErr instanceof Error ? renameErr.message : renameErr
+    );
   }
 
   try {

@@ -1,6 +1,6 @@
 name: Sync Fork with Upstream
 
-# Keeps every user's fork of anandanair/job-scraper in lockstep with the primary
+# Keeps every user's fork of anandanair/shortlisted (formerly job-scraper) in lockstep with the primary
 # repository, so the desktop launcher always pulls current code.
 #
 # Note: GitHub disables scheduled workflows after 60 days of repository
@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          UPSTREAM="anandanair/job-scraper"
+          UPSTREAM="anandanair/shortlisted"
 
           if [ "$REPO" = "$UPSTREAM" ]; then
             echo "Running on the upstream primary repository. No sync needed."
@@ -56,7 +56,7 @@ jobs:
           SYNC_ERR=""
           if ! SYNC_ERR=$(gh repo sync "$REPO" --source "$UPSTREAM" --branch "$BRANCH" 2>&1); then
             if echo "$SYNC_ERR" | grep -qi "workflow"; then
-              echo "::warning title=Workflow Permission Required::Upstream updated .github/workflows/*, which GITHUB_TOKEN cannot modify automatically. Open your fork on GitHub and click 'Sync fork' -> 'Update branch' (or use Sync Fork inside JobTrack Settings with a PAT that has repo + workflow scopes)."
+              echo "::warning title=Workflow Permission Required::Upstream updated .github/workflows/*, which GITHUB_TOKEN cannot modify automatically. Open your fork on GitHub and click 'Sync fork' -> 'Update branch' (or use Sync Fork inside Shortlisted Settings with a PAT that has repo + workflow scopes)."
             else
               echo "::warning title=Fork Sync Skipped::Could not fast-forward $REPO/$BRANCH from $UPSTREAM ($SYNC_ERR). Open your fork on GitHub and click 'Sync fork' to resolve."
             fi
