@@ -51,13 +51,13 @@ Bugs that hurt match quality today. None depend on the bigger work.
 
 Without this, nothing later can be tuned or proven.
 
-- [ ] Record where every job came from: source, search query, plan version (empty for now), run ID
-- [ ] Record how far each job got: seen → skipped (and why) → posting read → scored → good match
-- [ ] Record what the user did: opened, saved, applied, dismissed (with a one-tap reason), interview
-- [ ] Keep skipped jobs as small "seen" rows (ID, title, company, reason), not full postings
-- [ ] Per-search and per-source totals for each run: seen, read, scored, good matches
-- [ ] Spot check: each run, fully score a small random sample of skipped jobs
-- [ ] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
+- [x] Record where every job came from: source, search query, plan version (empty for now), run ID (plan version column comes with Phase 2)
+- [x] Record how far each job got: seen → skipped (and why) → posting read → scored → good match
+- [ ] Record what the user did: opened, saved, applied, dismissed (with a one-tap reason), interview (done: interested, applied, passed with a reason; not yet: opened)
+- [x] Keep skipped jobs as small "seen" rows (ID, title, company, reason), not full postings
+- [x] Per-search and per-source totals for each run: seen, read, scored, good matches
+- [x] Spot check: each run, fully score a small random sample of skipped jobs
+- [x] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
 - [ ] Write down baseline numbers for the table above
 
 **Done when:** for any run we can say which searches and sources produced the good matches, and how many good jobs the filters threw away.
