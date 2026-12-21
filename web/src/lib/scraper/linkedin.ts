@@ -526,7 +526,12 @@ export async function runLinkedInGlobalFunnel(
 
     console.log(`\n[LinkedIn] --- Global Hybrid Triage (Strictness: ${strictness}) ---`);
     hooks?.onProgress?.({ kind: "triaging", candidates: totalCandidates });
+    const recorder = hooks?.recorder;
+    if (recorder && supabase) {
+      await recorder.loadPriorFor(supabase, batches.flatMap((b) => b.candidates.map((c) => c.job_id)));
+    }
     const triage = await triageLinkedInCandidates({
+      isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("linkedin", id) : undefined,
       batches,
       queries,
       existingIds,

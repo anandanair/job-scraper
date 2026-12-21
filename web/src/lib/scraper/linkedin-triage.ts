@@ -23,6 +23,8 @@ export interface HybridTriageOptions {
   strictness?: LinkedInRelevanceStrictness;
   useLlmTriage?: boolean;
   llmTriager?: typeof triageLinkedInCandidatesWithLLM;
+  /** True for listings skipped on an earlier run under the same settings: left out, not judged again. */
+  isRememberedSkip?: (jobId: string) => boolean;
 }
 
 export interface HybridTriageResult {
@@ -38,6 +40,8 @@ export interface HybridTriageResult {
   sampleRejections: TriageRejectionSample[];
   /** Results that matched stored jobs, one entry per (job, search). */
   known: KnownCandidate[];
+  /** Listing ids left out because they were skipped before under the same settings. */
+  rememberedSkipIds: string[];
 }
 
 /**
@@ -54,12 +58,19 @@ export async function triageLinkedInCandidates(
   const threshold = getStrictnessThreshold(strictness);
 
   // 1. Merge & deduplicate across queries + DB cache
-  const { merged, discoveredRaw, skippedAlreadyInDb, known } = mergeLinkedInCandidates(
+  const mergeResult = mergeLinkedInCandidates(
     options.batches,
     options.existingIds,
     options.companyTitleKeys,
     options.companyTitleToJobId
   );
+  const { discoveredRaw, skippedAlreadyInDb, known } = mergeResult;
+  const isRemembered = options.isRememberedSkip;
+  const rememberedSkipIds = isRemembered
+    ? mergeResult.merged.filter((c) => isRemembered(c.job_id)).map((c) => c.job_id)
+    : [];
+  const rememberedSet = new Set(rememberedSkipIds);
+  const merged = rememberedSet.size ? mergeResult.merged.filter((c) => !rememberedSet.has(c.job_id)) : mergeResult.merged;
 
   if (merged.length === 0) {
     return {
@@ -74,6 +85,7 @@ export async function triageLinkedInCandidates(
       rejectedBelowFloor: 0,
       sampleRejections: [],
       known,
+      rememberedSkipIds,
     };
   }
 
@@ -211,5 +223,6 @@ export async function triageLinkedInCandidates(
     rejectedBelowFloor: rejectedList.length,
     sampleRejections,
     known,
+    rememberedSkipIds,
   };
 }

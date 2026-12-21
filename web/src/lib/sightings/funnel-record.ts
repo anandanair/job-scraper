@@ -14,10 +14,11 @@ const queriesOf = (c: { matchedQueries?: string[] }) => (c.matchedQueries?.lengt
 export function recordTriage(
   recorder: SightingRecorder | undefined,
   source: string,
-  triage: { known: KnownCandidate[]; allTriaged: TriagedCandidate[] },
+  triage: { known: KnownCandidate[]; allTriaged: TriagedCandidate[]; rememberedSkipIds?: string[] },
   urlFor: UrlFor
 ): void {
   if (!recorder) return;
+  for (const id of triage.rememberedSkipIds ?? []) recorder.remembered(source, id);
   for (const k of triage.known) {
     recorder.known(
       { listingId: k.job_id, source, query: k.query, title: k.job_title, company: k.company, location: k.location, url: urlFor(k.job_id) },

@@ -81,6 +81,8 @@ export class SightingRecorder {
   private readonly rememberedKeys = new Map<string, Set<string>>();
   private prior = new Map<string, PriorSighting>();
   private readonly priorByListing = new Map<string, PriorSighting[]>();
+  /** Listing ids whose earlier rows have been looked up (found or not). */
+  private readonly lookedUp = new Set<string>();
 
   constructor(settingsFp: string) {
     this.settingsFp = settingsFp;
@@ -98,16 +100,33 @@ export class SightingRecorder {
     this.add(input, "skipped", reason, detail ?? null, null);
   }
 
-  /** Earlier rows for listings in this run (see loadPriorSightings). */
+  /** Earlier rows for listings in this run (see loadPriorSightings). Replaces any loaded before. */
   setPrior(prior: Map<string, PriorSighting>): void {
-    this.prior = prior;
+    this.prior = new Map();
     this.priorByListing.clear();
-    for (const p of prior.values()) {
-      const key = `${p.source}\u0000${p.listingId}`;
-      const list = this.priorByListing.get(key) ?? [];
+    this.addPrior(prior);
+  }
+
+  /** Adds earlier rows to the ones already known. */
+  addPrior(prior: Map<string, PriorSighting>): void {
+    for (const [key, p] of prior) {
+      if (this.prior.has(key)) continue;
+      this.prior.set(key, p);
+      this.lookedUp.add(p.listingId);
+      const listingKey = `${p.source}\u0000${p.listingId}`;
+      const list = this.priorByListing.get(listingKey) ?? [];
       list.push(p);
-      this.priorByListing.set(key, list);
+      this.priorByListing.set(listingKey, list);
     }
+  }
+
+  /** Looks up earlier rows for these listing ids (skipping ids already looked up). */
+  async loadPriorFor(supabase: SupabaseClient, listingIds: string[]): Promise<void> {
+    const ids = [...new Set(listingIds.map((id) => String(id).trim()))].filter((id) => id && !this.lookedUp.has(id));
+    if (ids.length === 0) return;
+    const found = await loadPriorSightings(supabase, ids);
+    for (const id of ids) this.lookedUp.add(id);
+    this.addPrior(found);
   }
 
   /**
@@ -205,10 +224,10 @@ export class SightingRecorder {
   async flush(supabase: SupabaseClient, runId: string | null): Promise<{ inserted: number; updated: number }> {
     if (this.entries.size === 0) return { inserted: 0, updated: 0 };
     try {
-      if (this.prior.size === 0) {
-        const ids = [...new Set(this.all().map((e) => e.listingId))];
-        this.setPrior(await loadPriorSightings(supabase, ids));
-      }
+      await this.loadPriorFor(
+        supabase,
+        this.all().map((e) => e.listingId)
+      );
       const { inserts, updates } = this.plannedWrites();
       const seenAt = new Date().toISOString();
       const toRow = (e: SightingEntry) => ({

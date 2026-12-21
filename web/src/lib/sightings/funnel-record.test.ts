@@ -82,3 +82,39 @@ describe("recordTriage + recordWinners (shared hybrid triage)", () => {
     expect(stopped.all()[0].skipReason).toBe("source_stopped");
   });
 });
+
+describe("remembered skips", () => {
+  it("leaves out listings skipped before under the same settings and counts them", async () => {
+    const recorder = new SightingRecorder("fp");
+    recorder.setPrior(
+      new Map([
+        [
+          "linkedin\u00007\u0000support engineer",
+          { listingId: "7", source: "linkedin", query: "support engineer", stage: "skipped", skipReason: "seniority", settingsFp: "fp" },
+        ],
+      ])
+    );
+    const triage = await triageLinkedInCandidates({
+      batches: [
+        {
+          query: "support engineer",
+          queryIndex: 0,
+          candidates: [
+            { job_id: "7", job_title: "Support Engineer Intern", company: "Acme" },
+            { job_id: "8", job_title: "Support Engineer", company: "Beta" },
+          ],
+        },
+      ],
+      queries: ["support engineer"],
+      existingIds: new Set(),
+      companyTitleKeys: new Set(),
+      useLlmTriage: false,
+      isRememberedSkip: (id) => recorder.isRememberedSkip("linkedin", id),
+    });
+    expect(triage.rememberedSkipIds).toEqual(["7"]);
+    expect(triage.allTriaged.map((c) => c.job_id)).toEqual(["8"]);
+    recordTriage(recorder, "linkedin", triage, linkedInJobUrl);
+    expect(recorder.funnelSummary().sources.linkedin.remembered).toBe(1);
+    expect(recorder.all().some((e) => e.listingId === "7")).toBe(false);
+  });
+});

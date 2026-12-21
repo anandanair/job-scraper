@@ -388,7 +388,12 @@ export async function runCareersFutureGlobalFunnel(
     kind: "triaging",
     candidates: batches.reduce((sum, b) => sum + b.candidates.length, 0),
   });
+  const recorder = hooks?.recorder;
+  if (recorder && supabase) {
+    await recorder.loadPriorFor(supabase, batches.flatMap((b) => b.candidates.map((c) => c.job_id)));
+  }
   const triage = await triageLinkedInCandidates({
+    isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("careers_future", id) : undefined,
     batches,
     queries,
     existingIds,
