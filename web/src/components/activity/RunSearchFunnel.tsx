@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, LifeBuoy } from "lucide-react";
 import type { RunReport } from "@/lib/activity/runReport";
-import type { FunnelReason, FunnelSource, RunFunnelScores } from "@/lib/activity/searchFunnel";
+import type { FunnelReason, FunnelSource, RunFunnelScores, SpotCheckView } from "@/lib/activity/searchFunnel";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -78,6 +79,40 @@ function SourceCard({ source, scores }: { source: FunnelSource; scores?: RunFunn
   );
 }
 
+function SpotCheckCard({ check }: { check: SpotCheckView }) {
+  const line =
+    check.rescued > 0
+      ? `We scored ${plural(check.checked, "skipped job", "skipped jobs")} to check our filters. ${plural(check.rescued, "was a good match and was", "were good matches and were")} added.`
+      : `We scored ${plural(check.checked, "skipped job", "skipped jobs")} to check our filters. None was a good match.`;
+  return (
+    <div className="space-y-2 rounded-2xl border border-border/70 bg-card px-4 py-3">
+      <p className="flex items-start gap-2 text-sm text-foreground-secondary">
+        <LifeBuoy className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <span className="text-pretty">{check.checked > 0 ? line : "We couldn't read the skipped jobs we picked to check this time."}</span>
+      </p>
+      {check.rescuedJobs.length > 0 && (
+        <ul className="space-y-1">
+          {check.rescuedJobs.map((j) => (
+            <li key={j.jobId}>
+              <Link
+                href={`/jobs/${encodeURIComponent(j.jobId)}`}
+                className="flex items-baseline justify-between gap-3 rounded-lg px-2 py-1 text-sm hover:bg-muted/60"
+              >
+                <span className="min-w-0 truncate">
+                  <span className="font-semibold text-foreground">{j.title}</span>
+                  {j.company && <span className="text-muted-foreground"> · {j.company}</span>}
+                  {j.reason && <span className="text-muted-foreground"> · Skipped: {j.reason}</span>}
+                </span>
+                <span className="shrink-0 tabular-nums font-semibold text-foreground">{j.score}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** "How we searched": what each site showed us, what we kept, and why the rest was skipped. */
 export function RunSearchFunnel({ report }: { report: RunReport }) {
   const funnel = report.searchFunnel;
@@ -97,6 +132,7 @@ export function RunSearchFunnel({ report }: { report: RunReport }) {
         {t.remembered ? ` and ${t.remembered.toLocaleString()} skipped on an earlier run` : ""}.
         {scored > 0 && ` So far ${plural(scored, "job", "jobs")} from this run ${scored === 1 ? "is" : "are"} scored and ${plural(good, "is a good match", "are good matches")}.`}
       </p>
+      {report.spotCheck && <SpotCheckCard check={report.spotCheck} />}
       <ul className="space-y-2">
         {funnel.sources.map((s) => (
           <SourceCard key={s.source} source={s} scores={scores?.find((x) => x.source === s.source)} />

@@ -1,0 +1,123 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LinkedInConfig, ScrapedJob } from "@/lib/scraper/types";
+import { fetchLinkedInJobDetails } from "@/lib/scraper/linkedin";
+import { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
+import { fetchCareersFutureJobDetails } from "@/lib/scraper/careers-future";
+import { saveJobsToSupabase } from "@/lib/scraper/supabase-utils";
+import { fetchJobFromUrl } from "@/lib/jobs/fetch-from-url";
+import { remainingToday, resolveDailyLimits, startOfTodayIso } from "@/lib/daily-limits";
+import {
+  buildScoreUpdate,
+  evaluateScoreableJob,
+  loadBaseResumeText,
+  loadScoringSettings,
+  probeScoringColumns,
+} from "@/lib/scoring/score-one";
+import type { SightingRecorder, SightingEntry } from "./recorder";
+import { emptySpotCheck, pickSpotCheck, runSpotCheck, SPOT_CHECK_SIZE, type SpotCheckResult } from "./spot-check";
+
+export interface SpotCheckRunOptions {
+  supabase: SupabaseClient;
+  recorder: SightingRecorder;
+  dryRun: boolean;
+  hasAiKey: boolean;
+  /** LinkedIn pushed back (or was paused) this run: leave its listings alone. */
+  linkedinBlocked: boolean;
+  linkedinConfig?: LinkedInConfig;
+  size?: number;
+}
+
+/** Reads a skipped listing's full posting from its source. */
+function postingReader(linkedinConfig?: LinkedInConfig) {
+  // One patient-free guard for the whole check: a LinkedIn push-back stops its remaining picks.
+  const guard = new LinkedInRunGuard({ waitBudgetMs: 0 });
+  return async (entry: SightingEntry): Promise<ScrapedJob | null> => {
+    if (entry.source === "linkedin") return fetchLinkedInJobDetails(entry.listingId, undefined, linkedinConfig, guard);
+    if (entry.source === "careers_future") return fetchCareersFutureJobDetails(entry.listingId);
+    if (!entry.url) return null;
+    const p = await fetchJobFromUrl(entry.url, { title: entry.title, company: entry.company, location: entry.location });
+    if (!p.description) return null;
+    return {
+      job_id: entry.listingId,
+      job_title: p.title,
+      company: p.company,
+      level: null,
+      location: p.location,
+      description: p.description,
+      provider: entry.source,
+      workplace_type: (p.workplaceType as ScrapedJob["workplace_type"]) ?? null,
+      application_url: entry.url,
+    };
+  };
+}
+
+/** Jobs that can still be scored today under the daily limit. */
+async function scoringAllowance(supabase: SupabaseClient, dbSettings: Record<string, unknown> | null): Promise<number> {
+  const limit = resolveDailyLimits(dbSettings as never).jobs;
+  const { count, error } = await supabase
+    .from("jobs")
+    .select("job_id", { count: "exact", head: true })
+    .gte("scored_at", startOfTodayIso(dbSettings?.schedule_timezone as string | undefined));
+  return remainingToday(limit, error ? 0 : count ?? 0);
+}
+
+/**
+ * Scores a few listings the filters skipped this run and saves any good match (rescued_by =
+ * 'spot_check'). Checks count toward the daily scoring limit. Never throws.
+ */
+export async function spotCheckSkippedJobs(opts: SpotCheckRunOptions): Promise<SpotCheckResult> {
+  const { supabase, recorder } = opts;
+  if (opts.dryRun) return emptySpotCheck("dry_run");
+  if (!opts.hasAiKey) return emptySpotCheck("no_ai_key");
+  const pool = recorder.judgedSkips();
+  if (pool.length === 0) return emptySpotCheck("nothing_skipped");
+
+  try {
+    const scoring = await loadScoringSettings(supabase);
+    const allowance = await scoringAllowance(supabase, scoring.dbSettings);
+    if (allowance === 0) return emptySpotCheck("daily_limit");
+    const baseResumeText = await loadBaseResumeText(supabase);
+    const columns = await probeScoringColumns(supabase);
+
+    const exclude = opts.linkedinBlocked ? (e: SightingEntry) => e.source === "linkedin" : undefined;
+    const picks = pickSpotCheck(pool, Math.min(opts.size ?? SPOT_CHECK_SIZE, allowance), Math.random, exclude);
+    if (picks.length === 0) return emptySpotCheck("nothing_skipped");
+    console.log(`[Spot check] Scoring ${picks.length} skipped job(s) to see if the filters missed a good match...`);
+
+    const evalCtx = { ...scoring, supabase, baseResumeText, companyIntelMemo: new Map() };
+    const result = await runSpotCheck(picks, {
+      readPosting: postingReader(opts.linkedinConfig),
+      evaluate: (job) => evaluateScoreableJob(evalCtx, job),
+      recordCheck: async (entry, score) => {
+        await supabase
+          .from("job_sightings")
+          .update({ check_score: Math.round(score), checked_at: new Date().toISOString(), checked_by: "spot_check" })
+          .eq("listing_id", entry.listingId)
+          .eq("source", entry.source);
+      },
+      saveRescue: async (entry, posting, evaluation) => {
+        const saved = await saveJobsToSupabase(supabase, [{ ...posting, job_id: entry.listingId, provider: entry.source }]);
+        if (saved === 0) return false;
+        const { error } = await supabase
+          .from("jobs")
+          .update({ ...buildScoreUpdate(evaluation, columns), rescued_by: "spot_check" })
+          .eq("job_id", entry.listingId);
+        if (error) console.warn(`[Spot check] Saved "${posting.job_title}" but couldn't store its score: ${error.message}`);
+        return true;
+      },
+    });
+
+    console.log(
+      `[Spot check] Checked ${result.checked} skipped job(s): ${result.rescued} good match(es) added` +
+        (result.unreadable ? `, ${result.unreadable} couldn't be read` : "") +
+        (result.failed ? `, ${result.failed} couldn't be scored` : "") +
+        "."
+    );
+    for (const r of result.rescued_jobs) console.log(`  ✓ Rescued [${r.score}] ${r.title} @ ${r.company} (was ${r.reason})`);
+    return result;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`[Spot check] Skipped: ${message}`);
+    return emptySpotCheck(/resume/i.test(message) ? "no_resume" : "error");
+  }
+}

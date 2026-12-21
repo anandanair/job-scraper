@@ -53,3 +53,27 @@ describe("buildRunReport searchFunnel", () => {
     expect(buildRunReport({ ...base, workflow_id: "score_jobs" }, Date.now())!.searchFunnel).toBeNull();
   });
 });
+
+describe("readSpotCheck", () => {
+  it("reads rescued jobs with reason labels", async () => {
+    const { readSpotCheck } = await import("./searchFunnel");
+    const view = readSpotCheck({
+      checked: 5,
+      rescued: 1,
+      unreadable: 0,
+      rescued_jobs: [{ job_id: "123", title: "Dev", company: "Acme", score: 71, reason: "seniority" }],
+    });
+    expect(view).toEqual({
+      checked: 5,
+      rescued: 1,
+      unreadable: 0,
+      rescuedJobs: [{ jobId: "123", title: "Dev", company: "Acme", score: 71, reason: "Wrong seniority" }],
+    });
+  });
+
+  it("is null when the check didn't run", async () => {
+    const { readSpotCheck } = await import("./searchFunnel");
+    expect(readSpotCheck({ checked: 0, skipped: "dry_run" })).toBeNull();
+    expect(readSpotCheck(undefined)).toBeNull();
+  });
+});

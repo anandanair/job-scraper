@@ -108,3 +108,31 @@ export function readRunFunnelScores(raw: unknown): RunFunnelScores[] {
     };
   });
 }
+
+/** The run's spot check of skipped jobs (metrics.spot_check). */
+export interface SpotCheckView {
+  checked: number;
+  rescued: number;
+  unreadable: number;
+  rescuedJobs: { jobId: string; title: string; company: string; score: number; reason: string | null }[];
+}
+
+export function readSpotCheck(raw: unknown): SpotCheckView | null {
+  const s = obj(raw);
+  if (s.skipped || (num(s.checked) === 0 && num(s.unreadable) === 0)) return null;
+  const jobs = Array.isArray(s.rescued_jobs) ? s.rescued_jobs.map(obj) : [];
+  return {
+    checked: num(s.checked),
+    rescued: num(s.rescued),
+    unreadable: num(s.unreadable),
+    rescuedJobs: jobs
+      .filter((j) => typeof j.job_id === "string")
+      .map((j) => ({
+        jobId: String(j.job_id),
+        title: String(j.title ?? "Untitled job"),
+        company: String(j.company ?? ""),
+        score: num(j.score),
+        reason: isSkipReason(j.reason) ? SKIP_REASON_LABELS[j.reason] : null,
+      })),
+  };
+}

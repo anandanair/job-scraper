@@ -18,6 +18,7 @@ import {
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
 import { createRunRecorder, finishRunRecorder } from "../src/lib/sightings/run";
+import { spotCheckSkippedJobs } from "../src/lib/sightings/spot-check-run";
 import {
   CAREERS_FUTURE_TIMING,
   FAST_SITE_TIMING,
@@ -480,6 +481,16 @@ async function runScraper(ctx?: any) {
   }
 
   const funnel = await finishRunRecorder(recorder, supabase, ctx?.runId ?? null, Boolean(cli.dryRun));
+  // Score a few skipped jobs to see if the filters missed a good match (saved when they did).
+  const spotCheck = await spotCheckSkippedJobs({
+    supabase,
+    recorder,
+    dryRun: Boolean(cli.dryRun),
+    hasAiKey: Boolean(settings.hasLlmApiKey),
+    linkedinBlocked: Boolean(linkedinBlocked),
+    linkedinConfig: settings.linkedinConfig,
+  });
+  totalNewJobsSaved += spotCheck.rescued;
 
   console.log("\n=================================================================");
   console.log(`Job scraping complete. Total new jobs saved: ${totalNewJobsSaved}`);
@@ -512,6 +523,7 @@ async function runScraper(ctx?: any) {
       sources: activeSources,
       dry_run: Boolean(cli.dryRun),
       funnel,
+      spot_check: spotCheck,
     };
 
     if (linkedinFunnelMetrics) {

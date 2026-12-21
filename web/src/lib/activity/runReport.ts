@@ -8,7 +8,7 @@ import { friendlyRunError } from "@/lib/setup/firstRun";
 import { FirstRunProgress, SiteProgress, readFirstRunProgress } from "@/lib/setup/firstRunProgress";
 import { ActivityItem, StepProgress, readStepProgress } from "./stepProgress";
 import { isRunAlive } from "./runHealth";
-import { readSearchFunnel, type SearchFunnelView } from "./searchFunnel";
+import { readSearchFunnel, readSpotCheck, type SearchFunnelView, type SpotCheckView } from "./searchFunnel";
 
 export type RunWorkflowId = "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
 export type RunStatus = "running" | "done" | "failed" | "stopped";
@@ -100,6 +100,8 @@ export interface RunReport {
   firstRun: FirstRunProgress | null;
   /** What each site saw and why listings were skipped (scrape and first runs that recorded it). */
   searchFunnel: SearchFunnelView | null;
+  /** Skipped jobs scored to check the filters, and any good matches it added. */
+  spotCheck: SpotCheckView | null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -346,6 +348,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     progress: p,
     firstRun: fr,
     searchFunnel: id === "scrape_jobs" || id === "first_run" ? readSearchFunnel(metrics.funnel) : null,
+    spotCheck: id === "scrape_jobs" ? readSpotCheck(metrics.spot_check) : null,
   };
 }
 
