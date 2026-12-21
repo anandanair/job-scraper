@@ -19,6 +19,14 @@ declare global {
       setLaunchAtLogin?: (enabled: boolean) => Promise<boolean>;
       runPipelineNow?: () => Promise<{ started: boolean }>;
       showWindow?: () => Promise<void>;
+      /** Saves the app's resolved colors for the desktop startup loading screen. */
+      reportTheme?: (theme: {
+        dark: boolean;
+        background: string;
+        foreground: string;
+        muted: string;
+        primary: string;
+      }) => void;
     };
   }
 }
