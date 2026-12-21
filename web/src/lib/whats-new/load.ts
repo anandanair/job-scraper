@@ -3,6 +3,7 @@ import {
   detectInstallEnvironment,
   fetchRecentReleases,
   getLocalAppVersion,
+  releaseHasUpdateFiles,
   type InstallEnvironment,
 } from "@/lib/system/releases";
 import { FIRST_WHATS_NEW_VERSION, loadBundledNotes, type WhatsNewEntry } from "./bundled";
@@ -13,7 +14,7 @@ export interface WhatsNewData {
   installMode: InstallEnvironment["installMode"];
   /** Git install with local edits: the update must set them aside first. */
   gitDirty: boolean;
-  /** Versions newer than the install, from GitHub Releases (newest first). */
+  /** Versions newer than the install whose files are ready, from GitHub Releases (newest first). */
   available: WhatsNewEntry[];
   /** Versions shipped with the install, v3.0.0 and later (newest first). */
   installed: WhatsNewEntry[];
@@ -28,7 +29,13 @@ export async function loadWhatsNew(forceRefresh = false): Promise<WhatsNewData> 
   const { releases, error } = await fetchRecentReleases(forceRefresh);
 
   const available: WhatsNewEntry[] = releases
-    .filter((r) => r.version && compareSemver(r.version, currentVersion) > 0)
+    // A release whose files for this install are still uploading isn't offered yet.
+    .filter(
+      (r) =>
+        r.version &&
+        compareSemver(r.version, currentVersion) > 0 &&
+        releaseHasUpdateFiles(r, env.installMode)
+    )
     .map((r) => {
       const notes = parseReleaseNotes(r.body);
       return {

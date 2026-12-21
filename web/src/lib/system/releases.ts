@@ -108,6 +108,45 @@ export function findPortableAsset(
 }
 
 /**
+ * The release files the desktop updater (electron-updater) needs on this computer: its
+ * metadata file and the package it points to. Names come from desktop/electron-builder.yml.
+ * Empty where there is no desktop build.
+ */
+export function getDesktopUpdateAssetNames(
+  version: string,
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): string[] {
+  const v = version.replace(/^v/i, "");
+  if (platform === "win32") return ["latest.yml", `${APP_NAME}-Setup-${v}.exe`];
+  if (platform === "darwin" && (arch === "arm64" || arch === "x64")) {
+    return ["latest-mac.yml", `${APP_NAME}-${v}-${arch}.zip`];
+  }
+  return [];
+}
+
+/**
+ * True when the release already has the files this install updates from. Releases are kept
+ * as drafts until every file is uploaded (release-assets.yml), so this is a safeguard for
+ * releases published by hand before their files: without it, Update would fail or a
+ * download link would 404. Git and ZIP installs update from the source archive, which every
+ * release has.
+ */
+export function releaseHasUpdateFiles(
+  release: Pick<ReleaseInfo, "version" | "assets">,
+  installMode: InstallEnvironment["installMode"],
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch
+): boolean {
+  if (installMode === "portable") return Boolean(findPortableAsset(release.assets, platform, arch));
+  if (installMode !== "electron") return true;
+  const expected = getDesktopUpdateAssetNames(release.version, platform, arch);
+  if (expected.length === 0) return true;
+  const names = new Set((release.assets ?? []).map((a) => a.name.toLowerCase()));
+  return expected.every((name) => names.has(name.toLowerCase()));
+}
+
+/**
  * Reads the installed application version and optional production build marker.
  */
 export function getLocalAppVersion(): {

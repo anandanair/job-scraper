@@ -11,6 +11,7 @@ import {
   fetchLatestRelease,
   findPortableAsset,
   getLocalAppVersion,
+  releaseHasUpdateFiles,
   UPSTREAM_OWNER,
   UPSTREAM_REPO,
 } from "@/lib/system/releases";
@@ -81,10 +82,16 @@ export async function GET(request: NextRequest) {
           : Promise.resolve(null),
       ]);
 
-    const updateAvailable = Boolean(
+    const newerRelease = Boolean(
       latestRelease?.version &&
         compareSemver(latestRelease.version, currentVersion) > 0
     );
+    // Offer the update only once this install's files are on the release, so Update and
+    // the download links never point at files that are still being built.
+    const updateFilesReady = Boolean(
+      latestRelease && releaseHasUpdateFiles(latestRelease, env.installMode)
+    );
+    const updateAvailable = newerRelease && updateFilesReady;
 
     return NextResponse.json({
       currentVersion,
@@ -99,6 +106,8 @@ export async function GET(request: NextRequest) {
         : null,
       releaseError: releaseError || null,
       updateAvailable,
+      /** A newer release exists but this install's files aren't uploaded yet. */
+      updatePending: newerRelease && !updateFilesReady,
       lastUpdate: env.installMode === "vercel" ? null : readLastUpdate(getDataDir()),
       forkStatus,
       portableAssetAvailable:

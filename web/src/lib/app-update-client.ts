@@ -58,6 +58,8 @@ export interface AppUpdateStatusResponse {
   } | null;
   releaseError?: string | null;
   updateAvailable: boolean;
+  /** A newer release exists, but this install's files are still being uploaded. */
+  updatePending?: boolean;
   /** Last run of the updater on this install (from .shortlisted/last-update.log). */
   lastUpdate?: { at: string; ok: boolean } | null;
   forkStatus?: {

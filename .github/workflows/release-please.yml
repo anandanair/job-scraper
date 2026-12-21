@@ -3,8 +3,9 @@ name: Release PR
 # After every push to main, opens or updates a "chore(release): vX.Y.Z" PR that
 # bumps package.json and prepends CHANGELOG.md from Conventional Commits
 # (feat -> minor, fix -> patch, "!" / BREAKING CHANGE -> major).
-# Merging that PR tags vX.Y.Z and publishes the GitHub Release, which the
-# in-app updater (scripts/updater.mjs) installs for every user.
+# Merging that PR tags vX.Y.Z and creates the GitHub Release as a draft;
+# release-assets.yml builds and uploads every package, then publishes it, and
+# only then does the in-app updater (scripts/updater.mjs) offer it to users.
 
 on:
   push:
@@ -36,6 +37,17 @@ jobs:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # Hide the new release until its files exist: update checks, the desktop updater and
+      # the download links in the notes would otherwise offer a version whose installers are
+      # still being built (404s). The tag stays; the publish_release job of
+      # release-assets.yml publishes the release once every file is uploaded.
+      - name: Keep the release as a draft until its files are uploaded
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: gh release edit "$TAG_NAME" --draft=true --repo "$GITHUB_REPOSITORY"
 
       # Replace the auto-generated release body with notes written for people:
       # release-notes/<version>.md when it exists, else the cleaned changelog.

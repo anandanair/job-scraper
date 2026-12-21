@@ -147,7 +147,10 @@ jobs:
           else
             # Only the dmg is renamed: the updater zip keeps "arm64" in its name, which
             # electron-updater uses to pick the right file for Apple-chip Macs.
-            npx electron-builder --mac --${{ matrix.arch }} --publish never \
+            # Targets are named here so --arch alone decides what this job builds: arch lists
+            # in a tag's electron-builder.yml (up to v3.6.0) would otherwise build both chips
+            # into the same dmg name.
+            npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never \
               '-c.dmg.artifactName=Shortlisted-${version}-Mac-${{ matrix.dmg_label }}.${ext}'
           fi
         shell: bash
@@ -210,3 +213,57 @@ jobs:
             mac-meta/latest-mac-arm64/latest-mac.yml \
             mac-meta/latest-mac-x64/latest-mac.yml
           gh release upload "$TAG_NAME" latest-mac.yml --clobber
+
+  publish_release:
+    # Last step. New releases start as drafts (release-please.yml, release.yml), so nobody is
+    # offered an update, or a download link, before its files exist. Publish only once every
+    # job above succeeded and every file is on the release. If anything failed, the release
+    # stays a draft: fix it and re-run this workflow for the tag.
+    needs: [build_portable, build_desktop, merge_mac_updater]
+    if: github.repository == 'anandanair/shortlisted'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every file is uploaded, then publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG_NAME#v}"
+          # Names from desktop/electron-builder.yml, the build_desktop dmg rename and the
+          # build_portable matrix above.
+          expected=(
+            "Shortlisted-Setup-${VERSION}.exe"
+            "latest.yml"
+            "Shortlisted-${VERSION}-Mac-Apple-Chip.dmg"
+            "Shortlisted-${VERSION}-Mac-Intel.dmg"
+            "Shortlisted-${VERSION}-arm64.zip"
+            "Shortlisted-${VERSION}-x64.zip"
+            "latest-mac.yml"
+            "Shortlisted-portable-win-x64.zip"
+            "Shortlisted-portable-mac-arm64.zip"
+            "Shortlisted-portable-mac-x64.zip"
+          )
+          release_json="$(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,apiUrl,assets)"
+          uploaded="$(jq -r '.assets[].name' <<<"$release_json")"
+          missing=0
+          for name in "${expected[@]}"; do
+            if ! grep -qxF "$name" <<<"$uploaded"; then
+              echo "::error::$name is missing from release $TAG_NAME"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Leaving $TAG_NAME as a draft."
+            exit 1
+          fi
+
+          if [ "$(jq -r '.isDraft' <<<"$release_json")" != "true" ]; then
+            echo "$TAG_NAME is already published."
+            exit 0
+          fi
+          # make_latest=legacy: GitHub marks it latest only if it is the newest, highest
+          # version, so re-running this for an older tag doesn't move "latest" back.
+          gh api -X PATCH "$(jq -r '.apiUrl' <<<"$release_json")" \
+            -F draft=false -f make_latest=legacy --silent
+          echo "Published $TAG_NAME."
