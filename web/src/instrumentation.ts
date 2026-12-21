@@ -9,6 +9,9 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Throwaway servers (e.g. scripts/capture-screenshots.ts on a temporary data folder) must not
+  // re-point the user's hourly task, migrate folders or start a catch-up run.
+  if (process.env.SHORTLISTED_SKIP_STARTUP_TASKS === "1") return;
 
   // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the
   // private .jobtrack folder and the hourly task over to the new names. Each step is safe to

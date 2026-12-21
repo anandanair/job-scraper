@@ -26,6 +26,7 @@
     "parse-resume": "npm --prefix web run parse-resume --",
     "lint": "npm --prefix web run lint",
     "typecheck": "npm --prefix web run typecheck",
-    "test": "npm --prefix web run test"
+    "test": "npm --prefix web run test",
+    "screenshots": "npm --prefix web run screenshots --"
   }
 }

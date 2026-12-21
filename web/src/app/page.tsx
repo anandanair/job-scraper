@@ -5,6 +5,7 @@ import {
   getHomeSprintData,
 } from "@/lib/supabase/queries";
 import { ensureSetupCompleted } from "@/lib/setup/page-guard";
+import { isDemoRequest } from "@/lib/demo/profile";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
@@ -25,21 +26,24 @@ function computeHomeRenderMeta(lastScrapedAt: string | null): {
 }
 
 export default async function Home() {
-  const [appSettings, sprintData] = await Promise.all([
+  const [appSettings, sprintData, isDemo] = await Promise.all([
     getAppSettings().catch(() => null),
     getHomeSprintData().catch(() => null),
+    isDemoRequest(),
   ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
 
   const hasApiKey = sprintData?.hasApiKey ?? Boolean(appSettings?.llm_api_key);
+  // The demo can't change the real setup, so don't nudge towards it there.
+  const showSetupNudge = !hasApiKey && !isDemo;
   const { nowIso, isScrapeStale } = computeHomeRenderMeta(
     sprintData?.lastScrapedAt ?? null,
   );
 
   return (
     <div className="w-full lg:h-full lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden">
-      {!hasApiKey && (
+      {showSetupNudge && (
         <div className="mb-3 flex shrink-0 flex-col items-start justify-between gap-3 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-xs sm:flex-row sm:items-center">
           <div className="flex items-center gap-3">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
