@@ -137,6 +137,30 @@ describe("copyAllData", () => {
     }
   }, 60_000);
 
+  it("leaves out source columns the destination doesn't have, and reports them", async () => {
+    await sourceDb.exec(`
+      ALTER TABLE app_settings ADD COLUMN application_profile jsonb;
+      UPDATE app_settings SET application_profile = '{"phone":"123"}';
+      ALTER TABLE jobs ADD COLUMN extra_note text;
+    `);
+    try {
+      const skipped: string[] = [];
+      // A fresh client, so its schema cache sees the new columns.
+      const counts = await copyAllData(clientFor(sourceDb), dest, {
+        onSkippedColumn: (table, column) => skipped.push(`${table}.${column}`),
+      });
+      expect(skipped).toEqual(["app_settings.application_profile", "jobs.extra_note"]);
+      expect(counts.jobs).toBe(7);
+      const settings = await destDb.query<{ schedule_hour: number }>(`SELECT schedule_hour FROM app_settings`);
+      expect(settings.rows).toEqual([{ schedule_hour: 7 }]);
+    } finally {
+      await sourceDb.exec(`
+        ALTER TABLE app_settings DROP COLUMN application_profile;
+        ALTER TABLE jobs DROP COLUMN extra_note;
+      `);
+    }
+  }, 60_000);
+
   it("throws and leaves the source untouched when the destination fails", async () => {
     const before = await countRows(source);
     const failing = clientFor(

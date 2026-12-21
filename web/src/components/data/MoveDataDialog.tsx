@@ -189,16 +189,26 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
   }, []);
 
   const start = async () => {
+    if (step === "running") return;
     setStartError(null);
-    const { ok, data } = await postJson<MoveStatus>("/api/data/move", { direction, usePrevious });
-    if (!ok) {
-      setStartError(data.error || "The move couldn't start.");
-      return;
-    }
-    setStatus(data);
+    // Show progress right away: the server checks both databases again before it starts,
+    // which can take a few seconds, and the button must not stay clickable meanwhile.
+    setStatus(startingStatus());
     setStep("running");
-    stopPolling();
-    pollRef.current = setInterval(poll, 1000);
+    try {
+      const { ok, data } = await postJson<MoveStatus>("/api/data/move", { direction, usePrevious });
+      if (!ok) {
+        setStartError(data.error || "The move couldn't start.");
+        setStep("confirm");
+        return;
+      }
+      setStatus(data);
+      stopPolling();
+      pollRef.current = setInterval(poll, 1000);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : String(err));
+      setStep("confirm");
+    }
   };
 
   const running = step === "running";
@@ -412,6 +422,20 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
       )}
     </AppDialog>
   );
+}
+
+function startingStatus(): MoveStatus {
+  return {
+    state: "checking",
+    table: null,
+    phase: null,
+    done: 0,
+    total: 0,
+    error: null,
+    warnings: [],
+    backupPath: null,
+    githubActionsUrl: null,
+  };
 }
 
 function emptyCheck(): MoveCheck {

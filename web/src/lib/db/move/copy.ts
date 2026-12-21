@@ -24,6 +24,11 @@ export interface CopyOptions {
   onProgress?: (progress: CopyProgress) => void;
   /** Set data_moved_to_local_at to null on copied app_settings rows (destination is Supabase). */
   clearMovedMarker?: boolean;
+  /**
+   * A source column the destination doesn't have (e.g. added by another JobTrack version or
+   * branch) is left out of the copy; this reports each one once.
+   */
+  onSkippedColumn?: (table: string, column: string) => void;
   /** Overrides for tests. */
   pageSize?: number;
   batchRows?: number;
@@ -61,10 +66,37 @@ async function clearTable(client: SupabaseClient, { table, pk }: MoveTable): Pro
   if (error) throw new MoveError(`Couldn't empty ${table} in the destination: ${describe(error)}`);
 }
 
-async function insertBatch(client: SupabaseClient, table: string, rows: Record<string, unknown>[]) {
+/** The column named in a PostgREST "column not found" error (PGRST204), if that's the error. */
+export function missingColumnOf(error: { code?: string; message?: string } | null): string | null {
+  if (error?.code !== "PGRST204") return null;
+  return /Could not find the '([^']+)' column/.exec(error.message ?? "")?.[1] ?? null;
+}
+
+function withoutColumns(row: Record<string, unknown>, skipped: Set<string>): Record<string, unknown> {
+  if (skipped.size === 0) return row;
+  const copy = { ...row };
+  for (const column of skipped) delete copy[column];
+  return copy;
+}
+
+async function insertBatch(
+  client: SupabaseClient,
+  table: string,
+  rows: Record<string, unknown>[],
+  skipped: Set<string>,
+  options: CopyOptions
+) {
   if (rows.length === 0) return;
-  const { error } = await client.from(table).insert(rows);
-  if (error) throw new MoveError(`Couldn't copy ${table}: ${describe(error)}`);
+  for (;;) {
+    const { error } = await client.from(table).insert(rows.map((row) => withoutColumns(row, skipped)));
+    if (!error) return;
+    const column = missingColumnOf(error);
+    if (!column || skipped.has(column) || skipped.size >= 50) {
+      throw new MoveError(`Couldn't copy ${table}: ${describe(error)}`);
+    }
+    skipped.add(column);
+    options.onSkippedColumn?.(table, column);
+  }
 }
 
 async function copyTable(
@@ -78,6 +110,7 @@ async function copyTable(
   const batchRows = options.batchRows ?? BATCH_ROWS;
   const batchBytes = options.batchBytes ?? BATCH_BYTES;
   let done = 0;
+  const skipped = new Set<string>();
   options.onProgress?.({ phase: "copying", table: spec.table, done, total });
 
   for (let offset = 0; ; offset += pageSize) {
@@ -99,7 +132,7 @@ async function copyTable(
           : original;
       const size = JSON.stringify(row).length;
       if (batch.length > 0 && (batch.length >= batchRows || bytes + size > batchBytes)) {
-        await insertBatch(dest, spec.table, batch);
+        await insertBatch(dest, spec.table, batch, skipped, options);
         done += batch.length;
         options.onProgress?.({ phase: "copying", table: spec.table, done, total });
         batch = [];
@@ -108,7 +141,7 @@ async function copyTable(
       batch.push(row);
       bytes += size;
     }
-    await insertBatch(dest, spec.table, batch);
+    await insertBatch(dest, spec.table, batch, skipped, options);
     done += batch.length;
     options.onProgress?.({ phase: "copying", table: spec.table, done, total });
 

@@ -297,7 +297,7 @@ async function afterMoveToLocal(sides: MoveSides): Promise<void> {
       await notifyDesktopControl("/scheduler/enable");
     }
   }
-  if (warnings.length) update({ warnings });
+  if (warnings.length) update({ warnings: [...(getMoveStatus()?.warnings ?? []), ...warnings] });
 }
 
 async function runMove(direction: MoveDirection, options: StartMoveOptions): Promise<void> {
@@ -318,10 +318,22 @@ async function runMove(direction: MoveDirection, options: StartMoveOptions): Pro
     }
 
     update({ state: "copying" });
+    const skippedColumns: string[] = [];
     await copyAllData(sides.source, sides.dest, {
       clearMovedMarker: direction === "to-supabase",
+      onSkippedColumn: (table, column) => skippedColumns.push(`${table}.${column}`),
       onProgress: (p) => update({ table: p.table, phase: p.phase, done: p.done, total: p.total }),
     });
+
+    if (skippedColumns.length) {
+      const where = direction === "to-supabase" ? "on this computer" : "in your Supabase project";
+      update({
+        warnings: [
+          `Left out ${skippedColumns.length === 1 ? "a field" : "fields"} this version of JobTrack doesn't use: ` +
+            `${skippedColumns.join(", ")}. ${skippedColumns.length === 1 ? "It stays" : "They stay"} in the copy ${where}.`,
+        ],
+      });
+    }
 
     update({ state: "switching", table: null, phase: null });
     if (direction === "to-supabase") {
