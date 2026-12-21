@@ -1,6 +1,6 @@
 {
   "name": "jobtrack-desktop",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "private": true,
   "description": "JobTrack Desktop Application (Electron shell)",
   "main": "dist-electron/main.js",
