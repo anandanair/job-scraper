@@ -4,21 +4,35 @@ import { isDataMovedAway } from "../src/lib/system/cloudGate";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { createStepReporter } from "../src/lib/activity/stepProgress";
-import { BrowserHttpClient, createBrowserHttpClient } from "../src/lib/impit-client";
-
-let linkedinSession: BrowserHttpClient | null = null;
-function getLinkedInClient(): BrowserHttpClient {
-  if (!linkedinSession) {
-    linkedinSession = createBrowserHttpClient({ label: "JobManager" });
-  }
-  return linkedinSession;
-}
+import { IMPIT_FIX_HINT, ImpersonationUnavailableError } from "../src/lib/impit-client";
+import { LinkedInRunGuard, guardedLinkedInFetch } from "../src/lib/scraper/linkedin-transport";
+import { getCooldown } from "../src/lib/scraper/cooldowns";
 
 const INACTIVE_KEYWORDS = [
   "this job is no longer available",
   "job is closed",
   "no longer accepting applications",
+  "position has been filled",
+  "posting has closed",
 ];
+
+/**
+ * LinkedIn checks for one run: stop at the first rate limit / block instead of firing every
+ * remaining check into it. The unchecked jobs are simply checked next run. This never writes the
+ * shared LinkedIn pause, so a throttled check can't pause job search; it only respects it.
+ */
+interface LinkedInCheckState {
+  guard: LinkedInRunGuard;
+  /** Why LinkedIn checks are off for this run (pause from an earlier run, missing impit). */
+  disabledReason: string | null;
+}
+
+/** true = open, false = closed, null = couldn't tell (try again later), "unchecked" = no way to check this provider. */
+type LivenessResult = boolean | null | "unchecked";
+
+function isLinkedInJob(jobId: string, provider?: string | null): boolean {
+  return (!provider || provider === "linkedin") && /^\d+$/.test(jobId.trim());
+}
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,7 +65,11 @@ function parseManagerCliArgs(): ManagerCliArgs {
   return result;
 }
 
-async function checkJobActive(jobId: string, provider?: string | null): Promise<boolean | null> {
+async function checkJobActive(
+  jobId: string,
+  provider: string | null | undefined,
+  linkedin: LinkedInCheckState
+): Promise<LivenessResult> {
   // 1. CareersFuture Liveness Check
   if (provider === "careers_future") {
     const cfUrl = `https://api.mycareersfuture.gov.sg/v2/jobs/${jobId.trim()}`;
@@ -92,37 +110,36 @@ async function checkJobActive(jobId: string, provider?: string | null): Promise<
     return true;
   }
 
-  // 3. LinkedIn Guest Liveness Check
-  const url = `https://www.linkedin.com/jobs/view/${jobId}/`;
+  // 3. LinkedIn Guest Liveness Check (only real LinkedIn job IDs: RemoteOK or imported jobs
+  //    have other IDs and would come back "not found")
+  if (!isLinkedInJob(jobId, provider)) {
+    return "unchecked";
+  }
+  if (linkedin.disabledReason || linkedin.guard.stopped) {
+    return null;
+  }
+
+  const url = `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${jobId.trim()}`;
   try {
-    const client = getLinkedInClient();
-    const res = await client.fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
-      },
-    });
-
-    if (res.status === 404) {
-      return false; // Inactive
+    const { result, action } = await guardedLinkedInFetch(url, "liveness", linkedin.guard, { timeoutMs: 20_000 });
+    if (!result || action !== "continue") {
+      return null; // Blocked, sign-in wall or odd page: never mark a job closed on that
     }
-
-    if (res.status >= 400) {
-      // 429 or server error, assume inconclusive to protect from false expiration
+    if (result.state === "not_found") {
+      return false;
+    }
+    const html = result.html.toLowerCase();
+    if (INACTIVE_KEYWORDS.some((keyword) => html.includes(keyword))) {
+      return false;
+    }
+    return true;
+  } catch (err: any) {
+    if (err instanceof ImpersonationUnavailableError) {
+      linkedin.disabledReason = "browser impersonation (impit) could not load";
+      console.warn(`  [LinkedIn] Skipping LinkedIn checks this run: ${linkedin.disabledReason}. ${IMPIT_FIX_HINT}`);
       return null;
     }
-
-    const html = (await res.text()).toLowerCase();
-    for (const keyword of INACTIVE_KEYWORDS) {
-      if (html.includes(keyword)) {
-        return false; // Inactive
-      }
-    }
-
-    return true; // Still active
-  } catch (err: any) {
-    console.warn(`  [LinkedIn] Network check error for ${jobId}:`, err.message);
+    console.log(`  [LinkedIn] Network check error for ${jobId}: ${err?.message || err}`);
     return null;
   }
 }
@@ -164,6 +181,14 @@ async function runJobManager(ctx?: TelemetryContext) {
   }
 
   console.log(`Checking status of ${jobsToCheck.length} active jobs...`);
+
+  // No waiting on rate limits here: unchecked jobs just wait for the next run.
+  const linkedin: LinkedInCheckState = { guard: new LinkedInRunGuard({ waitBudgetMs: 0 }), disabledReason: null };
+  const paused = await getCooldown(supabase, "linkedin");
+  if (paused) {
+    linkedin.disabledReason = `paused until ${paused.until.toISOString()} after an earlier ${paused.state}`;
+    console.log(`[LinkedIn] Skipping LinkedIn checks this run: ${linkedin.disabledReason}.`);
+  }
   let activeCount = 0;
   let closedCount = 0;
   let skippedCount = 0;
@@ -180,7 +205,10 @@ async function runJobManager(ctx?: TelemetryContext) {
     reporter.start({ id: job.job_id, title: job.job_title, company: job.company });
     console.log(`[${i + 1}/${jobsToCheck.length}] Checking job ${job.job_id} ("${job.job_title}" at "${job.company}", Provider: ${job.provider || "linkedin"})...`);
 
-    const isActive = await checkJobActive(job.job_id, job.provider);
+    const linkedinOff = Boolean(linkedin.disabledReason || linkedin.guard.stopped);
+    const isActive = await checkJobActive(job.job_id, job.provider, linkedin);
+    // Nothing was sent if LinkedIn was already off for this job, so no need to wait after it.
+    const sentRequest = !(linkedinOff && isLinkedInJob(job.job_id, job.provider)) && isActive !== "unchecked";
 
     if (isActive === false) {
       console.log(`  ✗ Job ${job.job_id} is CLOSED / INACTIVE. Marking is_active=false.`);
@@ -198,8 +226,8 @@ async function runJobManager(ctx?: TelemetryContext) {
       }
       closedCount++;
       reporter.finish("done", { note: "Closed" });
-    } else if (isActive === true) {
-      console.log(`  ✓ Job ${job.job_id} is still ACTIVE.`);
+    } else if (isActive === true || isActive === "unchecked") {
+      if (isActive === true) console.log(`  ✓ Job ${job.job_id} is still ACTIVE.`);
       if (!cli.dryRun) {
         await supabase
           .from("jobs")
@@ -210,18 +238,29 @@ async function runJobManager(ctx?: TelemetryContext) {
       } else {
         console.log(`  [Dry-Run] Would update last_checked for job ${job.job_id}.`);
       }
-      activeCount++;
-      reporter.finish("done", { note: "Still open" });
+      if (isActive === true) {
+        activeCount++;
+        reporter.finish("done", { note: "Still open" });
+      } else {
+        console.log(`  (No way to check ${job.provider} jobs yet; marked as checked.)`);
+        reporter.finish("skipped", { note: "Can't check this site" });
+      }
     } else {
       console.log(`  ⚠ Check for job ${job.job_id} inconclusive, skipping.`);
       skippedCount++;
       reporter.finish("skipped", { note: "Couldn't check" });
     }
 
-    if (i < jobsToCheck.length - 1) {
+    if (i < jobsToCheck.length - 1 && sentRequest) {
       const delay = Math.floor(Math.random() * 4000) + 4000; // 4 to 8s randomized delay
       await sleep(delay);
     }
+  }
+
+  if (linkedin.guard.stopped) {
+    console.log(
+      `[LinkedIn] LinkedIn pushed back (${linkedin.guard.stopped.state}); the remaining LinkedIn jobs will be checked next run.`
+    );
   }
 
   console.log("=== Job Liveness Check Finished ===");

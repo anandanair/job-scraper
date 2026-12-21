@@ -173,7 +173,8 @@ export type SiteEvent =
       company?: string | null;
     }
   | { kind: "rate_limited" }
-  | { kind: "cooling_down"; seconds: number; attempt: number; maxAttempts: number };
+  | { kind: "cooling_down"; seconds: number; attempt: number }
+  | { kind: "blocked"; reason: string; until: string | null; message: string };
 
 /** "45 seconds", "2 minutes". */
 function waitLabel(seconds: number): string {
@@ -213,7 +214,14 @@ export function applySiteEvent(site: SiteProgress, e: SiteEvent, now: number = D
     site.rateLimited = true;
     site.rateLimits = (site.rateLimits ?? 0) + 1;
     site.cooldownUntil = new Date(now + e.seconds * 1000).toISOString();
-    site.detail = `${site.label} asked us to slow down, so we're pausing for ${waitLabel(e.seconds)} to keep your access safe (try ${e.attempt} of ${e.maxAttempts})`;
+    site.detail = `${site.label} asked us to slow down, so we're waiting ${waitLabel(e.seconds)} to keep your access safe`;
+  } else if (e.kind === "blocked") {
+    // The site stops for this run, so nothing is left to estimate. Waits already counted
+    // as slow-downs; a stop that wasn't preceded by one (hard block, earlier pause) counts once.
+    if (e.reason !== "no_impersonation" && !site.rateLimits) site.rateLimits = 1;
+    site.searchesLeft = 0;
+    site.pagesLeft = 0;
+    site.detail = e.message;
   }
 }
 

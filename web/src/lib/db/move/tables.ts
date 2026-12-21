@@ -29,5 +29,6 @@ export const MOVE_TABLES: readonly MoveTable[] = [
 /**
  * schema_migrations: each side is migrated on its own before the copy.
  * change_log: local-only feed for live updates.
+ * scraper_cooldowns: short-lived "LinkedIn paused until" state for the machine that hit the block.
  */
-export const EXCLUDED_FROM_MOVE: readonly string[] = ["schema_migrations", "change_log"];
+export const EXCLUDED_FROM_MOVE: readonly string[] = ["schema_migrations", "change_log", "scraper_cooldowns"];

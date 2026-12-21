@@ -1264,6 +1264,24 @@ COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored b
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "data_moved_to_local_at" timestamp with time zone DEFAULT NULL;
 
 -- ============================================================================
+-- LinkedIn pause after rate limits (mirrors migration 20261221_02_scraper_cooldowns)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS "public"."scraper_cooldowns" (
+    "key" text NOT NULL PRIMARY KEY,
+    "cooldown_until" timestamp with time zone,
+    "last_state" text,
+    "last_status" integer,
+    "strikes" integer DEFAULT 0 NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+COMMENT ON TABLE "public"."scraper_cooldowns" IS 'Per site and environment (e.g. linkedin:local, linkedin:github): when the site may be contacted again after a rate limit or block.';
+
+ALTER TABLE "public"."scraper_cooldowns" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."scraper_cooldowns" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."scraper_cooldowns" TO "service_role";
+
+-- ============================================================================
 -- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
 -- ============================================================================
 -- This script already contains the cumulative DDL for all migrations up to this release,
@@ -1296,5 +1314,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261217_02_application_journey'),
        ('20261218_01_screening_questions_and_answer_library'),
        ('20261218_02_jobs_scored_at'),
-       ('20261221_01_data_moved_to_local_marker')
+       ('20261221_01_data_moved_to_local_marker'),
+       ('20261221_02_scraper_cooldowns')
 ON CONFLICT ("version") DO NOTHING;

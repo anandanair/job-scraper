@@ -213,7 +213,9 @@ async function runFirstRun(ctx: TelemetryContext) {
     publish();
   };
 
-  const runSite = async (id: FirstRunSiteId, work: (limit: number) => Promise<void>, providers: string[], dailyCap: number) => {
+  /** A site's work may report why it stopped early (e.g. LinkedIn asked us to slow down). */
+  type SiteOutcome = void | { stopReason?: string };
+  const runSite = async (id: FirstRunSiteId, work: (limit: number) => Promise<SiteOutcome>, providers: string[], dailyCap: number) => {
     const s = site(id);
     if (s.state === "skipped") return;
     s.state = "searching";
@@ -231,8 +233,10 @@ async function runFirstRun(ctx: TelemetryContext) {
         return;
       }
       s.pagesLeft = limit;
-      await work(limit);
-      s.state = "done";
+      const outcome = await work(limit);
+      const stopReason = outcome ? outcome.stopReason : undefined;
+      s.state = stopReason && s.found === 0 ? "skipped" : "done";
+      if (stopReason) s.error = stopReason;
     } catch (err: any) {
       const message = err?.message || String(err);
       console.error(`[FirstRun] ${s.label} failed:`, message);
@@ -256,7 +260,7 @@ async function runFirstRun(ctx: TelemetryContext) {
     runSite(
       "linkedin",
       async (limit) => {
-        await runLinkedInGlobalFunnel({
+        const result = await runLinkedInGlobalFunnel({
           queries: linkedinQueries,
           location: settings.linkedinConfig.location,
           supabase,
@@ -268,6 +272,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           useLlmTriage: Boolean(settings.hasLlmApiKey),
           hooks: { onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
         });
+        return { stopReason: result.blocked?.message };
       },
       ["linkedin"],
       caps.daily_scrape_linkedin ?? 15

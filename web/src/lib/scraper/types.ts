@@ -35,8 +35,12 @@ export type SourceProgressEvent =
       company?: string | null;
     }
   | { kind: "rate_limited" }
-  /** The site rate-limited us and we're waiting before trying again (LinkedIn's safety backoff). */
-  | { kind: "cooling_down"; seconds: number; attempt: number; maxAttempts: number };
+  /** The site asked us to slow down; we're waiting `seconds` before retrying (wait number `attempt` for this request). */
+  | { kind: "cooling_down"; seconds: number; attempt: number }
+  /** The site pushed back (or can't be reached safely), so this source stops for now. */
+  | { kind: "blocked"; reason: SourceBlockReason; until: string | null; message: string };
+
+export type SourceBlockReason = "throttled" | "blocked" | "login_wall" | "no_impersonation";
 
 /** Optional callbacks a caller can pass to a funnel to follow it live. */
 export interface FunnelHooks {
@@ -50,6 +54,8 @@ export interface CandidateJob {
   job_title?: string | null;
   company?: string | null;
   location?: string | null;
+  /** When the job was posted (ISO), from the search card's <time datetime>. */
+  posted_at?: string | null;
 }
 
 export interface MergedCandidate extends CandidateJob {
@@ -94,9 +100,21 @@ export interface LinkedInFunnelMetrics {
   sample_rejections: TriageRejectionSample[];
 }
 
+/** Why LinkedIn stopped early this run (rate limit, block, paused from an earlier run...). */
+export interface LinkedInBlockInfo {
+  reason: SourceBlockReason;
+  /** When LinkedIn may be tried again (ISO), or null when it depends on a fix (no_impersonation). */
+  until: string | null;
+  /** Plain-language explanation for the run log and the first-run screen. */
+  message: string;
+  /** True when no LinkedIn request was sent because an earlier pause was still in force. */
+  pausedBefore: boolean;
+}
+
 export interface LinkedInFunnelResult {
   jobs: ScrapedJob[];
   metrics: LinkedInFunnelMetrics;
+  blocked?: LinkedInBlockInfo;
 }
 
 export interface ScraperOptions {
@@ -109,7 +127,12 @@ export interface ScraperOptions {
 export interface LinkedInConfig {
   maxStart: number;
   requestTimeoutSeconds: number;
+  /**
+   * No longer used for LinkedIn: the first rate limit or block now stops LinkedIn for the run
+   * and pauses it across runs (see cooldowns.ts). Kept so saved settings still load.
+   */
   maxRetries: number;
+  /** No longer used for LinkedIn (see maxRetries). */
   retryDelaySeconds: number;
   detailFetchMinDelay: number;
   detailFetchMaxDelay: number;

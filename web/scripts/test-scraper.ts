@@ -428,20 +428,25 @@ async function runDiagnostics() {
         detailFetchMaxDelay: 4.0,
       };
 
-      const liJobs = await processLinkedInQuery(
+      const liResult = await processLinkedInQuery(
         queryArg,
         testLocation,
         supabase,
         linkedInConfig,
         limitArg
       );
+      const liJobs = liResult.jobs;
       console.log(`✓ Test 3 Completed: Fetched ${liJobs.length} job(s) from LinkedIn.`);
+      if (liResult.blocked) {
+        console.log(`  LinkedIn stopped early (${liResult.blocked.reason}): ${liResult.blocked.message}`);
+      }
       if (liJobs.length > 0) {
         const job = liJobs[0];
         console.log(`  Sample Job ID: ${job.job_id}`);
         console.log(`  Title: ${job.job_title}`);
         console.log(`  Company: ${job.company}`);
         console.log(`  Level: ${job.level}`);
+        console.log(`  Posted: ${job.posted_at}`);
         console.log(`  Description snippet: ${job.description?.slice(0, 150)}...`);
       }
     } catch (err) {
