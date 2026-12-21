@@ -20,6 +20,7 @@ import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel"
 import { RunHistoryRow } from "./RunHistoryRow";
 import { toast } from "sonner";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
+import { DEMO_DISABLED_HINT, useDemoMode } from "@/components/demo/DemoProvider";
 
 interface StatsData {
   total: number;
@@ -50,6 +51,7 @@ const STATUS_FILTERS = [
 type RealtimeConnectionStatus = "connecting" | "live" | "paused" | "offline";
 
 export function ExecutionLogsTab() {
+  const { isDemo } = useDemoMode();
   const [allRuns, setAllRuns] = useState<AutomationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedWorkflow, setSelectedWorkflow] = useState("all");
@@ -207,7 +209,8 @@ export function ExecutionLogsTab() {
               <button
                 type="button"
                 onClick={() => setTriggerDropdownOpen((v) => !v)}
-                disabled={triggerLoading}
+                disabled={triggerLoading || isDemo}
+                title={isDemo ? DEMO_DISABLED_HINT : undefined}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {triggerLoading ? (

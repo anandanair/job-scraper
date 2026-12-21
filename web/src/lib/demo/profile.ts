@@ -17,9 +17,13 @@ import { DEMO_COOKIE, isDemoCookieValue } from "./cookie";
 
 const forcedProfile = new AsyncLocalStorage<DbProfile>();
 
-/** Runs fn (and everything it awaits) against the given database, whatever the cookie says. */
-export function runWithProfile<T>(profile: DbProfile, fn: () => T): T {
-  return forcedProfile.run(profile, fn);
+/**
+ * Runs fn (and everything it awaits) against the given database, whatever the cookie says.
+ * The result is awaited inside the context, so a lazy supabase-js query returned by fn
+ * (`() => client.from("jobs").select()`) also runs against that database.
+ */
+export function runWithProfile<T>(profile: DbProfile, fn: () => T | PromiseLike<T>): Promise<T> {
+  return forcedProfile.run(profile, async () => await fn());
 }
 
 /** Demo mode needs the local database, which hosted (Vercel) deployments don't have. */

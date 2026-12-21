@@ -56,6 +56,19 @@ describe("resolveDbProfile", () => {
     expect(await runWithProfile("demo", () => resolveDbProfile())).toBe("demo");
   });
 
+  it("runs a lazy result (like a supabase-js query) inside the context", async () => {
+    let seen: string | undefined;
+    // Like a supabase-js builder: nothing runs until something calls then().
+    const lazy: PromiseLike<string> = {
+      then: (onFulfilled, onRejected) =>
+        resolveDbProfile()
+          .then((p) => (seen = p))
+          .then(onFulfilled, onRejected),
+    };
+    expect(await runWithProfile("demo", () => lazy)).toBe("demo");
+    expect(seen).toBe("demo");
+  });
+
   it("is always real on hosted deployments", async () => {
     vi.stubEnv("VERCEL", "1");
     cookieState.value = "1";

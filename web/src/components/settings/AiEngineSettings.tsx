@@ -21,6 +21,7 @@ import {
   isLocalhostEndpointUrl,
 } from "@/components/ai/ProviderModelSelector";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
+import { DemoLock } from "@/components/demo/DemoLock";
 
 interface AiEngineSettingsProps {
   settings: AppSettings;
@@ -125,6 +126,7 @@ export function AiEngineSettings({
       isLocalhostOpenAICompatible);
 
   return (
+    <DemoLock note="Demo mode uses your own AI settings. Exit the demo to change them.">
     <div className="space-y-5">
       <SettingsSectionHeader
         title="AI model"
@@ -231,5 +233,6 @@ export function AiEngineSettings({
         </div>
       </SettingsCard>
     </div>
+    </DemoLock>
   );
 }

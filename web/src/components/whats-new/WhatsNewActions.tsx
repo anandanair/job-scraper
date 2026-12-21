@@ -26,6 +26,7 @@ import {
   type UpdateStepState,
 } from "@/lib/app-update-client";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DEMO_DISABLED_HINT, useDemoMode } from "@/components/demo/DemoProvider";
 
 /** Records that the notes for this version have been seen. */
 export function MarkWhatsNewSeen({ version }: { version: string }) {
@@ -80,6 +81,7 @@ export function UpdatePanel({
   version: string;
   gitDirty: boolean;
 }) {
+  const { isDemo } = useDemoMode();
   const [stash, setStash] = useState(false);
   const [progress, setProgress] = useState<UpdateProgress | null>(null);
   const [failure, setFailure] = useState<Extract<UpdateOutcome, { ok: false }> | null>(null);
@@ -116,7 +118,8 @@ export function UpdatePanel({
         <button
           type="button"
           onClick={start}
-          disabled={blocked || Boolean(progress)}
+          disabled={blocked || Boolean(progress) || isDemo}
+          title={isDemo ? DEMO_DISABLED_HINT : undefined}
           className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
         >
           <Download className="size-4" />
