@@ -7,6 +7,7 @@ import { spawn, ChildProcess } from "child_process";
 import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { DesktopScheduler } from "./scheduler";
 import { createDesktopTray } from "./tray";
+import { stopLocalDbHost } from "./dbHost";
 import {
   downloadAndInstallDesktopUpdate,
   initDesktopUpdater,
@@ -19,6 +20,7 @@ let controlServer: http.Server | null = null;
 let trayHandle: { tray: Electron.Tray; refresh: () => void } | null = null;
 let scheduler: DesktopScheduler | null = null;
 let isQuitting = false;
+let dbHostStopped = false;
 let activeBaseUrl = "http://127.0.0.1:3000";
 
 function getRuntimeRoot(): string {
@@ -303,8 +305,11 @@ if (!gotLock) {
     showMainWindow();
   });
 
-  setBeforeQuitForUpdate(() => {
+  setBeforeQuitForUpdate(async () => {
     isQuitting = true;
+    stopAppProcesses();
+    dbHostStopped = true;
+    await stopLocalDbHost(app.getPath("userData"));
   });
 
   // Windows shows notifications only for an app with an AppUserModelID matching its Start Menu
@@ -324,8 +329,7 @@ app.on("window-all-closed", () => {
   // Stay resident in the system tray until explicit Quit
 });
 
-app.on("before-quit", () => {
-  isQuitting = true;
+function stopAppProcesses() {
   scheduler?.stop();
   try {
     controlServer?.close();
@@ -334,5 +338,17 @@ app.on("before-quit", () => {
     try {
       serverProcess.kill();
     } catch {}
+  }
+}
+
+app.on("before-quit", (event) => {
+  isQuitting = true;
+  stopAppProcesses();
+  // The local database host outlives the server process; hold the quit until it has
+  // closed the database (at most 5 s), then quit for real.
+  if (!dbHostStopped) {
+    dbHostStopped = true;
+    event.preventDefault();
+    stopLocalDbHost(app.getPath("userData")).finally(() => app.quit());
   }
 });

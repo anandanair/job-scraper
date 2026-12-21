@@ -6,14 +6,14 @@ export interface UpdateResult {
   error?: string;
 }
 
-let beforeQuitForUpdate: () => void = () => {};
+let beforeQuitForUpdate: () => void | Promise<void> = () => {};
 
 /**
  * Registers what must happen before the app quits to install an update. On macOS,
  * quitAndInstall closes windows before before-quit fires, so the main window's
  * hide-on-close handler would otherwise cancel the quit and the update never installs.
  */
-export function setBeforeQuitForUpdate(handler: () => void): void {
+export function setBeforeQuitForUpdate(handler: () => void | Promise<void>): void {
   beforeQuitForUpdate = handler;
 }
 
@@ -85,9 +85,12 @@ export async function downloadAndInstallDesktopUpdate(
     }
     onProgress?.({ percent: 100 });
     // Give renderer a moment to finish responding before quitting
+    // The handler also stops the local database host, which runs on this app's binary
+    // and would otherwise keep it locked while the installer replaces it.
     setTimeout(() => {
-      beforeQuitForUpdate();
-      autoUpdater.quitAndInstall(false, true);
+      Promise.resolve(beforeQuitForUpdate())
+        .catch(() => {})
+        .finally(() => autoUpdater.quitAndInstall(false, true));
     }, 300);
     return { ok: true };
   } catch (err: unknown) {

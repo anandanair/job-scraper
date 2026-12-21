@@ -1,4 +1,5 @@
 import "./load-env";
+import { isDataMovedAway } from "../src/lib/system/cloudGate";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
@@ -229,6 +230,8 @@ async function runJobScorer(ctx?: TelemetryContext) {
 }
 
 async function main() {
+  // Cloud runs stop once the data moved to the user's computer (no run row is written).
+  if (await isDataMovedAway(createSupabaseStaticClient())) return;
   await withTelemetry(
     {
       workflowName: "AI Job Scorer",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { readEnvKeyFromDisk } from "@/lib/env";
+import { isDatabaseConfigured, isLocalMode } from "@/lib/db/mode";
 import {
   getMigrationStatus,
   tryAutoApplyMigrations,
@@ -28,7 +29,22 @@ function getSupabaseUrl(): string {
 export async function GET() {
   try {
     const supabase = createSupabaseStaticClient();
-    const status = await getMigrationStatus(supabase, Boolean(getSupabaseUrl()));
+    let status = await getMigrationStatus(supabase, isDatabaseConfigured());
+
+    // Local mode always has the booster, so updates apply on their own. Only a failure
+    // is reported (the banner shows a plain message instead of SQL steps).
+    if (isLocalMode() && status.state === "pending") {
+      const result = await tryAutoApplyMigrations(supabase, status.pending);
+      status = await getMigrationStatus(supabase, true);
+      if (status.state === "pending") {
+        return NextResponse.json({
+          state: status.state,
+          local: true,
+          hasPendingMigrations: true,
+          error: result.error,
+        });
+      }
+    }
 
     if (status.state === "not_configured" || status.state === "unreachable") {
       return NextResponse.json({
@@ -76,7 +92,7 @@ export async function GET() {
 export async function POST() {
   try {
     const supabase = createSupabaseStaticClient();
-    const status = await getMigrationStatus(supabase, Boolean(getSupabaseUrl()));
+    const status = await getMigrationStatus(supabase, isDatabaseConfigured());
 
     if (status.state === "not_configured" || status.state === "unreachable") {
       return NextResponse.json(

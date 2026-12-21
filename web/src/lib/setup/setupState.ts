@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
-import { readEnvKeyFromDisk } from "@/lib/env";
+import { isDatabaseConfigured } from "@/lib/db/mode";
 import { SETUP_STEP_COUNT, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 export interface SetupState {
@@ -9,23 +9,12 @@ export interface SetupState {
   isCompleted: boolean;
 }
 
-function readEnvKeyValue(key: string): string | null {
-  return readEnvKeyFromDisk(key) || null;
-}
-
 /**
  * Returns current setup state with Supabase app_settings as the Single Source of Truth,
  * gracefully falling back to in-memory environment variables if offline.
  */
 export async function getSetupState(): Promise<SetupState> {
-  const envUrl =
-    readEnvKeyValue("NEXT_PUBLIC_SUPABASE_URL") ||
-    readEnvKeyValue("SUPABASE_URL") ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SUPABASE_URL;
-
-  const hasSupabase = Boolean(envUrl);
-  if (!hasSupabase) {
+  if (!isDatabaseConfigured()) {
     return { step: 1, isCompleted: false };
   }
 

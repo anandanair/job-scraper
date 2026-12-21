@@ -28,6 +28,7 @@ const WORKERS = [
   "parse-resume.ts",
   "check-schedule.ts",
   "run-scheduled-pipeline.ts",
+  "db-host.ts",
 ];
 
 async function main() {
@@ -47,7 +48,9 @@ async function main() {
     minify: false,
     outExtension: { ".js": ".cjs" },
     tsconfig: path.join(webDir, "tsconfig.json"),
-    external: ["impit", "impit-*", "pdfkit", "pdfjs-dist", "@napi-rs/*"],
+    // PGlite resolves its .wasm/.data files next to its own package, so it stays external
+    // (staged into node_modules by stage-standalone.mjs). pg-native is an optional pg add-on.
+    external: ["impit", "impit-*", "pdfkit", "pdfjs-dist", "@napi-rs/*", "@electric-sql/*", "pg-native"],
     logLevel: "info",
   });
 

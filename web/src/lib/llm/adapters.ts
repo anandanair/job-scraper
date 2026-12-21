@@ -197,7 +197,7 @@ export function shouldSendSamplingParams(
   return options?.resolvedEffort === "none";
 }
 
-function buildGeminiThinkingConfig(req: AdapterRequest): ThinkingConfig | undefined {
+export function buildGeminiThinkingConfig(req: AdapterRequest): ThinkingConfig | undefined {
   const { capabilities, thinkingMode, reasoningEffort, thinkingBudget } = req;
   if (!capabilities.supportsThinking) {
     return undefined;
@@ -210,7 +210,7 @@ function buildGeminiThinkingConfig(req: AdapterRequest): ThinkingConfig | undefi
     return undefined;
   }
 
-  const supported = capabilities.supportedEfforts || ["minimal", "low", "medium", "high"];
+  const supported = capabilities.supportedEfforts || ["low", "medium", "high"];
 
   if (thinkingMode === "off" || reasoningEffort === "none") {
     if (capabilities.thinkingStyle === "budget") {

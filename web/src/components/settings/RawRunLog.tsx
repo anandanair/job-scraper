@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import { ArrowDown, Check, Copy, Search, X } from "lucide-react";
 import { AutomationRun } from "@/types";
-import { createClient } from "@/utils/supabase/client";
+import { subscribeToTable } from "@/lib/realtime/subscribe";
 import { Spinner } from "@/components/setup/FirstRunParts";
 
 /**
@@ -193,40 +193,24 @@ export function RawRunLog({ run }: { run: AutomationRun }) {
       };
     }
 
-    // 3. Supabase Realtime subscription on automation_runs for metrics, summary, status & cloud/CLI logs
-    let supabase: ReturnType<typeof createClient> | null = null;
-    let channel: ReturnType<ReturnType<typeof createClient>["channel"]> | null = null;
-    try {
-      supabase = createClient();
-      channel = supabase
-        .channel(`jobtrack-realtime-run-${run.workflow_id}-${Date.now()}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "automation_runs",
-            filter: `workflow_id=eq.${run.workflow_id}`,
-          },
-          (payload) => {
-            if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {
-              applyTelemetryRow(payload.new as AutomationRun);
-            }
-          }
-        )
-        .subscribe();
-    } catch {
-      // Fail soft if browser Supabase client is unavailable
-    }
+    // 3. Live automation_runs changes (Supabase Realtime, or the local change log) for
+    //    metrics, summary, status & cloud/CLI logs
+    const unsubscribe = subscribeToTable({
+      table: "automation_runs",
+      filter: `workflow_id=eq.${run.workflow_id}`,
+      channelName: `jobtrack-realtime-run-${run.workflow_id}-${Date.now()}`,
+      onChange: (payload) => {
+        if ((payload.eventType === "INSERT" || payload.eventType === "UPDATE") && payload.new) {
+          applyTelemetryRow(payload.new as unknown as AutomationRun);
+        }
+      },
+    });
 
     return () => {
       isMounted = false;
       sseActiveRef.current = false;
       eventSource?.close();
-      if (channel && supabase) {
-        channel.unsubscribe();
-        supabase.removeChannel(channel);
-      }
+      unsubscribe();
     };
   }, [isLive, run.id, run.workflow_id, run.started_at, run.trigger_type]);
 

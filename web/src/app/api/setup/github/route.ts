@@ -5,6 +5,7 @@ import { currentDir } from "@/lib/paths";
 import { execFileSync } from "child_process";
 import { seal } from "tweetsodium";
 import { getSupabaseEnvCredentials, readEnvFiles } from "@/lib/env";
+import { isLocalMode } from "@/lib/db/mode";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
 import { isSupabaseConfigured, createSupabaseStaticClient } from "@/utils/supabase/server";
@@ -106,6 +107,7 @@ export async function GET() {
       upstreamOwner: UPSTREAM_OWNER,
       upstreamRepo: UPSTREAM_REPO,
       hasSupabaseUrl: Boolean(url),
+      localDatabase: isLocalMode(),
       hasServiceKey: Boolean(serviceKey),
     });
   } catch (err: any) {
@@ -121,6 +123,13 @@ export async function GET() {
  * Validates token, auto-forks if needed, encrypts and sets repository secrets.
  */
 export async function POST(req: Request) {
+  // GitHub runs in the cloud and cannot reach a database on this computer.
+  if (isLocalMode()) {
+    return NextResponse.json(
+      { error: "Running in the cloud with GitHub needs your data in the cloud." },
+      { status: 409 }
+    );
+  }
   try {
     const body = await req.json();
     const token = body.token?.trim();

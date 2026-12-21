@@ -32,7 +32,7 @@ export const setupFieldLabel = "text-sm font-semibold text-foreground";
 type IconType = React.ComponentType<{ className?: string }>;
 
 export const SETUP_STEPS: { step: SetupStep; title: string; hint: string; icon: IconType }[] = [
-  { step: 1, title: "Database", hint: "Where your jobs and resume are kept", icon: Database },
+  { step: 1, title: "Your data", hint: "Where your jobs and resume are kept", icon: Database },
   { step: 2, title: "AI", hint: "Scores jobs and tailors resumes", icon: Cpu },
   { step: 3, title: "Resume", hint: "So we know what you're great at", icon: FileText },
   { step: 4, title: "What to look for", hint: "Job titles, place and schedule", icon: Search },

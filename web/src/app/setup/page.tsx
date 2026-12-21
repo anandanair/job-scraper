@@ -1,10 +1,8 @@
 import SetupWizard from "@/components/setup/SetupWizard";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
-import { getSupabaseEnvCredentials } from "@/lib/env";
-import fs from "fs";
-import path from "path";
+import { getDatabaseStatus } from "@/lib/setup/databaseStatus";
+import { getDbMode, isLocalDbSupported } from "@/lib/db/mode";
 import { redirect } from "next/navigation";
-import { createClient } from "@supabase/supabase-js";
 import { AppSettings } from "@/types";
 import { getSetupState } from "@/lib/setup/setupState";
 import { SetupStep, resolvePendingSetupStep } from "@/lib/setup/setupSteps";
@@ -39,9 +37,11 @@ async function getInitialSetupStatus(): Promise<{
     };
   }
 
-  const { url, serviceKey } = getSupabaseEnvCredentials();
+  const db = await getDatabaseStatus();
+  const url = db.supabaseUrl;
+  const serviceKey = db.serviceKey;
 
-  if (!url || !serviceKey) {
+  if (!db.mode || !db.client) {
     return {
       initialStep: 1,
       supabaseConnected: false,
@@ -53,31 +53,9 @@ async function getInitialSetupStatus(): Promise<{
   }
 
   try {
-    const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
-
-    // Verify all core database tables exist before considering Step 1 complete
-    const checkTable = async (tableName: string) => {
-      const { error } = await supabase.from(tableName).select("*").limit(1);
-      return !error || error.code === "PGRST116";
-    };
-
-    const [hasJobs, hasAppSettings, hasBaseResume, hasStyles] = await Promise.all([
-      checkTable("jobs"),
-      checkTable("app_settings"),
-      checkTable("base_resume"),
-      checkTable("resume_style_settings"),
-    ]);
-
-    const missingTables = Object.entries({
-      jobs: hasJobs,
-      app_settings: hasAppSettings,
-      base_resume: hasBaseResume,
-      resume_style_settings: hasStyles,
-    })
-      .filter(([_, exists]) => !exists)
-      .map(([name]) => name);
-
-    const allCoreTablesExist = missingTables.length === 0;
+    const supabase = db.client;
+    const missingTables = db.missingTables;
+    const allCoreTablesExist = db.connected;
 
     if (allCoreTablesExist) {
       // Database connected and verified! Step 1 is done
@@ -153,7 +131,7 @@ async function getInitialSetupStatus(): Promise<{
       };
     }
   } catch (err) {
-    console.warn("Failed to check Supabase in SetupPage:", err);
+    console.warn("Failed to check the database in SetupPage:", err);
   }
 
   return {
@@ -194,6 +172,8 @@ export default async function SetupPage({ searchParams }: SetupPageProps) {
       initialAiBaseUrl={status.savedBaseUrl}
       initialAiTier={status.savedTier}
       initialSettings={status.savedSettings}
+      initialDbMode={getDbMode()}
+      localDbSupported={isLocalDbSupported()}
     />
   );
 }

@@ -3,6 +3,8 @@ import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { readEnvKeyFromDisk } from "@/lib/env";
 import { migrateLegacyEnvIfNeeded } from "@/lib/paths";
+import { getDbMode, isDatabaseConfigured } from "@/lib/db/mode";
+import { getLocalSupabaseClient } from "@/lib/db/local/client";
 
 let legacyMigrationChecked = false;
 
@@ -46,6 +48,8 @@ function getCredentials() {
 }
 
 export async function createSupabaseServerClient() {
+  // Local mode: the same supabase-js API, answered by the local database (lib/db/local).
+  if (getDbMode() === "local") return getLocalSupabaseClient() as ReturnType<typeof createServerClient>;
   const cookieStore = await cookies();
   const { url, key } = getCredentials();
 
@@ -75,14 +79,16 @@ export async function createSupabaseServerClient() {
 
 // Client for static / cached operations that do not require cookies or user session
 export function createSupabaseStaticClient() {
+  if (getDbMode() === "local") return getLocalSupabaseClient();
   const { url, key } = getCredentials();
   return createSupabaseClient(url, key);
 }
 
 /**
- * Returns whether Supabase credentials are present, without creating a client.
- * Used by startup hooks that must not attempt a network call when unconfigured.
+ * Returns whether a database is set up (local, or Supabase with credentials), without
+ * creating a client. Used by startup hooks that must not touch an unconfigured database.
  */
 export function isSupabaseConfigured(): boolean {
+  if (getDbMode() === "local") return isDatabaseConfigured();
   return getCredentials().isConfigured;
 }

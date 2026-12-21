@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Terminal,
   Laptop,
+  Lock,
   GitFork,
   PauseCircle,
   MapPin,
@@ -353,6 +354,8 @@ export function ScheduleAndLimitsSettings({
   } | null>(null);
   const [schedLoading, setSchedLoading] = useState(false);
   const [githubDialogOpen, setGithubDialogOpen] = useState(false);
+  // Data kept on this computer: GitHub cloud runs can't reach it.
+  const [localDatabase, setLocalDatabase] = useState(false);
 
   const currentTz = settings.schedule_timezone || "Asia/Singapore";
   const currentHour = typeof settings.schedule_hour === "number" ? settings.schedule_hour : 19;
@@ -409,6 +412,7 @@ export function ScheduleAndLimitsSettings({
       .then((res) => res.json())
       .then((data) => {
         if (mounted && data) {
+          setLocalDatabase(Boolean(data.localDatabase));
           setRepoInfo({
             detected: data.detected,
             owner: data.owner,
@@ -653,7 +657,7 @@ export function ScheduleAndLimitsSettings({
 
   const activeAutomationMode: AutomationMode =
     settings.automation_mode ||
-    (localSched?.enabled ? "local" : !repoInfo.isUpstream ? "github" : "manual");
+    (localSched?.enabled ? "local" : !repoInfo.isUpstream && !localDatabase ? "github" : "manual");
 
   return (
     <div className="space-y-5">
@@ -724,7 +728,8 @@ export function ScheduleAndLimitsSettings({
 
             <button
               type="button"
-              disabled={schedLoading}
+              disabled={schedLoading || localDatabase}
+              title={localDatabase ? "Running in the cloud with GitHub needs your data in the cloud." : undefined}
               onClick={() =>
                 // No fork connected yet: walk through the guided GitHub setup first.
                 !settings.github_repo_owner && repoInfo.isUpstream
@@ -732,7 +737,7 @@ export function ScheduleAndLimitsSettings({
                   : handleSwitchAutomationMode("github")
               }
               aria-pressed={activeAutomationMode === "github"}
-              className={`rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-50 ${
+              className={`rounded-xl border p-3 text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 activeAutomationMode === "github"
                   ? "border-primary bg-primary-soft/45 ring-1 ring-primary/20"
                   : "border-border bg-card hover:bg-muted/60"
@@ -748,7 +753,13 @@ export function ScheduleAndLimitsSettings({
               </div>
               <p className="text-xs font-semibold text-foreground">GitHub Cloud</p>
               <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-                24/7 runs via your GitHub fork.
+                {localDatabase ? (
+                  <span className="inline-flex items-center gap-1">
+                    <Lock className="size-3" /> Needs your data in the cloud.
+                  </span>
+                ) : (
+                  "24/7 runs via your GitHub fork."
+                )}
               </p>
             </button>
 

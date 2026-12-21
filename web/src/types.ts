@@ -628,6 +628,8 @@ export interface AppSettings {
   automation_mode?: AutomationMode | null;
   github_repo_owner?: string | null;
   github_repo_name?: string | null;
+  /** Set on a Supabase project after its data moved to this computer: cloud runs skip. */
+  data_moved_to_local_at?: string | null;
   setup_step?: number;
   setup_completed?: boolean;
   daily_apply_goal?: number;

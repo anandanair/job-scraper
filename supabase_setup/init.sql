@@ -1259,6 +1259,10 @@ ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "scored_at" timestamp with 
 CREATE INDEX IF NOT EXISTS "idx_jobs_scored_at" ON "public"."jobs" ("scored_at") WHERE "scored_at" IS NOT NULL;
 COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored by AI (counts toward the daily scoring limit).';
 
+-- Data moved to this computer (mirrors migration 20261221_01_data_moved_to_local_marker)
+-- Set on a Supabase project after its data was moved to the local database; cloud runs skip.
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "data_moved_to_local_at" timestamp with time zone DEFAULT NULL;
+
 -- ============================================================================
 -- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
 -- ============================================================================
@@ -1291,5 +1295,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261217_01_daily_apply_sprint_and_habits'),
        ('20261217_02_application_journey'),
        ('20261218_01_screening_questions_and_answer_library'),
-       ('20261218_02_jobs_scored_at')
+       ('20261218_02_jobs_scored_at'),
+       ('20261221_01_data_moved_to_local_marker')
 ON CONFLICT ("version") DO NOTHING;

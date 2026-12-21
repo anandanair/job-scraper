@@ -1,4 +1,5 @@
 import "./load-env";
+import { isDataMovedAway } from "../src/lib/system/cloudGate";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import {
@@ -526,6 +527,8 @@ async function runScraper(ctx?: any) {
 }
 
 async function main() {
+  // Cloud runs stop once the data moved to the user's computer (no run row is written).
+  if (await isDataMovedAway(createSupabaseStaticClient())) return;
   await withTelemetry(
     {
       workflowName: "Daily Job Scraper",

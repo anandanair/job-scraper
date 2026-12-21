@@ -5,6 +5,8 @@ declare global {
     __JOBTRACK_RUNTIME__?: {
       supabaseUrl?: string;
       supabaseAnonKey?: string;
+      /** "local" when data lives in the local database (no Supabase Realtime). */
+      dbMode?: "local" | "supabase" | null;
     };
   }
 }

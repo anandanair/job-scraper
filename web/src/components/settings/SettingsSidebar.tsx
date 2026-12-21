@@ -11,6 +11,7 @@ import {
   History,
   Sparkles,
   BookMarked,
+  HardDrive,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,6 +22,7 @@ export type SettingsTabId =
   | "ai"
   | "schedule"
   | "logs"
+  | "data"
   | "appearance";
 
 export function resolveSettingsTab(raw: string | null | undefined): SettingsTabId {
@@ -39,6 +41,9 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
       return "schedule";
     case "logs":
       return "logs";
+    case "data":
+    case "backup":
+      return "data";
     case "appearance":
       return "appearance";
     default:
@@ -74,7 +79,10 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
   },
   {
     label: "App",
-    items: [{ id: "appearance", label: "Appearance", icon: Palette }],
+    items: [
+      { id: "data", label: "Data", icon: HardDrive },
+      { id: "appearance", label: "Appearance", icon: Palette },
+    ],
   },
 ];
 
