@@ -27,7 +27,10 @@ export function legacyAppEnvName(key: AppEnvKey): string {
  * v3.3 updater that restarts the server after the update. Returns undefined when neither
  * is set to a non-blank value.
  */
-export function appEnv(key: AppEnvKey, env: NodeJS.ProcessEnv = process.env): string | undefined {
+export function appEnv(
+  key: AppEnvKey,
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string | undefined {
   const current = env[appEnvName(key)];
   if (current !== undefined && current.trim() !== "") return current;
   const legacy = env[legacyAppEnvName(key)];
