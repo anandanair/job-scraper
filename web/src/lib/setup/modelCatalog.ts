@@ -250,7 +250,8 @@ export const CURATED_MODELS: ModelDefinition[] = [
       maxOutputTokens: 65_536,
       supportsThinking: true,
       thinkingStyle: "level",
-      supportedEfforts: ["minimal", "low", "medium", "high"],
+      // No "minimal" on 3.8 Flash: the API rejects it (Gemini thinking docs, Dec 2026).
+      supportedEfforts: ["low", "medium", "high"],
       supportsTemperature: true,
       supportsJsonMode: true,
       supportsJsonSchema: true,
@@ -406,10 +407,12 @@ export const CURATED_MODELS: ModelDefinition[] = [
     recommendedPaidDelaySeconds: 1,
     capabilities: {
       contextWindow: 1_048_576,
-      maxOutputTokens: 65_536,
+      // Non-streaming generateContent on Carbon caps output at 32K (Neon/Hydrogen: 64K).
+      maxOutputTokens: 32_768,
       supportsThinking: true,
       thinkingStyle: "level",
-      supportedEfforts: ["low", "medium", "high", "xhigh"],
+      // Carbon tops out at "high" (no "xhigh"; no "minimal").
+      supportedEfforts: ["low", "medium", "high"],
       supportsTemperature: true,
       supportsJsonMode: true,
       supportsJsonSchema: true,
@@ -864,7 +867,8 @@ function getDefaultCapabilitiesForProvider(provider: LLMProvider): ModelCapabili
       maxOutputTokens: 65_536,
       supportsThinking: true,
       thinkingStyle: "level",
-      supportedEfforts: ["minimal", "low", "medium", "high"],
+      // Unknown Gemini model: only the levels every current text model accepts.
+      supportedEfforts: ["low", "medium", "high"],
       supportsTemperature: true,
       supportsJsonMode: true,
       supportsJsonSchema: true,

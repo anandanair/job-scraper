@@ -13,6 +13,10 @@ summary: JobTrack can now keep your data on your own computer. Pick "On this com
 <!-- icon: route -->
 - Sync across devices — Prefer to use JobTrack on more than one computer, or run searches in the cloud? Pick "Sync across devices" in setup to use a free Supabase account, as before.
 
+### Fixed
+
+- Choosing Gemini 3.8 Flash or Gemini 4 Carbon in AI setup no longer fails with a "Thinking level MINIMAL is not supported" error.
+
 ### Before you update
 
 - Already using Supabase? Nothing changes: your data stays where it is. Moving data between Supabase and your computer comes in a later update.
