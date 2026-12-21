@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getDbMode } from "@/lib/db/mode";
+import { getDbMode, isLocalDbSupported } from "@/lib/db/mode";
+import { DEMO_COOKIE, isDemoCookieValue } from "@/lib/demo/cookie";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 import { appEnv } from "@/lib/env-compat";
 import {
@@ -49,7 +50,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // 2. Check setup completion status:
+  // A browser in demo mode sees the demo workspace, which is always set up: no setup
+  // redirects, even before the user has chosen where to keep their own data.
+  if (isLocalDbSupported() && isDemoCookieValue(request.cookies.get(DEMO_COOKIE)?.value)) {
+    return NextResponse.next();
+  }
+
+  // 3. Check setup completion status:
   // If no database has been set up yet, redirect to /setup
   if (!hasDatabase()) {
     if (pathname === "/setup" || pathname.startsWith("/setup/")) {

@@ -1,4 +1,6 @@
 import fs from "fs";
+import path from "path";
+import { META_DIR_NAME } from "./brand";
 import { metaFileCandidates } from "./migrate";
 
 /**
@@ -13,9 +15,8 @@ interface HostInfo {
   token: string;
 }
 
-function readHostInfo(dataDir: string): HostInfo | null {
-  // .jobtrack/ until the first launch after the rename moved it (see migrate.ts)
-  for (const file of metaFileCandidates(dataDir, "db-host.json")) {
+function readHostInfo(files: string[]): HostInfo | null {
+  for (const file of files) {
     try {
       const info = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<HostInfo>;
       if (info.pid && info.controlPort && info.token) return info as HostInfo;
@@ -35,9 +36,20 @@ function isPidAlive(pid: number): boolean {
   }
 }
 
-/** Asks the database host to shut down and waits up to `timeoutMs` for it to exit. */
+/**
+ * Asks the database hosts to shut down and waits up to `timeoutMs` for each to exit: the
+ * user's database (.jobtrack/ until the first launch after the rename moved it, see
+ * migrate.ts) and the demo workspace's (.shortlisted/demo/).
+ */
 export async function stopLocalDbHost(dataDir: string, timeoutMs = 5000): Promise<void> {
-  const info = readHostInfo(dataDir);
+  await Promise.all([
+    stopHost(metaFileCandidates(dataDir, "db-host.json"), timeoutMs),
+    stopHost([path.join(dataDir, META_DIR_NAME, "demo", "db-host.json")], timeoutMs),
+  ]);
+}
+
+async function stopHost(infoFiles: string[], timeoutMs: number): Promise<void> {
+  const info = readHostInfo(infoFiles);
   if (!info || !isPidAlive(info.pid)) return;
   const deadline = Date.now() + timeoutMs;
   try {

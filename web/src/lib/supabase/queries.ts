@@ -24,6 +24,8 @@ import { normalizeLinksList } from "@/lib/resume-sections";
 import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { createSupabaseServerClient, createSupabaseStaticClient } from "@/utils/supabase/server";
+import { resolveDbProfile, runWithProfile } from "@/lib/demo/profile";
+import type { DbProfile } from "@/lib/db/local/profile";
 import { unstable_cache } from "next/cache";
 import { PostgrestError } from "@supabase/supabase-js";
 
@@ -1127,9 +1129,11 @@ export async function getDashboardStats(
  * Automatically serves instant responses from cache.
  * Revalidates in the background after 5 minutes or on-demand via tag 'dashboard-stats'.
  */
-export const getCachedDashboardStats = unstable_cache(
-  async (localDateString: string) => {
-    return await getDashboardStats(localDateString);
+const cachedDashboardStats = unstable_cache(
+  async (localDateString: string, profile: DbProfile) => {
+    // The demo cookie can't be read inside a cache scope: pass the profile in (it is also
+    // part of the cache key, so demo and real stats are cached apart).
+    return await runWithProfile(profile, () => getDashboardStats(localDateString));
   },
   ["dashboard-stats-cache"],
   {
@@ -1137,6 +1141,10 @@ export const getCachedDashboardStats = unstable_cache(
     tags: ["dashboard-stats"],
   }
 );
+
+export async function getCachedDashboardStats(localDateString: string): Promise<DashboardStats> {
+  return cachedDashboardStats(localDateString, await resolveDbProfile());
+}
 
 /**
  * Gets the most recent job scrape timestamp (latest scraped_at across all jobs).
