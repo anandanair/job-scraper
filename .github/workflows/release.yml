@@ -34,7 +34,8 @@ jobs:
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release edit "$TAG_NAME" --notes-file /tmp/release-notes.md --title "$TITLE"
           else
-            gh release create "$TAG_NAME" --notes-file /tmp/release-notes.md --title "$TITLE"
+            # A draft until release-assets.yml has uploaded every file and publishes it.
+            gh release create "$TAG_NAME" --draft --verify-tag --notes-file /tmp/release-notes.md --title "$TITLE"
           fi
 
   build-release-assets:
