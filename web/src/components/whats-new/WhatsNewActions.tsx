@@ -86,7 +86,7 @@ export function UpdatePanel({
 
   const start = async () => {
     setFailure(null);
-    setProgress(initialProgress(Boolean(window.jobtrackDesktop?.installUpdate)));
+    setProgress(initialProgress(Boolean(window.shortlistedDesktop?.installUpdate)));
     const outcome = await runAppUpdate({
       tag: `v${version}`,
       version,
@@ -95,7 +95,7 @@ export function UpdatePanel({
     });
     if (outcome.ok) {
       // The desktop app restarts itself; the browser reloads into the new build.
-      if (!window.jobtrackDesktop?.installUpdate) {
+      if (!window.shortlistedDesktop?.installUpdate) {
         window.location.assign(new URL("/whats-new?updated=1", window.location.origin).href);
       }
       return;
@@ -153,7 +153,7 @@ export function UpdatePanel({
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
           <div className="space-y-1.5">
             <p>
-              <span className="font-semibold">You have edited JobTrack&apos;s files.</span> To keep those
+              <span className="font-semibold">You have edited Shortlisted&apos;s files.</span> To keep those
               edits safe, the update sets them aside first. You can bring them back with{" "}
               <code className="rounded bg-card/70 px-1 font-mono">git stash pop</code>.
             </p>
@@ -222,7 +222,7 @@ function StepIcon({ state }: { state: UpdateStepState }) {
   }
 }
 
-/** Full-screen view while JobTrack updates, and the result if it didn't apply. */
+/** Full-screen view while Shortlisted updates, and the result if it didn't apply. */
 function UpdatingScreen({
   version,
   progress,

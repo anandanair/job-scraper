@@ -36,7 +36,7 @@ const DATA_CHOICES: { id: DataChoice; icon: typeof HardDrive; title: string; tex
     id: "supabase",
     icon: Cloud,
     title: "Sync across devices",
-    text: "Uses a free Supabase account. Use JobTrack on more than one computer and run searches in the cloud.",
+    text: "Uses a free Supabase account. Use Shortlisted on more than one computer and run searches in the cloud.",
   },
 ];
 
@@ -89,11 +89,11 @@ export function Step1Database({
   return (
     <SetupStepLayout
       eyebrow={stepEyebrow(1)}
-      title={localDbSupported ? "Where should JobTrack keep your data?" : "Connect your database"}
+      title={localDbSupported ? "Where should Shortlisted keep your data?" : "Connect your database"}
       description={
         localDbSupported
           ? "Your jobs, resume and settings. Start on this computer right away."
-          : "JobTrack keeps your jobs, resume and settings in your own free Supabase database."
+          : "Shortlisted keeps your jobs, resume and settings in your own free Supabase database."
       }
       headerAside={
         (showLocal ? localReady : supabaseReady) ? (

@@ -9,7 +9,7 @@ describe("hostLock", () => {
   let lockDir: string;
 
   beforeEach(() => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-lock-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "shortlisted-lock-"));
     lockDir = path.join(dir, "host.lock");
   });
 

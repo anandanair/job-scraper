@@ -25,7 +25,7 @@ export interface CopyOptions {
   /** Set data_moved_to_local_at to null on copied app_settings rows (destination is Supabase). */
   clearMovedMarker?: boolean;
   /**
-   * A source column the destination doesn't have (e.g. added by another JobTrack version or
+   * A source column the destination doesn't have (e.g. added by another Shortlisted version or
    * branch) is left out of the copy; this reports each one once.
    */
   onSkippedColumn?: (table: string, column: string) => void;

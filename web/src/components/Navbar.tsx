@@ -154,7 +154,7 @@ export default function Navbar() {
       <header className="relative z-50 shrink-0 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <nav className="container mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
           {/* Logo */}
-          <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="JobTrack home">
+          <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="Shortlisted home">
             <Image
               src="/logo-mark.png"
               alt=""
@@ -164,7 +164,7 @@ export default function Navbar() {
               unoptimized
               className="size-8 rounded-lg transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
             />
-            <span className="text-[17px] font-bold tracking-tight text-foreground">JobTrack</span>
+            <span className="text-[17px] font-bold tracking-tight text-foreground">Shortlisted</span>
           </Link>
 
           {/* Desktop navigation (hidden during first-time setup) */}

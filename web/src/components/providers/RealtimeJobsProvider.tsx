@@ -115,7 +115,7 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
   useEffect(() => {
     const unsubscribe = subscribeToTable({
       table: "jobs",
-      channelName: "jobtrack-realtime-jobs",
+      channelName: "shortlisted-realtime-jobs",
       onChange: (payload) => {
         const newRow = payload.new as any;
         const oldRow = payload.old as any;

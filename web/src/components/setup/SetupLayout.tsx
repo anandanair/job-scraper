@@ -62,7 +62,7 @@ function Logo() {
         unoptimized
         className="size-9"
       />
-      <span className="text-lg font-bold tracking-tight text-foreground">JobTrack</span>
+      <span className="text-lg font-bold tracking-tight text-foreground">Shortlisted</span>
     </div>
   );
 }
@@ -91,7 +91,7 @@ export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStep
         <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
           {finishing
             ? "Your setup is saved. We're looking for your first jobs now."
-            : "Setup takes about five minutes. Then JobTrack finds jobs every day and scores each one against your resume."}
+            : "Setup takes about five minutes. Then Shortlisted finds jobs every day and scores each one against your resume."}
         </p>
       </div>
 

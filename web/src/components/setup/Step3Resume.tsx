@@ -179,7 +179,7 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
     <SetupStepLayout
       eyebrow={stepEyebrow(3)}
       title="Add your resume"
-      description="JobTrack reads it to score every job and to suggest what to search for."
+      description="Shortlisted reads it to score every job and to suggest what to search for."
       width="lg"
       footer={
         <>

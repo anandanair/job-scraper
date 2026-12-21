@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Bundles JobTrack's TypeScript background workers into standalone .cjs files
+ * Bundles Shortlisted's TypeScript background workers into standalone .cjs files
  * under web/dist-workers/ so packaged Portable and Electron builds can execute
  * them directly with Node.js (zero tsx / TypeScript runtime overhead).
  */

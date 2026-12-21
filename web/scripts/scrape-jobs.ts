@@ -98,7 +98,7 @@ function parseCliArgs(): CliArgs {
 
 async function runScraper(ctx?: any) {
   console.log("=================================================================");
-  console.log("       JobTrack Autonomous Job Scraper (TypeScript Engine)       ");
+  console.log("       Shortlisted Autonomous Job Scraper (TypeScript Engine)       ");
   console.log("=================================================================\n");
 
   const cli = parseCliArgs();

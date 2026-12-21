@@ -108,7 +108,7 @@ async function main() {
   const triggerType = isForced ? "local_web" : "schedule";
 
   console.log("============================================================");
-  console.log(`  JobTrack Local Scheduled Pipeline (${new Date().toISOString()})`);
+  console.log(`  Shortlisted Local Scheduled Pipeline (${new Date().toISOString()})`);
   console.log("============================================================");
 
   if (!isSupabaseConfigured()) {
@@ -173,7 +173,7 @@ async function main() {
       if (!runningErr && running && running.length > 0) {
         console.log(
           `[Pipeline] '${running[0].workflow_name}' is already running (started ${running[0].started_at}), ` +
-            "possibly from another JobTrack install on this database. Skipping this run."
+            "possibly from another Shortlisted install on this database. Skipping this run."
         );
         return;
       }

@@ -12,18 +12,18 @@ export interface SupabaseTarget {
   anonKey: string | null;
 }
 
-const store = globalThis as typeof globalThis & { __jobtrackMoveTarget?: SupabaseTarget | null };
+const store = globalThis as typeof globalThis & { __shortlistedMoveTarget?: SupabaseTarget | null };
 
 export function setPendingTarget(target: SupabaseTarget): void {
-  store.__jobtrackMoveTarget = target;
+  store.__shortlistedMoveTarget = target;
 }
 
 export function getPendingTarget(): SupabaseTarget | null {
-  return store.__jobtrackMoveTarget ?? null;
+  return store.__shortlistedMoveTarget ?? null;
 }
 
 export function clearPendingTarget(): void {
-  store.__jobtrackMoveTarget = null;
+  store.__shortlistedMoveTarget = null;
 }
 
 /**

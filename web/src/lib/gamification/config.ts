@@ -1,5 +1,5 @@
 /**
- * Declarative rules and progression constants for JobTrack's Gamification Engine.
+ * Declarative rules and progression constants for Shortlisted's Gamification Engine.
  * Tune thresholds, life caps, and XP rewards here without touching UI or API routes.
  */
 export const GAMIFICATION_CONFIG = {

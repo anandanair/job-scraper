@@ -32,7 +32,7 @@ function formatWhen(iso: string): string {
   return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-/** Settings → Data: where JobTrack keeps your data, plus backup and restore (local mode). */
+/** Settings → Data: where Shortlisted keeps your data, plus backup and restore (local mode). */
 export function DataSettings() {
   const [info, setInfo] = useState<DataInfo | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -62,7 +62,7 @@ export function DataSettings() {
       }
       const name =
         /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] ||
-        `jobtrack-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`;
+        `shortlisted-backup-${new Date().toISOString().slice(0, 10)}.tar.gz`;
       const url = URL.createObjectURL(await res.blob());
       const link = document.createElement("a");
       link.href = url;
@@ -97,7 +97,7 @@ export function DataSettings() {
     <div className="space-y-5">
       <SettingsSectionHeader
         title="Data"
-        description="Where JobTrack keeps your jobs, resumes and settings."
+        description="Where Shortlisted keeps your jobs, resumes and settings."
       />
 
       {!info ? (
@@ -133,7 +133,7 @@ export function DataSettings() {
             <div>
               <h3 className="text-sm font-semibold text-foreground">Backups</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Download a backup to keep somewhere safe, or to move JobTrack to another computer.
+                Download a backup to keep somewhere safe, or to move Shortlisted to another computer.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -146,7 +146,7 @@ export function DataSettings() {
               </RestoreBackupButton>
             </div>
             <p className="text-xs text-muted-foreground">
-              Restoring replaces everything in JobTrack with the backup.
+              Restoring replaces everything in Shortlisted with the backup.
             </p>
           </SettingsCard>
 
@@ -154,7 +154,7 @@ export function DataSettings() {
             <div>
               <h3 className="text-sm font-semibold text-foreground">Sync across devices</h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Move your data to a free Supabase project to use JobTrack on more than one computer and run
+                Move your data to a free Supabase project to use Shortlisted on more than one computer and run
                 searches in the cloud. The copy on this computer stays as it is.
               </p>
             </div>

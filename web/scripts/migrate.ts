@@ -13,10 +13,10 @@ import { runPendingMigrations } from "../src/lib/setup/runMigrations";
  * loudly instead of letting the scraper run against a stale schema.
  */
 async function main() {
-  console.log("=== JobTrack: Database Migration Check ===");
+  console.log("=== Shortlisted: Database Migration Check ===");
 
   if (!isSupabaseConfigured()) {
-    console.error("[ERROR] No database is set up. Finish setup in JobTrack first (or set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY).");
+    console.error("[ERROR] No database is set up. Finish setup in Shortlisted first (or set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY).");
     process.exit(1);
   }
 

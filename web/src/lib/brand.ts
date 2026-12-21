@@ -27,6 +27,15 @@ export function isKnownRepoName(name: string | null | undefined): boolean {
   return n === UPSTREAM_REPO || (LEGACY_REPO_NAMES as readonly string[]).includes(n);
 }
 
+/** Name setup gives the Supabase project it creates; projects made before the rename are "jobtrack". */
+export const SUPABASE_PROJECT_NAME = "shortlisted";
+export const LEGACY_SUPABASE_PROJECT_NAME = "jobtrack";
+
+export function isAppProjectName(name: string | null | undefined): boolean {
+  const n = String(name || "").toLowerCase();
+  return n === SUPABASE_PROJECT_NAME || n === LEGACY_SUPABASE_PROJECT_NAME;
+}
+
 /** Folder for logs, locks, the local database and updater state inside the data dir. */
 export const META_DIR_NAME = ".shortlisted";
 export const LEGACY_META_DIR_NAME = ".jobtrack";

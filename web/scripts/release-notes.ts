@@ -64,10 +64,10 @@ if (curated) {
   const changelogPath = path.join(root, "CHANGELOG.md");
   const changelog = fs.existsSync(changelogPath) ? fs.readFileSync(changelogPath, "utf-8") : "";
   const section = extractChangelogSection(changelog, version);
-  body = section ? cleanAutoChangelog(section) : `JobTrack v${version}`;
+  body = section ? cleanAutoChangelog(section) : `Shortlisted v${version}`;
 }
 
-const title = preview ? "JobTrack (next release)" : renderReleaseTitle(version, curated);
+const title = preview ? "Shortlisted (next release)" : renderReleaseTitle(version, curated);
 
 const titleFile = arg("--title-file");
 const bodyFile = arg("--body-file");

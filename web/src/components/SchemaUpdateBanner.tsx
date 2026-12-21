@@ -60,7 +60,7 @@ export default function SchemaUpdateBanner() {
         if (data.local) {
           toast.error("Couldn't update your data", {
             id: "local-db-update-failed",
-            description: "Restart JobTrack to try again.",
+            description: "Restart Shortlisted to try again.",
             duration: 15000,
           });
           return;
@@ -178,7 +178,7 @@ export default function SchemaUpdateBanner() {
                   <span className="mb-1 block text-sm font-bold text-success-soft-foreground">
                     1-Click Auto-Update Available
                   </span>
-                  Your database has the automated migration booster installed. Click below to apply all pending schema updates in seconds without leaving JobTrack or pasting SQL into Supabase.
+                  Your database has the automated migration booster installed. Click below to apply all pending schema updates in seconds without leaving Shortlisted or pasting SQL into Supabase.
                 </div>
               </div>
 

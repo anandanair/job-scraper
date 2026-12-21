@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# JobTrack System Updater for macOS and Linux
+# Shortlisted System Updater for macOS and Linux
 set -e
 
 GREEN='\033[0;32m'
@@ -12,10 +12,12 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
 if [ ! -f "web/package.json" ]; then
-    if [ -f "job-scraper/web/package.json" ]; then
+    if [ -f "shortlisted/web/package.json" ]; then
+        cd shortlisted
+    elif [ -f "job-scraper/web/package.json" ]; then
         cd job-scraper
     else
-        echo -e "${RED}[ERROR] JobTrack directory not found!${NC}"
+        echo -e "${RED}[ERROR] Shortlisted directory not found!${NC}"
         exit 1
     fi
 fi
@@ -23,18 +25,18 @@ fi
 REPO_ROOT="$(pwd)"
 
 echo -e "${BLUE}============================================================${NC}"
-echo -e "${BLUE}      JobTrack: Autonomous Job Scraper & AI Studio          ${NC}"
+echo -e "${BLUE}      Shortlisted: your AI job search agent          ${NC}"
 echo -e "${BLUE}                     System Updater                         ${NC}"
 echo -e "${BLUE}============================================================${NC}"
 echo ""
 
 if ! command -v node &> /dev/null; then
-    echo -e "${RED}[ERROR] Node.js is required to update JobTrack.${NC}"
+    echo -e "${RED}[ERROR] Node.js is required to update Shortlisted.${NC}"
     exit 1
 fi
 
 if [ -f "scripts/updater.mjs" ]; then
-    TMP_UPDATER="$(mktemp /tmp/jobtrack-updater-XXXXXX.mjs)"
+    TMP_UPDATER="$(mktemp /tmp/shortlisted-updater-XXXXXX.mjs)"
     cp "scripts/updater.mjs" "$TMP_UPDATER"
     # The updater prints the steps and the result (and rolls back on failure).
     set +e

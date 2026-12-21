@@ -9,11 +9,10 @@ import { isLocalMode } from "@/lib/db/mode";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
 import { isSupabaseConfigured, createSupabaseStaticClient } from "@/utils/supabase/server";
+import { isKnownRepoName, LEGACY_REPO_NAMES, UPSTREAM_OWNER, UPSTREAM_REPO } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const UPSTREAM_OWNER = "anandanair";
-const UPSTREAM_REPO = "job-scraper";
 // GitHub owner/repo names: letters, digits, ".", "_" and "-" only.
 const GITHUB_NAME_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
@@ -30,7 +29,7 @@ function detectGitRemote(): { owner?: string; repo?: string; isUpstream: boolean
 
     if (envOwner) {
       const isUpstream = envOwner.toLowerCase() === UPSTREAM_OWNER.toLowerCase();
-      return { owner: envOwner, repo: envRepo || "job-scraper", isUpstream };
+      return { owner: envOwner, repo: envRepo || UPSTREAM_REPO, isUpstream };
     }
 
     // 2. Fallback to reading git remote config
@@ -47,8 +46,7 @@ function detectGitRemote(): { owner?: string; repo?: string; isUpstream: boolean
           const owner = match[1];
           const repo = match[2];
           const isUpstream =
-            owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase() &&
-            (repo.toLowerCase() === "job-scraper" || repo.toLowerCase() === "linkedin-jobs-scrapper");
+            owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase() && isKnownRepoName(repo);
           return { owner, repo, isUpstream };
         }
       }
@@ -95,7 +93,7 @@ export async function GET() {
     }
 
     const owner = savedOwner || gitInfo.owner || null;
-    const repo = savedRepo || gitInfo.repo || "job-scraper";
+    const repo = savedRepo || gitInfo.repo || UPSTREAM_REPO;
     const isUpstream =
       !owner || owner.toLowerCase() === UPSTREAM_OWNER.toLowerCase();
 
@@ -155,7 +153,7 @@ export async function POST(req: Request) {
     const githubHeaders = {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
-      "User-Agent": "JobTrack-AutoSetup",
+      "User-Agent": "Shortlisted-AutoSetup",
       "X-GitHub-Api-Version": "2022-11-28",
     };
 
@@ -175,7 +173,7 @@ export async function POST(req: Request) {
     const userData = await userRes.json();
     const username = userData.login;
     let targetOwner = body.targetOwner || username;
-    const targetRepo = body.targetRepo || "job-scraper";
+    let targetRepo = body.targetRepo || UPSTREAM_REPO;
     if (!GITHUB_NAME_RE.test(String(targetOwner)) || !GITHUB_NAME_RE.test(String(targetRepo))) {
       return NextResponse.json(
         { error: "Invalid GitHub owner or repository name." },
@@ -190,7 +188,22 @@ export async function POST(req: Request) {
       headers: githubHeaders,
     });
 
-    if (checkRepoRes.status === 404) {
+    // A fork made before the rename to Shortlisted keeps its old name (job-scraper).
+    let existingRes = checkRepoRes;
+    if (checkRepoRes.status === 404 && !body.targetRepo) {
+      for (const legacyName of LEGACY_REPO_NAMES) {
+        const legacyRes = await fetch(`https://api.github.com/repos/${targetOwner}/${legacyName}`, {
+          headers: githubHeaders,
+        });
+        if (legacyRes.ok) {
+          targetRepo = legacyName;
+          existingRes = legacyRes;
+          break;
+        }
+      }
+    }
+
+    if (existingRes.status === 404) {
       // User doesn't have a fork yet -> call GitHub API to auto-fork!
       console.log(`Auto-forking https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO} to ${username}...`);
       const forkRes = await fetch(`https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/forks`, {
@@ -209,11 +222,18 @@ export async function POST(req: Request) {
 
       forkCreated = true;
       targetOwner = username;
+      // GitHub answers with the fork it made (or one the user already had, which may have
+      // another name): use its real name for the calls below.
+      const forkData = await forkRes.json().catch(() => null);
+      if (forkData?.name && GITHUB_NAME_RE.test(String(forkData.name))) targetRepo = String(forkData.name);
+      if (forkData?.owner?.login && GITHUB_NAME_RE.test(String(forkData.owner.login))) {
+        targetOwner = String(forkData.owner.login);
+      }
 
       // Wait 3 seconds for GitHub to provision the fork
       await new Promise((resolve) => setTimeout(resolve, 3000));
-    } else if (checkRepoRes.ok) {
-      const repoMeta = await checkRepoRes.json().catch(() => ({}));
+    } else if (existingRes.ok) {
+      const repoMeta = await existingRes.json().catch(() => ({}));
       if (repoMeta.default_branch) {
         defaultBranch = repoMeta.default_branch;
       }

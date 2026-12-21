@@ -123,7 +123,7 @@ export function ExecutionLogsTab() {
 
     return subscribeToTable({
       table: "automation_runs",
-      channelName: "jobtrack-realtime-automation-runs",
+      channelName: "shortlisted-realtime-automation-runs",
       onStatus: setConnectionStatus,
       onChange: (payload) => {
         if (payload.eventType === "INSERT" || payload.eventType === "UPDATE") {

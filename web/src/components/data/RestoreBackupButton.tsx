@@ -32,7 +32,7 @@ export function RestoreBackupButton({ className, children, disabled }: RestoreBa
       });
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) throw new Error(data?.error || "The backup could not be restored.");
-      toast.success("Backup restored", { id, description: "Reloading JobTrack…" });
+      toast.success("Backup restored", { id, description: "Reloading Shortlisted…" });
       setFile(null);
       setTimeout(() => window.location.assign("/"), 800);
     } catch (err) {
@@ -79,7 +79,7 @@ export function RestoreBackupButton({ className, children, disabled }: RestoreBa
         title="Restore this backup?"
         description={
           <>
-            This replaces everything in JobTrack with the backup
+            This replaces everything in Shortlisted with the backup
             {file ? <> (<span className="font-medium text-foreground">{file.name}</span>)</> : null}.
           </>
         }

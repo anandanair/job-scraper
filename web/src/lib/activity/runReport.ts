@@ -300,7 +300,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     status === "failed"
       ? friendlyRunError(runText(run))
       : status === "stopped"
-      ? "It stopped before it finished, for example because JobTrack or the computer was closed."
+      ? "It stopped before it finished, for example because Shortlisted or the computer was closed."
       : null;
   const tone: RunTone = status === "done" && notes.length > 0 ? "notes" : status;
 

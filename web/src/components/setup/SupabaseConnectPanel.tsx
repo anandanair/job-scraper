@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { AppSelect } from "@/components/ui/app-select";
+import { isAppProjectName, SUPABASE_PROJECT_NAME } from "@/lib/brand";
 interface SupabaseProject {
   id: string;
   name: string;
@@ -131,13 +132,13 @@ export function SupabaseConnectPanel({
       const defaultOrg = fetchedOrgs.length > 0 ? fetchedOrgs[0].id : "__CREATE_NEW_ORG__";
       setSelectedOrgId((prev) => (prev ? prev : defaultOrg));
 
-      // Find 'jobtrack' project or default to the first project found
-      const jobtrackProj = fetchedProjects.find(
-        (p) => p.name && p.name.toLowerCase() === "jobtrack"
+      // Find our project (named 'shortlisted', or 'jobtrack' before the rename) or default to the first one
+      const appProj = fetchedProjects.find(
+        (p) => isAppProjectName(p.name)
       );
 
-      if (jobtrackProj) {
-        setSelectedProjectRef(jobtrackProj.id);
+      if (appProj) {
+        setSelectedProjectRef(appProj.id);
         setProjectAction("connect_existing");
       } else if (fetchedProjects.length > 0) {
         setSelectedProjectRef(fetchedProjects[0].id);
@@ -181,12 +182,12 @@ export function SupabaseConnectPanel({
     const orgProjects = projects.filter(
       (p) => !p.organization_id || p.organization_id === newOrgId
     );
-    const jobtrackProj = orgProjects.find(
-      (p) => p.name && p.name.toLowerCase() === "jobtrack"
+    const appProj = orgProjects.find(
+      (p) => isAppProjectName(p.name)
     );
 
-    if (jobtrackProj) {
-      setSelectedProjectRef(jobtrackProj.id);
+    if (appProj) {
+      setSelectedProjectRef(appProj.id);
       setProjectAction("connect_existing");
     } else if (orgProjects.length > 0) {
       setSelectedProjectRef(orgProjects[0].id);
@@ -274,8 +275,8 @@ export function SupabaseConnectPanel({
       const orgName = organizations.find((o) => o.id === selectedOrgId)?.name;
       setDbConfigStatus(
         selectedOrgId === "__CREATE_NEW_ORG__"
-          ? "Creating 'JobTrack Org' & provisioning 'jobtrack' database on Supabase Free Tier..."
-          : `Creating 'jobtrack' project inside organization "${orgName || "selected"}"...`
+          ? "Creating 'Shortlisted Org' & provisioning 'shortlisted' database on Supabase Free Tier..."
+          : `Creating 'shortlisted' project inside organization "${orgName || "selected"}"...`
       );
 
       const createRes = await fetch("/api/setup/supabase/create-project", {
@@ -284,7 +285,7 @@ export function SupabaseConnectPanel({
         body: JSON.stringify({
           token: patToken.trim(),
           region: selectedRegion,
-          projectName: "jobtrack",
+          projectName: SUPABASE_PROJECT_NAME,
           organizationId: selectedOrgId,
         }),
       });
@@ -453,8 +454,8 @@ export function SupabaseConnectPanel({
 
   // Find currently selected project details for display
   const currentProject = projects.find((p) => p.id === selectedProjectRef);
-  const isJobtrackProjectSelected =
-    currentProject && currentProject.name.toLowerCase() === "jobtrack";
+  const isAppProjectSelected =
+    currentProject && isAppProjectName(currentProject.name);
 
   return (
     <>
@@ -533,7 +534,7 @@ export function SupabaseConnectPanel({
                 {[
                   <>
                     Click <strong>Generate new token</strong> and name it{" "}
-                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">JobTrack</code>.
+                    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground">Shortlisted</code>.
                     Leave <em>Expires in</em> as it is.
                   </>,
                   <>
@@ -564,7 +565,7 @@ export function SupabaseConnectPanel({
               <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-border/70 bg-muted/50 p-3 text-xs text-muted-foreground">
                 <ShieldCheck className="mt-px size-4 shrink-0 text-primary" />
                 <p>
-                  Supabase marks this token as high risk because it can manage your projects. JobTrack only uses it
+                  Supabase marks this token as high risk because it can manage your projects. Shortlisted only uses it
                   while setting up your database and never saves it. You can delete the token in Supabase once
                   setup is done.
                 </p>
@@ -655,8 +656,8 @@ export function SupabaseConnectPanel({
                   </h4>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     {projectAction === "connect_existing"
-                      ? "Connect an existing Supabase database project to JobTrack"
-                      : "Provision a fresh 'jobtrack' database on Supabase Free Tier"}
+                      ? "Connect an existing Supabase database project to Shortlisted"
+                      : "Provision a fresh 'shortlisted' database on Supabase Free Tier"}
                   </p>
                 </div>
 
@@ -669,10 +670,10 @@ export function SupabaseConnectPanel({
                         setProjectAction("connect_existing");
                         setStep1Error(null);
                         if (!selectedProjectRef || selectedProjectRef === "__CREATE_NEW__") {
-                          const jobtrackProj = projects.find(
-                            (p) => p.name && p.name.toLowerCase() === "jobtrack"
+                          const appProj = projects.find(
+                            (p) => isAppProjectName(p.name)
                           );
-                          setSelectedProjectRef(jobtrackProj ? jobtrackProj.id : projects[0].id);
+                          setSelectedProjectRef(appProj ? appProj.id : projects[0].id);
                         }
                       }}
                       className={`px-3 py-1.5 text-xs font-semibold rounded-md transition flex items-center gap-1.5 ${
@@ -723,7 +724,7 @@ export function SupabaseConnectPanel({
                     aria-label="Organization"
                     options={[
                       ...organizations.map((org) => ({ value: org.id, label: org.name })),
-                      { value: "__CREATE_NEW_ORG__", label: "+ Create a new organization (“JobTrack Org”)" },
+                      { value: "__CREATE_NEW_ORG__", label: "+ Create a new organization (“Shortlisted Org”)" },
                     ]}
                   />
                 </div>
@@ -761,7 +762,7 @@ export function SupabaseConnectPanel({
                           label: proj.name,
                           description: `${proj.region} · ${proj.status}`,
                         })),
-                        { value: "__CREATE_NEW__", label: "+ Create a fresh “jobtrack” project instead" },
+                        { value: "__CREATE_NEW__", label: "+ Create a fresh “shortlisted” project instead" },
                       ]}
                     />
                   </div>
@@ -770,26 +771,26 @@ export function SupabaseConnectPanel({
                   {currentProject && (
                     <div
                       className={`p-3.5 rounded-xl border text-xs flex items-start gap-3 ${
-                        isJobtrackProjectSelected
+                        isAppProjectSelected
                           ? "bg-success-soft/80 border-success-border text-success-soft-foreground"
                           : "bg-primary-soft/60 border-primary-border text-primary-soft-foreground"
                       }`}
                     >
                       <CheckCircle2
                         className={`w-5 h-5 shrink-0 mt-0.5 ${
-                          isJobtrackProjectSelected ? "text-success" : "text-primary"
+                          isAppProjectSelected ? "text-success" : "text-primary"
                         }`}
                       />
                       <div className="space-y-1">
                         <p className="font-bold text-xs">
-                          {isJobtrackProjectSelected
-                            ? "Existing \"jobtrack\" database detected!"
+                          {isAppProjectSelected
+                            ? `Existing "${currentProject?.name}" database detected!`
                             : `Selected project: "${currentProject.name}"`}
                         </p>
                         <p className="text-[11px] leading-relaxed opacity-90">
-                          {isJobtrackProjectSelected
+                          {isAppProjectSelected
                             ? "Ready to connect. We will verify database tables and configure your local environment."
-                            : "This project will be initialized with JobTrack database tables and RPC functions."}
+                            : "This project will be initialized with Shortlisted database tables and RPC functions."}
                         </p>
                         <div className="flex items-center gap-2 pt-1 font-mono text-[10px]">
                           <span className="bg-card/80 px-2 py-0.5 rounded border border-border">
@@ -838,7 +839,7 @@ export function SupabaseConnectPanel({
                       )}
                     </button>
                     <p className="mt-2 text-center text-xs text-muted-foreground">
-                      We add JobTrack&apos;s tables and save the keys for you
+                      We add Shortlisted&apos;s tables and save the keys for you
                     </p>
                   </div>
                 </div>
@@ -855,7 +856,7 @@ export function SupabaseConnectPanel({
                     <div>
                       <p className="font-semibold">We&apos;ll set it all up for you</p>
                       <p className="mt-0.5 text-xs leading-relaxed text-primary-soft-foreground/85">
-                        JobTrack creates a free project called <strong>jobtrack</strong> in your organization, adds its tables and saves the keys. Nothing to copy.
+                        Shortlisted creates a free project called <strong>shortlisted</strong> in your organization, adds its tables and saves the keys. Nothing to copy.
                       </p>
                     </div>
                   </div>
@@ -986,10 +987,10 @@ export function SupabaseConnectPanel({
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-foreground-secondary font-mono text-xs">
                         <div className="flex items-center justify-between bg-muted px-2.5 py-1.5 rounded-lg border border-border">
-                          <span>Name: <strong>jobtrack</strong></span>
+                          <span>Name: <strong>shortlisted</strong></span>
                           <button
                             type="button"
-                            onClick={() => copyToClipboard("jobtrack", "name")}
+                            onClick={() => copyToClipboard(SUPABASE_PROJECT_NAME, "name")}
                             className="text-[10px] font-sans font-bold text-primary hover:text-primary-soft-foreground transition"
                           >
                             {copiedField === "name" ? "✓ Copied!" : "Copy"}
@@ -1066,7 +1067,7 @@ export function SupabaseConnectPanel({
                       <span>Already have a Supabase account?</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Go to <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-soft-foreground font-bold underline">Supabase Dashboard</a> and click <strong>&quot;+ New project&quot;</strong> in your organization. Name it <code className="bg-surface-raised px-1 py-0.5 rounded text-blue-soft-foreground font-bold">jobtrack</code>.
+                      Go to <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer" className="text-blue-soft-foreground font-bold underline">Supabase Dashboard</a> and click <strong>&quot;+ New project&quot;</strong> in your organization. Name it <code className="bg-surface-raised px-1 py-0.5 rounded text-blue-soft-foreground font-bold">shortlisted</code>.
                     </p>
                   </div>
 

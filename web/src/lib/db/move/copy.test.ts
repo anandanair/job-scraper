@@ -29,7 +29,7 @@ function clientFor(db: PGlite, failWhen?: (url: string, init?: RequestInit) => b
     }
     return localFetch(input, init);
   };
-  return createClient("http://jobtrack.local", "local", {
+  return createClient("http://shortlisted.local", "local", {
     global: { fetch: fetchImpl },
     auth: { persistSession: false, autoRefreshToken: false },
   });

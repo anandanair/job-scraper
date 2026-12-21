@@ -8,7 +8,7 @@ import { Bug, CircleCheck, Flame, Github, Target } from "lucide-react";
 import { HABIT_CHANGED_EVENT, type HabitSnapshot } from "@/lib/habit-events";
 import { hasPendingUpdate, useUpdateStatus } from "@/lib/app-update-client";
 
-const REPO_URL = "https://github.com/anandanair/job-scraper";
+const REPO_URL = "https://github.com/anandanair/shortlisted";
 
 const linkClass =
   "inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
@@ -49,7 +49,7 @@ export default function Footer() {
     <footer className="shrink-0 border-t border-border/70 bg-background/80 backdrop-blur-xl">
       <div className="container mx-auto flex h-10 max-w-7xl items-center gap-3 px-4 text-xs text-muted-foreground">
         {/* Brand */}
-        <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="JobTrack home">
+        <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="Shortlisted home">
           <Image
             src="/logo-mark.png"
             alt=""
@@ -58,7 +58,7 @@ export default function Footer() {
             unoptimized
             className="size-[18px] rounded-[5px] opacity-80 grayscale-[30%] transition group-hover:opacity-100 group-hover:grayscale-0"
           />
-          <span className="font-semibold text-foreground-secondary">JobTrack</span>
+          <span className="font-semibold text-foreground-secondary">Shortlisted</span>
           <span className="hidden text-subtle-foreground sm:inline">© {new Date().getFullYear()}</span>
         </Link>
 
@@ -74,7 +74,7 @@ export default function Footer() {
               href="/whats-new"
               title={
                 updateReady
-                  ? `JobTrack ${updateStatus?.latestRelease?.version} is ready to install`
+                  ? `Shortlisted ${updateStatus?.latestRelease?.version} is ready to install`
                   : "See what's new"
               }
               className={linkClass}
@@ -105,8 +105,8 @@ export default function Footer() {
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            title="JobTrack on GitHub"
-            aria-label="JobTrack on GitHub"
+            title="Shortlisted on GitHub"
+            aria-label="Shortlisted on GitHub"
             className={linkClass}
           >
             <Github className="size-3.5" />

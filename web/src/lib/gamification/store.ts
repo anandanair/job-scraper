@@ -12,7 +12,7 @@ import { reduceGameState } from "./engine";
  *
  * Every change is a read-modify-write of one JSONB column, so concurrent requests
  * (quick triage swipes, an apply landing while the navbar syncs) would overwrite
- * each other. All writes go through one in-process queue; JobTrack runs a single
+ * each other. All writes go through one in-process queue; Shortlisted runs a single
  * server per install, so this serializes every habit update.
  */
 let queue: Promise<unknown> = Promise.resolve();

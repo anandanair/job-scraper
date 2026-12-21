@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 declare global {
   interface Window {
-    jobtrackDesktop?: {
+    shortlistedDesktop?: {
       isDesktop: true;
       installUpdate?: (opts?: { version?: string; tag?: string }) => Promise<{
         ok: boolean;
@@ -50,7 +50,7 @@ export interface AppUpdateStatusResponse {
   } | null;
   releaseError?: string | null;
   updateAvailable: boolean;
-  /** Last run of the updater on this install (from .jobtrack/last-update.log). */
+  /** Last run of the updater on this install (from .shortlisted/last-update.log). */
   lastUpdate?: { at: string; ok: boolean } | null;
   forkStatus?: {
     owner: string;
@@ -117,7 +117,7 @@ export const updatePrefs = {
 // Shared status (one request per page load, shared by navbar/footer/notifier)
 // ---------------------------------------------------------------------------
 
-const STATUS_EVENT = "jobtrack:update-status";
+const STATUS_EVENT = "shortlisted:update-status";
 let cached: AppUpdateStatusResponse | null = null;
 let inflight: Promise<AppUpdateStatusResponse | null> | null = null;
 
@@ -236,7 +236,7 @@ async function runDesktopUpdate(
   tag: string,
   onProgress?: (p: UpdateProgress) => void
 ): Promise<UpdateOutcome> {
-  const desktop = window.jobtrackDesktop!;
+  const desktop = window.shortlistedDesktop!;
   const progress = initialProgress(true);
   onProgress?.(progress);
   const off = desktop.onUpdateProgress?.(({ percent }) => {
@@ -250,7 +250,7 @@ async function runDesktopUpdate(
     }
     progress.steps = [
       { ...progress.steps[0], state: "done", detail: null },
-      { ...progress.steps[1], state: "active", detail: "JobTrack closes and reopens by itself" },
+      { ...progress.steps[1], state: "active", detail: "Shortlisted closes and reopens by itself" },
     ];
     onProgress?.({ ...progress });
     updatePrefs.clear();
@@ -263,7 +263,7 @@ async function runDesktopUpdate(
 }
 
 /**
- * Starts the update and follows it step by step until JobTrack is back.
+ * Starts the update and follows it step by step until Shortlisted is back.
  * Success only counts when the restarted server reports the expected version;
  * on failure the updater has already rolled back to the previous version.
  */
@@ -275,7 +275,7 @@ export async function runAppUpdate(opts: {
 }): Promise<UpdateOutcome> {
   const expected = opts.version.replace(/^v/i, "");
 
-  if (typeof window !== "undefined" && window.jobtrackDesktop?.installUpdate) {
+  if (typeof window !== "undefined" && window.shortlistedDesktop?.installUpdate) {
     return runDesktopUpdate(expected, opts.tag, opts.onProgress);
   }
 
@@ -338,6 +338,6 @@ export async function runAppUpdate(opts: {
   return {
     ok: false,
     reason: "timeout",
-    message: "JobTrack is taking longer than usual to restart. Open it again from your desktop shortcut.",
+    message: "Shortlisted is taking longer than usual to restart. Open it again from your desktop shortcut.",
   };
 }

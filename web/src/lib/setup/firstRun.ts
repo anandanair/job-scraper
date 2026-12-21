@@ -99,7 +99,7 @@ export function friendlyRunError(raw: string | null | undefined): string {
     return "Your AI key was refused. Check it in Settings → AI, then try again.";
   }
   if (/enotfound|econnrefused|etimedout|fetch failed|network|getaddrinfo/.test(m)) {
-    return "JobTrack couldn't reach the internet. Check your connection and try again.";
+    return "Shortlisted couldn't reach the internet. Check your connection and try again.";
   }
   if (/linkedin|blocked|captcha|999/.test(m)) {
     return "The job site blocked the search for now. Try again in a few minutes.";
@@ -150,7 +150,7 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
 
   if (!lead) {
     if (elapsed > START_TIMEOUT_MS) {
-      return failed("The search didn't start. Make sure JobTrack is still open, then try again.");
+      return failed("The search didn't start. Make sure Shortlisted is still open, then try again.");
     }
     return { ...base, stage: "searching", stillWorking: true };
   }

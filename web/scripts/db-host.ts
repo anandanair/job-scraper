@@ -1,8 +1,8 @@
 /**
- * JobTrack local database host.
+ * Shortlisted local database host.
  *
  * One detached process per data folder owns the PGlite database and shares it with every
- * other JobTrack process (the app server, the scheduled pipeline, workers) over the
+ * other Shortlisted process (the app server, the scheduled pipeline, workers) over the
  * Postgres wire protocol on 127.0.0.1. Clients start it on demand (lib/db/local/hostClient.ts);
  * it exits after a quiet period, on /shutdown, or on SIGINT/SIGTERM, always closing the
  * database cleanly.
@@ -108,7 +108,7 @@ function checkPgliteStamp(dbDir: string): void {
   if (!stamp || stamp === PGLITE_VERSION) return;
   if (compareVersions(stamp, PGLITE_VERSION) > 0) {
     throw new Error(
-      `Your data was saved by a newer version of JobTrack (database ${stamp}). Update JobTrack to open it.`
+      `Your data was saved by a newer version of Shortlisted (database ${stamp}). Update Shortlisted to open it.`
     );
   }
   const copy = path.join(getLocalDbBackupsDir(), `db-${stamp}-${dateStamp()}`);
@@ -206,7 +206,7 @@ async function restoreDatabase(tarball: Buffer): Promise<void> {
       }
     } catch (err) {
       fs.rmSync(stagingDir, { recursive: true, force: true });
-      throw new Error(`That file is not a JobTrack backup (${(err as Error).message}).`);
+      throw new Error(`That file is not a Shortlisted backup (${(err as Error).message}).`);
     }
 
     const port = socketServer ? socketPort(socketServer) : 0;

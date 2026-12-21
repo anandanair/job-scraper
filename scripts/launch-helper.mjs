@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * JobTrack Cross-Platform Launch Helper
+ * Shortlisted Cross-Platform Launch Helper
  *
  * Shared by start.bat, start.sh, install.ps1, install.bat, and install.sh:
- *  - --check-running : exits 0 if JobTrack health endpoint responds on port
+ *  - --check-running : exits 0 if Shortlisted health endpoint responds on port
  *  - --ensure-build  : ensures dependencies (lock-hash) and production .next build exist
  *                      and prints "start" or "dev" (if build failed) on stdout
  *  - --wait-open URL : polls /api/system/health until ready, then opens browser URL
@@ -91,10 +91,12 @@ function ensureBuild(repoRoot) {
   const version = readPackageVersion(repoRoot);
   const nextDir = path.join(webDir, ".next");
   const buildIdPath = path.join(nextDir, "BUILD_ID");
-  const markerPath = path.join(nextDir, ".jobtrack-build-version");
-  const builtVersion = fs.existsSync(markerPath)
-    ? fs.readFileSync(markerPath, "utf-8").trim()
-    : "";
+  const markerPath = path.join(nextDir, ".shortlisted-build-version");
+  // Builds made before the rename to Shortlisted wrote .jobtrack-build-version.
+  const legacyMarkerPath = path.join(nextDir, ".jobtrack-build-version");
+  const builtVersion = [markerPath, legacyMarkerPath]
+    .filter((file) => fs.existsSync(file))
+    .map((file) => fs.readFileSync(file, "utf-8").trim())[0] ?? "";
 
   if (!fs.existsSync(buildIdPath) || builtVersion !== version) {
     console.error(`[*] Building production app bundle for v${version} (one-time per version)...`);

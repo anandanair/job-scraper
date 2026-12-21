@@ -12,7 +12,7 @@ const RECENT_UPDATE_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * Tells the user about updates without getting in the way:
  * - one toast per new version (again after "Remind me tomorrow"),
- * - right after JobTrack was updated (in the app or with update.bat), one
+ * - right after Shortlisted was updated (in the app or with update.bat), one
  *   visit to /whats-new to show what changed. Fresh installs skip that.
  */
 export default function UpdateNotifier() {
@@ -59,7 +59,7 @@ export default function UpdateNotifier() {
       return;
     }
     updatePrefs.markToasted(release.version);
-    toast(`JobTrack ${release.version} is ready`, {
+    toast(`Shortlisted ${release.version} is ready`, {
       id: "app-update-available",
       description: release.title || "See what's new and update in one click.",
       duration: 12000,

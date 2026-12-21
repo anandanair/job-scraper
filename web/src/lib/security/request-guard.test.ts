@@ -30,8 +30,8 @@ describe("checkApiRequest", () => {
     expect(checkApiRequest({ ...base, host: null }).ok).toBe(false);
   });
 
-  it("honours JOBTRACK_ALLOWED_HOSTS and hosted mode", () => {
-    expect(checkApiRequest({ ...base, host: "jobtrack.lan:3000", allowedHosts: ["jobtrack.lan"] }).ok).toBe(true);
+  it("honours SHORTLISTED_ALLOWED_HOSTS and hosted mode", () => {
+    expect(checkApiRequest({ ...base, host: "shortlisted.lan:3000", allowedHosts: ["shortlisted.lan"] }).ok).toBe(true);
     expect(checkApiRequest({ ...base, host: "my-app.vercel.app", isHosted: true }).ok).toBe(true);
     expect(
       checkApiRequest({ ...base, host: "my-app.vercel.app", isHosted: true, origin: "https://evil.test" }).ok

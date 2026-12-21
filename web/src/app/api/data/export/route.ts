@@ -3,14 +3,14 @@ import { exportLocalDatabase, LocalDataError } from "@/lib/db/local/backup";
 
 export const dynamic = "force-dynamic";
 
-/** Settings → Data → "Download a backup": streams jobtrack-backup-YYYY-MM-DD.tar.gz. */
+/** Settings → Data → "Download a backup": streams shortlisted-backup-YYYY-MM-DD.tar.gz. */
 export async function GET() {
   try {
     const upstream = await exportLocalDatabase();
     const day = new Date().toISOString().slice(0, 10);
     const headers = new Headers({
       "Content-Type": "application/gzip",
-      "Content-Disposition": `attachment; filename="jobtrack-backup-${day}.tar.gz"`,
+      "Content-Disposition": `attachment; filename="shortlisted-backup-${day}.tar.gz"`,
       "Cache-Control": "no-store",
     });
     const length = upstream.headers.get("content-length");

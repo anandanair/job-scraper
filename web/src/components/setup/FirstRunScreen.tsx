@@ -43,7 +43,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
     } catch (err: any) {
       setStartError(
         /serverless/i.test(err?.message || "")
-          ? "This copy of JobTrack can't search by itself. Your cloud schedule will pick it up."
+          ? "This copy of Shortlisted can't search by itself. Your cloud schedule will pick it up."
           : friendlyRunError(err?.message)
       );
     }

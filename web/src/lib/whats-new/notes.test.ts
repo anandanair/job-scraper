@@ -143,10 +143,10 @@ describe("release body and title", () => {
 
   it("round-trips the title through the release name", () => {
     const name = renderReleaseTitle("3.0.0", CURATED);
-    expect(name).toBe("JobTrack v3.0.0 · A calmer way to apply");
+    expect(name).toBe("Shortlisted v3.0.0 · A calmer way to apply");
     expect(titleFromReleaseName(name)).toBe("A calmer way to apply");
-    expect(renderReleaseTitle("v3.0.1", null)).toBe("JobTrack v3.0.1");
-    expect(titleFromReleaseName("JobTrack v3.0.1")).toBeNull();
+    expect(renderReleaseTitle("v3.0.1", null)).toBe("Shortlisted v3.0.1");
+    expect(titleFromReleaseName("Shortlisted v3.0.1")).toBeNull();
   });
 
   it("parses a published body the same way as the file", () => {
@@ -201,6 +201,6 @@ describe("mergeNoteFragments", () => {
   it("has no title when no fragment gives one", () => {
     const merged = mergeNoteFragments([fixOnly], { version: "3.0.1", date: "2027-01-01" });
     expect(parseReleaseNotes(merged).title).toBeNull();
-    expect(renderReleaseTitle("3.0.1", merged)).toBe("JobTrack v3.0.1");
+    expect(renderReleaseTitle("3.0.1", merged)).toBe("Shortlisted v3.0.1");
   });
 });

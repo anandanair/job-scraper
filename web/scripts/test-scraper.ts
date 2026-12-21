@@ -275,7 +275,7 @@ async function runSmartFunnelUnitTests() {
 
 async function runDiagnostics() {
   console.log("================================================================");
-  console.log("          JobTrack Scraper Diagnostics & Parity Suite           ");
+  console.log("          Shortlisted Scraper Diagnostics & Parity Suite           ");
   console.log("================================================================\n");
 
   const args = process.argv.slice(2);

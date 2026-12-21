@@ -294,7 +294,7 @@ export function Step2AiEngine({
     <SetupStepLayout
       eyebrow={stepEyebrow(2)}
       title="Connect your AI"
-      description="Pick the AI service JobTrack uses to score jobs and tailor resumes. Google Gemini has a free tier."
+      description="Pick the AI service Shortlisted uses to score jobs and tailor resumes. Google Gemini has a free tier."
       width="xl"
       headerAside={
         aiConnected ? (

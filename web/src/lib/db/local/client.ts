@@ -4,7 +4,7 @@ import { createLocalFetch, type LocalFetch } from "./rest/localFetch";
 import { appEnv } from "@/lib/env-compat";
 
 /** Placeholder origin; requests never leave the process (see localFetch). */
-export const LOCAL_SUPABASE_URL = "http://jobtrack.local";
+export const LOCAL_SUPABASE_URL = "http://shortlisted.local";
 
 let client: SupabaseClient | null = null;
 let localFetch: LocalFetch | null = null;

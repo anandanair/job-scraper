@@ -1,6 +1,6 @@
 {
-  "name": "JobTrack",
-  "short_name": "JobTrack",
+  "name": "Shortlisted",
+  "short_name": "Shortlisted",
   "description": "Track and manage job applications scraped from LinkedIn.",
   "start_url": "/",
   "icons": [
