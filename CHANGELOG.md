@@ -2,6 +2,19 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.4.0](https://github.com/anandanair/shortlisted/compare/v3.3.1...v3.4.0) (2026-12-21)
+
+
+### Added
+
+* add Shortlisted names with migration of JobTrack-era installs ([774fcce](https://github.com/anandanair/shortlisted/commit/774fccee9ece173bad87dc4ad316165b07f1308a))
+* rename JobTrack to Shortlisted across the app ([f4af910](https://github.com/anandanair/shortlisted/commit/f4af910ef020414e25bc4dc7a41c141d4726f525))
+
+
+### Fixed
+
+* make the move from JobTrack seamless for every install type ([08c64f0](https://github.com/anandanair/shortlisted/commit/08c64f062fef893052dfc990b105daae5fb77062))
+
 ## [3.3.1](https://github.com/anandanair/job-scraper/compare/v3.3.0...v3.3.1) (2026-12-21)
 
 
