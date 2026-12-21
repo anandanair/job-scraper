@@ -76,6 +76,11 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
           <p className="text-sm font-bold text-foreground">{t.label}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
             {job.resume_score != null && <span>Resume fit {job.resume_score}%</span>}
+            {job.rescued_by && (
+              <span title="Our filters skipped this job, and a check found it was a good match">
+                {job.rescued_by === "manual_check" ? "Rescued by your check" : "Rescued by spot check"}
+              </span>
+            )}
             {job.dream_score != null && (
               <button type="button" onClick={onOpenCompany} className="inline-flex items-center gap-0.5 font-semibold text-streak hover:underline cursor-pointer">
                 <Star className="size-3 fill-current" /> Dream fit {job.dream_score}%

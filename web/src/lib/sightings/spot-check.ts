@@ -75,6 +75,8 @@ export interface SpotCheckResult {
   /** AI calls that gave no result. */
   failed: number;
   by_reason: Partial<Record<SkipReason, { checked: number; rescued: number }>>;
+  /** Every score, good or not. */
+  scores: { job_id: string; source: string; score: number }[];
   rescued_jobs: RescuedJob[];
   /** Why the check didn't run, when it didn't. */
   skipped?: string;
@@ -86,6 +88,7 @@ export const emptySpotCheck = (skipped?: string): SpotCheckResult => ({
   unreadable: 0,
   failed: 0,
   by_reason: {},
+  scores: [],
   rescued_jobs: [],
   ...(skipped ? { skipped } : {}),
 });
@@ -137,6 +140,7 @@ export async function runSpotCheck(picks: SightingEntry[], deps: SpotCheckDeps):
     const bucket = reason ? (result.by_reason[reason] ??= { checked: 0, rescued: 0 }) : null;
     result.checked++;
     if (bucket) bucket.checked++;
+    result.scores.push({ job_id: entry.listingId, source: entry.source, score });
     await deps.recordCheck(entry, score).catch(() => {});
 
     if (score >= RESCUE_SCORE && (await deps.saveRescue(entry, posting, evaluation).catch(() => false))) {

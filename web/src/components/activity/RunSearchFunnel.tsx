@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronRight, LifeBuoy } from "lucide-react";
 import type { RunReport } from "@/lib/activity/runReport";
 import type { FunnelReason, FunnelSource, RunFunnelScores, SpotCheckView } from "@/lib/activity/searchFunnel";
+import { SkippedJobsList } from "./SkippedJobsList";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -27,21 +28,36 @@ function useRunScores(runId: string, enabled: boolean): RunFunnelScores[] | null
   return scores;
 }
 
-function ReasonRow({ reason }: { reason: FunnelReason }) {
+function ReasonRow({ reason, runId, source }: { reason: FunnelReason; runId: string; source: string }) {
+  const [open, setOpen] = useState(false);
   return (
     <li className="space-y-0.5 py-1.5">
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-foreground-secondary">{reason.label}</span>
-        <span className="tabular-nums font-semibold text-foreground">{reason.count.toLocaleString()}</span>
+        <span className="flex items-baseline gap-3">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            {open ? "Hide jobs" : "See jobs"}
+          </button>
+          <span className="tabular-nums font-semibold text-foreground">{reason.count.toLocaleString()}</span>
+        </span>
       </div>
-      {reason.examples.length > 0 && (
-        <p className="truncate text-xs text-muted-foreground">e.g. {reason.examples.map((e) => `"${e}"`).join(", ")}</p>
+      {open ? (
+        <SkippedJobsList runId={runId} source={source} reason={reason.code} />
+      ) : (
+        reason.examples.length > 0 && (
+          <p className="truncate text-xs text-muted-foreground">e.g. {reason.examples.map((e) => `"${e}"`).join(", ")}</p>
+        )
       )}
     </li>
   );
 }
 
-function SourceCard({ source, scores }: { source: FunnelSource; scores?: RunFunnelScores }) {
+function SourceCard({ source, scores, runId }: { source: FunnelSource; scores?: RunFunnelScores; runId: string }) {
   const parts = [
     `${plural(source.saved, "new job", "new jobs")}`,
     source.known ? `${source.known.toLocaleString()} already saved` : null,
@@ -70,7 +86,7 @@ function SourceCard({ source, scores }: { source: FunnelSource; scores?: RunFunn
           </summary>
           <ul className="divide-y divide-border/60 px-4 pb-2">
             {source.reasons.map((r) => (
-              <ReasonRow key={r.code} reason={r} />
+              <ReasonRow key={r.code} reason={r} runId={runId} source={source.source} />
             ))}
           </ul>
         </details>
@@ -135,7 +151,7 @@ export function RunSearchFunnel({ report }: { report: RunReport }) {
       {report.spotCheck && <SpotCheckCard check={report.spotCheck} />}
       <ul className="space-y-2">
         {funnel.sources.map((s) => (
-          <SourceCard key={s.source} source={s} scores={scores?.find((x) => x.source === s.source)} />
+          <SourceCard key={s.source} source={s} runId={report.runId} scores={scores?.find((x) => x.source === s.source)} />
         ))}
       </ul>
     </section>
