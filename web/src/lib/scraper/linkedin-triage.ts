@@ -6,7 +6,7 @@ import {
   scoreCandidatesDeterministically,
   type QueryCandidateBatch,
 } from "./title-relevance";
-import type { TriagedCandidate, TriageRejectionSample } from "./types";
+import type { KnownCandidate, TriagedCandidate, TriageRejectionSample } from "./types";
 
 const MAX_CANDIDATES_FOR_LLM_TRIAGE = 120;
 const LLM_TRIAGE_CHUNK_SIZE = 18;
@@ -17,6 +17,7 @@ export interface HybridTriageOptions {
   queries: string[];
   existingIds: Set<string>;
   companyTitleKeys: Set<string>;
+  companyTitleToJobId?: Map<string, string>;
   baseResume?: Resume | null;
   dreamJobProfile?: DreamJobProfile | null;
   strictness?: LinkedInRelevanceStrictness;
@@ -35,6 +36,8 @@ export interface HybridTriageResult {
   passedQualityFloor: number;
   rejectedBelowFloor: number;
   sampleRejections: TriageRejectionSample[];
+  /** Results that matched stored jobs, one entry per (job, search). */
+  known: KnownCandidate[];
 }
 
 /**
@@ -51,10 +54,11 @@ export async function triageLinkedInCandidates(
   const threshold = getStrictnessThreshold(strictness);
 
   // 1. Merge & deduplicate across queries + DB cache
-  const { merged, discoveredRaw, skippedAlreadyInDb } = mergeLinkedInCandidates(
+  const { merged, discoveredRaw, skippedAlreadyInDb, known } = mergeLinkedInCandidates(
     options.batches,
     options.existingIds,
-    options.companyTitleKeys
+    options.companyTitleKeys,
+    options.companyTitleToJobId
   );
 
   if (merged.length === 0) {
@@ -69,6 +73,7 @@ export async function triageLinkedInCandidates(
       passedQualityFloor: 0,
       rejectedBelowFloor: 0,
       sampleRejections: [],
+      known,
     };
   }
 
@@ -152,11 +157,13 @@ export async function triageLinkedInCandidates(
           );
           candidate.passed = true;
           candidate.reason = "Kept by AI title triage";
+          candidate.reasonCode = undefined;
         } else {
           candidate.llmScore = 15;
           candidate.finalScore = Math.min(candidate.deterministicScore, threshold - 1);
           candidate.passed = false;
           candidate.reason = "Filtered out by AI title triage";
+          candidate.reasonCode = "ai_title_no";
         }
       }
     }
@@ -203,5 +210,6 @@ export async function triageLinkedInCandidates(
     passedQualityFloor: winners.length,
     rejectedBelowFloor: rejectedList.length,
     sampleRejections,
+    known,
   };
 }

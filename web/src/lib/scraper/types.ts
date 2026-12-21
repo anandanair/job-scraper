@@ -1,4 +1,6 @@
 import type { LinkedInRelevanceStrictness, LinkedInSortBy } from "@/types";
+import type { SkipReason } from "@/lib/sightings/codes";
+import type { SightingRecorder } from "@/lib/sightings/recorder";
 
 export interface ScrapedJob {
   job_id: string;
@@ -47,6 +49,8 @@ export interface FunnelHooks {
   /** Called for each job as soon as its details are fetched (before the funnel returns). */
   onJob?: (job: ScrapedJob) => Promise<void> | void;
   onProgress?: (event: SourceProgressEvent) => void;
+  /** Records what the funnel decided about every listing (job_sightings). */
+  recorder?: SightingRecorder;
 }
 
 export interface CandidateJob {
@@ -70,7 +74,15 @@ export interface TriagedCandidate extends MergedCandidate {
   finalScore: number;
   passed: boolean;
   reason: string;
+  /** Skip code when not passed (see lib/sightings/codes.ts). */
+  reasonCode?: SkipReason;
   hardRejected?: boolean;
+}
+
+/** A search result that matched a job already stored, once per search that found it. */
+export interface KnownCandidate extends CandidateJob {
+  query: string;
+  matchedJobId: string;
 }
 
 export interface TriageRejectionSample {

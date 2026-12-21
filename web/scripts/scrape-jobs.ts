@@ -17,6 +17,7 @@ import {
   LinkedInBlockInfo,
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
+import { createRunRecorder, finishRunRecorder } from "../src/lib/sightings/run";
 import {
   CAREERS_FUTURE_TIMING,
   FAST_SITE_TIMING,
@@ -200,6 +201,7 @@ async function runScraper(ctx?: any) {
     publishProgress();
   };
   const siteHooks = (id: FirstRunSiteId) => ({
+    recorder,
     onJob: (job: { job_id: string; job_title: string | null; company: string | null }) => jobsFound(id, [job]),
     onProgress: (e: Parameters<typeof applySiteEvent>[1]) => {
       const x = site(id);
@@ -226,6 +228,8 @@ async function runScraper(ctx?: any) {
       console.log("[Scraper] No parsed master resume found; running Phase 1 Triage in Query-Anchored + Guardrails mode.");
     }
   }
+  // Records what each site decided about every listing (job_sightings), for the run report.
+  const recorder = createRunRecorder(settings, activeSources, baseResume);
 
   // 1. LinkedIn Scraping (Smart Global Funnel)
   if (activeSources.includes("linkedin")) {
@@ -475,6 +479,8 @@ async function runScraper(ctx?: any) {
     }
   }
 
+  const funnel = await finishRunRecorder(recorder, supabase, ctx?.runId ?? null, Boolean(cli.dryRun));
+
   console.log("\n=================================================================");
   console.log(`Job scraping complete. Total new jobs saved: ${totalNewJobsSaved}`);
   console.log("=================================================================\n");
@@ -505,6 +511,7 @@ async function runScraper(ctx?: any) {
       jobs_saved: totalNewJobsSaved,
       sources: activeSources,
       dry_run: Boolean(cli.dryRun),
+      funnel,
     };
 
     if (linkedinFunnelMetrics) {

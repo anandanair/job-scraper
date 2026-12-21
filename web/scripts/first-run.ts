@@ -49,6 +49,7 @@ import {
   scoreAndSaveJob,
 } from "../src/lib/scoring/score-one";
 import { RUN_ITEMS_MAX } from "../src/lib/activity/stepProgress";
+import { createRunRecorder, finishRunRecorder } from "../src/lib/sightings/run";
 
 /** Jobs the quick batch aims for in total. */
 const FIRST_BATCH_TARGET = 10;
@@ -255,6 +256,7 @@ async function runFirstRun(ctx: TelemetryContext) {
   const baseResume = needsResume ? await loadBaseResumeForScraper(supabase) : null;
   const caps = settings.maxJobsPerSearch;
   const strictness = settings.linkedinConfig.relevanceStrictness || "balanced";
+  const recorder = createRunRecorder(settings, [...sources], baseResume);
 
   const siteWork: Promise<void>[] = [
     runSite(
@@ -270,7 +272,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           baseResume,
           dreamJobProfile: settings.dreamJobProfile,
           useLlmTriage: Boolean(settings.hasLlmApiKey),
-          hooks: { onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
+          hooks: { recorder, onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
         });
         return { stopReason: result.blocked?.message };
       },
@@ -289,7 +291,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           dreamJobProfile: settings.dreamJobProfile,
           strictness,
           useLlmTriage: Boolean(settings.hasLlmApiKey),
-          hooks: { onJob: (job) => saveOne("careers_future", job), onProgress: onProgress("careers_future") },
+          hooks: { recorder, onJob: (job) => saveOne("careers_future", job), onProgress: onProgress("careers_future") },
         });
       },
       ["careers_future"],
@@ -369,6 +371,7 @@ async function runFirstRun(ctx: TelemetryContext) {
   publish();
   await Promise.allSettled(siteWork);
   sitesDone = true;
+  const funnel = await finishRunRecorder(recorder, supabase, ctx.runId, false);
   if (queue.length > 0 && !scoringOff()) {
     progress.phase = "scoring";
     publish();
@@ -382,6 +385,7 @@ async function runFirstRun(ctx: TelemetryContext) {
     progress: { ...progress, sites: sites.map((s) => ({ ...s })) },
     jobs_saved: progress.saved,
     jobs_scored: progress.scored,
+    funnel,
   });
 
   const failed = sites.filter((s) => s.state === "failed");

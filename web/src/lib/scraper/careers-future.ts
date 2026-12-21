@@ -3,6 +3,7 @@ import { convertHtmlToMarkdown } from "./html-to-markdown";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { getExistingJobsCache } from "./supabase-utils";
 import { triageLinkedInCandidates } from "./linkedin-triage";
+import { careersFutureJobUrl, recordTriage, recordWinners } from "../sightings/funnel-record";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, LinkedInRelevanceStrictness, Resume } from "@/types";
 
@@ -352,7 +353,7 @@ export async function runCareersFutureGlobalFunnel(
     return { jobs: [], discoveredRaw: 0, uniqueCandidates: 0, passedQualityFloor: 0 };
   }
 
-  const { existingIds, companyTitleKeys } = await getExistingJobsCache(supabase);
+  const { existingIds, companyTitleKeys, companyTitleToJobId } = await getExistingJobsCache(supabase);
   const batches: QueryCandidateBatch[] = [];
 
   for (let i = 0; i < queries.length; i++) {
@@ -392,17 +393,21 @@ export async function runCareersFutureGlobalFunnel(
     queries,
     existingIds,
     companyTitleKeys,
+    companyTitleToJobId,
     baseResume,
     dreamJobProfile,
     strictness,
     useLlmTriage,
   });
+  recordTriage(hooks?.recorder, "careers_future", triage, careersFutureJobUrl);
 
   console.log(
     `[CareersFuture Funnel] Discovered: ${triage.discoveredRaw} -> ${triage.skippedAlreadyInDb} already in DB -> ${triage.uniqueCandidates} unique unseen -> ${triage.passedQualityFloor} passed "${strictness}" quality floor (LLM triage: ${triage.llmTriageUsed ? "active" : "deterministic fallback"}).`
   );
 
   const detailedJobs: ScrapedJob[] = [];
+  const savedIds = new Set<string>();
+  const failedIds = new Set<string>();
   let attempted = 0;
   for (const candidate of triage.winners) {
     if (detailedJobs.length >= remainingQuota) break;
@@ -421,9 +426,19 @@ export async function runCareersFutureGlobalFunnel(
     const details = await fetchCareersFutureJobDetails(candidate.job_id, config.requestTimeoutSeconds * 1000);
     if (details && details.description) {
       detailedJobs.push(details);
+      savedIds.add(candidate.job_id);
       await hooks?.onJob?.(details);
+    } else {
+      failedIds.add(candidate.job_id);
     }
   }
+  recordWinners(
+    hooks?.recorder,
+    "careers_future",
+    triage.winners,
+    { saved: savedIds, failed: failedIds, stopped: false },
+    careersFutureJobUrl
+  );
 
   console.log(`[CareersFuture] --- Finished Phase 2: Extracted details for ${detailedJobs.length} job(s) ---`);
 

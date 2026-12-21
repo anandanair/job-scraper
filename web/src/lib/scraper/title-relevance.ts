@@ -1,5 +1,5 @@
 import type { DreamJobProfile, LinkedInRelevanceStrictness, Resume } from "@/types";
-import type { CandidateJob, MergedCandidate, TriagedCandidate } from "./types";
+import type { CandidateJob, KnownCandidate, MergedCandidate, TriagedCandidate } from "./types";
 
 export const STRICTNESS_THRESHOLDS: Record<LinkedInRelevanceStrictness, number> = {
   strict: 68,
@@ -199,6 +199,8 @@ export interface MergeCandidatesResult {
   merged: MergedCandidate[];
   discoveredRaw: number;
   skippedAlreadyInDb: number;
+  /** Results that matched stored jobs, one entry per (job, search). */
+  known: KnownCandidate[];
 }
 
 /**
@@ -208,12 +210,18 @@ export interface MergeCandidatesResult {
 export function mergeLinkedInCandidates(
   batches: QueryCandidateBatch[],
   existingIds: Set<string>,
-  companyTitleKeys: Set<string>
+  companyTitleKeys: Set<string>,
+  companyTitleToJobId?: Map<string, string>
 ): MergeCandidatesResult {
   const byJobId = new Map<string, MergedCandidate>();
   const seenCompanyTitleInPool = new Map<string, string>();
+  const known = new Map<string, KnownCandidate>();
   let discoveredRaw = 0;
   let skippedAlreadyInDb = 0;
+  const noteKnown = (item: CandidateJob, query: string, matchedJobId: string) => {
+    const key = `${item.job_id}\u0000${query}`;
+    if (!known.has(key)) known.set(key, { ...item, job_id: String(item.job_id), query, matchedJobId });
+  };
 
   for (const batch of batches) {
     for (let rank = 0; rank < batch.candidates.length; rank++) {
@@ -225,6 +233,7 @@ export function mergeLinkedInCandidates(
 
       if (existingIds.has(jid)) {
         skippedAlreadyInDb++;
+        noteKnown(item, batch.query, jid);
         continue;
       }
 
@@ -234,6 +243,7 @@ export function mergeLinkedInCandidates(
 
       if (comboKey && companyTitleKeys.has(comboKey)) {
         skippedAlreadyInDb++;
+        noteKnown(item, batch.query, companyTitleToJobId?.get(comboKey) ?? jid);
         continue;
       }
 
@@ -281,6 +291,7 @@ export function mergeLinkedInCandidates(
     merged: Array.from(byJobId.values()),
     discoveredRaw,
     skippedAlreadyInDb,
+    known: Array.from(known.values()),
   };
 }
 
@@ -443,6 +454,7 @@ export function scoreCandidatesDeterministically(
           passed: false,
           hardRejected: true,
           reason: `Blacklisted company (${matchedBlacklist})`,
+          reasonCode: "blocked_company",
         };
       }
     }
@@ -462,6 +474,7 @@ export function scoreCandidatesDeterministically(
           passed: false,
           hardRejected: true,
           reason: `Dealbreaker tech in title (${matchedDealbreaker})`,
+          reasonCode: "dealbreaker",
         };
       }
     }
@@ -484,6 +497,7 @@ export function scoreCandidatesDeterministically(
         passed: false,
         hardRejected: true,
         reason: "Seniority mismatch (Internship role not targeted)",
+        reasonCode: "seniority",
       };
     }
 
@@ -501,6 +515,7 @@ export function scoreCandidatesDeterministically(
         passed: false,
         hardRejected: true,
         reason: "Seniority mismatch (Executive/Director/Distinguished role not targeted)",
+        reasonCode: "seniority",
       };
     }
 
@@ -564,6 +579,7 @@ export function scoreCandidatesDeterministically(
       passed: deterministicScore >= threshold,
       hardRejected: false,
       reason,
+      ...(deterministicScore >= threshold ? {} : { reasonCode: "low_title_match" as const }),
     };
   });
 }
