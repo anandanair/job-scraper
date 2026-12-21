@@ -1,0 +1,192 @@
+# Job finding roadmap
+
+> **Goal:** users find better-matching jobs, and trust that Shortlisted found the best ones.
+> **Started:** 2026-12-21. Tick items off as they land. Each phase gets its own grilling and design session before work starts.
+> **Background:** [ai-job-search-analysis.md](ai-job-search-analysis.md), [career-ops-analysis.md](career-ops-analysis.md), [career-ops-second-pass.md](career-ops-second-pass.md). References like "S6" or "A3" point to items in those reports.
+
+---
+
+## Why
+
+- Today setup produces up to 5 job titles, and those titles drive every search. RemoteOK uses a fixed list of tech tags, and company boards drop any title that looks non-tech.
+- In one real run, **147 of 789 jobs (19%) scored 50 or more**. The other 81% were fetched, stored and AI-scored for nothing.
+- We can't tell whether good jobs were missed, because nothing records what was skipped or why.
+
+## Principles
+
+1. **Search wide, read narrow.** Looking at a listing is cheap. Opening the posting and running an AI score is expensive. Only the most promising jobs get the expensive steps.
+2. **Measure before changing.** Every job remembers which source and search found it, how far it got, and what happened to it.
+3. **The plan is data, not a prompt.** The AI writes and revises the plan. Code runs it.
+4. **Sources are data, not code.** One reader we wrote runs every source definition. No user or AI code ever runs.
+5. **Learn from the user and from the cloud AI.** Clicks, applies and dismissals, plus the cloud AI's scores, train cheap local decisions.
+6. **Free and open.** The only paid part is the user's own AI key. No search APIs, no servers.
+7. **Unclear never drops a job.** It gets flagged instead.
+
+## How we'll know it worked
+
+| Measure | Today | Target |
+| :--- | :--- | :--- |
+| Good-match rate (scored jobs with 50 or more) | ~19% | 50% or more |
+| Missed good jobs (skipped jobs that score 70 or more in the spot check) | unknown | under 5% |
+| AI calls per good match | ~5+ | under 2 |
+| Good matches per week | baseline in Phase 1 | up |
+| Readable sources for the user's country | 4–5 hard-coded | picked from the index |
+
+---
+
+## Phase 0: Quick fixes (small, lands after the Phase 1 baseline)
+
+Bugs that hurt match quality today. None depend on the bigger work.
+
+- [ ] Stop inventing posting dates (`posted_at || now`). Leave unknown dates empty and handle that in sorting and badges (S6)
+- [ ] Greenhouse: use the first-published date if the API gives one, not `updated_at` (S6)
+- [ ] `normalizeCompany()` in the duplicate key, so "Acme Pte. Ltd." and "Acme" are one company (S8)
+- [ ] LinkedIn closed check: look only at the top card, and confirm the job ID after redirects (S9)
+- [ ] Remove the non-tech title filter on company boards (`NON_TECH_REGEX`). It drops jobs for non-tech users
+- [ ] "Posted N weeks ago" chip on job cards
+
+**Done when:** no invented dates, no duplicates from company-name spelling, non-tech jobs reach scoring.
+
+## Phase 1: Measure everything (foundation)
+
+Without this, nothing later can be tuned or proven.
+
+- [ ] Record where every job came from: source, search query, plan version (empty for now), run ID
+- [ ] Record how far each job got: seen → skipped (and why) → posting read → scored → good match
+- [ ] Record what the user did: opened, saved, applied, dismissed (with a one-tap reason), interview
+- [ ] Keep skipped jobs as small "seen" rows (ID, title, company, reason), not full postings
+- [ ] Per-search and per-source totals for each run: seen, read, scored, good matches
+- [ ] Spot check: each run, fully score a small random sample of skipped jobs
+- [ ] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
+- [ ] Write down baseline numbers for the table above
+
+**Done when:** for any run we can say which searches and sources produced the good matches, and how many good jobs the filters threw away.
+
+**Design decisions (grilled 2026-12-21):**
+
+1. A new `job_sightings` table holds one row per sighting (run, source, query, stage, skip reason). `jobs` stays as it is.
+2. Rows are written for every new listing, plus when a known job is found by a search or source that hasn't found it before. Repeats only count in run totals.
+3. Skip reasons are fixed codes plus an optional detail (e.g. `seniority`, "Internship role not targeted").
+4. Good match = total ≥ 50, Great = ≥ 70, with user actions (applied or saved = yes, Pass = no) shown alongside as the stronger signal.
+5. User actions reuse `is_interested`, `status_history` and outcomes, plus optional one-tap Pass reasons. Opens are not tracked.
+6. Spot check: 5 skipped jobs per run, spread across skip reasons. Daily-cap, read-failed and source-stopped skips are never picked.
+7. A spot-checked job scoring 50 or more is saved like any job, with a "Rescued by spot check" note, and the miss is logged against the filter. Filters aren't changed until Phase 5.
+8. Skipped sightings are kept 90 days, then folded into permanent daily totals. Sightings of saved jobs last as long as the job.
+9. Remembered skips are only judged again if the searches, filters or resume changed (a settings fingerprint on each sighting).
+10. The funnel and spot-check result go in each run's report. Analytics gets a "How your searches perform" card.
+11. Skip reasons expand to their listings, with a link to the posting and a "Check this job" button (read, score, save if good).
+12. Everything stays local. An opt-in "Share my search stats" button copies an anonymous summary or opens a pre-filled GitHub issue.
+13. Baseline: Phase 1 slice (a) lands first on the feature branch, then about 2 weeks of daily runs on the local database, and only then the Phase 0 commits.
+14. Slices: (a) sightings, skip codes, run-report funnel → (b) spot check, rescued jobs, "Check this job" → (c) Pass reasons, Analytics card, share button.
+
+All phases are built on one long-lived branch, `feat/job-finding`, with atomic commits, and merged in a single PR once everything works. Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
+
+## Phase 2: Search Plan v1
+
+Replace the 5 fixed titles with a plan built from the resume and what the user says they want.
+
+- [ ] Setup asks what they want in their own words: the work, deal-breakers, locations or remote, salary floor, languages, work authorization
+- [ ] Plan format: intent, role families (titles, skills, occupation codes, weight, status), rules, sources, queries, budget (S3)
+- [ ] The AI planner builds plan v1 from the resume and intent
+- [ ] Compile the plan into each source's own search terms (LinkedIn keywords and filters, CareersFuture skills, RemoteOK tags)
+- [ ] One plain term per request, never `OR`. Location goes in the location filter
+- [ ] "How I'll search for you" screen: see and edit families, titles, deal-breakers
+- [ ] Plan versions saved, with change history and undo
+- [ ] Move existing users over: today's titles become plan v1 automatically
+
+**Done when:** every run comes from a plan version, and Phase 1 totals are recorded per role family and per query.
+
+## Phase 3: Sources as data (in the app)
+
+- [ ] `JobSource` interface (search, detail, a fixed result shape, unknown values empty), with today's sources moved behind it (S1)
+- [ ] A generic reader for source definitions: JSON API, RSS/feed, `JobPosting` structured data, CSS selectors
+- [ ] Add Arbeitnow as the first source that is only a definition
+- [ ] Source health: flag a source that suddenly returns nothing or broken data, with one probe before calling it broken (S5)
+- [ ] Each job records which source definition and version found it
+
+**Done when:** adding a new readable board means adding a definition, not writing code.
+
+## Phase 4: The source index (separate repo)
+
+The index lists **where jobs live**, never the postings themselves. Repo name to decide (e.g. `shortlisted-sources`).
+
+- [ ] Create the repo: README, contribution guide, issue template, data license (CC0 or CC BY)
+- [ ] JSON Schema with `schemaVersion`. Each entry has countries, languages, fields (ISCO-08), type, access method, search definition, robots status, maintainers
+- [ ] `boards/`: today's sources as the first entries
+- [ ] PR checks: schema valid, robots.txt allows reading, a live test search returns results
+- [ ] Per-country reviewers (CODEOWNERS)
+- [ ] Release workflow publishes `catalog.json`
+- [ ] Nightly probe marks broken entries (never deletes them)
+- [ ] App: download the catalog weekly, bundle a small snapshot for first run and offline use, accept schema 1.x only
+- [ ] The plan picks sources from the catalog by country, field, language and access quality
+- [ ] `browser_only` boards (login or no automated reading allowed) appear as one-click search links
+- [ ] In the app, "Suggest a job board" opens a pre-filled GitHub issue
+
+**Done when:** a user in a new country gets sources picked from the index, and outsiders can add boards without touching app code.
+
+## Phase 5: Smarter filtering
+
+Spend AI only where it's likely to pay off, for every source.
+
+- [ ] Deal-breakers from the plan as free rules, run before anything else
+- [ ] Eligibility checks: work-from-where, language, work authorization per country, each returning pass / flag / out with the quoted evidence (S7, A5)
+- [ ] Filter steps for every source: free rules → cheap check → read posting → full AI score, within a per-run budget
+- [ ] A short candidate brief (~1 KB) instead of the full resume for cheap checks (B10)
+- [ ] Local decision model: a small per-user classifier in TypeScript, trained on cloud AI scores and user actions. It switches on after enough labelled jobs (~150) and explains why it skipped a job
+- [ ] Optional: a local model through Ollama (e.g. Gemma 4) for borderline yes/no, if the user has one
+- [ ] The spot check (Phase 1) tunes the cutoff so missed good jobs stay under target
+
+**Done when:** good-match rate and AI calls per good match move toward target, and the miss rate stays under 5%.
+
+## Phase 6: Learning loops
+
+- [ ] Choose searches and sources with a bandit: most of the budget on what works, about 20% on trying new ones
+- [ ] Weekly planner review: the AI reads the per-query stats and proposes changes with reasons (add a title, drop a dead search, re-weight a family). The user approves (A3)
+- [ ] Mine good matches: new titles become candidate searches, and companies that keep producing good matches get offered for direct board tracking (A6)
+- [ ] "More like this" / "less like this" on job cards feed the classifier and the plan
+- [ ] Decide which plan changes may apply on their own (e.g. small re-weighting) and which always need approval
+
+**Done when:** the plan improves week over week without the user editing it, and they can see why.
+
+## Phase 7: Wider coverage
+
+- [ ] Employer layer in the index repo: a monthly generator from Common Crawl and the career-ops registry (A1), published as compressed files per country; only a list of fixes and blocked companies lives in git
+- [ ] App downloads employer files only for the user's countries, and reads company boards directly
+- [ ] Public job banks per country, starting where users are (S2)
+- [ ] Occupation codes (ESCO / O*NET / SSOC / ISCO) in the plan and in the searches that support them
+- [ ] Agentic board discovery: the AI proposes boards for a country or field, code checks each one (robots.txt, login wall, API/feed/structured data, live search), and the user confirms
+- [ ] "Share this board" sends a verified local definition to the index repo
+- [ ] Career-page reader: paste any careers URL, read its `JobPosting` data
+- [ ] Save-from-browser capture for boards we can't read (A7)
+- [ ] Optional bring-your-own web search key (e.g. Brave) for discovering new employers only
+- [ ] Rules for open-web fetches: robots.txt check, the page title must match the job, prefer the employer's own copy (S4)
+
+**Done when:** users outside tech and outside Singapore get good matches from sources picked for them.
+
+## Phase 8: Trust and polish
+
+- [ ] Weekly "what we found for you" summary: sources searched, jobs seen, good matches, spot-check result
+- [ ] A coverage view per country: which boards are searched, which are links only, which are broken
+- [ ] Job card signals: applied here before, posted in N cities, referral search links, employment type from the posting (S10)
+- [ ] Check every metric against target and decide what's next
+
+---
+
+## Order and dependencies
+
+```
+Phase 1 (a) ─> baseline ─> Phase 0 ─┐
+Phase 1 (b, c) ─────────────────────┴─> Phase 2 ─> Phase 3 ─> Phase 4 ─> Phase 7
+                 └────────> Phase 5 ─> Phase 6 ─> Phase 8
+```
+
+- Phase 1 slice (a) comes first, so about 2 weeks of baseline data can be collected on today's pipeline before Phase 0 changes it.
+- Phase 5 needs Phase 1's labels and Phase 2's plan, but not the index.
+- Phase 6 needs a few weeks of Phase 1 data.
+
+## Open decisions
+
+- [ ] Index repo name, and whether it's CC0 or CC BY
+- [ ] Which plan changes may apply without approval
+- [ ] Spot-check sample size per run (AI cost compared with confidence)
+- [ ] Which countries to seed first
