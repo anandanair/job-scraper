@@ -10,7 +10,7 @@ describe("cloud gate", () => {
   });
 
   it("reads GITHUB_ACTIONS", () => {
-    expect(isGithubActions({ GITHUB_ACTIONS: "true" } as NodeJS.ProcessEnv)).toBe(true);
-    expect(isGithubActions({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(isGithubActions({ GITHUB_ACTIONS: "true" })).toBe(true);
+    expect(isGithubActions({})).toBe(false);
   });
 });
