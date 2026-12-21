@@ -1,10 +1,10 @@
-# JobTrack — Autonomous Job Scraper, AI Resume Tailor & ATS Studio
+# Shortlisted — Your AI Job Search Agent
 
 <div align="center">
 
-[![GitHub stars](https://img.shields.io/github/stars/anandanair/job-scraper?style=flat-square&logo=github)](https://github.com/anandanair/job-scraper/stargazers)
-[![GitHub forks](https://img.shields.io/github/forks/anandanair/job-scraper?style=flat-square&logo=github)](https://github.com/anandanair/job-scraper/network/members)
-[![GitHub release](https://img.shields.io/github/v/release/anandanair/job-scraper?style=flat-square&color=indigo)](https://github.com/anandanair/job-scraper/releases)
+[![GitHub stars](https://img.shields.io/github/stars/anandanair/shortlisted?style=flat-square&logo=github)](https://github.com/anandanair/shortlisted/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/anandanair/shortlisted?style=flat-square&logo=github)](https://github.com/anandanair/shortlisted/network/members)
+[![GitHub release](https://img.shields.io/github/v/release/anandanair/shortlisted?style=flat-square&color=indigo)](https://github.com/anandanair/shortlisted/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Next.js](https://img.shields.io/badge/Next.js-16%20(React%2019)-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -12,26 +12,28 @@
 
 **Self-hosted, 100% TypeScript job discovery, daily apply workflow, grounded company intelligence, 3-stage AI resume tailoring, and 1:1 ATS PDF typesetting — available as a 1-click Desktop App for Windows & Mac (no Node.js or Git required), Portable ZIP, or \$0 cloud deploy on Vercel + Supabase.**
 
+*Formerly **JobTrack** (`anandanair/job-scraper`). Existing installs keep working and move over by themselves.*
+
 [Quick Start](#-quick-start) • [Screenshots](#-screenshots--walkthrough) • [Core Features](#-core-features) • [Daily Usage & Updates](#-daily-usage--updates) • [Architecture](#-architecture) • [Setup Wizard](#-6-step-setup-wizard-setup) • [CLI & Scripts](#-commands--scripts) • [Contributing](CONTRIBUTING.md)
 
 <br />
 
-[![Download Desktop App](https://img.shields.io/badge/⬇️%20Download-Desktop%20%26%20Portable%20App-2563EB?style=for-the-badge)](https://github.com/anandanair/job-scraper/releases/latest)
-[![Deploy with Vercel](https://img.shields.io/badge/▲%20Deploy-with%20Vercel-black?style=for-the-badge)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
+[![Download Desktop App](https://img.shields.io/badge/⬇️%20Download-Desktop%20%26%20Portable%20App-2563EB?style=for-the-badge)](https://github.com/anandanair/shortlisted/releases/latest)
+[![Deploy with Vercel](https://img.shields.io/badge/▲%20Deploy-with%20Vercel-black?style=for-the-badge)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fshortlisted&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
 <br />
 
-<img src="docs/images/jobtrack-demo.gif" alt="JobTrack Walkthrough" width="900" />
+<img src="docs/images/jobtrack-demo.gif" alt="Shortlisted Walkthrough" width="900" />
 
 </div>
 
-> **Using JobTrack or forking for GitHub Actions?** Please consider leaving a **⭐ Star** on this repository — it helps other job seekers and open-source contributors discover JobTrack!
+> **Using Shortlisted or forking for GitHub Actions?** Please consider leaving a **⭐ Star** on this repository — it helps other job seekers and open-source contributors discover Shortlisted!
 
 ---
 
-## ✨ Why JobTrack?
+## ✨ Why Shortlisted?
 
-Most job tools either wrap a single ChatGPT prompt around a resume or require brittle Python/Selenium browsers. **JobTrack** is an end-to-end, self-hosted career operating system built in pure TypeScript:
+Most job tools either wrap a single ChatGPT prompt around a resume or require brittle Python/Selenium browsers. **Shortlisted** is an end-to-end, self-hosted career operating system built in pure TypeScript:
 
 - **Zero coding setup on Windows & Mac** — Download the **Desktop Installer** (`.exe` / `.dmg`) or **Portable ZIP** with Node.js and all dependencies bundled inside.
 - **No Python, Selenium, or Puppeteer bloat** — Native Chrome TLS (`JA3/JA4`) impersonation via `impit` + fast `cheerio` parsing + local `node-html-markdown` conversion.
@@ -46,18 +48,18 @@ Most job tools either wrap a single ChatGPT prompt around a resume or require br
 > **Before you start, you'll only need one free thing** (the in-app setup wizard walks you through it):
 > - An **AI API key** *(such as a free [Google AI Studio](https://aistudio.google.com/) Gemini key, OpenAI, Anthropic, Fireworks, or local **Ollama**)*.
 >
-> Your jobs, resume and settings are kept **on your computer** by default — no database account needed. Want to use JobTrack on more than one computer, or run searches in the cloud with GitHub? Pick **Sync across devices** in setup to use a free **[Supabase](https://supabase.com)** account instead.
+> Your jobs, resume and settings are kept **on your computer** by default — no database account needed. Want to use Shortlisted on more than one computer, or run searches in the cloud with GitHub? Pick **Sync across devices** in setup to use a free **[Supabase](https://supabase.com)** account instead.
 
 ### Option 1: Desktop App & Portable ZIP *(Recommended — No Node.js, Git, or Terminal Required)*
 
-Download the latest release for your computer from **[GitHub Releases](https://github.com/anandanair/job-scraper/releases/latest)**:
+Download the latest release for your computer from **[GitHub Releases](https://github.com/anandanair/shortlisted/releases/latest)**:
 
 - **Desktop App (Recommended — Native Window + System Tray, No Terminal Window):**
-  - **Windows:** Download and run `JobTrack-Setup-<version>.exe`
-  - **macOS:** Download `JobTrack-<version>-arm64.dmg` (Apple Silicon) or `JobTrack-<version>-x64.dmg` (Intel) and drag **JobTrack** to **Applications**
+  - **Windows:** Download and run `Shortlisted-Setup-<version>.exe`
+  - **macOS:** Download `Shortlisted-<version>-arm64.dmg` (Apple Silicon) or `Shortlisted-<version>-x64.dmg` (Intel) and drag **Shortlisted** to **Applications**
 - **Portable App (Zero-Install ZIP, Opens in Your Browser):**
-  - **Windows:** Extract `JobTrack-portable-win-x64.zip` and double-click `JobTrack.bat`
-  - **macOS:** Extract `JobTrack-portable-mac-arm64.zip` (or `mac-x64.zip`) and double-click `JobTrack.command`
+  - **Windows:** Extract `Shortlisted-portable-win-x64.zip` and double-click `Shortlisted.bat`
+  - **macOS:** Extract `Shortlisted-portable-mac-arm64.zip` (or `mac-x64.zip`) and double-click `Shortlisted.command`
 
 > **First-launch security prompt (unsigned builds):** Because releases are currently unsigned, Windows may show *"Windows protected your PC"* (click **More info → Run anyway**) and macOS may show *"Apple could not verify..."* (right-click the app → **Open**, or allow it under **System Settings → Privacy & Security**).
 
@@ -65,17 +67,17 @@ Download the latest release for your computer from **[GitHub Releases](https://g
 
 - **Windows (PowerShell):**
   ```powershell
-  irm https://raw.githubusercontent.com/anandanair/job-scraper/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/anandanair/shortlisted/main/install.ps1 | iex
   ```
 - **macOS / Linux (Terminal):**
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/anandanair/job-scraper/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/anandanair/shortlisted/main/install.sh | bash
   ```
-*Checks Node.js, installs JobTrack into `~/JobTrack`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
+*Checks Node.js, installs Shortlisted into `~/Shortlisted`, builds the production bundle, creates a Desktop/App shortcut (Windows, macOS & Linux), and opens `http://localhost:3000/setup`.*
 
 ### Option 3: 1-Click Serverless Cloud Deploy *(Free Tier Friendly)*
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fjob-scraper&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fshortlisted&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
 - **UI & APIs:** Vercel
 - **Database & Realtime:** Supabase (PostgreSQL — zero storage buckets needed)
@@ -89,7 +91,7 @@ Download the latest release for your computer from **[GitHub Releases](https://g
 <summary><strong>1. Command Center Dashboard & Real-Time Pipeline Funnel</strong></summary>
 <br />
 <p align="center">
-  <img src="docs/images/dashboard.png" alt="JobTrack Dashboard & Pipeline Funnel" width="900" />
+  <img src="docs/images/dashboard.png" alt="Shortlisted Dashboard & Pipeline Funnel" width="900" />
 </p>
 Track freshly scraped roles, top matches, tailored resumes ready to send, conversion funnel across LinkedIn / CareersFuture / RemoteOK / Direct ATS, and 14-day application velocity.
 </details>
@@ -171,7 +173,7 @@ Switch seamlessly between Gemini, OpenAI, Anthropic, Fireworks AI, or any OpenAI
 
 ### ⚡ Real-Time & Self-Maintaining
 - **Supabase Realtime Updates**: A live toast notifies you the moment background scrapes or workflows finish, with a 1-click Refresh.
-- **In-App Updates (`/whats-new`)**: Checks GitHub Releases, shows curated release notes, and updates in one click across **Desktop App**, **Portable ZIP**, **Git clones**, and **source ZIP installs** while keeping your credentials and data safe in OS App Data (`%APPDATA%\JobTrack` / `~/Library/Application Support/JobTrack`).
+- **In-App Updates (`/whats-new`)**: Checks GitHub Releases, shows curated release notes, and updates in one click across **Desktop App**, **Portable ZIP**, **Git clones**, and **source ZIP installs** while keeping your credentials and data safe in OS App Data (`%APPDATA%\Shortlisted` / `~/Library/Application Support/Shortlisted`).
 - **Local Background Scheduler**: Runs silently via the **Desktop App system tray** (with optional **Launch at Login**) or hidden **Windows Task Scheduler / macOS LaunchAgent / Linux cron** — zero GitHub account required (with optional 24/7 GitHub Actions cloud mode).
 - **Automatic Schema Migrations**: Versioned SQL migrations (`schema_migrations`) apply automatically on startup and before scheduled runs.
 
@@ -210,10 +212,10 @@ graph TD
 
 ## ☀️ Daily Usage & Updates
 
-- **Desktop App (`.exe` / `.dmg`):** Open **JobTrack** from your Start Menu / Applications. Closing the window minimizes it to the system tray / menu bar so background job checks keep running; toggle **Launch at Login** or **Run Pipeline Now** anytime from the tray menu.
-- **Portable App (`.zip`):** Double-click `JobTrack.bat` (Windows) or `JobTrack.command` (macOS). It starts on an open localhost port (`3000+`) and opens your browser automatically.
+- **Desktop App (`.exe` / `.dmg`):** Open **Shortlisted** from your Start Menu / Applications. Closing the window minimizes it to the system tray / menu bar so background job checks keep running; toggle **Launch at Login** or **Run Pipeline Now** anytime from the tray menu.
+- **Portable App (`.zip`):** Double-click `Shortlisted.bat` (Windows) or `Shortlisted.command` (macOS). It starts on an open localhost port (`3000+`) and opens your browser automatically.
 - **Local Git / CLI Install:** Double-click your Desktop shortcut / [`start.bat`](start.bat) (Windows) or [`start.sh`](start.sh) (macOS/Linux), or run [`update.bat`](update.bat) / [`./update.sh`](update.sh) from a terminal.
-- **In-App Updates (`/whats-new`):** When a new GitHub Release is published, JobTrack notifies you with a toast and footer badge. Click **Update** on `/whats-new` to download, apply, and restart automatically. Your Supabase credentials and logs stay preserved in OS App Data (`%APPDATA%\JobTrack` on Windows, `~/Library/Application Support/JobTrack` on macOS) for packaged builds.
+- **In-App Updates (`/whats-new`):** When a new GitHub Release is published, Shortlisted notifies you with a toast and footer badge. Click **Update** on `/whats-new` to download, apply, and restart automatically. Your Supabase credentials and logs stay preserved in OS App Data (`%APPDATA%\Shortlisted` on Windows, `~/Library/Application Support/Shortlisted` on macOS) for packaged builds.
 - **Automatic Schema Migrations:** Pending database migrations apply automatically on app launch, setup completion, and before scheduled runs (`npm run migrate`). Your jobs, settings, and resumes in Supabase are never overwritten.
 
 ---
@@ -222,12 +224,12 @@ graph TD
 
 ```bash
 # 1. Clone and install dependencies
-git clone https://github.com/anandanair/job-scraper.git
-cd job-scraper
+git clone https://github.com/anandanair/shortlisted.git
+cd shortlisted
 npm run install:web
 ```
 
-2. **Database**: nothing to do for the default local database — choose **On this computer** in setup (data lives in `.jobtrack/db`; set `JOBTRACK_DB_MODE=local` to skip the choice). For Supabase instead: create a free project at [Supabase](https://supabase.com), open the **SQL Editor**, paste [`supabase_setup/init.sql`](supabase_setup/init.sql), and click **Run**.
+2. **Database**: nothing to do for the default local database — choose **On this computer** in setup (data lives in `.shortlisted/db`; set `SHORTLISTED_DB_MODE=local` to skip the choice). For Supabase instead: create a free project at [Supabase](https://supabase.com), open the **SQL Editor**, paste [`supabase_setup/init.sql`](supabase_setup/init.sql), and click **Run**.
 3. **Supabase only — configure environment** in `web/.env.local` (all AI keys and preferences live in `app_settings`):
    ```env
    NEXT_PUBLIC_SUPABASE_URL="https://<YOUR_PROJECT_ID>.supabase.co"

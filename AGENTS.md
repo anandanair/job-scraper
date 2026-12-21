@@ -1,4 +1,4 @@
-# AI Agent & Pair Programming Protocol: JobTrack
+# AI Agent & Pair Programming Protocol: Shortlisted
 
 > [!IMPORTANT]
 > **READ BEFORE WRITING ANY CODE OR EXECUTING TASKS**
@@ -26,7 +26,7 @@ Every AI assistant working in this repository MUST follow these three operationa
 
 4. **Step 4: Write Release Notes for the Branch**:
    - Every branch that will become a PR (`feat`, `fix`, `perf`, `chore` with user-visible effect, any size) keeps **one notes fragment**: `release-notes/next/<branch-name>.md` (slashes become dashes, e.g. `feat/daily-apply-sprint` → `feat-daily-apply-sprint.md`). Create it with the first user-visible commit and update it as the work grows, like `memory/progress_latest.md`.
-   - Write it for people who use JobTrack, not developers: plain words, what they can now do or what works now, no commit scopes, file names or jargon. Format and examples: [`release-notes/README.md`](release-notes/README.md).
+   - Write it for people who use Shortlisted, not developers: plain words, what they can now do or what works now, no commit scopes, file names or jargon. Format and examples: [`release-notes/README.md`](release-notes/README.md).
    - Only big releases set `title` / `summary` in the fragment header (add `lead: true` when it should headline the release). Small fixes need just a `### Fixed` bullet.
    - Skip the fragment only for changes users can't notice (tests, CI, refactors, docs for contributors).
    - Never write `release-notes/<version>.md` by hand for upcoming work: CI merges all fragments into it when the release is published, and the same notes appear on GitHub and in the app's **What's new** page.
@@ -121,7 +121,7 @@ Always run commands from the project root:
   - `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_URL`
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   - `SUPABASE_SERVICE_ROLE_KEY`
-  - `JOBTRACK_DB_MODE` (`local` | `supabase`; written by setup. Missing = Supabase when credentials exist)
+  - `SHORTLISTED_DB_MODE` (`local` | `supabase`; written by setup. Missing = Supabase when credentials exist)
   *(Note: All AI settings, API keys, and job preferences reside exclusively in the Supabase `app_settings` table)*
 
 For in-depth details on database schemas, types, and component architectures, see [`memory/context.md`](memory/context.md).

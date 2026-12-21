@@ -1,6 +1,6 @@
-# Contributing to JobTrack
+# Contributing to Shortlisted
 
-Thank you for helping improve **JobTrack**! Whether you are adding a new job board scraper, fixing an edge case, or polishing the UI, this guide covers everything you need to get started.
+Thank you for helping improve **Shortlisted**! Whether you are adding a new job board scraper, fixing an edge case, or polishing the UI, this guide covers everything you need to get started.
 
 ---
 
@@ -17,8 +17,8 @@ Before making changes, please read [`AGENTS.md`](AGENTS.md) and [`memory/context
 ## Local Development Setup
 
 ```bash
-git clone https://github.com/anandanair/job-scraper.git
-cd job-scraper
+git clone https://github.com/anandanair/shortlisted.git
+cd shortlisted
 npm run install:web
 ```
 
