@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { LocalDataError, restoreLocalDatabase } from "@/lib/db/local/backup";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
+import { appEnv } from "@/lib/env-compat";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_HOSTS = parseAllowedHosts(process.env.JOBTRACK_ALLOWED_HOSTS);
+const ALLOWED_HOSTS = parseAllowedHosts(appEnv("ALLOWED_HOSTS"));
 
 /**
  * Settings → Data / setup step 1 → "Restore from a backup". The body is the backup file.

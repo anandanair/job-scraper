@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { currentDir, getDataDir, isPackagedRuntime } from "@/lib/paths";
+import { appEnv } from "@/lib/env-compat";
 
 /**
  * Minimal, dependency-free .env reader/writer shared by the server, proxy and setup routes.
@@ -92,7 +93,7 @@ export function writeFileAtomic(filePath: string, content: string): void {
 
 /** Resolves the web/.env.local and repo-root .env paths (or App Data env paths when packaged). */
 export function getEnvFilePaths(cwd: string = currentDir()): { webEnvPath: string; rootEnvPath: string } {
-  if (process.env.JOBTRACK_DATA_DIR?.trim() || isPackagedRuntime(cwd)) {
+  if (appEnv("DATA_DIR")?.trim() || isPackagedRuntime(cwd)) {
     const dataDir = getDataDir(cwd);
     return {
       webEnvPath: path.resolve(dataDir, ".env.local"),

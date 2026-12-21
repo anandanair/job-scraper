@@ -1,10 +1,10 @@
 import fs from "fs";
 import path from "path";
-import { getDataDir } from "@/lib/paths";
+import { getMetaDir } from "@/lib/meta-dir";
 
-/** Everything the local database owns lives under <dataDir>/.jobtrack/. */
+/** Everything the local database owns lives under <dataDir>/.shortlisted/ (see meta-dir.ts). */
 export function getLocalDbRoot(): string {
-  return path.join(getDataDir(), ".jobtrack");
+  return getMetaDir();
 }
 
 /** The PGlite data directory (a real Postgres PGDATA). */

@@ -1,7 +1,7 @@
 "use client";
 
 /** localStorage: the "first matches are ready" notification was shown for this run. */
-const NOTIFIED_KEY = "jobtrack:first-run-notified";
+export const NOTIFIED_KEY = "shortlisted:first-run-notified";
 
 /**
  * Desktop app only: an OS notification when the first matches are ready and the user isn't

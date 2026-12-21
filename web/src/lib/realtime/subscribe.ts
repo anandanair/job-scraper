@@ -32,7 +32,7 @@ export interface SubscribeOptions {
 
 /** Starts a subscription; returns the function that stops it. */
 export function subscribeToTable(opts: SubscribeOptions): () => void {
-  const mode = typeof window !== "undefined" ? window.__JOBTRACK_RUNTIME__?.dbMode : undefined;
+  const mode = typeof window !== "undefined" ? window.__SHORTLISTED_RUNTIME__?.dbMode : undefined;
   return mode === "local" ? subscribeLocal(opts) : subscribeSupabase(opts);
 }
 

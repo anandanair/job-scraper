@@ -14,10 +14,10 @@ import { spawn } from "child_process";
 
 const isChild = process.argv.includes("--child");
 const dataDir =
-  process.env.JOBTRACK_DATA_DIR || fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-local-smoke-"));
-process.env.JOBTRACK_DATA_DIR = dataDir;
-process.env.JOBTRACK_DB_MODE = "local";
-process.env.JOBTRACK_DB_HOST_IDLE_MS = process.env.JOBTRACK_DB_HOST_IDLE_MS || "6000";
+  process.env.SHORTLISTED_DATA_DIR || fs.mkdtempSync(path.join(os.tmpdir(), "shortlisted-local-smoke-"));
+process.env.SHORTLISTED_DATA_DIR = dataDir;
+process.env.SHORTLISTED_DB_MODE = "local";
+process.env.SHORTLISTED_DB_HOST_IDLE_MS = process.env.SHORTLISTED_DB_HOST_IDLE_MS || "6000";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(`FAILED: ${message}`);

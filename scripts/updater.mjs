@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 /**
- * JobTrack Updater & Build Guard
+ * Shortlisted Updater & Build Guard
  *
  * Zero-dependency ESM script (it is copied to the OS temp folder and run from
  * there, so it must stay a single self-contained file). It handles:
  *  - In-app updates (--restart): waits for the server to stop, serves a live
  *    progress page + /api/system/update-status on the same port while the app
- *    is down, restarts JobTrack, checks the new version answers, and checks
+ *    is down, restarts Shortlisted, checks the new version answers, and checks
  *    the database.
  *  - Terminal updates (update.bat / update.sh): the same steps, shown as a
- *    short checklist; npm and build output go to .jobtrack/last-update.log.
+ *    short checklist; npm and build output go to .shortlisted/last-update.log.
  *  - Automatic rollback: on any failure the previous code, dependencies and
  *    build are restored (and the old server restarted for in-app updates).
  *  - --build-only (start.bat): self-healing npm install + production build.
  *
  * Steps: Download → Install → Build → Restart → Database. Progress is written
- * to .jobtrack/update-status.json, which the app and the status server serve.
+ * to .shortlisted/update-status.json, which the app and the status server serve.
  */
 
 import fs from "fs";
@@ -27,8 +27,28 @@ import https from "https";
 import { spawn, spawnSync } from "child_process";
 import { fileURLToPath, pathToFileURL } from "url";
 
+// Names mirrored from web/src/lib/brand.ts. This file stays self-contained (no local imports):
+// the app runs it from a temp copy so it can replace the install, itself included.
+// TODO(rename cleanup, ~v3.7): drop the LEGACY_* fallbacks.
+const APP_NAME = "Shortlisted";
+const META_DIR_NAME = ".shortlisted";
+const LEGACY_META_DIR_NAME = ".jobtrack";
+const PORTABLE_MARKER = ".shortlisted-portable";
+const LEGACY_PORTABLE_MARKER = ".jobtrack-portable";
+const BUILD_VERSION_MARKER = ".shortlisted-build-version";
+const LEGACY_BUILD_VERSION_MARKER = ".jobtrack-build-version";
+
+/** Reads SHORTLISTED_<key>, falling back to the pre-rename JOBTRACK_<key>. */
+function appEnv(key) {
+  const current = process.env[`SHORTLISTED_${key}`];
+  if (current && current.trim()) return current;
+  const legacy = process.env[`JOBTRACK_${key}`];
+  if (legacy && legacy.trim()) return legacy;
+  return undefined;
+}
+
 const UPSTREAM_OWNER = "anandanair";
-const UPSTREAM_REPO = "job-scraper";
+const UPSTREAM_REPO = "shortlisted";
 const UPSTREAM_GIT_URL = `https://github.com/${UPSTREAM_OWNER}/${UPSTREAM_REPO}.git`;
 
 /** How long the restarted server gets to answer on the expected version. */
@@ -47,7 +67,8 @@ const PRESERVED_RELATIVE_PATHS = new Set([
   "web/node_modules",
   "web/.next",
   "web/.installed-lock-hash",
-  ".jobtrack",
+  META_DIR_NAME,
+  LEGACY_META_DIR_NAME,
   ".git",
   "customized_resumes",
 ]);
@@ -103,12 +124,12 @@ function parseArgs(argv) {
 let commandOutputFd = null;
 
 function createLogger(repoRoot, writeLogFile) {
-  const logDir = path.join(repoRoot, ".jobtrack");
+  const logDir = path.join(repoRoot, META_DIR_NAME);
   const logPath = path.join(logDir, "last-update.log");
   let fd = null;
   if (writeLogFile) {
     fs.mkdirSync(logDir, { recursive: true });
-    fs.writeFileSync(logPath, `=== JobTrack Updater Started ${new Date().toISOString()} ===\n`, "utf-8");
+    fs.writeFileSync(logPath, `=== Shortlisted Updater Started ${new Date().toISOString()} ===\n`, "utf-8");
     fd = fs.openSync(logPath, "a");
   }
 
@@ -122,13 +143,13 @@ function createLogger(repoRoot, writeLogFile) {
     fd,
     /** Echo to the console only when there is no log file (build-only mode). */
     info(msg) {
-      write(`[JobTrack] ${msg}`, fd === null ? console.log : null);
+      write(`[Shortlisted] ${msg}`, fd === null ? console.log : null);
     },
     warn(msg) {
-      write(`[JobTrack][WARN] ${msg}`, fd === null ? console.warn : null);
+      write(`[Shortlisted][WARN] ${msg}`, fd === null ? console.warn : null);
     },
     error(msg) {
-      write(`[JobTrack][ERROR] ${msg}`, fd === null ? console.error : null);
+      write(`[Shortlisted][ERROR] ${msg}`, fd === null ? console.error : null);
     },
     tail(lines = 30) {
       try {
@@ -161,7 +182,7 @@ function createReporter(enabled) {
 
   return {
     header(from, to) {
-      out(`\n  JobTrack update  ·  v${from} → ${to ? `v${to}` : "latest"}\n\n`);
+      out(`\n  Shortlisted update  ·  v${from} → ${to ? `v${to}` : "latest"}\n\n`);
     },
     start(id, detail) {
       started[id] = Date.now();
@@ -183,7 +204,7 @@ function createReporter(enabled) {
 // ---------------------------------------------------------------------------
 
 export function createStatus(repoRoot, { id, from, interactive }) {
-  const dir = path.join(repoRoot, ".jobtrack");
+  const dir = path.join(repoRoot, META_DIR_NAME);
   const file = path.join(dir, "update-status.json");
   const data = {
     id: id || crypto.randomUUID(),
@@ -228,14 +249,14 @@ function isLocalHost(hostHeader) {
     .toLowerCase()
     .replace(/:\d+$/, "")
     .replace(/^\[|\]$/g, "");
-  const extra = String(process.env.JOBTRACK_ALLOWED_HOSTS || "")
+  const extra = String(appEnv("ALLOWED_HOSTS") || "")
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
   return ["localhost", "127.0.0.1", "::1"].includes(host) || extra.includes(host);
 }
 
-/** Serves progress on the app's port while JobTrack itself is stopped. */
+/** Serves progress on the app's port while Shortlisted itself is stopped. */
 export function startStatusServer(port, status, log) {
   const server = http.createServer((req, res) => {
     if (!isLocalHost(req.headers.host)) {
@@ -250,7 +271,7 @@ export function startStatusServer(port, status, log) {
     };
     if (url === "/api/system/update-status") return json(200, status.data);
     if (url === "/api/system/health") return json(503, { ok: false, updating: true });
-    if (url.startsWith("/api/")) return json(503, { error: "JobTrack is updating. Try again in a minute." });
+    if (url.startsWith("/api/")) return json(503, { error: "Shortlisted is updating. Try again in a minute." });
     if (url === "/favicon.ico") {
       res.writeHead(204);
       res.end();
@@ -290,7 +311,7 @@ export function stopStatusServer(server) {
  *
  * On Windows npm/npx need `shell: true`, and Node then joins arguments WITHOUT quoting them,
  * so never pass paths as npm arguments (use `cwd` instead): a path with a space such as
- * "C:\Users\John Smith\JobTrack\web" would be split into two arguments.
+ * "C:\Users\John Smith\Shortlisted\web" would be split into two arguments.
  */
 function runCommand(cmd, args, cwd, extraEnv = {}) {
   const env = { ...process.env };
@@ -366,15 +387,20 @@ async function waitForPidExit(pid, log) {
  * Stops the local database host (web/scripts/db-host.ts) before files are swapped. It is a
  * detached process that outlives the server; it holds the runtime's node binary and the old
  * PGlite files open, and must close the database cleanly. A newer app would also respawn it,
- * but only after the swap. Reads <dataDir>/.jobtrack/db-host.json (see web/src/lib/db/local/paths.ts).
+ * but only after the swap. Reads <dataDir>/.shortlisted/db-host.json (see web/src/lib/db/local/paths.ts),
+ * or .jobtrack/ on an install the app hasn't moved over yet.
  */
 async function stopLocalDbHost(dataDir, log) {
   let info;
-  try {
-    info = JSON.parse(fs.readFileSync(path.join(dataDir, ".jobtrack", "db-host.json"), "utf8"));
-  } catch {
-    return;
+  for (const dir of [META_DIR_NAME, LEGACY_META_DIR_NAME]) {
+    try {
+      info = JSON.parse(fs.readFileSync(path.join(dataDir, dir, "db-host.json"), "utf8"));
+      if (info?.pid && isPidAlive(Number(info.pid))) break;
+    } catch {
+      info = undefined;
+    }
   }
+  if (!info) return;
   const pid = Number(info?.pid);
   if (!pid || !isPidAlive(pid) || !info.controlPort || !info.token) return;
   log.info(`Stopping the local database (PID ${pid})...`);
@@ -418,7 +444,7 @@ function fetchJson(urlStr) {
       urlStr,
       {
         headers: {
-          "User-Agent": "JobTrack-Updater",
+          "User-Agent": "Shortlisted-Updater",
           Accept: "application/vnd.github+json",
         },
       },
@@ -453,7 +479,7 @@ function downloadFile(urlStr, destPath) {
       urlStr,
       {
         headers: {
-          "User-Agent": "JobTrack-Updater",
+          "User-Agent": "Shortlisted-Updater",
           Accept: "application/octet-stream",
         },
       },
@@ -477,7 +503,7 @@ function downloadFile(urlStr, destPath) {
   });
 }
 
-/** GET a local JobTrack endpoint; resolves to parsed JSON or null. */
+/** GET a local Shortlisted endpoint; resolves to parsed JSON or null. */
 function getLocalJson(port, pathname, timeoutMs = 5000) {
   return new Promise((resolve) => {
     const req = http.get(
@@ -518,21 +544,22 @@ async function waitForHealthyVersion(port, version, timeoutMs) {
 // Code updates
 // ---------------------------------------------------------------------------
 
-function expectedPortableAssetName() {
-  if (process.platform === "win32" && process.arch === "x64") {
-    return "JobTrack-portable-win-x64.zip";
-  }
-  if (process.platform === "darwin") {
-    if (process.arch === "arm64") return "JobTrack-portable-mac-arm64.zip";
-    if (process.arch === "x64") return "JobTrack-portable-mac-x64.zip";
-  }
-  return null;
+/**
+ * Release files for this platform, in order of preference: the Shortlisted name, then the
+ * JobTrack name releases published before the rename (and still publish for v3.3 updaters).
+ */
+export function expectedPortableAssetNames(platform = process.platform, arch = process.arch) {
+  let suffix = null;
+  if (platform === "win32" && arch === "x64") suffix = "win-x64";
+  else if (platform === "darwin" && (arch === "arm64" || arch === "x64")) suffix = `mac-${arch}`;
+  if (!suffix) return [];
+  return [`Shortlisted-portable-${suffix}.zip`, `JobTrack-portable-${suffix}.zip`];
 }
 
 async function resolveUpdateTarget(opts, log, isPortable = false) {
   if (isPortable) {
-    const assetName = expectedPortableAssetName();
-    if (!assetName) {
+    const assetNames = expectedPortableAssetNames();
+    if (!assetNames.length) {
       throw new Error(`No portable release package is available for ${process.platform}-${process.arch}.`);
     }
     const releaseUrl = opts.tag
@@ -540,9 +567,11 @@ async function resolveUpdateTarget(opts, log, isPortable = false) {
       : `https://api.github.com/repos/${UPSTREAM_OWNER}/${UPSTREAM_REPO}/releases/latest`;
     const release = await fetchJson(releaseUrl);
     const assets = Array.isArray(release?.assets) ? release.assets : [];
-    const match = assets.find((a) => String(a?.name || "").toLowerCase() === assetName.toLowerCase());
+    const match = assetNames
+      .map((name) => assets.find((a) => String(a?.name || "").toLowerCase() === name.toLowerCase()))
+      .find((a) => a?.browser_download_url);
     if (!match?.browser_download_url) {
-      throw new Error(`Release ${release?.tag_name || opts.tag || "latest"} does not include ${assetName} yet.`);
+      throw new Error(`Release ${release?.tag_name || opts.tag || "latest"} does not include ${assetNames[0]} yet.`);
     }
     return {
       mode: "portable",
@@ -633,7 +662,7 @@ function gitFetch(repoRoot, stash, log) {
   const isDirty = Boolean(statusRes.stdout && statusRes.stdout.trim().length > 0);
   if (isDirty && !stash) {
     throw new Error(
-      "JobTrack's files have local edits. Choose 'Set my edits aside and update', or commit them first."
+      "Shortlisted's files have local edits. Choose 'Set my edits aside and update', or commit them first."
     );
   }
   return isDirty;
@@ -645,7 +674,7 @@ function gitApply(repoRoot, target, stashNeeded, log) {
     log.info("Stashing uncommitted local changes before updating...");
     const stashRes = runCommand(
       "git",
-      ["stash", "push", "-u", "-m", `JobTrack auto-stash ${new Date().toISOString()}`],
+      ["stash", "push", "-u", "-m", `Shortlisted auto-stash ${new Date().toISOString()}`],
       repoRoot,
       gitEnv
     );
@@ -673,7 +702,7 @@ function gitApply(repoRoot, target, stashNeeded, log) {
 }
 
 async function downloadArchive(target, log) {
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-archive-"));
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortlisted-archive-"));
   const isWin = process.platform === "win32";
   const archiveUrl = target.tag
     ? isWin
@@ -723,7 +752,7 @@ async function downloadArchive(target, log) {
 }
 
 async function downloadPortableAsset(target, log) {
-  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "jobtrack-portable-"));
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortlisted-portable-"));
   const archiveFile = path.join(workDir, target.portableAssetName || "portable.zip");
   const extractDir = path.join(workDir, "extracted");
   fs.mkdirSync(extractDir, { recursive: true });
@@ -793,7 +822,7 @@ function renameWithRetry(from, to, timeoutMs = 20000) {
 }
 
 export function createPortableSnapshot(portableRoot, dataDir, log) {
-  const rollbackDir = path.join(dataDir, ".jobtrack", "rollback-portable");
+  const rollbackDir = path.join(dataDir, META_DIR_NAME, "rollback-portable");
   fs.rmSync(rollbackDir, { recursive: true, force: true });
   fs.mkdirSync(rollbackDir, { recursive: true });
   const managed = [
@@ -801,7 +830,10 @@ export function createPortableSnapshot(portableRoot, dataDir, log) {
     "runtime",
     "scripts",
     "assets",
-    ".jobtrack-portable",
+    PORTABLE_MARKER,
+    LEGACY_PORTABLE_MARKER,
+    "Shortlisted.bat",
+    "Shortlisted.command",
     "JobTrack.bat",
     "JobTrack.command",
   ];
@@ -825,8 +857,9 @@ export function createPortableSnapshot(portableRoot, dataDir, log) {
         if (!fs.existsSync(src)) continue;
         const dest = path.join(portableRoot, name);
         fs.cpSync(src, dest, { recursive: true, force: true });
-        if (process.platform !== "win32" && (name === "JobTrack.command" || name === "runtime")) {
-          if (name === "JobTrack.command" && fs.existsSync(dest)) fs.chmodSync(dest, 0o755);
+        const isLauncher = name.endsWith(".command");
+        if (process.platform !== "win32" && (isLauncher || name === "runtime")) {
+          if (isLauncher && fs.existsSync(dest)) fs.chmodSync(dest, 0o755);
           const nodeBin = path.join(portableRoot, "runtime", "node");
           if (fs.existsSync(nodeBin)) fs.chmodSync(nodeBin, 0o755);
         }
@@ -887,7 +920,7 @@ function readInstalledVersion(repoRoot) {
  * installed dependency set, and the working production build.
  */
 export function createSnapshot(repoRoot, hasGit, log) {
-  const rollbackDir = path.join(repoRoot, ".jobtrack", "rollback");
+  const rollbackDir = path.join(repoRoot, META_DIR_NAME, "rollback");
   const codeBackupDir = path.join(rollbackDir, "code");
   const nextBackupDir = path.join(rollbackDir, "next");
   const webDir = path.join(repoRoot, "web");
@@ -1002,7 +1035,7 @@ export function createSnapshot(repoRoot, hasGit, log) {
         log.info("Rebuilding the previous version...");
         const res = runCommand("npm", ["run", "build"], webDir);
         if (res.status === 0) {
-          fs.writeFileSync(path.join(nextDir, ".jobtrack-build-version"), readInstalledVersion(repoRoot), "utf-8");
+          fs.writeFileSync(path.join(nextDir, BUILD_VERSION_MARKER), readInstalledVersion(repoRoot), "utf-8");
         } else {
           log.error("Couldn't rebuild the previous version.");
           ok = false;
@@ -1032,7 +1065,7 @@ function getLockHash(webDir) {
 function ensureDependencies(repoRoot, log) {
   const webDir = path.join(repoRoot, "web");
   if (!fs.existsSync(path.join(webDir, "package.json"))) {
-    throw new Error(`Invalid JobTrack directory: ${webDir} not found.`);
+    throw new Error(`Invalid Shortlisted directory: ${webDir} not found.`);
   }
   const currentLockHash = getLockHash(webDir);
   const lockMarker = path.join(webDir, ".installed-lock-hash");
@@ -1055,21 +1088,24 @@ function ensureDependencies(repoRoot, log) {
 function needsBuild(repoRoot, forceBuild) {
   const webDir = path.join(repoRoot, "web");
   const currentVersion = readInstalledVersion(repoRoot);
-  const buildVersionMarker = path.join(webDir, ".next", ".jobtrack-build-version");
-  const recorded = fs.existsSync(buildVersionMarker) ? fs.readFileSync(buildVersionMarker, "utf-8").trim() : null;
+  const recorded =
+    [BUILD_VERSION_MARKER, LEGACY_BUILD_VERSION_MARKER]
+      .map((name) => path.join(webDir, ".next", name))
+      .filter((file) => fs.existsSync(file))
+      .map((file) => fs.readFileSync(file, "utf-8").trim())[0] ?? null;
   return forceBuild || !fs.existsSync(path.join(webDir, ".next", "BUILD_ID")) || recorded !== currentVersion;
 }
 
 function runBuild(repoRoot, log) {
   const webDir = path.join(repoRoot, "web");
   const currentVersion = readInstalledVersion(repoRoot);
-  log.info(`Building JobTrack v${currentVersion} for fast local startup...`);
+  log.info(`Building Shortlisted v${currentVersion} for fast local startup...`);
   const buildRes = runCommand("npm", ["run", "build"], webDir);
   if (buildRes.status !== 0) {
     throw new Error("Building the new version failed (npm run build).");
   }
   fs.mkdirSync(path.join(webDir, ".next"), { recursive: true });
-  fs.writeFileSync(path.join(webDir, ".next", ".jobtrack-build-version"), currentVersion, "utf-8");
+  fs.writeFileSync(path.join(webDir, ".next", BUILD_VERSION_MARKER), currentVersion, "utf-8");
 }
 
 /** Kept for start.bat / launch-helper (--build-only). */
@@ -1079,7 +1115,7 @@ function ensureDependenciesAndBuild(repoRoot, forceBuild, log) {
 }
 
 function restartServer(repoRoot, port, log, dataDir = repoRoot) {
-  const logDir = path.join(dataDir, ".jobtrack");
+  const logDir = path.join(dataDir, META_DIR_NAME);
   fs.mkdirSync(logDir, { recursive: true });
   const outFd = fs.openSync(path.join(logDir, "server.log"), "a");
 
@@ -1090,7 +1126,7 @@ function restartServer(repoRoot, port, log, dataDir = repoRoot) {
     process.platform === "win32" ? "node.exe" : "node"
   );
   if (fs.existsSync(portableServer) && fs.existsSync(portableNode)) {
-    log.info(`Starting portable JobTrack server on port ${port}...`);
+    log.info(`Starting portable Shortlisted server on port ${port}...`);
     const child = spawn(portableNode, [portableServer], {
       cwd: path.join(repoRoot, "app", "web"),
       env: {
@@ -1098,9 +1134,9 @@ function restartServer(repoRoot, port, log, dataDir = repoRoot) {
         NODE_ENV: "production",
         PORT: String(port),
         HOSTNAME: "127.0.0.1",
-        JOBTRACK_PACKAGED: "portable",
-        JOBTRACK_RUNTIME_DIR: path.join(repoRoot, "app"),
-        JOBTRACK_DATA_DIR: dataDir,
+        SHORTLISTED_PACKAGED: "portable",
+        SHORTLISTED_RUNTIME_DIR: path.join(repoRoot, "app"),
+        SHORTLISTED_DATA_DIR: dataDir,
       },
       detached: true,
       stdio: ["ignore", outFd, outFd],
@@ -1114,7 +1150,7 @@ function restartServer(repoRoot, port, log, dataDir = repoRoot) {
   const hasBuild = fs.existsSync(path.join(webDir, ".next", "BUILD_ID"));
   const scriptName = hasBuild ? "start" : "dev";
 
-  log.info(`Starting JobTrack server (${scriptName}) on port ${port}...`);
+  log.info(`Starting Shortlisted server (${scriptName}) on port ${port}...`);
   const child = spawn("npm", ["run", scriptName], {
     cwd: webDir,
     env: { ...process.env, PORT: String(port) },
@@ -1162,7 +1198,9 @@ async function runBuildOnly(opts) {
 
 async function runUpdate(opts) {
   const isPortable =
-    opts.portable || fs.existsSync(path.join(opts.repoRoot, ".jobtrack-portable"));
+    opts.portable ||
+    fs.existsSync(path.join(opts.repoRoot, PORTABLE_MARKER)) ||
+    fs.existsSync(path.join(opts.repoRoot, LEGACY_PORTABLE_MARKER));
   const dataDir = opts.dataDir || opts.repoRoot;
   const log = createLogger(dataDir, true);
   commandOutputFd = log.fd;
@@ -1298,7 +1336,7 @@ async function runUpdate(opts) {
         throw new StepError(
           "restart",
           health.version
-            ? `JobTrack restarted on v${health.version} instead of v${status.data.to}.`
+            ? `Shortlisted restarted on v${health.version} instead of v${status.data.to}.`
             : `The new version didn't start within ${HEALTH_TIMEOUT_MS / 1000} seconds.`
         );
       }
@@ -1309,21 +1347,21 @@ async function runUpdate(opts) {
       const schema = await getLocalJson(opts.port, "/api/system/schema-status", 15000);
       const body = schema?.body;
       if (!body || body.state === "unreachable") {
-        status.setStep("database", "warning", "Couldn't check the database. JobTrack will tell you if it needs anything.");
+        status.setStep("database", "warning", "Couldn't check the database. Shortlisted will tell you if it needs anything.");
       } else if (body.state === "not_configured") {
         skip("database", "No database connected yet");
       } else if (body.hasPendingMigrations) {
         status.setStep(
           "database",
           "warning",
-          `${body.pendingMigrations?.length || 1} database change(s) need one click. Follow the database note in JobTrack.`
+          `${body.pendingMigrations?.length || 1} database change(s) need one click. Follow the database note in Shortlisted.`
         );
       } else {
         done("database", "Up to date");
       }
     } else {
-      skip("restart", "Open JobTrack from your shortcut");
-      skip("database", "Updates itself when JobTrack starts");
+      skip("restart", "Open Shortlisted from your shortcut");
+      skip("database", "Updates itself when Shortlisted starts");
     }
 
     snapshot.discard();
@@ -1333,7 +1371,7 @@ async function runUpdate(opts) {
     status.save();
     log.info(`Updated v${from} → v${status.data.to}.`);
     log.info("Update & build check complete.");
-    report.line(`\n  JobTrack v${status.data.to} is ready.${interactive ? "" : " Open it from your desktop shortcut."}\n`);
+    report.line(`\n  Shortlisted v${status.data.to} is ready.${interactive ? "" : " Open it from your desktop shortcut."}\n`);
   } catch (err) {
     const step = err instanceof StepError ? err.step : current;
     const message = err?.message || String(err);
@@ -1361,7 +1399,7 @@ async function runUpdate(opts) {
         restartServer(opts.repoRoot, opts.port, log, dataDir);
         await waitForHealthyVersion(opts.port, null, HEALTH_TIMEOUT_MS);
       } catch (restartErr) {
-        log.error(`Couldn't restart JobTrack: ${restartErr?.message || restartErr}`);
+        log.error(`Couldn't restart Shortlisted: ${restartErr?.message || restartErr}`);
       }
     }
     if (restored && snapshot) snapshot.discard();
@@ -1370,7 +1408,7 @@ async function runUpdate(opts) {
     status.data.step = step;
     status.data.message = restored
       ? `The update didn't apply. You're still on v${from}, and nothing was lost.`
-      : `The update didn't apply, and JobTrack couldn't fully undo it. See the details below or run update again.`;
+      : `The update didn't apply, and Shortlisted couldn't fully undo it. See the details below or run update again.`;
     status.data.logTail = log.tail(30);
     status.data.finishedAt = new Date().toISOString();
     status.save();
@@ -1406,12 +1444,12 @@ async function main() {
 }
 
 // ---------------------------------------------------------------------------
-// Progress page served while JobTrack is down (self-contained: no app assets).
+// Progress page served while Shortlisted is down (self-contained: no app assets).
 // ---------------------------------------------------------------------------
 
 const STATUS_PAGE_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Updating JobTrack</title>
+<title>Updating Shortlisted</title>
 <style>
 :root{--bg:#f7f8f7;--card:#fff;--fg:#17201c;--muted:#5d6b64;--line:#e2e7e4;--primary:#11845b;--soft:#e4f4ec;--warn:#a86b00;--warnsoft:#fdf3df;--bad:#c2410c;--badsoft:#fdece4}
 @media (prefers-color-scheme:dark){:root{--bg:#141a17;--card:#1b231f;--fg:#e9efeb;--muted:#9aa8a1;--line:#2a3530;--primary:#3fbf8a;--soft:#183126;--warn:#f0b54a;--warnsoft:#33280f;--bad:#f08a5d;--badsoft:#38201a}}
@@ -1427,18 +1465,18 @@ li{display:flex;gap:12px;align-items:flex-start}.dot{flex:none;width:22px;height
 a.btn{display:inline-block;margin-top:14px;padding:9px 18px;border-radius:999px;background:var(--primary);color:var(--card);text-decoration:none;font-weight:600;font-size:14px}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style></head><body><main class="card">
-<h1 id="title">Updating JobTrack</h1><p id="sub">This usually takes about a minute. Keep this tab open.</p>
+<h1 id="title">Updating Shortlisted</h1><p id="sub">This usually takes about a minute. Keep this tab open.</p>
 <ol id="steps"></ol><div id="end"></div>
 </main><script>
 var done=false;
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function mark(s){return s==="done"?"\\u2713":s==="failed"?"\\u2715":s==="warning"?"!":s==="skipped"?"\\u2013":""}
 function render(d){
-  document.getElementById("title").textContent=d.to?"Updating to v"+d.to:"Updating JobTrack";
+  document.getElementById("title").textContent=d.to?"Updating to v"+d.to:"Updating Shortlisted";
   document.getElementById("steps").innerHTML=d.steps.map(function(s){return '<li class="'+s.state+'"><span class="dot">'+mark(s.state)+'</span><span><span class="label">'+esc(s.label)+'</span>'+(s.detail?'<br><span class="detail">'+esc(s.detail)+'</span>':'')+'</span></li>'}).join("");
   var end=document.getElementById("end");
-  if(d.state==="succeeded"){done=true;end.innerHTML='<div class="note">All done. Opening JobTrack\\u2026</div>';setTimeout(function(){location.href="/whats-new?updated=1"},1200)}
-  else if(d.state==="rolled-back"||d.state==="failed"){done=true;document.getElementById("sub").textContent="";end.innerHTML='<div class="note bad">'+esc(d.message)+'</div><a class="btn" href="/whats-new">Back to JobTrack</a>'}
+  if(d.state==="succeeded"){done=true;end.innerHTML='<div class="note">All done. Opening Shortlisted\\u2026</div>';setTimeout(function(){location.href="/whats-new?updated=1"},1200)}
+  else if(d.state==="rolled-back"||d.state==="failed"){done=true;document.getElementById("sub").textContent="";end.innerHTML='<div class="note bad">'+esc(d.message)+'</div><a class="btn" href="/whats-new">Back to Shortlisted</a>'}
 }
 function poll(){if(done)return;fetch("/api/system/update-status",{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(d){if(d&&d.steps)render(d)}).catch(function(){}).then(function(){if(!done)setTimeout(poll,1200)})}
 poll();

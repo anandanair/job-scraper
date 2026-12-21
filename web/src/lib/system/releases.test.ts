@@ -2,42 +2,36 @@ import { describe, expect, it } from "vitest";
 import {
   compareSemver,
   findPortableAsset,
-  getPortableAssetName,
+  getPortableAssetNames,
 } from "./releases";
 
 describe("releases helpers", () => {
-  it("resolves expected portable asset filenames per OS/arch", () => {
-    expect(getPortableAssetName("win32", "x64")).toBe(
-      "JobTrack-portable-win-x64.zip"
-    );
-    expect(getPortableAssetName("darwin", "arm64")).toBe(
-      "JobTrack-portable-mac-arm64.zip"
-    );
-    expect(getPortableAssetName("darwin", "x64")).toBe(
-      "JobTrack-portable-mac-x64.zip"
-    );
-    expect(getPortableAssetName("linux", "x64")).toBeNull();
+  it("resolves expected portable asset filenames per OS/arch, new name first", () => {
+    expect(getPortableAssetNames("win32", "x64")).toEqual([
+      "Shortlisted-portable-win-x64.zip",
+      "JobTrack-portable-win-x64.zip",
+    ]);
+    expect(getPortableAssetNames("darwin", "arm64")).toEqual([
+      "Shortlisted-portable-mac-arm64.zip",
+      "JobTrack-portable-mac-arm64.zip",
+    ]);
+    expect(getPortableAssetNames("darwin", "x64")).toEqual([
+      "Shortlisted-portable-mac-x64.zip",
+      "JobTrack-portable-mac-x64.zip",
+    ]);
+    expect(getPortableAssetNames("linux", "x64")).toEqual([]);
   });
 
-  it("matches portable asset from GitHub Release assets", () => {
+  it("matches the portable asset from GitHub Release assets", () => {
     const assets = [
-      {
-        name: "JobTrack-portable-win-x64.zip",
-        downloadUrl: "https://example.com/win.zip",
-        size: 123,
-      },
-      {
-        name: "JobTrack-portable-mac-arm64.zip",
-        downloadUrl: "https://example.com/mac.zip",
-        size: 456,
-      },
+      { name: "Shortlisted-portable-win-x64.zip", downloadUrl: "https://example.com/win.zip", size: 123 },
+      { name: "JobTrack-portable-win-x64.zip", downloadUrl: "https://example.com/win-legacy.zip", size: 123 },
+      { name: "JobTrack-portable-mac-arm64.zip", downloadUrl: "https://example.com/mac.zip", size: 456 },
     ];
-    expect(findPortableAsset(assets, "win32", "x64")?.downloadUrl).toBe(
-      "https://example.com/win.zip"
-    );
-    expect(findPortableAsset(assets, "darwin", "arm64")?.downloadUrl).toBe(
-      "https://example.com/mac.zip"
-    );
+    // The new name wins when a release has both.
+    expect(findPortableAsset(assets, "win32", "x64")?.downloadUrl).toBe("https://example.com/win.zip");
+    // Releases from before the rename only have the JobTrack name.
+    expect(findPortableAsset(assets, "darwin", "arm64")?.downloadUrl).toBe("https://example.com/mac.zip");
     expect(findPortableAsset(assets, "darwin", "x64")).toBeNull();
   });
 

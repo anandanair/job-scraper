@@ -2,13 +2,20 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getDbMode } from "@/lib/db/mode";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
+import { appEnv } from "@/lib/env-compat";
+import {
+  hasSetupCookie,
+  LEGACY_SETUP_COOKIE,
+  SETUP_COOKIE,
+  SETUP_COOKIE_OPTIONS,
+} from "@/lib/setup/setup-cookie";
 
 /** A database has been chosen: local, or Supabase (credentials present). */
 function hasDatabase(): boolean {
   return getDbMode() !== null;
 }
 
-const ALLOWED_HOSTS = parseAllowedHosts(process.env.JOBTRACK_ALLOWED_HOSTS);
+const ALLOWED_HOSTS = parseAllowedHosts(appEnv("ALLOWED_HOSTS"));
 const IS_HOSTED = Boolean(process.env.VERCEL);
 
 export function proxy(request: NextRequest) {
@@ -51,14 +58,21 @@ export function proxy(request: NextRequest) {
     const setupUrl = request.nextUrl.clone();
     setupUrl.pathname = "/setup";
     const response = NextResponse.redirect(setupUrl);
-    if (request.cookies.has("jobtrack_setup_complete")) {
-      response.cookies.delete("jobtrack_setup_complete");
+    for (const name of [SETUP_COOKIE, LEGACY_SETUP_COOKIE]) {
+      if (request.cookies.has(name)) response.cookies.delete(name);
     }
     return response;
   }
 
-  const isSetupComplete =
-    request.cookies.get("jobtrack_setup_complete")?.value === "true";
+  const isSetupComplete = hasSetupCookie(request.cookies);
+  // Installs from before the rename: swap the JobTrack-era cookie for the new one.
+  const withCookieRename = (response: NextResponse) => {
+    if (request.cookies.has(LEGACY_SETUP_COOKIE)) {
+      if (isSetupComplete) response.cookies.set(SETUP_COOKIE, "true", SETUP_COOKIE_OPTIONS);
+      response.cookies.delete(LEGACY_SETUP_COOKIE);
+    }
+    return response;
+  };
 
   // If cookie confirms completion:
   if (isSetupComplete) {
@@ -67,10 +81,10 @@ export function proxy(request: NextRequest) {
       if (!request.nextUrl.searchParams.has("force")) {
         const homeUrl = request.nextUrl.clone();
         homeUrl.pathname = "/";
-        return NextResponse.redirect(homeUrl);
+        return withCookieRename(NextResponse.redirect(homeUrl));
       }
     }
-    return NextResponse.next();
+    return withCookieRename(NextResponse.next());
   }
 
   // If cookie is not present yet, but a database IS configured:

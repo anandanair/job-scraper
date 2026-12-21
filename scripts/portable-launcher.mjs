@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * JobTrack Portable Launcher (Phase 1)
+ * Shortlisted Portable Launcher
  *
  * Starts the prebuilt Next.js standalone server using the bundled Node.js
  * runtime, finds a free localhost port (preferring 3000), waits for health,
@@ -13,7 +13,54 @@ import path from "node:path";
 import net from "node:net";
 import http from "node:http";
 import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// Names mirrored from web/src/lib/brand.ts. This file stays self-contained (no local imports):
+// it is copied into portable packages on its own.
+const APP_NAME = "Shortlisted";
+const LEGACY_APP_NAME = "JobTrack";
+const META_DIR_NAME = ".shortlisted";
+const LEGACY_META_DIR_NAME = ".jobtrack";
+/** Launcher files at the portable root: the new name, and the one v3.3 updaters still manage. */
+export const LAUNCHER_NAMES = { win32: "Shortlisted.bat", other: "Shortlisted.command" };
+export const LEGACY_LAUNCHER_NAMES = { win32: "JobTrack.bat", other: "JobTrack.command" };
+
+/** Reads SHORTLISTED_<key>, falling back to the pre-rename JOBTRACK_<key>. */
+function appEnv(key) {
+  const current = process.env[`SHORTLISTED_${key}`];
+  if (current && current.trim()) return current;
+  const legacy = process.env[`JOBTRACK_${key}`];
+  if (legacy && legacy.trim()) return legacy;
+  return undefined;
+}
+
+/** The double-click launcher for a portable package (both names get the same contents). */
+export function windowsLauncherScript() {
+  return [
+    "@echo off",
+    "setlocal",
+    `title ${APP_NAME}`,
+    'cd /d "%~dp0"',
+    'if not exist "runtime\\node.exe" (',
+    "  echo [ERROR] Bundled runtime\\node.exe not found.",
+    "  pause",
+    "  exit /b 1",
+    ")",
+    '"%~dp0runtime\\node.exe" "%~dp0scripts\\portable-launcher.mjs" %*',
+    "if %errorlevel% neq 0 pause",
+    "",
+  ].join("\r\n");
+}
+
+export function macLauncherScript() {
+  return [
+    "#!/usr/bin/env bash",
+    'DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"',
+    'cd "$DIR"',
+    'exec "$DIR/runtime/node" "$DIR/scripts/portable-launcher.mjs" "$@"',
+    "",
+  ].join("\n");
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const portableRoot = path.resolve(__dirname, "..");
@@ -23,23 +70,122 @@ const appRoot = fs.existsSync(path.join(portableRoot, "app", "web", "server.js")
 const webRoot = path.join(appRoot, "web");
 const serverEntry = path.join(webRoot, "server.js");
 
-function getDefaultDataDir() {
-  if (process.env.JOBTRACK_DATA_DIR?.trim()) {
-    return path.resolve(process.env.JOBTRACK_DATA_DIR);
-  }
+function appDataDirFor(name) {
   if (process.platform === "win32") {
-    return path.join(
-      process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"),
-      "JobTrack"
-    );
+    return path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), name);
   }
   if (process.platform === "darwin") {
-    return path.join(os.homedir(), "Library", "Application Support", "JobTrack");
+    return path.join(os.homedir(), "Library", "Application Support", name);
   }
-  return path.join(
-    process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"),
-    "jobtrack"
+  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name.toLowerCase());
+}
+
+// --- First-launch moves for installs from before the rename to Shortlisted (v3.4) ----------
+// Mirrors desktop/src/migrate.ts. Never deletes or overwrites user data; a step that can't
+// finish leaves the old location in use and the next launch tries again.
+// TODO(rename cleanup, ~v3.7): drop.
+
+function isPidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === "EPERM";
+  }
+}
+
+function hasLiveDbHost(dir) {
+  try {
+    const pid = Number(JSON.parse(fs.readFileSync(path.join(dir, "db-host.json"), "utf8"))?.pid);
+    return Number.isInteger(pid) && pid > 0 && isPidAlive(pid);
+  } catch {
+    return false;
+  }
+}
+
+function tryRename(from, to) {
+  try {
+    fs.renameSync(from, to);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hasUserData(dir) {
+  return (
+    fs.existsSync(path.join(dir, ".env.local")) ||
+    fs.existsSync(path.join(dir, META_DIR_NAME, "db")) ||
+    fs.existsSync(path.join(dir, LEGACY_META_DIR_NAME, "db"))
   );
+}
+
+/** Moves the JobTrack app-data folder to its new name; returns the folder to use. */
+export function migrateAppDataDir(legacyDir, newDir) {
+  if (!fs.existsSync(legacyDir) || path.resolve(legacyDir) === path.resolve(newDir)) return newDir;
+  if (hasUserData(newDir) || !hasUserData(legacyDir)) return newDir;
+  if (
+    hasLiveDbHost(path.join(legacyDir, LEGACY_META_DIR_NAME)) ||
+    hasLiveDbHost(path.join(legacyDir, META_DIR_NAME))
+  ) {
+    return legacyDir;
+  }
+  if (!fs.existsSync(newDir)) {
+    if (tryRename(legacyDir, newDir)) return newDir;
+    return hasUserData(newDir) ? newDir : legacyDir;
+  }
+  for (const name of fs.readdirSync(legacyDir)) {
+    const target = path.join(newDir, name);
+    if (!fs.existsSync(target)) tryRename(path.join(legacyDir, name), target);
+  }
+  return hasUserData(newDir) ? newDir : legacyDir;
+}
+
+/** Moves <dataDir>/.jobtrack to <dataDir>/.shortlisted when safe; returns the folder to use. */
+export function migrateMetaDir(dataDir) {
+  const current = path.join(dataDir, META_DIR_NAME);
+  const legacy = path.join(dataDir, LEGACY_META_DIR_NAME);
+  if (!fs.existsSync(legacy)) return current;
+  if (hasLiveDbHost(legacy)) return legacy;
+  if (!fs.existsSync(current)) {
+    if (tryRename(legacy, current)) return current;
+    return fs.existsSync(current) ? current : legacy;
+  }
+  for (const name of fs.readdirSync(legacy)) {
+    const target = path.join(current, name);
+    if (!fs.existsSync(target)) tryRename(path.join(legacy, name), target);
+  }
+  try {
+    fs.rmdirSync(legacy);
+  } catch {
+    // leftovers are duplicates of what the new folder already has
+  }
+  if (!fs.existsSync(path.join(current, "db")) && fs.existsSync(path.join(legacy, "db"))) return legacy;
+  return current;
+}
+
+/**
+ * A v3.3 updater only copies the old launcher name (JobTrack.bat / .command) into the package,
+ * so add the new one next to it.
+ */
+export function ensureLauncherFiles(root, platform = process.platform) {
+  const isWin = platform === "win32";
+  const target = path.join(root, isWin ? LAUNCHER_NAMES.win32 : LAUNCHER_NAMES.other);
+  if (fs.existsSync(target)) return false;
+  try {
+    fs.writeFileSync(target, isWin ? windowsLauncherScript() : macLauncherScript(), "utf-8");
+    if (!isWin) fs.chmodSync(target, 0o755);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function getDefaultDataDir() {
+  const explicit = appEnv("DATA_DIR");
+  if (explicit?.trim()) return path.resolve(explicit);
+  const newDir = appDataDirFor(APP_NAME);
+  return migrateAppDataDir(appDataDirFor(LEGACY_APP_NAME), newDir);
 }
 
 function checkHealth(port, timeoutMs = 1200) {
@@ -109,12 +255,14 @@ async function waitAndOpen(port, targetUrl) {
 
 async function main() {
   if (!fs.existsSync(serverEntry)) {
-    console.error(`[JobTrack] Standalone server not found at: ${serverEntry}`);
+    console.error(`[${APP_NAME}] Standalone server not found at: ${serverEntry}`);
     process.exit(1);
   }
 
+  if (appRoot !== portableRoot) ensureLauncherFiles(portableRoot);
+
   const dataDir = getDefaultDataDir();
-  const metaDir = path.join(dataDir, ".jobtrack");
+  const metaDir = migrateMetaDir(dataDir);
   fs.mkdirSync(metaDir, { recursive: true });
 
   const { port, alreadyRunning } = await pickPort(
@@ -126,17 +274,17 @@ async function main() {
   const startUrl = fs.existsSync(envFile) ? baseUrl : `${baseUrl}/setup`;
 
   if (alreadyRunning) {
-    console.log(`[JobTrack] Already running at ${baseUrl}. Opening browser...`);
+    console.log(`[${APP_NAME}] Already running at ${baseUrl}. Opening browser...`);
     openBrowser(startUrl);
     return;
   }
 
   console.log("============================================================");
-  console.log("                    JobTrack (Portable)                     ");
+  console.log("                  Shortlisted (Portable)                    ");
   console.log("============================================================");
-  console.log(`[*] Starting JobTrack on ${baseUrl}...`);
+  console.log(`[*] Starting ${APP_NAME} on ${baseUrl}...`);
   console.log(`[*] App Data: ${dataDir}`);
-  console.log("[*] Close this window or press Ctrl+C to stop JobTrack.\n");
+  console.log(`[*] Close this window or press Ctrl+C to stop ${APP_NAME}.\n`);
 
   const nodeExe = process.execPath;
   const serverEnv = {
@@ -144,9 +292,9 @@ async function main() {
     NODE_ENV: "production",
     PORT: String(port),
     HOSTNAME: "127.0.0.1",
-    JOBTRACK_PACKAGED: "portable",
-    JOBTRACK_RUNTIME_DIR: appRoot,
-    JOBTRACK_DATA_DIR: dataDir,
+    SHORTLISTED_PACKAGED: "portable",
+    SHORTLISTED_RUNTIME_DIR: appRoot,
+    SHORTLISTED_DATA_DIR: dataDir,
   };
 
   waitAndOpen(port, startUrl).catch(() => {});
@@ -171,7 +319,11 @@ async function main() {
   });
 }
 
-main().catch((err) => {
-  console.error("[JobTrack] Launch failed:", err?.message || err);
-  process.exit(1);
-});
+// Run only when started directly (build-portable.mjs and tests import the helpers above).
+const isEntry = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (isEntry) {
+  main().catch((err) => {
+    console.error(`[${APP_NAME}] Launch failed:`, err?.message || err);
+    process.exit(1);
+  });
+}

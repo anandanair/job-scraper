@@ -1,5 +1,6 @@
 import { app, dialog, shell } from "electron";
 import { autoUpdater } from "electron-updater";
+import { APP_NAME, UPSTREAM_RELEASES_URL } from "./brand";
 
 export interface UpdateResult {
   ok: boolean;
@@ -28,7 +29,7 @@ export async function checkForUpdatesInteractive(): Promise<void> {
     await dialog.showMessageBox({
       type: "info",
       title: "Updates in Dev Mode",
-      message: "Auto-updates are only active in packaged JobTrack releases.",
+      message: `Auto-updates are only active in packaged ${APP_NAME} releases.`,
     });
     return;
   }
@@ -40,7 +41,7 @@ export async function checkForUpdatesInteractive(): Promise<void> {
       await dialog.showMessageBox({
         type: "info",
         title: "Up to Date",
-        message: `You're on the latest version of JobTrack (v${app.getVersion()}).`,
+        message: `You're on the latest version of ${APP_NAME} (v${app.getVersion()}).`,
       });
       return;
     }
@@ -49,8 +50,8 @@ export async function checkForUpdatesInteractive(): Promise<void> {
       type: "question",
       buttons: ["Update & Restart", "Later"],
       defaultId: 0,
-      title: `JobTrack v${nextVersion} Available`,
-      message: `Download and install JobTrack v${nextVersion}?`,
+      title: `${APP_NAME} v${nextVersion} Available`,
+      message: `Download and install ${APP_NAME} v${nextVersion}?`,
     });
     if (choice.response === 0) {
       const outcome = await downloadAndInstallDesktopUpdate();
@@ -100,9 +101,7 @@ export async function downloadAndInstallDesktopUpdate(
       process.platform === "darwin" &&
       /code signature|squirrel|validat/i.test(message)
     ) {
-      shell.openExternal(
-        "https://github.com/anandanair/job-scraper/releases/latest"
-      );
+      shell.openExternal(UPSTREAM_RELEASES_URL);
       return {
         ok: false,
         error:

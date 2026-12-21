@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isSupabaseConfigured } from "@/utils/supabase/server";
+import { hasSetupCookie } from "@/lib/setup/setup-cookie";
 
 export async function ensureSetupCompleted(
   setupCompletedFromDb?: boolean | null,
@@ -16,10 +17,7 @@ export async function ensureSetupCompleted(
   }
 
   const cookieStore = await cookies();
-  const hasSetupCookie =
-    cookieStore.get("jobtrack_setup_complete")?.value === "true";
-
-  if (!hasSetupCookie) {
+  if (!hasSetupCookie(cookieStore)) {
     redirect("/setup");
   }
 }

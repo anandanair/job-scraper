@@ -91,8 +91,8 @@ function spawnHost(): void {
       env: {
         ...process.env,
         ...cmd.env,
-        JOBTRACK_DATA_DIR: getDataDir(),
-        JOBTRACK_RUNTIME_DIR: getRuntimeRoot(),
+        SHORTLISTED_DATA_DIR: getDataDir(),
+        SHORTLISTED_RUNTIME_DIR: getRuntimeRoot(),
       },
       detached: true,
       stdio: ["ignore", logFd, logFd],

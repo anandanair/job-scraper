@@ -7,9 +7,9 @@
 import { FirstRunProgress, SiteProgress, readFirstRunProgress } from "./firstRunProgress";
 
 /** localStorage: ISO time the first run started (lets a refresh resume the progress screen). */
-export const FIRST_RUN_SINCE_KEY = "jobtrack:first-run-since";
+export const FIRST_RUN_SINCE_KEY = "shortlisted:first-run-since";
 /** localStorage: user chose "Fix later in Resume Studio" during setup. */
-export const RESUME_REVIEW_PENDING_KEY = "jobtrack:resume-review-pending";
+export const RESUME_REVIEW_PENDING_KEY = "shortlisted:resume-review-pending";
 
 /** How many scored jobs count as "your first matches are ready". */
 export const FIRST_MATCHES_TARGET = 5;

@@ -8,6 +8,8 @@ import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { DesktopScheduler } from "./scheduler";
 import { createDesktopTray } from "./tray";
 import { stopLocalDbHost } from "./dbHost";
+import { APP_NAME, APP_USER_MODEL_ID, LEGACY_APP_NAME } from "./brand";
+import { migrateAppDataDir, migrateMetaDir } from "./migrate";
 import {
   downloadAndInstallDesktopUpdate,
   initDesktopUpdater,
@@ -68,7 +70,7 @@ async function pickFreePort(start = 3000, limit = 50): Promise<number> {
   for (let p = start; p < start + limit; p++) {
     if (await isPortAvailable(p)) return p;
   }
-  throw new Error("Could not find an available localhost port for JobTrack.");
+  throw new Error(`Could not find an available localhost port for ${APP_NAME}.`);
 }
 
 async function waitForHealth(port: number, timeoutMs = 45_000): Promise<void> {
@@ -77,13 +79,13 @@ async function waitForHealth(port: number, timeoutMs = 45_000): Promise<void> {
     if (await checkHealth(port, 1000)) return;
     await new Promise((r) => setTimeout(r, 350));
   }
-  throw new Error("JobTrack server timed out during startup.");
+  throw new Error(`${APP_NAME} server timed out during startup.`);
 }
 
 function startControlServer(token: string): Promise<string> {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      if (req.headers["x-jobtrack-token"] !== token) {
+      if (req.headers["x-shortlisted-token"] !== token) {
         res.writeHead(403);
         res.end();
         return;
@@ -147,7 +149,7 @@ function createWindow(startUrl: string, showOnCreate: boolean): BrowserWindow {
   const assetsDir = getAssetsDir();
   const winIcon =
     process.platform === "win32"
-      ? path.join(assetsDir, "jobtrack.ico")
+      ? path.join(assetsDir, "shortlisted.ico")
       : undefined;
 
   const win = new BrowserWindow({
@@ -156,7 +158,7 @@ function createWindow(startUrl: string, showOnCreate: boolean): BrowserWindow {
     minWidth: 1024,
     minHeight: 680,
     show: showOnCreate,
-    title: "JobTrack",
+    title: APP_NAME,
     icon: winIcon && fs.existsSync(winIcon) ? winIcon : undefined,
     autoHideMenuBar: true,
     webPreferences: {
@@ -206,7 +208,7 @@ async function boot() {
   const runtimeRoot = getRuntimeRoot();
   const webDir = path.join(runtimeRoot, "web");
   const dataDir = app.getPath("userData");
-  const metaDir = path.join(dataDir, ".jobtrack");
+  const metaDir = migrateMetaDir(dataDir);
   fs.mkdirSync(metaDir, { recursive: true });
 
   const serverEntry = app.isPackaged
@@ -233,11 +235,11 @@ async function boot() {
       NODE_ENV: "production",
       PORT: String(port),
       HOSTNAME: "127.0.0.1",
-      JOBTRACK_PACKAGED: "electron",
-      JOBTRACK_RUNTIME_DIR: runtimeRoot,
-      JOBTRACK_DATA_DIR: dataDir,
-      JOBTRACK_DESKTOP_CONTROL_URL: controlUrl,
-      JOBTRACK_DESKTOP_TOKEN: controlToken,
+      SHORTLISTED_PACKAGED: "electron",
+      SHORTLISTED_RUNTIME_DIR: runtimeRoot,
+      SHORTLISTED_DATA_DIR: dataDir,
+      SHORTLISTED_DESKTOP_CONTROL_URL: controlUrl,
+      SHORTLISTED_DESKTOP_TOKEN: controlToken,
     },
     stdio: ["ignore", logFd, logFd],
     windowsHide: true,
@@ -270,26 +272,61 @@ async function boot() {
   initDesktopUpdater();
   mainWindow = createWindow(initialUrl, !startHidden);
 
-  ipcMain.handle("jobtrack:install-update", (event) =>
+  ipcMain.handle("shortlisted:install-update", (event) =>
     downloadAndInstallDesktopUpdate((p) => {
-      if (!event.sender.isDestroyed()) event.sender.send("jobtrack:update-progress", p);
+      if (!event.sender.isDestroyed()) event.sender.send("shortlisted:update-progress", p);
     })
   );
-  ipcMain.handle("jobtrack:scheduler-status", () => ({
+  ipcMain.handle("shortlisted:scheduler-status", () => ({
     trayEnabled: scheduler?.isEnabled() ?? true,
     launchAtLogin: app.getLoginItemSettings().openAtLogin,
   }));
-  ipcMain.handle("jobtrack:set-launch-at-login", (_e, enabled: boolean) => {
+  ipcMain.handle("shortlisted:set-launch-at-login", (_e, enabled: boolean) => {
     app.setLoginItemSettings({ openAtLogin: Boolean(enabled), args: ["--hidden"] });
     trayHandle?.refresh();
     return Boolean(enabled);
   });
-  ipcMain.handle("jobtrack:run-pipeline", () =>
+  ipcMain.handle("shortlisted:run-pipeline", () =>
     scheduler?.runPipeline(true) ?? { started: false }
   );
-  ipcMain.handle("jobtrack:show-window", () => {
+  ipcMain.handle("shortlisted:show-window", () => {
     showMainWindow();
   });
+}
+
+/**
+ * Installs from before the rename to Shortlisted (v3.4) keep their data in the JobTrack app-data
+ * folder; productName now names it Shortlisted. Move it before Electron or the server use
+ * either folder. If it can't be moved yet, keep using the old one.
+ */
+if (app.isPackaged) {
+  try {
+    const newDir = app.getPath("userData");
+    const useDir = migrateAppDataDir(path.join(app.getPath("appData"), LEGACY_APP_NAME), newDir);
+    if (useDir !== newDir) app.setPath("userData", useDir);
+  } catch (err) {
+    console.error("[Shortlisted Desktop] Couldn't move the JobTrack data folder:", err);
+  }
+}
+
+/**
+ * Start-at-login is a Run registry value named after the AppUserModelID (unchanged by the
+ * rename), but it still points at JobTrack.exe after the upgrade renamed the program.
+ * Point it at this executable, keeping its on/off state.
+ */
+function repointLoginItem(): void {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  try {
+    const exe = process.execPath.toLowerCase();
+    const stale = app
+      .getLoginItemSettings({ args: ["--hidden"] })
+      .launchItems?.find((item) => item.name === APP_USER_MODEL_ID && item.path.toLowerCase() !== exe);
+    if (stale) {
+      app.setLoginItemSettings({ openAtLogin: true, args: ["--hidden"], enabled: stale.enabled });
+    }
+  } catch (err) {
+    console.error("[Shortlisted Desktop] Couldn't update start at login:", err);
+  }
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -314,11 +351,12 @@ if (!gotLock) {
 
   // Windows shows notifications only for an app with an AppUserModelID matching its Start Menu
   // shortcut (electron-builder uses appId from electron-builder.yml).
-  if (process.platform === "win32") app.setAppUserModelId("com.jobtrack.app");
+  if (process.platform === "win32") app.setAppUserModelId(APP_USER_MODEL_ID);
 
   app.whenReady().then(() => {
+    repointLoginItem();
     boot().catch((err) => {
-      console.error("[JobTrack Desktop] Boot error:", err);
+      console.error("[Shortlisted Desktop] Boot error:", err);
       isQuitting = true;
       app.quit();
     });

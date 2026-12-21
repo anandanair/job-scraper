@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { spawn } from "child_process";
+import { migrateMetaDir } from "./migrate";
 
 export interface TraySchedulerConfig {
   enabled: boolean;
@@ -21,7 +22,7 @@ export class DesktopScheduler {
   ) {}
 
   private get metaDir(): string {
-    return path.join(this.opts.dataDir, ".jobtrack");
+    return migrateMetaDir(this.opts.dataDir);
   }
 
   private get configPath(): string {
@@ -116,9 +117,9 @@ export class DesktopScheduler {
       env: {
         ...process.env,
         ELECTRON_RUN_AS_NODE: "1",
-        JOBTRACK_PACKAGED: "electron",
-        JOBTRACK_RUNTIME_DIR: this.opts.runtimeRoot,
-        JOBTRACK_DATA_DIR: this.opts.dataDir,
+        SHORTLISTED_PACKAGED: "electron",
+        SHORTLISTED_RUNTIME_DIR: this.opts.runtimeRoot,
+        SHORTLISTED_DATA_DIR: this.opts.dataDir,
       },
       stdio: ["ignore", outFd, outFd],
       windowsHide: true,

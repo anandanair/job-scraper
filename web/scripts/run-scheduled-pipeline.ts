@@ -4,6 +4,8 @@ import path from "path";
 import { spawnSync } from "child_process";
 
 import { getDataDir, getWebDir } from "../src/lib/paths";
+import { appEnv } from "../src/lib/env-compat";
+import { getMetaDir } from "../src/lib/meta-dir";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
 import { isMoveInProgress } from "../src/lib/db/move/lock";
@@ -83,7 +85,7 @@ function runWorkerScript(scriptRelPath: string, args: string[], triggerType: str
     env: {
       ...process.env,
       TRIGGER_TYPE: triggerType,
-      ...(process.env.JOBTRACK_PACKAGED === "electron"
+      ...(appEnv("PACKAGED") === "electron"
         ? { ELECTRON_RUN_AS_NODE: "1" }
         : {}),
     },
@@ -119,7 +121,7 @@ async function main() {
     return;
   }
 
-  const lockPath = path.join(dataDir, ".jobtrack", "pipeline.lock");
+  const lockPath = path.join(getMetaDir(dataDir), "pipeline.lock");
   if (!acquireLock(lockPath)) {
     console.log("[Pipeline] Another pipeline instance is already running. Exiting.");
     return;

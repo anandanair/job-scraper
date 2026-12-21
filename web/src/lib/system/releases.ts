@@ -2,9 +2,16 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { getPackagedMode, getRuntimeRoot } from "@/lib/paths";
+import {
+  APP_NAME,
+  BUILD_VERSION_MARKER,
+  LEGACY_APP_NAME,
+  LEGACY_BUILD_VERSION_MARKER,
+  UPSTREAM_OWNER,
+  UPSTREAM_REPO,
+} from "@/lib/brand";
 
-export const UPSTREAM_OWNER = "anandanair";
-export const UPSTREAM_REPO = "job-scraper";
+export { UPSTREAM_OWNER, UPSTREAM_REPO };
 
 export interface ReleaseAsset {
   name: string;
@@ -69,18 +76,21 @@ export function resolveRepoRoot(): string {
   return getRuntimeRoot();
 }
 
-export function getPortableAssetName(
+/**
+ * The portable release files for a platform, in order of preference: the Shortlisted name,
+ * then the JobTrack name used before the rename (v3.4). Releases publish both for a while so
+ * v3.3 updaters, which only know the old name, can still update.
+ * TODO(rename cleanup, ~v3.7): drop the legacy name.
+ */
+export function getPortableAssetNames(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch
-): string | null {
-  if (platform === "win32" && arch === "x64") {
-    return "JobTrack-portable-win-x64.zip";
-  }
-  if (platform === "darwin") {
-    if (arch === "arm64") return "JobTrack-portable-mac-arm64.zip";
-    if (arch === "x64") return "JobTrack-portable-mac-x64.zip";
-  }
-  return null;
+): string[] {
+  let suffix: string | null = null;
+  if (platform === "win32" && arch === "x64") suffix = "win-x64";
+  else if (platform === "darwin" && (arch === "arm64" || arch === "x64")) suffix = `mac-${arch}`;
+  if (!suffix) return [];
+  return [`${APP_NAME}-portable-${suffix}.zip`, `${LEGACY_APP_NAME}-portable-${suffix}.zip`];
 }
 
 export function findPortableAsset(
@@ -89,11 +99,11 @@ export function findPortableAsset(
   arch: string = process.arch
 ): ReleaseAsset | null {
   if (!Array.isArray(assets) || assets.length === 0) return null;
-  const expected = getPortableAssetName(platform, arch);
-  if (!expected) return null;
-  return (
-    assets.find((a) => a.name.toLowerCase() === expected.toLowerCase()) || null
-  );
+  for (const expected of getPortableAssetNames(platform, arch)) {
+    const match = assets.find((a) => a.name.toLowerCase() === expected.toLowerCase());
+    if (match) return match;
+  }
+  return null;
 }
 
 /**
@@ -125,13 +135,15 @@ export function getLocalAppVersion(): {
   }
 
   let buildVersion: string | null = null;
-  const markerPath = path.join(root, "web", ".next", ".jobtrack-build-version");
-  if (fs.existsSync(markerPath)) {
+  for (const marker of [BUILD_VERSION_MARKER, LEGACY_BUILD_VERSION_MARKER]) {
+    const markerPath = path.join(root, "web", ".next", marker);
+    if (!fs.existsSync(/*turbopackIgnore: true*/ markerPath)) continue;
     try {
-      buildVersion = fs.readFileSync(markerPath, "utf-8").trim() || null;
+      buildVersion = fs.readFileSync(/*turbopackIgnore: true*/ markerPath, "utf-8").trim() || null;
     } catch {
       buildVersion = null;
     }
+    break;
   }
 
   return { version, buildVersion };
@@ -307,7 +319,7 @@ export async function fetchLatestRelease(forceRefresh = false): Promise<{
       {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "JobTrack-UpdateChecker",
+          "User-Agent": "Shortlisted-UpdateChecker",
           "X-GitHub-Api-Version": "2022-11-28",
         },
         signal: controller.signal,
@@ -401,7 +413,7 @@ export async function fetchRecentReleases(forceRefresh = false): Promise<{
       {
         headers: {
           Accept: "application/vnd.github+json",
-          "User-Agent": "JobTrack-UpdateChecker",
+          "User-Agent": "Shortlisted-UpdateChecker",
           "X-GitHub-Api-Version": "2022-11-28",
         },
         signal: controller.signal,
@@ -471,7 +483,7 @@ export async function checkForkSyncStatus(
 
   const headers = {
     Accept: "application/vnd.github+json",
-    "User-Agent": "JobTrack-ForkChecker",
+    "User-Agent": "Shortlisted-ForkChecker",
     "X-GitHub-Api-Version": "2022-11-28",
   };
 

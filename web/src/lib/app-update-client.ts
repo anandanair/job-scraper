@@ -68,11 +68,11 @@ export interface AppUpdateStatusResponse {
 // Reminder preferences (per browser)
 // ---------------------------------------------------------------------------
 
-const SKIPPED_KEY = "jobtrack_skipped_version";
-const SNOOZE_KEY = "jobtrack_update_snooze_until";
-const TOASTED_KEY = "jobtrack_update_toasted";
+export const SKIPPED_KEY = "shortlisted_skipped_version";
+export const SNOOZE_KEY = "shortlisted_update_snooze_until";
+export const TOASTED_KEY = "shortlisted_update_toasted";
 /** Newest installed version whose notes the user has seen on /whats-new. */
-export const WHATS_NEW_SEEN_KEY = "jobtrack_whats_new_seen";
+export const WHATS_NEW_SEEN_KEY = "shortlisted_whats_new_seen";
 
 function read(key: string): string | null {
   try {

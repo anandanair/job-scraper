@@ -15,12 +15,14 @@ import {
   UPSTREAM_REPO,
 } from "@/lib/system/releases";
 import { getDataDir } from "@/lib/paths";
+import { newestMetaFile } from "@/lib/meta-dir";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { titleFromReleaseName } from "@/lib/whats-new/notes";
 
 /** When the updater last ran here and whether it finished (from its log). */
 function readLastUpdate(repoRoot: string): { at: string; ok: boolean } | null {
-  const logPath = path.join(repoRoot, ".jobtrack", "last-update.log");
+  const logPath = newestMetaFile(repoRoot, "last-update.log");
+  if (!logPath) return null;
   try {
     const stat = fs.statSync(logPath);
     const text = fs.readFileSync(logPath, "utf-8");
@@ -207,7 +209,7 @@ export async function POST(request: Request) {
       args.push("--stash");
     }
 
-    // Lets the page follow this run in .jobtrack/update-status.json.
+    // Lets the page follow this run in .shortlisted/update-status.json.
     const updateId = crypto.randomUUID();
     args.push("--update-id", updateId);
 

@@ -37,8 +37,9 @@ import {
 import { compareVersions, PGLITE_VERSION } from "../src/lib/db/local/version";
 import { getFullInitSql } from "../src/lib/setup/schema";
 import { getLocalAppVersion } from "../src/lib/system/releases";
+import { appEnv } from "../src/lib/env-compat";
 
-const IDLE_EXIT_MS = Number(process.env.JOBTRACK_DB_HOST_IDLE_MS) || 15 * 60_000;
+const IDLE_EXIT_MS = Number(appEnv("DB_HOST_IDLE_MS")) || 15 * 60_000;
 const IDLE_CHECK_MS = Math.min(30_000, Math.max(1_000, Math.floor(IDLE_EXIT_MS / 4)));
 const PRUNE_EVERY_MS = 60_000;
 const VACUUM_EVERY_MS = 6 * 60 * 60_000;

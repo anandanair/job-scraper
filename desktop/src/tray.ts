@@ -3,6 +3,7 @@ import path from "path";
 import { app, Menu, nativeImage, Tray } from "electron";
 import { DesktopScheduler } from "./scheduler";
 import { checkForUpdatesInteractive } from "./updater";
+import { APP_NAME, APP_TAGLINE } from "./brand";
 
 export function createDesktopTray(opts: {
   assetsDir: string;
@@ -12,7 +13,7 @@ export function createDesktopTray(opts: {
 }): { tray: Tray; refresh: () => void } {
   const iconCandidate =
     process.platform === "win32"
-      ? path.join(opts.assetsDir, "jobtrack.ico")
+      ? path.join(opts.assetsDir, "shortlisted.ico")
       : path.join(opts.assetsDir, "tray-icon.png");
 
   let icon = fs.existsSync(iconCandidate)
@@ -24,7 +25,7 @@ export function createDesktopTray(opts: {
   }
 
   const tray = new Tray(icon);
-  tray.setToolTip("JobTrack — Autonomous Job Discovery");
+  tray.setToolTip(`${APP_NAME}: ${APP_TAGLINE.toLowerCase()}`);
 
   const refresh = () => {
     const loginSettings = app.getLoginItemSettings();
@@ -33,7 +34,7 @@ export function createDesktopTray(opts: {
 
     const menu = Menu.buildFromTemplate([
       {
-        label: "Open JobTrack",
+        label: `Open ${APP_NAME}`,
         click: () => opts.onOpenWindow(),
       },
       { type: "separator" },
@@ -69,7 +70,7 @@ export function createDesktopTray(opts: {
       },
       { type: "separator" },
       {
-        label: "Quit JobTrack",
+        label: `Quit ${APP_NAME}`,
         click: () => opts.onQuit(),
       },
     ]);

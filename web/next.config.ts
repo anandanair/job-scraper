@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import path from "path";
 
 const nextConfig: NextConfig = {
-  output: process.env.JOBTRACK_BUILD_TARGET === "standalone" ? "standalone" : undefined,
+  output: process.env.SHORTLISTED_BUILD_TARGET === "standalone" ? "standalone" : undefined,
   outputFileTracingRoot: path.resolve(__dirname, ".."),
   // The What's New page and setup routes read files outside web/.
   outputFileTracingIncludes: {

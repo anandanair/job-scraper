@@ -10,6 +10,23 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the
+  // private .jobtrack folder and the hourly task over to the new names. Each step is safe to
+  // repeat and leaves the old names working if it can't finish.
+  try {
+    const { migrateLegacyEnvKeys } = await import("@/lib/setup/envWriter");
+    const { changed } = migrateLegacyEnvKeys();
+    if (changed.length) console.log(`[Shortlisted] Renamed JobTrack settings in ${changed.join(", ")}.`);
+    const { getMetaDir } = await import("@/lib/meta-dir");
+    getMetaDir();
+    const { migrateLegacySchedule } = await import("@/lib/system/local-scheduler");
+    const schedule = migrateLegacySchedule();
+    if (schedule.migrated) console.log("[Shortlisted] Moved the hourly background task to its new name.");
+    else if (schedule.error) console.warn("[Shortlisted] Couldn't rename the hourly background task:", schedule.error);
+  } catch (renameErr: any) {
+    console.warn("[Shortlisted] Rename migration skipped:", renameErr?.message || renameErr);
+  }
+
   try {
     const { createSupabaseStaticClient, isSupabaseConfigured } = await import(
       "@/utils/supabase/server"
@@ -32,7 +49,7 @@ export async function register() {
     const publicKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (publicKey && publicKey === process.env.SUPABASE_SERVICE_ROLE_KEY) {
       console.error(
-        "[JobTrack] SECURITY: NEXT_PUBLIC_SUPABASE_ANON_KEY equals the service-role key, so it is exposed to the browser. " +
+        "[Shortlisted] SECURITY: NEXT_PUBLIC_SUPABASE_ANON_KEY equals the service-role key, so it is exposed to the browser. " +
           "Replace it with your project's anon/publishable key in web/.env.local, rotate the service-role key in Supabase, and rebuild."
       );
     }
@@ -43,13 +60,13 @@ export async function register() {
 
     if (result.appliedCount > 0) {
       console.log(
-        `[JobTrack] Applied ${result.appliedCount} database migration(s).`
+        `[Shortlisted] Applied ${result.appliedCount} database migration(s).`
       );
     }
 
     if (!result.ok && result.remaining > 0) {
       console.warn(
-        `[JobTrack] ${result.remaining} database migration(s) still pending. ${result.reason || ""}`.trim()
+        `[Shortlisted] ${result.remaining} database migration(s) still pending. ${result.reason || ""}`.trim()
       );
     }
 
@@ -75,19 +92,19 @@ export async function register() {
             const triggered = triggerPipelineBackground(false);
             if (triggered.started) {
               console.log(
-                `[JobTrack] Started missed-schedule catch-up pipeline (PID ${triggered.pid}).`
+                `[Shortlisted] Started missed-schedule catch-up pipeline (PID ${triggered.pid}).`
               );
             }
           }
         }
       } catch (schedErr: any) {
         console.warn(
-          "[JobTrack] Startup schedule catch-up skipped:",
+          "[Shortlisted] Startup schedule catch-up skipped:",
           schedErr?.message || schedErr
         );
       }
     }
   } catch (error: any) {
-    console.warn("[JobTrack] Startup migration check skipped:", error?.message || error);
+    console.warn("[Shortlisted] Startup migration check skipped:", error?.message || error);
   }
 }
