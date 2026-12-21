@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * Without this, the fork's schedules would keep scraping and scoring into a copy nobody uses.
  */
 
-export function isGithubActions(env: NodeJS.ProcessEnv = process.env): boolean {
+export function isGithubActions(env: Record<string, string | undefined> = process.env): boolean {
   return env.GITHUB_ACTIONS === "true";
 }
 
