@@ -2,6 +2,26 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.3.0](https://github.com/anandanair/job-scraper/compare/v3.2.0...v3.3.0) (2026-12-21)
+
+
+### Added
+
+* **db:** copy engine for moving data between Supabase and local ([c3f2749](https://github.com/anandanair/job-scraper/commit/c3f27499fd413c272cfab8b650e70c86be82a24f))
+* **db:** live updates in local mode from a polled change log ([3d2b5ba](https://github.com/anandanair/job-scraper/commit/3d2b5bad33d18768fdd2b9df8deabd7b36a3544a))
+* **db:** local PGlite database host and supabase-js translator ([0e6f674](https://github.com/anandanair/job-scraper/commit/0e6f674668ab2ec0e4a07e59fb749df8e4e0a913))
+* **db:** move job, routes and run pause for moving data between databases ([35f384e](https://github.com/anandanair/job-scraper/commit/35f384e107b64321ed62de6a0f1e3f2926211663))
+* **db:** Settings → Data move dialog with a shared Supabase connect panel ([9ea2b65](https://github.com/anandanair/job-scraper/commit/9ea2b65ba5a0d438b812ea8368fe08803c174748))
+* **db:** setup step 1 choice, Settings → Data backups, GitHub locked in local mode ([1eba9e7](https://github.com/anandanair/job-scraper/commit/1eba9e77cb19a5d59364dd4e7dc34df66d59954a))
+* **db:** stop cloud runs after data moves to this computer ([f375d58](https://github.com/anandanair/job-scraper/commit/f375d5857a913775038dfb658f942b799b559e09))
+* **db:** wire local database mode through the app, workers and packaging ([488ada5](https://github.com/anandanair/job-scraper/commit/488ada5a3f84ded35947088268ee0247fee20fdd))
+
+
+### Fixed
+
+* **db:** move skips columns the destination lacks; lock the dialog as soon as Move is clicked ([401c433](https://github.com/anandanair/job-scraper/commit/401c433f11f76c5b104aa0e1c4a57efe8150a4a8))
+* **llm:** match Gemini thinking levels to Google's docs ([67d33e7](https://github.com/anandanair/job-scraper/commit/67d33e72854edc80551856b235d24b7f5c3f0b30))
+
 ## [3.2.0](https://github.com/anandanair/job-scraper/compare/v3.1.0...v3.2.0) (2026-12-18)
 
 
