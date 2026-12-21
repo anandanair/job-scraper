@@ -220,3 +220,9 @@ export function startKeepalive(intervalMs = 60_000): void {
   }, intervalMs);
   keepaliveTimer.unref?.();
 }
+
+/** Lets the host idle out (after the data moved to Supabase). */
+export function stopKeepalive(): void {
+  if (keepaliveTimer) clearInterval(keepaliveTimer);
+  keepaliveTimer = null;
+}

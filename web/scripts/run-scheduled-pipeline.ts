@@ -6,6 +6,7 @@ import { spawnSync } from "child_process";
 import { getDataDir, getWebDir } from "../src/lib/paths";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
+import { isMoveInProgress } from "../src/lib/db/move/lock";
 import { AppSettings } from "../src/types";
 
 const webDir = getWebDir();
@@ -110,6 +111,11 @@ async function main() {
 
   if (!isSupabaseConfigured()) {
     console.log("[Pipeline] Supabase is not configured yet. Skipping scheduled run.");
+    return;
+  }
+
+  if (isMoveInProgress()) {
+    console.log("[Pipeline] Your data is being moved to another database. Skipping this run.");
     return;
   }
 

@@ -3,6 +3,8 @@ import { getFullInitSql } from "@/lib/setup/schema";
 import { writeEnvFiles } from "@/lib/setup/envWriter";
 import { createClient } from "@supabase/supabase-js";
 import { saveSetupStep } from "@/lib/setup/setupState";
+import { getDbMode } from "@/lib/db/mode";
+import { setPendingTarget } from "@/lib/db/move/target";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,12 @@ export async function POST(req: Request) {
     const body = await req.json();
     const token = body?.token?.trim();
     const projectRef = body?.projectRef?.trim();
+    // "move": Settings → Data → Move to Supabase. Prepare the project but keep using the
+    // local database; the move writes the keys once the data is copied.
+    const forMove = body?.purpose === "move";
+    if (forMove && getDbMode() !== "local") {
+      return NextResponse.json({ error: "Your data is not on this computer." }, { status: 409 });
+    }
 
     if (!token || !projectRef) {
       return NextResponse.json(
@@ -102,8 +110,9 @@ export async function POST(req: Request) {
     // Storage buckets deprecated: PDFs are compiled dynamically on-the-fly in-memory via PDFKit
 
     // 4. Update app_settings directly in the database via the Management API
+    //    (not for a move: it replaces app_settings with the local copy)
     try {
-      await fetch(
+      if (!forMove) await fetch(
         `https://api.supabase.com/v1/projects/${projectRef}/database/query`,
         {
           method: "POST",
@@ -130,11 +139,15 @@ export async function POST(req: Request) {
     }
 
     // 6. Write .env.local and root .env files (Database credentials ONLY)
-    writeEnvFiles({
-      supabaseUrl,
-      anonKey,
-      serviceRoleKey,
-    });
+    if (forMove) {
+      setPendingTarget({ url: supabaseUrl, serviceRoleKey, anonKey: anonKey ?? null });
+    } else {
+      writeEnvFiles({
+        supabaseUrl,
+        anonKey,
+        serviceRoleKey,
+      });
+    }
 
     return NextResponse.json({
       success: true,

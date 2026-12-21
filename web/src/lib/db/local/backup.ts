@@ -24,8 +24,9 @@ const EXPORT_TIMEOUT_MS = 5 * 60_000;
 const RESTORE_TIMEOUT_MS = 10 * 60_000;
 
 /**
- * Whether this install may switch to the local database now. Moving existing data between
- * Supabase and this computer comes later, so a finished Supabase setup stays as it is.
+ * Whether this install may switch to the local database without bringing its data along
+ * (setup step 1, restoring a backup). A finished Supabase setup moves its data instead
+ * (Settings → Data → Move to this computer, lib/db/move), so it is refused here.
  */
 export async function assertCanUseLocal(): Promise<DbMode | null> {
   if (!isLocalDbSupported()) {
@@ -36,7 +37,7 @@ export async function assertCanUseLocal(): Promise<DbMode | null> {
     const state = await getSetupState();
     if (state.isCompleted) {
       throw new LocalDataError(
-        "Your data is in Supabase. Moving it to this computer comes in a later update.",
+        "Your data is in Supabase. To bring it to this computer, use Settings → Data → Move to this computer.",
         409
       );
     }

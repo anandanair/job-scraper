@@ -4,6 +4,7 @@ import fs from "fs";
 import { spawn, execSync } from "child_process";
 import { AutomationWorkflowId } from "@/types";
 import { getPackagedMode, getWebDir } from "@/lib/paths";
+import { isMoveInProgress } from "@/lib/db/move/lock";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -365,6 +366,13 @@ export async function POST(request: NextRequest) {
           error: `Invalid workflow_id. Expected one of: ${Object.keys(SCRIPT_MAP).join(", ")}`,
         },
         { status: 400 }
+      );
+    }
+
+    if (isMoveInProgress()) {
+      return NextResponse.json(
+        { success: false, error: "Your data is being moved. Try again in a minute." },
+        { status: 409 }
       );
     }
 

@@ -5,25 +5,10 @@ import {
   triggerPipelineBackground,
   unregisterLocalSchedule,
 } from "@/lib/system/local-scheduler";
-import { getPackagedMode } from "@/lib/paths";
+import { notifyDesktopControl } from "@/lib/system/desktop-control";
 import { isLocalMode } from "@/lib/db/mode";
 import { updateAppSettings } from "@/lib/supabase/queries";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
-
-async function notifyDesktopControl(pathname: string) {
-  if (getPackagedMode() !== "electron") return;
-  const controlUrl = process.env.JOBTRACK_DESKTOP_CONTROL_URL;
-  const token = process.env.JOBTRACK_DESKTOP_TOKEN;
-  if (!controlUrl || !token) return;
-  try {
-    await fetch(`${controlUrl}${pathname}`, {
-      method: "POST",
-      headers: { "x-jobtrack-token": token },
-    });
-  } catch {
-    // non-fatal
-  }
-}
 
 export const dynamic = "force-dynamic";
 

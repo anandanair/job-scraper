@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { validateEnvVariables, writeEnvFiles } from "@/lib/setup/envWriter";
 import { createClient } from "@supabase/supabase-js";
 import { saveSetupStep } from "@/lib/setup/setupState";
+import { getDbMode } from "@/lib/db/mode";
+import { setPendingTarget } from "@/lib/db/move/target";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +13,12 @@ export async function POST(req: Request) {
     const supabaseUrl = body?.supabaseUrl?.trim();
     const serviceRoleKey = body?.serviceRoleKey?.trim();
     const anonKey = body?.anonKey?.trim();
+    // "move": Settings → Data → Move to Supabase. Check the keys but keep using the local
+    // database; the move writes them once the data is copied.
+    const forMove = body?.purpose === "move";
+    if (forMove && getDbMode() !== "local") {
+      return NextResponse.json({ error: "Your data is not on this computer." }, { status: 409 });
+    }
 
     if (!supabaseUrl || !serviceRoleKey) {
       return NextResponse.json(
@@ -43,11 +51,15 @@ export async function POST(req: Request) {
     // Storage buckets deprecated: PDFs are compiled dynamically on-the-fly in-memory via PDFKit
 
     // 3. Write files & set environment variables
-    writeEnvFiles({
-      supabaseUrl,
-      anonKey,
-      serviceRoleKey,
-    });
+    if (forMove) {
+      setPendingTarget({ url: supabaseUrl, serviceRoleKey, anonKey: anonKey || null });
+    } else {
+      writeEnvFiles({
+        supabaseUrl,
+        anonKey,
+        serviceRoleKey,
+      });
+    }
 
     // 4. Verify all core database tables exist
     const checkTable = async (tableName: string) => {
@@ -73,7 +85,7 @@ export async function POST(req: Request) {
 
     const allTablesExist = missingTables.length === 0;
 
-    if (allTablesExist) {
+    if (allTablesExist && !forMove) {
       await saveSetupStep(2);
     }
 
