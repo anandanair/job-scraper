@@ -2,6 +2,17 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.5.0](https://github.com/anandanair/shortlisted/compare/v3.4.0...v3.5.0) (2026-12-21)
+
+
+### Added
+
+* **demo:** borrow real AI settings in memory and guard real-setup actions ([f773b1f](https://github.com/anandanair/shortlisted/commit/f773b1f8b47ce5115507399264f8c0200c90a02a))
+* **demo:** demo banner, Settings tab, setup entry and locked real-setup controls ([69ae0c7](https://github.com/anandanair/shortlisted/commit/69ae0c7126c1af8bf559f31d66675ec8152781f5))
+* **demo:** per-profile local database and per-request demo routing ([889a81a](https://github.com/anandanair/shortlisted/commit/889a81a45d1e3a8e706ae6d7f48d53ac84332882))
+* **demo:** sample-data fixture, seeding, demo service and /api/demo ([e9ac6dd](https://github.com/anandanair/shortlisted/commit/e9ac6ddb82e2d0295bcd11d4f23cefd78628e41a))
+* **docs:** scripted README screenshots, GIF and social preview from demo mode ([ce808a4](https://github.com/anandanair/shortlisted/commit/ce808a44700012e16c58fd113d3a1bd8c9c6403a))
+
 ## [3.4.0](https://github.com/anandanair/shortlisted/compare/v3.3.1...v3.4.0) (2026-12-21)
 
 
