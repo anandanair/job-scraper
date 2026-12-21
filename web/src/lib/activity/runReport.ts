@@ -8,6 +8,7 @@ import { friendlyRunError } from "@/lib/setup/firstRun";
 import { FirstRunProgress, SiteProgress, readFirstRunProgress } from "@/lib/setup/firstRunProgress";
 import { ActivityItem, StepProgress, readStepProgress } from "./stepProgress";
 import { isRunAlive } from "./runHealth";
+import { readSearchFunnel, type SearchFunnelView } from "./searchFunnel";
 
 export type RunWorkflowId = "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
 export type RunStatus = "running" | "done" | "failed" | "stopped";
@@ -97,6 +98,8 @@ export interface RunReport {
   /** Live progress, for callers that need more detail. */
   progress: StepProgress | null;
   firstRun: FirstRunProgress | null;
+  /** What each site saw and why listings were skipped (scrape and first runs that recorded it). */
+  searchFunnel: SearchFunnelView | null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -342,6 +345,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     legacy: !p && !fr,
     progress: p,
     firstRun: fr,
+    searchFunnel: id === "scrape_jobs" || id === "first_run" ? readSearchFunnel(metrics.funnel) : null,
   };
 }
 

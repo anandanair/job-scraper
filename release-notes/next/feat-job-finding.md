@@ -1,0 +1,12 @@
+### What's New
+
+<!-- icon: search -->
+- How we searched — Each search's run report now shows how many listings every job site showed us, how many were new, and why the rest were skipped, with example titles for each reason.
+
+### Improved
+
+- Fewer repeat checks — Jobs that were skipped before aren't checked again on the next search, unless you change your searches or filters.
+
+### Before you update
+
+- This update adds a small database change. It runs automatically the next time you open Shortlisted.
