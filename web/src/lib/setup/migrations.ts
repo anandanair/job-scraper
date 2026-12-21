@@ -917,6 +917,31 @@ COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored b
     sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "data_moved_to_local_at" timestamp with time zone DEFAULT NULL;
 COMMENT ON COLUMN "public"."app_settings"."data_moved_to_local_at" IS 'Set when the data in this project was moved to the local database; cloud runs skip.';`,
   },
+  {
+    id: "20261221_02_scraper_cooldowns",
+    title: "LinkedIn Pause After Rate Limits",
+    description:
+      "Adds scraper_cooldowns so a LinkedIn rate limit or block pauses LinkedIn searches across runs instead of retrying every hour.",
+    sql: `CREATE TABLE IF NOT EXISTS "public"."scraper_cooldowns" (
+    "key" text NOT NULL PRIMARY KEY,
+    "cooldown_until" timestamp with time zone,
+    "last_state" text,
+    "last_status" integer,
+    "strikes" integer DEFAULT 0 NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+COMMENT ON TABLE "public"."scraper_cooldowns" IS 'Per site and environment (e.g. linkedin:local, linkedin:github): when the site may be contacted again after a rate limit or block.';
+
+-- Server-only table (service role); browser roles get nothing.
+ALTER TABLE "public"."scraper_cooldowns" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."scraper_cooldowns" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."scraper_cooldowns" TO "service_role";
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261221_02_scraper_cooldowns')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**
