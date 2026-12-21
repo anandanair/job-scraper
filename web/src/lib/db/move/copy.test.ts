@@ -124,6 +124,19 @@ describe("copyAllData", () => {
     expect(settings.rows).toEqual([{ schedule_hour: 7 }]);
   }, 60_000);
 
+  it("clears the moved-to-local marker when asked (moving back to Supabase)", async () => {
+    await sourceDb.exec(`UPDATE app_settings SET data_moved_to_local_at = '2026-12-01T00:00:00Z'`);
+    try {
+      await copyAllData(source, dest, { clearMovedMarker: true });
+      const { rows } = await destDb.query<{ data_moved_to_local_at: unknown }>(
+        `SELECT data_moved_to_local_at FROM app_settings`
+      );
+      expect(rows).toEqual([{ data_moved_to_local_at: null }]);
+    } finally {
+      await sourceDb.exec(`UPDATE app_settings SET data_moved_to_local_at = NULL`);
+    }
+  }, 60_000);
+
   it("throws and leaves the source untouched when the destination fails", async () => {
     const before = await countRows(source);
     const failing = clientFor(

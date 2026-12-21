@@ -909,6 +909,14 @@ ON CONFLICT DO NOTHING;`,
 CREATE INDEX IF NOT EXISTS "idx_jobs_scored_at" ON "public"."jobs" ("scored_at") WHERE "scored_at" IS NOT NULL;
 COMMENT ON COLUMN "public"."jobs"."scored_at" IS 'When the job was last scored by AI (counts toward the daily scoring limit).';`,
   },
+  {
+    id: "20261221_01_data_moved_to_local_marker",
+    title: "Moving Data To This Computer",
+    description:
+      "Adds app_settings.data_moved_to_local_at: set on a Supabase project after its data moved to this computer, so cloud runs on GitHub stop.",
+    sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "data_moved_to_local_at" timestamp with time zone DEFAULT NULL;
+COMMENT ON COLUMN "public"."app_settings"."data_moved_to_local_at" IS 'Set when the data in this project was moved to the local database; cloud runs skip.';`,
+  },
 ];
 
 /**

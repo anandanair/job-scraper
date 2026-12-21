@@ -3,6 +3,7 @@ import fs from "fs";
 
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
+import { isDataMovedAway } from "../src/lib/system/cloudGate";
 import { AppSettings } from "../src/types";
 
 /**
@@ -47,6 +48,17 @@ async function main() {
     }
   } else {
     console.log("[INFO] Supabase not configured on runner. Using defaults (Asia/Singapore, 19:00).");
+  }
+
+  // The data moved to the user's computer: cloud runs are off, even when started by hand.
+  if (isSupabaseConfigured() && (await isDataMovedAway(createSupabaseStaticClient()))) {
+    console.log("Decision:        >>> SKIP SCRAPER <<<");
+    console.log("Reason:          Your data was moved to your computer.");
+    const githubOutput = process.env.GITHUB_OUTPUT;
+    if (githubOutput) {
+      fs.appendFileSync(githubOutput, "should_run=false\nreason=Your data was moved to your computer\n");
+    }
+    return;
   }
 
   const evaluation = evaluateSchedule(settings, eventName);

@@ -1,4 +1,5 @@
 import "./load-env";
+import { isDataMovedAway } from "../src/lib/system/cloudGate";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
@@ -243,6 +244,8 @@ async function runJobManager(ctx?: TelemetryContext) {
 }
 
 async function main() {
+  // Cloud runs stop once the data moved to the user's computer (no run row is written).
+  if (await isDataMovedAway(createSupabaseStaticClient())) return;
   await withTelemetry(
     {
       workflowName: "Job Expiration Manager",
