@@ -83,7 +83,7 @@ function appDataDirFor(name) {
 // --- First-launch moves for installs from before the rename to Shortlisted (v3.4) ----------
 // Mirrors desktop/src/migrate.ts. Never deletes or overwrites user data; a step that can't
 // finish leaves the old location in use and the next launch tries again.
-// TODO(rename cleanup, ~v3.7): drop.
+// TODO(rename cleanup, after 2027-06-21): drop.
 
 function isPidAlive(pid) {
   try {
@@ -130,15 +130,25 @@ export function migrateAppDataDir(legacyDir, newDir) {
   ) {
     return legacyDir;
   }
-  if (!fs.existsSync(newDir)) {
-    if (tryRename(legacyDir, newDir)) return newDir;
-    return hasUserData(newDir) ? newDir : legacyDir;
+  // All or nothing: a new folder without user data (logs from an earlier start) is set aside,
+  // then the old folder is renamed in one step, so settings and database stay together.
+  let setAside = null;
+  if (fs.existsSync(newDir)) {
+    setAside = `${newDir}.before-rename-${Date.now()}`;
+    if (!tryRename(newDir, setAside)) return legacyDir;
   }
-  for (const name of fs.readdirSync(legacyDir)) {
-    const target = path.join(newDir, name);
-    if (!fs.existsSync(target)) tryRename(path.join(legacyDir, name), target);
+  if (tryRename(legacyDir, newDir)) {
+    if (setAside) {
+      try {
+        fs.rmSync(setAside, { recursive: true, force: true });
+      } catch {
+        // only logs; harmless if left behind
+      }
+    }
+    return newDir;
   }
-  return hasUserData(newDir) ? newDir : legacyDir;
+  if (setAside) tryRename(setAside, newDir);
+  return legacyDir;
 }
 
 /** Moves <dataDir>/.jobtrack to <dataDir>/.shortlisted when safe; returns the folder to use. */
@@ -261,23 +271,25 @@ async function main() {
 
   if (appRoot !== portableRoot) ensureLauncherFiles(portableRoot);
 
+  const { port, alreadyRunning } = await pickPort(
+    Number(process.env.PORT || 3000) || 3000
+  );
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  // Checked before any folder move: a running server (e.g. the one the JobTrack-era updater
+  // restarted) still uses the old folders, so they stay put until the next start.
+  if (alreadyRunning) {
+    console.log(`[${APP_NAME}] Already running at ${baseUrl}. Opening browser...`);
+    openBrowser(baseUrl);
+    return;
+  }
+
   const dataDir = getDefaultDataDir();
   const metaDir = migrateMetaDir(dataDir);
   fs.mkdirSync(metaDir, { recursive: true });
 
-  const { port, alreadyRunning } = await pickPort(
-    Number(process.env.PORT || 3000) || 3000
-  );
-
   const envFile = path.join(dataDir, ".env.local");
-  const baseUrl = `http://127.0.0.1:${port}`;
   const startUrl = fs.existsSync(envFile) ? baseUrl : `${baseUrl}/setup`;
-
-  if (alreadyRunning) {
-    console.log(`[${APP_NAME}] Already running at ${baseUrl}. Opening browser...`);
-    openBrowser(startUrl);
-    return;
-  }
 
   console.log("============================================================");
   console.log("                  Shortlisted (Portable)                    ");

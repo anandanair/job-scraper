@@ -7,17 +7,18 @@ import { getDataDir } from "./paths";
  * The app's private folder inside the data dir: the local database, logs, locks and updater
  * state. It was `.jobtrack/` before the rename to Shortlisted (v3.4) and is `.shortlisted/` now.
  *
- * Every process (server, workers, the db-host, the scheduled pipeline) resolves it through
- * getMetaDir(), which moves the old folder over the first time it is safe to:
- * - never while a database host from the old folder is still running (its files are open),
- * - never overwriting anything already in the new folder,
- * - and if a move fails (Windows file locks), this run keeps using the old folder and the
- *   next process tries again.
+ * Only an app start moves the old folder over: the server (instrumentation.ts calls
+ * migrateMetaDirAtStartup), the desktop app and the portable launcher. Right after the move the
+ * server re-registers the hourly task, whose script and log live in this folder. Every other
+ * process (workers, the db-host, the scheduled pipeline) only resolves it with getMetaDir():
+ * a background run that moved the folder holding its own task script would stop the schedule.
+ * The move:
+ * - never happens while a database host from the old folder is still running (its files are open),
+ * - never overwrites anything already in the new folder,
+ * - and if it fails (Windows file locks), the old folder stays in use until the next app start.
  * Mirrored in desktop/src/migrate.ts and scripts/portable-launcher.mjs.
- * TODO(rename cleanup, ~v3.7): drop the legacy folder handling.
+ * TODO(rename cleanup, after 2027-06-21): drop the legacy folder handling.
  */
-
-const resolved = new Map<string, string>();
 
 function exists(p: string): boolean {
   return fs.existsSync(/*turbopackIgnore: true*/ p);
@@ -54,7 +55,7 @@ function tryRename(from: string, to: string): boolean {
 
 /**
  * Moves <dataDir>/.jobtrack to <dataDir>/.shortlisted when safe and returns the folder to use.
- * Exported for tests; app code calls getMetaDir().
+ * App code calls migrateMetaDirAtStartup() (server start) or getMetaDir() (everything else).
  */
 export function migrateMetaDir(dataDir: string): string {
   const current = path.join(dataDir, META_DIR_NAME);
@@ -92,16 +93,23 @@ export function migrateMetaDir(dataDir: string): string {
   return current;
 }
 
-/** The app's private folder for the given data dir (default: this install's data dir). */
+/** Server start: move the old folder over if it is safe now. Returns the folder to use. */
+export function migrateMetaDirAtStartup(dataDir: string = getDataDir()): string {
+  return migrateMetaDir(path.resolve(dataDir));
+}
+
+/**
+ * The app's private folder for the given data dir (default: this install's data dir), without
+ * moving anything. The folder holding the database wins; otherwise the new folder if it exists.
+ */
 export function getMetaDir(dataDir: string = getDataDir()): string {
-  const key = path.resolve(dataDir);
-  const cached = resolved.get(key);
-  if (cached) return cached;
-  const dir = migrateMetaDir(key);
-  // Only remember a finished move. While on the old folder, check again next time so this
-  // process follows as soon as another process has moved it.
-  if (path.basename(dir) === META_DIR_NAME) resolved.set(key, dir);
-  return dir;
+  const root = path.resolve(dataDir);
+  const current = path.join(root, META_DIR_NAME);
+  const legacy = path.join(root, LEGACY_META_DIR_NAME);
+  if (exists(path.join(current, "db"))) return current;
+  if (exists(path.join(legacy, "db"))) return legacy;
+  if (exists(current) || !exists(legacy)) return current;
+  return legacy;
 }
 
 /** Both possible locations of a file in the private folder, newest-name first. */
@@ -125,9 +133,4 @@ export function newestMetaFile(dataDir: string, fileName: string): string | null
     }
   }
   return best?.file ?? null;
-}
-
-/** Test hook: forget resolved folders. */
-export function resetMetaDirCache(): void {
-  resolved.clear();
 }

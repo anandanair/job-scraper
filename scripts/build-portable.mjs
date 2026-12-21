@@ -187,7 +187,7 @@ async function main() {
     2
   );
   // Both marker names: a v3.3 updater only copies .jobtrack-portable into an existing package.
-  // TODO(rename cleanup, ~v3.7): drop the legacy marker and launcher.
+  // TODO(rename cleanup, after 2027-06-21): drop the legacy marker and launcher.
   for (const markerName of [".shortlisted-portable", ".jobtrack-portable"]) {
     fs.writeFileSync(path.join(appDir, markerName), marker, "utf-8");
     fs.writeFileSync(path.join(stageDir, markerName), marker, "utf-8");

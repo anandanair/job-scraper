@@ -255,11 +255,18 @@ async function run() {
     // Nothing to move: use the new folder.
     assert.strictEqual(launcherMod.migrateAppDataDir(oldData, newData), newData);
 
-    // Old folder with user data moves over whole.
+    // Old folder with user data moves over whole, even when the new folder already has logs.
     fs.mkdirSync(path.join(oldData, ".jobtrack", "db"), { recursive: true });
     fs.writeFileSync(path.join(oldData, ".env.local"), "SUPABASE_URL=x\n");
+    fs.mkdirSync(path.join(newData, ".shortlisted"), { recursive: true });
+    fs.writeFileSync(path.join(newData, ".shortlisted", "server.log"), "early log");
     assert.strictEqual(launcherMod.migrateAppDataDir(oldData, newData), newData);
     assert.strictEqual(fs.existsSync(oldData), false);
+    assert.strictEqual(fs.existsSync(path.join(newData, ".jobtrack", "db")), true);
+    assert.deepStrictEqual(
+      fs.readdirSync(launchTmp).filter((n) => n.includes("before-rename")),
+      []
+    );
     assert.strictEqual(fs.readFileSync(path.join(newData, ".env.local"), "utf-8"), "SUPABASE_URL=x\n");
 
     // New folder already has data: never overwritten by an old one.

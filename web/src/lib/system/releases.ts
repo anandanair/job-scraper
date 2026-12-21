@@ -80,7 +80,7 @@ export function resolveRepoRoot(): string {
  * The portable release files for a platform, in order of preference: the Shortlisted name,
  * then the JobTrack name used before the rename (v3.4). Releases publish both for a while so
  * v3.3 updaters, which only know the old name, can still update.
- * TODO(rename cleanup, ~v3.7): drop the legacy name.
+ * TODO(rename cleanup, after 2027-06-21): drop the legacy name.
  */
 export function getPortableAssetNames(
   platform: NodeJS.Platform = process.platform,

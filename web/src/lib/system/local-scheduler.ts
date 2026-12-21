@@ -17,7 +17,7 @@ export const LINUX_CRON_MARKER = "# Shortlisted-Hourly-Pipeline";
 /**
  * Names the hourly task had before the rename to Shortlisted (v3.4). migrateLegacySchedule()
  * re-registers such a task under the new names on startup.
- * TODO(rename cleanup, ~v3.7): drop.
+ * TODO(rename cleanup, after 2027-06-21): drop.
  */
 export const LEGACY_WINDOWS_TASK_NAME = "JobTrack-Hourly-Pipeline";
 export const LEGACY_MACOS_LAUNCHD_LABEL = "com.jobtrack.pipeline";
@@ -176,6 +176,23 @@ function writeElectronTrayEnabled(trayConfigPath: string, enabled: boolean): voi
   );
 }
 
+/** How the hourly task starts the pipeline from this install. */
+function getCommandSpec(p: { runtimeRoot: string; dataDir: string; compiledPipelinePath: string }) {
+  const nodeBinDir = path.dirname(process.execPath);
+  const useCompiled = fs.existsSync(/*turbopackIgnore: true*/ p.compiledPipelinePath);
+  const commandLine = useCompiled
+    ? `"${process.execPath}" "${p.compiledPipelinePath}"`
+    : "npm run pipeline";
+  const packagedEnv: Record<string, string> = useCompiled
+    ? {
+        SHORTLISTED_PACKAGED: getPackagedMode() || "portable",
+        SHORTLISTED_RUNTIME_DIR: p.runtimeRoot,
+        SHORTLISTED_DATA_DIR: p.dataDir,
+      }
+    : {};
+  return { nodeBinDir, commandLine, packagedEnv };
+}
+
 export function getLocalScheduleStatus(): LocalScheduleStatus {
   const { logPath, plistPath, trayConfigPath } = getPaths();
 
@@ -311,18 +328,11 @@ export function registerLocalSchedule(): {
     return { success: true, status: getLocalScheduleStatus() };
   }
 
-  const nodeBinDir = path.dirname(process.execPath);
-  const useCompiled = fs.existsSync(/*turbopackIgnore: true*/ compiledPipelinePath);
-  const commandLine = useCompiled
-    ? `"${process.execPath}" "${compiledPipelinePath}"`
-    : "npm run pipeline";
-  const packagedEnv: Record<string, string> = useCompiled
-    ? {
-        SHORTLISTED_PACKAGED: getPackagedMode() || "portable",
-        SHORTLISTED_RUNTIME_DIR: runtimeRoot,
-        SHORTLISTED_DATA_DIR: dataDir,
-      }
-    : {};
+  const { nodeBinDir, commandLine, packagedEnv } = getCommandSpec({
+    runtimeRoot,
+    dataDir,
+    compiledPipelinePath,
+  });
 
   if (process.platform === "win32") {
     fs.writeFileSync(
@@ -492,7 +502,9 @@ export function findLegacySchedule(): { enabled: boolean } | null {
     return { enabled: !(query.stdout || "").toLowerCase().includes("disabled") };
   }
   if (process.platform === "darwin") {
-    return fs.existsSync(legacyPlistPath()) ? { enabled: true } : null;
+    if (!fs.existsSync(legacyPlistPath())) return null;
+    const list = spawnSync("launchctl", ["list", LEGACY_MACOS_LAUNCHD_LABEL], { stdio: "ignore" });
+    return { enabled: list.status === 0 };
   }
   if (process.platform === "linux") {
     const list = spawnSync("crontab", ["-l"], { encoding: "utf-8" });
@@ -532,6 +544,82 @@ export function removeLegacySchedule(): void {
   }
 }
 
+/** After re-registering a task the user had switched off, switch it off again. */
+function keepSwitchedOff(): void {
+  if (process.platform === "win32") {
+    spawnSync("schtasks", ["/Change", "/TN", WINDOWS_TASK_NAME, "/DISABLE"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+  } else if (process.platform === "darwin") {
+    spawnSync("launchctl", ["unload", "-w", getPaths().plistPath], { stdio: "ignore" });
+  }
+}
+
+function readText(file: string): string | null {
+  try {
+    return fs.readFileSync(/*turbopackIgnore: true*/ file, "utf-8");
+  } catch {
+    return null;
+  }
+}
+
+function decodeXml(text: string): string {
+  return text
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+/**
+ * True when the registered hourly task runs exactly what registerLocalSchedule() would set up
+ * now; false when it points at old folders or an old command. Null when there is no task.
+ */
+export function isLocalScheduleCurrent(): boolean | null {
+  const status = getLocalScheduleStatus();
+  if (!status.supported || !status.installed) return null;
+  const paths = getPaths();
+  const { webDir, logPath, vbsPath, plistPath } = paths;
+  const { nodeBinDir, commandLine, packagedEnv } = getCommandSpec(paths);
+
+  if (process.platform === "win32") {
+    const expected = buildWindowsVbsScript(webDir, logPath, commandLine, packagedEnv);
+    if (readText(vbsPath) !== expected) return false;
+    const xml = spawnSync("schtasks", ["/Query", "/TN", WINDOWS_TASK_NAME, "/XML"], {
+      encoding: "utf-8",
+      windowsHide: true,
+    });
+    if (xml.status !== 0) return false;
+    return decodeXml(xml.stdout || "").toLowerCase().includes(vbsPath.toLowerCase());
+  }
+  if (process.platform === "darwin") {
+    return readText(plistPath) === buildMacOsLaunchdPlist(webDir, logPath, nodeBinDir, commandLine, packagedEnv);
+  }
+  if (process.platform === "linux") {
+    const list = spawnSync("crontab", ["-l"], { encoding: "utf-8" });
+    const expected = buildLinuxCronLine(webDir, logPath, nodeBinDir, commandLine);
+    return (list.stdout || "").split(/\r?\n/).some((line) => line === expected);
+  }
+  return null;
+}
+
+/**
+ * Startup step: re-registers the hourly task when it no longer matches this install, e.g. the
+ * private folder holding its script and log moved (.jobtrack → .shortlisted), the app-data
+ * folder was renamed, or the install moved. A task the user switched off stays off.
+ */
+export function refreshLocalScheduleIfStale(): { refreshed: boolean; error?: string } {
+  if (isServerlessEnvironment() || getPackagedMode() === "electron") return { refreshed: false };
+  if (isLocalScheduleCurrent() !== false) return { refreshed: false };
+  const wasEnabled = getLocalScheduleStatus().enabled;
+  const result = registerLocalSchedule();
+  if (!result.success) return { refreshed: false, error: result.error };
+  if (!wasEnabled) keepSwitchedOff();
+  return { refreshed: true };
+}
+
 /**
  * Startup step for installs from before the rename: replaces the old "JobTrack" hourly task
  * with one under the new name that runs this version (new paths and env names). The old task
@@ -545,12 +633,7 @@ export function migrateLegacySchedule(): { migrated: boolean; error?: string } {
 
   const result = registerLocalSchedule();
   if (!result.success) return { migrated: false, error: result.error };
-  if (!legacy.enabled && process.platform === "win32") {
-    spawnSync("schtasks", ["/Change", "/TN", WINDOWS_TASK_NAME, "/DISABLE"], {
-      stdio: "ignore",
-      windowsHide: true,
-    });
-  }
+  if (!legacy.enabled) keepSwitchedOff();
   removeLegacySchedule();
   return { migrated: true };
 }

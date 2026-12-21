@@ -71,7 +71,7 @@ jobs:
         shell: bash
         # The same zip is also uploaded under its JobTrack name: updaters from before the rename
         # to Shortlisted (v3.3 and older) only look for that name.
-        # TODO(rename cleanup, ~v3.7): stop uploading the legacy copy.
+        # TODO(rename cleanup, after 2027-06-21): stop uploading the legacy copy.
         run: |
           cp "$ASSET_PATH" "$LEGACY_PATH"
           gh release upload "$TAG_NAME" "$ASSET_PATH" "$LEGACY_PATH" --clobber

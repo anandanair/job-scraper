@@ -6,7 +6,7 @@
  * GitHub forks and Supabase projects still use the old names. Mirrored in desktop/src/brand.ts
  * and inline at the top of scripts/*.mjs (those stay self-contained: the updater runs from a
  * temp copy). Keep them in sync.
- * TODO(rename cleanup, ~v3.7): drop the legacy fallbacks once old installs have updated.
+ * TODO(rename cleanup, after 2027-06-21): drop the legacy fallbacks once old installs have updated.
  */
 export const APP_NAME = "Shortlisted";
 export const APP_TAGLINE = "Your AI job search agent";

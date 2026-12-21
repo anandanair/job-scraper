@@ -1,6 +1,6 @@
 /**
  * App name and pre-rename identifiers for the desktop shell. Mirrors web/src/lib/brand.ts.
- * TODO(rename cleanup, ~v3.7): drop the legacy fallbacks once old installs have updated.
+ * TODO(rename cleanup, after 2027-06-21): drop the legacy fallbacks once old installs have updated.
  */
 export const APP_NAME = "Shortlisted";
 export const APP_TAGLINE = "Your AI job search agent";

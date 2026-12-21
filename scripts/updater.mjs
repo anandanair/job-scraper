@@ -29,7 +29,7 @@ import { fileURLToPath, pathToFileURL } from "url";
 
 // Names mirrored from web/src/lib/brand.ts. This file stays self-contained (no local imports):
 // the app runs it from a temp copy so it can replace the install, itself included.
-// TODO(rename cleanup, ~v3.7): drop the LEGACY_* fallbacks.
+// TODO(rename cleanup, after 2027-06-21): drop the LEGACY_* fallbacks.
 const APP_NAME = "Shortlisted";
 const META_DIR_NAME = ".shortlisted";
 const LEGACY_META_DIR_NAME = ".jobtrack";

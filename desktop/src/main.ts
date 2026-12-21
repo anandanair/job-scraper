@@ -329,6 +329,24 @@ function repointLoginItem(): void {
   }
 }
 
+/**
+ * electron-updater keeps the last downloaded installer in a cache folder named after the npm
+ * package, which was jobtrack-desktop before the rename. Remove that copy (around 100 MB) a
+ * little after start, once the installer that launched this version has exited.
+ * TODO(rename cleanup, after 2027-06-21): drop.
+ */
+function removeLegacyUpdaterCache(): void {
+  if (process.platform !== "win32" || !app.isPackaged) return;
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData) return;
+  const timer = setTimeout(() => {
+    fs.rm(path.join(localAppData, "jobtrack-desktop-updater"), { recursive: true, force: true }, () => {
+      // still busy or already gone: harmless
+    });
+  }, 2 * 60_000);
+  timer.unref();
+}
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -355,6 +373,7 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     repointLoginItem();
+    removeLegacyUpdaterCache();
     boot().catch((err) => {
       console.error("[Shortlisted Desktop] Boot error:", err);
       isQuitting = true;

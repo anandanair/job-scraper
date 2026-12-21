@@ -1,7 +1,7 @@
 /**
  * Cookie that remembers setup is finished. Named jobtrack_setup_complete before the rename to
  * Shortlisted (v3.4); the proxy swaps an old cookie for the new one on the next visit.
- * TODO(rename cleanup, ~v3.7): drop the legacy name.
+ * TODO(rename cleanup, after 2027-06-21): drop the legacy name.
  */
 export const SETUP_COOKIE = "shortlisted_setup_complete";
 export const LEGACY_SETUP_COOKIE = "jobtrack_setup_complete";

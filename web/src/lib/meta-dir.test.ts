@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 import { spawn } from "child_process";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getMetaDir, hasLiveDbHost, migrateMetaDir, newestMetaFile, resetMetaDirCache } from "./meta-dir";
+import { getMetaDir, hasLiveDbHost, migrateMetaDir, migrateMetaDirAtStartup, newestMetaFile } from "./meta-dir";
 
 let dataDir: string;
 const legacy = () => path.join(dataDir, ".jobtrack");
@@ -16,7 +16,6 @@ function write(file: string, content: string) {
 
 beforeEach(() => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "sl-meta-"));
-  resetMetaDirCache();
 });
 
 afterEach(() => {
@@ -68,13 +67,28 @@ describe("meta dir migration (.jobtrack → .shortlisted)", () => {
 
       expect(hasLiveDbHost(legacy())).toBe(true);
       expect(migrateMetaDir(dataDir)).toBe(legacy());
-      expect(getMetaDir(dataDir)).toBe(legacy());
       expect(fs.existsSync(current())).toBe(false);
     } finally {
       child.kill();
       await new Promise((resolve) => child.once("exit", resolve));
     }
-    // Not cached while on the old folder: the next call moves it.
+    // Once the host is gone, the next app start moves it.
+    expect(migrateMetaDirAtStartup(dataDir)).toBe(current());
+  });
+
+  it("only resolves the folder in background processes, never moves it", () => {
+    expect(getMetaDir(dataDir)).toBe(current());
+
+    write(path.join(legacy(), "scheduler.log"), "old log");
+    expect(getMetaDir(dataDir)).toBe(legacy());
+    expect(fs.existsSync(legacy())).toBe(true);
+
+    // The folder holding the database wins over a new folder with only logs in it.
+    write(path.join(legacy(), "db", "PG_VERSION"), "17");
+    write(path.join(current(), "update-status.json"), "{}");
+    expect(getMetaDir(dataDir)).toBe(legacy());
+
+    expect(migrateMetaDirAtStartup(dataDir)).toBe(current());
     expect(getMetaDir(dataDir)).toBe(current());
   });
 

@@ -12,17 +12,23 @@ export async function register() {
 
   // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the
   // private .jobtrack folder and the hourly task over to the new names. Each step is safe to
-  // repeat and leaves the old names working if it can't finish.
+  // repeat and leaves the old names working if it can't finish. Then point the hourly task at
+  // where its files are now (they live in the private folder, which may just have moved).
   try {
     const { migrateLegacyEnvKeys } = await import("@/lib/setup/envWriter");
     const { changed } = migrateLegacyEnvKeys();
     if (changed.length) console.log(`[Shortlisted] Renamed JobTrack settings in ${changed.join(", ")}.`);
-    const { getMetaDir } = await import("@/lib/meta-dir");
-    getMetaDir();
-    const { migrateLegacySchedule } = await import("@/lib/system/local-scheduler");
+    const { migrateMetaDirAtStartup } = await import("@/lib/meta-dir");
+    migrateMetaDirAtStartup();
+    const { migrateLegacySchedule, refreshLocalScheduleIfStale } = await import(
+      "@/lib/system/local-scheduler"
+    );
     const schedule = migrateLegacySchedule();
     if (schedule.migrated) console.log("[Shortlisted] Moved the hourly background task to its new name.");
     else if (schedule.error) console.warn("[Shortlisted] Couldn't rename the hourly background task:", schedule.error);
+    const refresh = refreshLocalScheduleIfStale();
+    if (refresh.refreshed) console.log("[Shortlisted] Updated the hourly background task to this install's folders.");
+    else if (refresh.error) console.warn("[Shortlisted] Couldn't update the hourly background task:", refresh.error);
   } catch (renameErr) {
     console.warn(
       "[Shortlisted] Rename migration skipped:",

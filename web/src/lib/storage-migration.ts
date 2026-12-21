@@ -3,7 +3,7 @@
  * STORAGE_MIGRATION_SCRIPT runs inline in <head> before anything reads them (the color theme
  * script included), so saved choices carry over. storage-migration.test.ts checks every new
  * name against the constant the app reads.
- * TODO(rename cleanup, ~v3.7): drop.
+ * TODO(rename cleanup, after 2027-06-21): drop.
  */
 export const LEGACY_STORAGE_KEYS: Readonly<Record<string, string>> = {
   "jobtrack-palette": "shortlisted-palette",

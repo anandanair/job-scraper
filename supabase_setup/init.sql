@@ -947,7 +947,7 @@ CREATE OR REPLACE FUNCTION "public"."exec_migration"("p_version" text, "sql_quer
     SET search_path = public, pg_catalog, pg_temp
     AS $$
 BEGIN
-    PERFORM pg_advisory_xact_lock(hashtext('shortlisted_schema_migrations'));
+    PERFORM pg_advisory_xact_lock(hashtext('jobtrack_schema_migrations'));
 
     IF EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = p_version) THEN
         RETURN;

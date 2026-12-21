@@ -6,8 +6,13 @@ vi.mock("child_process", async (importOriginal) => {
   return { ...actual, spawnSync: (...args: unknown[]) => spawnSync(...args) };
 });
 
+import fs from "fs";
+import os from "os";
+import path from "path";
 import {
   findLegacySchedule,
+  isLocalScheduleCurrent,
+  refreshLocalScheduleIfStale,
   LEGACY_LINUX_CRON_MARKER,
   LEGACY_WINDOWS_TASK_NAME,
   LINUX_CRON_MARKER,
@@ -63,5 +68,47 @@ describe("pre-rename schedule detection", () => {
     vi.stubEnv("VERCEL", "1");
     expect(findLegacySchedule()).toBeNull();
     expect(spawnSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("hourly task refresh after folders move", () => {
+  let dataDir: string;
+  let crontab: string;
+
+  beforeEach(() => {
+    setPlatform("linux");
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "sl-sched-"));
+    vi.stubEnv("SHORTLISTED_DATA_DIR", dataDir);
+    crontab = "";
+    spawnSync.mockImplementation((cmd: string, args: string[], opts?: { input?: string }) => {
+      if (cmd === "crontab" && args[0] === "-l") return { status: 0, stdout: crontab };
+      if (cmd === "crontab" && args[0] === "-") {
+        crontab = opts?.input ?? "";
+        return { status: 0, stdout: "" };
+      }
+      return { status: 0, stdout: "" };
+    });
+  });
+
+  afterEach(() => {
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  });
+
+  it("leaves things alone when there is no task", () => {
+    expect(isLocalScheduleCurrent()).toBeNull();
+    expect(refreshLocalScheduleIfStale()).toEqual({ refreshed: false });
+  });
+
+  it("re-registers a task that still logs into the old private folder", () => {
+    crontab = `0 * * * * cd /x && npm run pipeline >> "${path.join(dataDir, ".jobtrack", "scheduler.log")}" 2>&1 ${LINUX_CRON_MARKER}\n`;
+    expect(isLocalScheduleCurrent()).toBe(false);
+
+    expect(refreshLocalScheduleIfStale()).toEqual({ refreshed: true });
+    expect(crontab).toContain(path.join(dataDir, ".shortlisted", "scheduler.log"));
+    expect(crontab.split("\n").filter((l) => l.includes(LINUX_CRON_MARKER))).toHaveLength(1);
+
+    // Now current: the next start doesn't touch it.
+    expect(isLocalScheduleCurrent()).toBe(true);
+    expect(refreshLocalScheduleIfStale()).toEqual({ refreshed: false });
   });
 });
