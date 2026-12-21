@@ -43,6 +43,10 @@ export interface Job {
   last_score_error?: string | null;
   snoozed_until?: string | null;
   last_surfaced_at?: string | null;
+  /** Optional reason given when passing on the job (see lib/sightings/codes.ts PASS_REASONS). */
+  pass_reason?: string | null;
+  /** Set when a filter skipped the job and a check found it was a good match. */
+  rescued_by?: "spot_check" | "manual_check" | null;
 }
 
 export interface ScoreBreakdown {

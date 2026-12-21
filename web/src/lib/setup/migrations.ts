@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
 
 export interface Migration {
   id: string;
@@ -940,6 +941,17 @@ GRANT ALL ON TABLE "public"."scraper_cooldowns" TO "service_role";
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261221_02_scraper_cooldowns')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261221_03_job_sightings",
+    title: "Search Funnel Tracking",
+    description:
+      "Adds job_sightings (which source and search found each listing, and why skipped ones were skipped), search_stats_daily (totals kept after old skips are pruned), jobs.pass_reason and jobs.rescued_by, plus the search performance and run funnel functions.",
+    sql: `${JOB_SIGHTINGS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261221_03_job_sightings')
 ON CONFLICT DO NOTHING;`,
   },
 ];
