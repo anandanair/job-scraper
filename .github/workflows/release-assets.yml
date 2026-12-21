@@ -147,7 +147,10 @@ jobs:
           else
             # Only the dmg is renamed: the updater zip keeps "arm64" in its name, which
             # electron-updater uses to pick the right file for Apple-chip Macs.
-            npx electron-builder --mac --${{ matrix.arch }} --publish never \
+            # Targets are named here so --arch alone decides what this job builds: arch lists
+            # in a tag's electron-builder.yml (up to v3.6.0) would otherwise build both chips
+            # into the same dmg name.
+            npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never \
               '-c.dmg.artifactName=Shortlisted-${version}-Mac-${{ matrix.dmg_label }}.${ext}'
           fi
         shell: bash

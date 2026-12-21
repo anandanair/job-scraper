@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "pack": "npm run build:main && npx electron-builder --dir",
     "dist:win": "npm run build:main && npx electron-builder --win",
-    "dist:mac": "npm run build:main && npx electron-builder --mac"
+    "dist:mac": "npm run build:main && npx electron-builder --mac --arm64 --x64"
   },
   "dependencies": {
     "electron-updater": "^6.3.9"

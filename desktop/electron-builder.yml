@@ -35,13 +35,10 @@ mac:
   icon: ../web/public/web-app-manifest-512x512.png
   hardenedRuntime: true
   gatekeeperAssess: false
+  # No arch lists here: an arch set on a target overrides the --arm64 / --x64 flag, so each
+  # release job would build both chips, and the two dmgs collide on the job's per-chip name
+  # (release-assets.yml). The flag decides; dist:mac passes both.
   target:
-    - target: dmg
-      arch:
-        - arm64
-        - x64
-    - target: zip
-      arch:
-        - arm64
-        - x64
+    - dmg
+    - zip
   artifactName: Shortlisted-${version}-${arch}.${ext}
