@@ -3,6 +3,7 @@ import { isDataMovedAway } from "../src/lib/system/cloudGate";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
+import { rollUpOldSightings } from "../src/lib/sightings/retention";
 import { createStepReporter } from "../src/lib/activity/stepProgress";
 import { IMPIT_FIX_HINT, ImpersonationUnavailableError } from "../src/lib/impit-client";
 import { LinkedInRunGuard, guardedLinkedInFetch } from "../src/lib/scraper/linkedin-transport";
@@ -150,6 +151,13 @@ async function runJobManager(ctx?: TelemetryContext) {
   console.log(`[CLI] Options: limit=${cli.limit ?? "default (20)"}, force=${Boolean(cli.force)}, dryRun=${Boolean(cli.dryRun)}`);
 
   const supabase = createSupabaseStaticClient();
+
+  // Housekeeping: fold skipped sightings older than 90 days into the daily search totals.
+  if (!cli.dryRun) {
+    const rolledUp = await rollUpOldSightings(supabase);
+    if (rolledUp) console.log(`[Sightings] Rolled up ${rolledUp} skipped jobs older than 90 days.`);
+    if (rolledUp !== null) ctx?.setMetrics({ sightings_rolled_up: rolledUp });
+  }
 
   // Find active jobs that haven't been checked recently (older than 3 days, or null last_checked)
   const threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
