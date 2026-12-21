@@ -1,6 +1,7 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
-import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
+import { ExistingJobsCache, findDuplicateJobId } from "./supabase-utils";
+import type { SightingRecorder } from "../sightings/recorder";
 import { hasWordBoundaryMatch } from "./title-relevance";
 
 interface GreenhouseJobItem {
@@ -65,12 +66,21 @@ function normalizeTitle(s: string): string {
     .replace(/\bback[- ]end\b/g, "backend");
 }
 
+export type KeywordMatch = { ok: true; query: string } | { ok: false; reason: "non_tech" | "keyword_mismatch" };
+
 /**
- * Normalizes query matching against job title and optional department.
+ * Matches a board listing against the user's searches (title plus optional department).
+ * Returns the search that matched, or why it didn't.
  */
-function matchesKeywords(title: string, keywords: string[], department?: string): boolean {
-  if (!keywords || keywords.length === 0) return true;
-  if (NON_TECH_REGEX.test(title)) return false;
+export function keywordMatch(title: string, keywords: string[], department?: string): KeywordMatch {
+  if (!keywords || keywords.length === 0) return { ok: true, query: "" };
+  if (NON_TECH_REGEX.test(title)) return { ok: false, reason: "non_tech" };
+  const query = matchingKeyword(title, keywords, department);
+  return query === null ? { ok: false, reason: "keyword_mismatch" } : { ok: true, query };
+}
+
+/** The first search that matches the title or department, or null. */
+function matchingKeyword(title: string, keywords: string[], department?: string): string | null {
 
   const rawTitle = title.toLowerCase();
   const normTitle = normalizeTitle(rawTitle);
@@ -90,26 +100,46 @@ function matchesKeywords(title: string, keywords: string[], department?: string)
       hasWordBoundaryMatch(normTitle, normQ) ||
       hasWordBoundaryMatch(combined, normQ)
     )
-      return true;
-    if (normTitle && hasWordBoundaryMatch(normQ, normTitle)) return true;
+      return q.trim();
+    if (normTitle && hasWordBoundaryMatch(normQ, normTitle)) return q.trim();
 
     // 2. Token overlap: all non-stop, non-role domain tokens in query exist in title/department
     const queryTokens = rawQ.split(/\s+/).filter((w) => !STOP_WORDS.has(w));
     const domainTokens = queryTokens.filter((w) => !ROLE_WORDS.has(w));
     if (domainTokens.length > 0 && domainTokens.every((t) => hasWordBoundaryMatch(combined, t))) {
-      return true;
+      return q.trim();
     }
 
     // 3. Concept matching
     for (const concept of KNOWN_CONCEPTS) {
       const queryMatchesConcept = concept.keywords.some((k) => hasWordBoundaryMatch(rawQ, k));
       if (queryMatchesConcept) {
-        if (concept.keywords.some((k) => hasWordBoundaryMatch(combined, k))) return true;
+        if (concept.keywords.some((k) => hasWordBoundaryMatch(combined, k))) return q.trim();
       }
     }
   }
 
-  return false;
+  return null;
+}
+
+/** The search a kept listing matched ('' when there are no searches or only its department matched). */
+function matchedQuery(title: string | null, keywords: string[]): string {
+  if (!title) return "";
+  const m = keywordMatch(title, keywords);
+  return m.ok ? m.query : "";
+}
+
+/** Records a board listing the keyword filter (or an empty description) left out. */
+function recordBoardSkip(
+  recorder: SightingRecorder | undefined,
+  source: string,
+  listingId: string,
+  title: string,
+  company: string,
+  url: string,
+  reason: "non_tech" | "keyword_mismatch" | "read_failed"
+): void {
+  recorder?.skip({ listingId, source, title, company, url }, reason);
 }
 
 /**
@@ -118,7 +148,8 @@ function matchesKeywords(title: string, keywords: string[], department?: string)
  */
 export async function fetchGreenhouseCompanyJobs(
   companySlug: string,
-  filterKeywords: string[] = []
+  filterKeywords: string[] = [],
+  recorder?: SightingRecorder
 ): Promise<ScrapedJob[]> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs?content=true`;
@@ -145,13 +176,22 @@ export async function fetchGreenhouseCompanyJobs(
     for (const item of rawJobs) {
       const title = item.title?.trim() || "";
       const dept = (item as any).departments?.map((d: any) => d.name).join(" ") || "";
-      if (!title || !matchesKeywords(title, filterKeywords, dept)) {
+      if (!title) continue;
+      const listingId = `gh_${slug}_${item.id}`;
+      const company = slug.charAt(0).toUpperCase() + slug.slice(1);
+      const listingUrl = item.absolute_url || `https://boards.greenhouse.io/${slug}/jobs/${item.id}`;
+      const match = keywordMatch(title, filterKeywords, dept);
+      if (!match.ok) {
+        recordBoardSkip(recorder, "greenhouse", listingId, title, company, listingUrl, match.reason);
         continue;
       }
 
       const rawHtml = item.content || "";
       const markdown = convertHtmlToMarkdown(rawHtml);
-      if (!markdown || !markdown.trim()) continue;
+      if (!markdown || !markdown.trim()) {
+        recordBoardSkip(recorder, "greenhouse", listingId, title, company, listingUrl, "read_failed");
+        continue;
+      }
 
       const loc = item.location?.name?.trim() || "Remote";
       const descLower = (title + " " + loc + " " + markdown.slice(0, 1000)).toLowerCase();
@@ -189,7 +229,8 @@ export async function fetchGreenhouseCompanyJobs(
  */
 export async function fetchLeverCompanyJobs(
   companySlug: string,
-  filterKeywords: string[] = []
+  filterKeywords: string[] = [],
+  recorder?: SightingRecorder
 ): Promise<ScrapedJob[]> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://api.lever.co/v0/postings/${slug}?mode=json`;
@@ -212,13 +253,22 @@ export async function fetchLeverCompanyJobs(
     for (const item of rawJobs) {
       const title = item.text?.trim() || "";
       const dept = item.categories?.team || (item.categories as any)?.department || "";
-      if (!title || !matchesKeywords(title, filterKeywords, dept)) {
+      if (!title) continue;
+      const listingId = `lever_${slug}_${item.id}`;
+      const company = slug.charAt(0).toUpperCase() + slug.slice(1);
+      const listingUrl = item.hostedUrl || item.applyUrl || `https://jobs.lever.co/${slug}/${item.id}`;
+      const match = keywordMatch(title, filterKeywords, dept);
+      if (!match.ok) {
+        recordBoardSkip(recorder, "lever", listingId, title, company, listingUrl, match.reason);
         continue;
       }
 
       const rawHtml = item.description || "";
       const markdown = convertHtmlToMarkdown(rawHtml);
-      if (!markdown || !markdown.trim()) continue;
+      if (!markdown || !markdown.trim()) {
+        recordBoardSkip(recorder, "lever", listingId, title, company, listingUrl, "read_failed");
+        continue;
+      }
 
       const loc = item.categories?.location?.trim() || "Remote";
       const descLower = (title + " " + loc + " " + markdown.slice(0, 1000)).toLowerCase();
@@ -255,7 +305,8 @@ export async function fetchLeverCompanyJobs(
  */
 export async function fetchAshbyCompanyJobs(
   companySlug: string,
-  filterKeywords: string[] = []
+  filterKeywords: string[] = [],
+  recorder?: SightingRecorder
 ): Promise<ScrapedJob[]> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://api.ashbyhq.com/posting-api/job-board/${slug}`;
@@ -277,7 +328,18 @@ export async function fetchAshbyCompanyJobs(
     for (const item of rawJobs) {
       const title = item.title?.trim() || "";
       const dept = item.department || "";
-      if (!title || !matchesKeywords(title, filterKeywords, dept)) {
+      if (!title) continue;
+      const match = keywordMatch(title, filterKeywords, dept);
+      if (!match.ok) {
+        recordBoardSkip(
+          recorder,
+          "ashby",
+          `ashby_${slug}_${item.id}`,
+          title,
+          slug.charAt(0).toUpperCase() + slug.slice(1),
+          item.jobUrl || `https://jobs.ashbyhq.com/${slug}/${item.id}`,
+          match.reason
+        );
         continue;
       }
 
@@ -314,10 +376,20 @@ export async function scrapeTargetCompanies(
   companies: string[],
   filterKeywords: string[] = [],
   limit?: number,
-  dedupCache?: Partial<ExistingJobsCache> | null
+  dedupCache?: Partial<ExistingJobsCache> | null,
+  recorder?: SightingRecorder
 ): Promise<ScrapedJob[]> {
   const allJobs: ScrapedJob[] = [];
   const maxLimit = typeof limit === "number" && limit > 0 ? limit : Infinity;
+  const sightingOf = (j: ScrapedJob) => ({
+    listingId: j.job_id,
+    source: j.provider,
+    query: matchedQuery(j.job_title, filterKeywords),
+    title: j.job_title,
+    company: j.company,
+    location: j.location,
+    url: j.application_url ?? null,
+  });
 
   for (const company of companies) {
     if (allJobs.length >= maxLimit) break;
@@ -325,22 +397,28 @@ export async function scrapeTargetCompanies(
     if (!clean) continue;
 
     // Try Greenhouse first
-    let found = await fetchGreenhouseCompanyJobs(clean, filterKeywords);
+    let found = await fetchGreenhouseCompanyJobs(clean, filterKeywords, recorder);
     if (found.length === 0) {
       // Try Lever
-      found = await fetchLeverCompanyJobs(clean, filterKeywords);
+      found = await fetchLeverCompanyJobs(clean, filterKeywords, recorder);
     }
     if (found.length === 0) {
       // Try Ashby
-      found = await fetchAshbyCompanyJobs(clean, filterKeywords);
+      found = await fetchAshbyCompanyJobs(clean, filterKeywords, recorder);
     }
 
-    const unseen = found.filter(
-      (j) => !isDuplicateJob(j.job_id, j.company, j.job_title, dedupCache)
-    );
-    allJobs.push(...unseen);
+    for (const j of found) {
+      const matchedJobId = findDuplicateJobId(j.job_id, j.company, j.job_title, dedupCache);
+      if (matchedJobId) recorder?.known(sightingOf(j), matchedJobId);
+      else allJobs.push(j);
+    }
   }
-  return allJobs.slice(0, maxLimit);
+  const kept = allJobs.slice(0, maxLimit);
+  if (recorder) {
+    for (const j of kept) recorder.saved(sightingOf(j));
+    for (const j of allJobs.slice(kept.length)) recorder.skip(sightingOf(j), "daily_cap");
+  }
+  return kept;
 }
 
 export interface SingleAtsJobDetails {

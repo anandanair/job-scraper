@@ -302,7 +302,7 @@ async function runFirstRun(ctx: TelemetryContext) {
       async (limit) => {
         site("ats").detail = `Checking ${companies.length} ${companies.length === 1 ? "company" : "companies"}`;
         publish();
-        const jobs = await scrapeTargetCompanies(companies, allQueries, limit, await getExistingJobsCache(supabase));
+        const jobs = await scrapeTargetCompanies(companies, allQueries, limit, await getExistingJobsCache(supabase), recorder);
         site("ats").searchesLeft = 0;
         site("ats").pagesLeft = jobs.length;
         for (const job of jobs) await saveOne("ats", job);
@@ -316,7 +316,7 @@ async function runFirstRun(ctx: TelemetryContext) {
         site("remote_ok").detail = "Checking remote jobs";
         publish();
         const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
-        const jobs = await fetchRemoteOkJobs(allQueries, limit, favoriteTech, await getExistingJobsCache(supabase));
+        const jobs = await fetchRemoteOkJobs(allQueries, limit, favoriteTech, await getExistingJobsCache(supabase), recorder);
         site("remote_ok").searchesLeft = 0;
         site("remote_ok").pagesLeft = jobs.length;
         for (const job of jobs) await saveOne("remote_ok", job);

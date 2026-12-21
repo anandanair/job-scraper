@@ -1,6 +1,7 @@
 import { ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
-import { ExistingJobsCache, isDuplicateJob } from "./supabase-utils";
+import { ExistingJobsCache, findDuplicateJobId } from "./supabase-utils";
+import type { SightingRecorder } from "../sightings/recorder";
 import { hasWordBoundaryMatch } from "./title-relevance";
 
 interface RemoteOkItem {
@@ -90,7 +91,8 @@ export async function fetchRemoteOkJobs(
   keywords: string[] = [],
   limit: number = 10,
   favoriteTechStack: string[] = [],
-  dedupCache?: Partial<ExistingJobsCache> | null
+  dedupCache?: Partial<ExistingJobsCache> | null,
+  recorder?: SightingRecorder
 ): Promise<ScrapedJob[]> {
   try {
     const urls = [
@@ -152,7 +154,17 @@ export async function fetchRemoteOkJobs(
     const techFavorites = favoriteTechStack.map((t) => t.toLowerCase().trim()).filter(Boolean);
     const activeConcepts = extractConcepts(lowerKeywords);
 
-    const scoredJobs: Array<{ item: RemoteOkItem; score: number }> = [];
+    const scoredJobs: Array<{ item: RemoteOkItem; score: number; query: string }> = [];
+    const sightingOf = (item: RemoteOkItem, query = "", triageScore?: number) => ({
+      listingId: `remoteok_${item.id}`,
+      source: "remote_ok",
+      query,
+      title: (item.position || "").trim(),
+      company: (item.company || "").trim(),
+      location: item.location || "Remote Worldwide",
+      url: item.url || `https://remoteok.com/remote-jobs/${item.id}`,
+      triageScore,
+    });
 
     for (const item of rawJobs) {
       const title = (item.position || "").trim();
@@ -160,17 +172,28 @@ export async function fetchRemoteOkJobs(
       if (!title || !company) continue;
 
       const jobId = `remoteok_${item.id}`;
-      if (isDuplicateJob(jobId, company, title, dedupCache)) continue;
+      const matchedJobId = findDuplicateJobId(jobId, company, title, dedupCache);
+      if (matchedJobId) {
+        recorder?.known(sightingOf(item), matchedJobId);
+        continue;
+      }
 
       // Filter out non-tech jobs
-      if (NON_TECH_REGEX.test(title)) continue;
-      if (!TECH_TITLE_INDICATOR.test(title)) continue;
+      if (NON_TECH_REGEX.test(title)) {
+        recorder?.skip(sightingOf(item), "non_tech");
+        continue;
+      }
+      if (!TECH_TITLE_INDICATOR.test(title)) {
+        recorder?.skip(sightingOf(item), "keyword_mismatch", "No tech role word in the title");
+        continue;
+      }
 
       const normTitle = normalizeTitle(title);
       const tags = (item.tags || []).map((t) => t.toLowerCase().trim());
       const desc = (item.description || "").toLowerCase();
 
       let score = 0;
+      let bestQuery = "";
 
       // When no keywords configured, evaluate all tech jobs equally
       if (lowerKeywords.length === 0) {
@@ -181,6 +204,7 @@ export async function fetchRemoteOkJobs(
 
           // 1. Exact or normalized phrase match in title
           // Whole-word matching only (substrings let "ai" match "maintenance").
+          const before = score;
           if (hasWordBoundaryMatch(title, q)) {
             score = Math.max(score, 70);
           } else if (hasWordBoundaryMatch(normTitle, normQ)) {
@@ -193,6 +217,7 @@ export async function fetchRemoteOkJobs(
           if (wordsInTitle.length === words.length && words.length > 0) {
             score = Math.max(score, 50);
           }
+          if (score > before) bestQuery = q;
         }
 
         // 3. Concept matching in title and tags
@@ -225,13 +250,19 @@ export async function fetchRemoteOkJobs(
 
       // Keep candidates that pass the confidence threshold
       if (score >= 35 || (lowerKeywords.length > 0 && score >= 25)) {
-        scoredJobs.push({ item, score });
+        scoredJobs.push({ item, score, query: bestQuery });
+      } else {
+        recorder?.skip(sightingOf(item, bestQuery, score), "low_title_match", `Relevance ${score}`);
       }
     }
 
     // Sort descending by relevance score
     scoredJobs.sort((a, b) => b.score - a.score);
     const topScored = scoredJobs.slice(0, limit);
+    if (recorder) {
+      for (const s of topScored) recorder.saved(sightingOf(s.item, s.query, s.score));
+      for (const s of scoredJobs.slice(topScored.length)) recorder.skip(sightingOf(s.item, s.query, s.score), "daily_cap");
+    }
 
     const jobs: ScrapedJob[] = [];
     for (const { item } of topScored) {

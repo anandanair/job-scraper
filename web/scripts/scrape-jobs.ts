@@ -401,7 +401,7 @@ async function runScraper(ctx?: any) {
         siteStarted("ats", remainingDailyTarget);
         const queries = cli.query ? [cli.query] : settings.linkedinQueries;
         const dedupCache = await getExistingJobsCache(supabase);
-        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache);
+        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache, recorder);
         jobsFound("ats", atsJobs);
         siteFinished("ats", "done");
         if (atsJobs.length > 0) {
@@ -453,7 +453,7 @@ async function runScraper(ctx?: any) {
       const queries = cli.query ? [cli.query] : settings.linkedinQueries;
       const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
       const dedupCache = await getExistingJobsCache(supabase);
-      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache);
+      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache, recorder);
       jobsFound("remote_ok", remoteJobs);
       siteFinished("remote_ok", "done");
       if (remoteJobs.length > 0) {
