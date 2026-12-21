@@ -27,6 +27,8 @@
  * Keep this module free of Node and React imports: it also runs in CI.
  */
 
+import { stripDownloadGuide } from "./downloads";
+
 export type NotesSectionKind = "new" | "improved" | "fixed" | "notes" | "other";
 
 export interface NotesCard {
@@ -94,7 +96,7 @@ function toCard(item: string, icon: string | null): NotesCard | null {
 
 /** Parses curated or cleaned release markdown into sections of cards and items. */
 export function parseReleaseNotes(markdown: string): ReleaseNotes {
-  const { data, body } = splitFrontmatter(markdown || "");
+  const { data, body } = splitFrontmatter(stripDownloadGuide(markdown || ""));
   const sections: NotesSection[] = [];
   const summaryLines: string[] = [];
   let current: NotesSection | null = null;

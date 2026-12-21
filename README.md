@@ -49,10 +49,15 @@ It runs on your own computer as a desktop app for Windows and Mac. You bring you
 
 ### Option 1: Desktop app *(recommended)*
 
-Download the latest release from **[GitHub Releases](https://github.com/anandanair/shortlisted/releases/latest)**:
+Open the **[latest release](https://github.com/anandanair/shortlisted/releases/latest)** and download **one** file. The "Which file do I download?" table on that page links straight to it:
 
-- **Windows:** run `Shortlisted-Setup-<version>.exe`
-- **macOS:** open `Shortlisted-<version>-arm64.dmg` (Apple Silicon) or `Shortlisted-<version>-x64.dmg` (Intel) and drag **Shortlisted** to **Applications**
+| Your computer | Download this |
+| --- | --- |
+| **Windows** 10 or 11 | `Shortlisted-Setup-<version>.exe`, then run it |
+| **Mac with an Apple chip** (M1, M2, M3, M4…) | `Shortlisted-<version>-Mac-Apple-Chip.dmg`, then drag **Shortlisted** to **Applications** |
+| **Mac with an Intel chip** | `Shortlisted-<version>-Mac-Intel.dmg`, then drag **Shortlisted** to **Applications** |
+
+Not sure which Mac you have? Apple menu → **About This Mac**: "Chip: Apple M…" means Apple chip, "Processor: … Intel" means Intel. Ignore the other files on the release page; the app uses them to update itself.
 
 Prefer not to install? The **portable app** runs from a folder and opens in your browser:
 

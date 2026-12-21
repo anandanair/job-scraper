@@ -85,12 +85,16 @@ jobs:
           - os: windows-latest
             platform: win
             arch: x64
+          # dmg_label names the Mac installer for people (Shortlisted-<version>-Mac-Apple-Chip.dmg);
+          # web/src/lib/whats-new/downloads.ts links to these names from the release page.
           - os: macos-15
             platform: mac
             arch: arm64
+            dmg_label: Apple-Chip
           - os: macos-15-intel
             platform: mac
             arch: x64
+            dmg_label: Intel
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
@@ -141,7 +145,10 @@ jobs:
           if [ "${{ matrix.platform }}" = "win" ]; then
             npx electron-builder --win --x64 --publish never
           else
-            npx electron-builder --mac --${{ matrix.arch }} --publish never
+            # Only the dmg is renamed: the updater zip keeps "arm64" in its name, which
+            # electron-updater uses to pick the right file for Apple-chip Macs.
+            npx electron-builder --mac --${{ matrix.arch }} --publish never \
+              '-c.dmg.artifactName=Shortlisted-${version}-Mac-${{ matrix.dmg_label }}.${ext}'
           fi
         shell: bash
 
@@ -153,7 +160,9 @@ jobs:
         run: |
           shopt -s nullglob
           # latest-mac.yml is per-arch here; merge_mac_updater uploads one combined copy.
-          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.blockmap)
+          # The .exe and Mac .zip blockmaps speed up updates; the updater never uses the
+          # .dmg ones, so they stay out of the release to keep its file list short.
+          files=(desktop/dist/*.exe desktop/dist/*.dmg desktop/dist/*.zip desktop/dist/*.exe.blockmap desktop/dist/*.zip.blockmap)
           # latest.yml is the Windows updater metadata; Mac builds don't write it. nullglob only
           # drops unmatched patterns, not literal paths, so add it only when it exists.
           if [ -f desktop/dist/latest.yml ]; then files+=(desktop/dist/latest.yml); fi

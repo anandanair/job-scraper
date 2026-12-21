@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import { execSync } from "child_process";
 import { getPackagedMode, getRuntimeRoot } from "@/lib/paths";
+import { stripDownloadGuide } from "@/lib/whats-new/downloads";
 import {
   APP_NAME,
   BUILD_VERSION_MARKER,
@@ -187,7 +188,7 @@ export function parseReleaseMarkdown(body: string): ParsedReleaseNotes {
 
   let currentBucket: keyof ParsedReleaseNotes = "other";
 
-  for (const rawLine of body.split(/\r?\n/)) {
+  for (const rawLine of stripDownloadGuide(body).split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
 
