@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Cloud, Copy, Download, FolderOpen, Loader2, Upload } from "lucide-react";
+import { Cloud, Copy, Download, FolderOpen, HardDrive, Loader2, Upload } from "lucide-react";
 import { RestoreBackupButton } from "@/components/data/RestoreBackupButton";
+import { MoveDataDialog } from "@/components/data/MoveDataDialog";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 
 interface DataInfo {
@@ -35,6 +36,7 @@ function formatWhen(iso: string): string {
 export function DataSettings() {
   const [info, setInfo] = useState<DataInfo | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -147,19 +149,51 @@ export function DataSettings() {
               Restoring replaces everything in JobTrack with the backup.
             </p>
           </SettingsCard>
+
+          <SettingsCard className="space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">Sync across devices</h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Move your data to a free Supabase project to use JobTrack on more than one computer and run
+                searches in the cloud. The copy on this computer stays as it is.
+              </p>
+            </div>
+            <button type="button" onClick={() => setMoveOpen(true)} className={actionButton}>
+              <Cloud className="size-3.5" /> Move to Supabase
+            </button>
+          </SettingsCard>
         </>
       ) : (
-        <SettingsCard className="flex items-start gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
-            <Cloud className="size-4" />
-          </span>
-          <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">Your data is in Supabase</p>
-            <p className="text-xs text-muted-foreground">
-              It syncs across devices, and Supabase keeps it safe. Moving it to this computer comes in a later update.
-            </p>
+        <SettingsCard className="space-y-4">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <Cloud className="size-4" />
+            </span>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-foreground">Your data is in Supabase</p>
+              <p className="text-xs text-muted-foreground">It syncs across devices, and Supabase keeps it safe.</p>
+            </div>
           </div>
+          {info.localSupported && (
+            <div className="space-y-2 border-t border-border/60 pt-4">
+              <p className="text-xs text-muted-foreground">
+                Rather keep everything on this computer? Your Supabase project stays as it is, and runs move from
+                GitHub to this computer.
+              </p>
+              <button type="button" onClick={() => setMoveOpen(true)} className={actionButton}>
+                <HardDrive className="size-3.5" /> Move to this computer
+              </button>
+            </div>
+          )}
         </SettingsCard>
+      )}
+
+      {info && (info.mode === "local" || info.mode === "supabase") && (
+        <MoveDataDialog
+          open={moveOpen}
+          direction={info.mode === "local" ? "to-supabase" : "to-local"}
+          onOpenChange={setMoveOpen}
+        />
       )}
     </div>
   );
