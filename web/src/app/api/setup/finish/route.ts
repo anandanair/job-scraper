@@ -7,10 +7,13 @@ import { markSetupComplete } from "@/lib/setup/setupState";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { SETUP_STEP_COUNT } from "@/lib/setup/setupSteps";
 import { LEGACY_SETUP_COOKIE, SETUP_COOKIE, SETUP_COOKIE_OPTIONS } from "@/lib/setup/setup-cookie";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     let body: any = {};
     try {

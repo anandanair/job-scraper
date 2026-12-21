@@ -25,6 +25,7 @@ import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { createSupabaseServerClient, createSupabaseStaticClient } from "@/utils/supabase/server";
 import { resolveDbProfile, runWithProfile } from "@/lib/demo/profile";
+import { overlayRealAiSettingsIfDemo, withoutAiSettings } from "@/lib/demo/aiSettings";
 import type { DbProfile } from "@/lib/db/local/profile";
 import { unstable_cache } from "next/cache";
 import { PostgrestError } from "@supabase/supabase-js";
@@ -1524,8 +1525,13 @@ export async function deleteResumeStyleById(id: string): Promise<boolean> {
 
 /**
  * Fetches the active application settings from the 'app_settings' table.
+ * In demo mode: the demo workspace's settings with the user's real AI settings merged in.
  */
 export async function getAppSettings(): Promise<AppSettings | null> {
+  return overlayRealAiSettingsIfDemo(await readAppSettingsRow());
+}
+
+async function readAppSettingsRow(): Promise<AppSettings | null> {
   try {
     const supabase = createSupabaseStaticClient();
     const { data, error } = await supabase
@@ -1560,10 +1566,12 @@ export async function getAppSettings(): Promise<AppSettings | null> {
 export async function updateAppSettings(settings: Partial<AppSettings>): Promise<AppSettings> {
   const supabase = createSupabaseStaticClient();
   const current = await getAppSettings();
+  const isDemo = (await resolveDbProfile()) === "demo";
 
   const targetId = current?.id || "00000000-0000-0000-0000-000000000001";
   const payload = {
-    ...settings,
+    // A demo borrows the real AI settings; they are never written to the demo database.
+    ...(isDemo ? withoutAiSettings(settings) : settings),
     id: targetId,
     updated_at: new Date().toISOString(),
   };

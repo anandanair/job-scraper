@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { updateAppSettings, getAppSettings } from "@/lib/supabase/queries";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { MAX_SEARCH_QUERIES, MIN_SEARCH_QUERIES } from "@/lib/setup/setupSteps";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     const {

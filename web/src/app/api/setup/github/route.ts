@@ -10,6 +10,7 @@ import { updateAppSettings } from "@/lib/supabase/queries";
 import { unregisterLocalSchedule } from "@/lib/system/local-scheduler";
 import { isSupabaseConfigured, createSupabaseStaticClient } from "@/utils/supabase/server";
 import { isKnownRepoName, LEGACY_REPO_NAMES, UPSTREAM_OWNER, UPSTREAM_REPO } from "@/lib/brand";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -121,6 +122,8 @@ export async function GET() {
  * Validates token, auto-forks if needed, encrypts and sets repository secrets.
  */
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   // GitHub runs in the cloud and cannot reach a database on this computer.
   if (isLocalMode()) {
     return NextResponse.json(

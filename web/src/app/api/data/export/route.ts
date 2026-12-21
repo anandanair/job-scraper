@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { exportLocalDatabase, LocalDataError } from "@/lib/db/local/backup";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 /** Settings → Data → "Download a backup": streams shortlisted-backup-YYYY-MM-DD.tar.gz. */
 export async function GET() {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const upstream = await exportLocalDatabase();
     const day = new Date().toISOString().slice(0, 10);

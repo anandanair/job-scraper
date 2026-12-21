@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { LocalDataError, restoreLocalDatabase } from "@/lib/db/local/backup";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 import { appEnv } from "@/lib/env-compat";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ const ALLOWED_HOSTS = parseAllowedHosts(appEnv("ALLOWED_HOSTS"));
  * it applies the same request guard itself.
  */
 export async function POST(req: NextRequest) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   const verdict = checkApiRequest({
     method: req.method,
     host: req.headers.get("host"),

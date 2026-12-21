@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { formatResumeToText, evaluateJobFit } from "@/lib/llm";
 import { getCompanyIntelligence } from "@/lib/company-intel";
 import { validateLLMSettings } from "@/lib/llm/gateway";
+import { overlayRealAiSettingsIfDemo } from "@/lib/demo/aiSettings";
 import { Resume } from "@/types";
 
 /** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
@@ -65,7 +66,7 @@ export interface ScoreJobResult {
 
 /** Loads the AI settings the scorer needs from app_settings. */
 export async function loadScoringSettings(supabase: SupabaseClient): Promise<ScoringSettings> {
-  const { data: dbSettings } = await supabase
+  const { data: rawSettings } = await supabase
     .from("app_settings")
     .select(
       "llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, dream_job_profile, job_search_mode"
@@ -73,6 +74,8 @@ export async function loadScoringSettings(supabase: SupabaseClient): Promise<Sco
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  // In a demo, AI calls use the user's real AI settings (see lib/demo/aiSettings.ts).
+  const dbSettings = await overlayRealAiSettingsIfDemo(rawSettings as Record<string, any> | null);
 
   const validated = validateLLMSettings({
     provider: dbSettings?.llm_provider,

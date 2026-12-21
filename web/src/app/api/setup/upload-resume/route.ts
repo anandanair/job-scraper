@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { parseResumePdfDetailed } from "@/lib/resumeParser";
 import { upsertBaseResume } from "@/lib/supabase/queries";
 import { summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;

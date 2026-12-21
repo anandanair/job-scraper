@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { APP_NAME, SUPABASE_PROJECT_NAME } from "@/lib/brand";
+import { demoGuard } from "@/lib/demo/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,8 @@ function generateDbPass(): string {
 }
 
 export async function POST(req: Request) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
   try {
     const body = await req.json();
     const token = body?.token?.trim();
