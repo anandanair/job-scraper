@@ -86,6 +86,7 @@ Every AI assistant working in this repository MUST follow these three operationa
    - A query that uses a PostgREST feature the translator doesn't support yet fails loudly in local mode (`PGRST100`). Add the support **and** a contract test in `web/src/lib/db/local/rest/localFetch.test.ts` in the same change.
    - Every migration (`ALL_MIGRATIONS`, `init.sql`) must also run on PGlite: no `CREATE EXTENSION`, nothing Supabase-only beyond the shimmed roles, publication and schemas. `bootstrap.test.ts` checks this.
    - Local clients share one PGlite session through the db-host: send one statement per request with inlined literals. Never use `SET`, bind parameters or multi-statement transactions from a local client.
+   - A new table must be added to `MOVE_TABLES` (`web/src/lib/db/move/tables.ts`) in foreign-key order, or the move between Supabase and this computer leaves it behind; `copy.test.ts` fails until it is.
    - Browser live updates use `subscribeToTable()` (`web/src/lib/realtime/subscribe.ts`), never a raw Supabase channel. A new table needs a `change_log` trigger (a new `LOCAL_MIGRATIONS` entry) and an entry in `CHANGE_TABLES`.
    - Details: [`memory/context.md`](memory/context.md) §11.
 

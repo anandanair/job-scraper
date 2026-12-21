@@ -12,6 +12,8 @@ summary: JobTrack can now keep your data on your own computer. Pick "On this com
 - Backups — Settings → Data shows where your data is kept. Download a backup anytime, and restore it on this or another computer.
 <!-- icon: route -->
 - Sync across devices — Prefer to use JobTrack on more than one computer, or run searches in the cloud? Pick "Sync across devices" in setup to use a free Supabase account, as before.
+<!-- icon: briefcase -->
+- Move your data anytime — Settings → Data can move everything to Supabase, or from Supabase to this computer. Nothing switches until every job, resume and setting has been copied, and the copy you leave stays as it was.
 
 ### Fixed
 
@@ -19,5 +21,5 @@ summary: JobTrack can now keep your data on your own computer. Pick "On this com
 
 ### Before you update
 
-- Already using Supabase? Nothing changes: your data stays where it is. Moving data between Supabase and your computer comes in a later update.
-- Running searches in the cloud with GitHub needs your data in the cloud, so it isn't available when your data is on this computer.
+- Already using Supabase? Nothing changes: your data stays where it is. To bring it to this computer, use Settings → Data → Move to this computer.
+- Running searches in the cloud with GitHub needs your data in the cloud, so it isn't available when your data is on this computer. If you move your data to this computer, your daily runs switch to this computer at the same time, and the cloud runs stop once your GitHub copy is updated.
