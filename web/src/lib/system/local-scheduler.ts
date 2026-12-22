@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { spawn, spawnSync } from "child_process";
 import { getMetaDir } from "@/lib/meta-dir";
+import { shouldUseCompiledWorker } from "./compiled-worker";
 import {
   getDataDir,
   getPackagedMode,
@@ -661,7 +662,8 @@ export function triggerPipelineBackground(
   const flags = [...(force ? ["--force"] : []), ...(options.firstRun ? ["--first-run"] : [])];
   let cmd = "npx";
   let args: string[] = ["tsx", scriptPath, ...flags];
-  if (fs.existsSync(/*turbopackIgnore: true*/ compiledPipelinePath)) {
+  const canRunSource = fs.existsSync(/*turbopackIgnore: true*/ scriptPath) && fs.existsSync(/*turbopackIgnore: true*/ tsxCli);
+  if (shouldUseCompiledWorker(compiledPipelinePath, webDir, canRunSource)) {
     cmd = process.execPath;
     args = [compiledPipelinePath, ...flags];
   } else {

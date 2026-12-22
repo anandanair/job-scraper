@@ -86,7 +86,7 @@ graph TD
 ├── scripts/                    # Zero-dependency cross-platform launcher, packagers & self-updater helpers
 │   ├── launch-helper.mjs       # Port 3000 reuse, lock-hash / production build guard (npm stdout routed to stderr), and /api/system/health browser opener
 │   ├── portable-launcher.mjs   # Phase 1 zero-Node portable launcher (port 3000-3099 fallback + health check + browser open)
-│   ├── build-workers.mjs       # Bundles web/scripts/*.ts into web/dist-workers/*.cjs via esbuild
+│   ├── build-workers.mjs       # Bundles web/scripts/*.ts into web/dist-workers/*.cjs via esbuild (used when packaged, or in a checkout only while newer than web/src + web/scripts: `shouldUseCompiledWorker` in web/src/lib/system/compiled-worker.ts, used by worker-command.ts, "Run now" and the pipeline's steps; otherwise tsx)
 │   ├── build-portable.mjs      # Assembles Shortlisted-portable-<os>-<arch>(.zip) with bundled Node runtime
 │   ├── build-desktop-main.mjs  # Compiles desktop/src/{main,preload}.ts via esbuild + copies the loading screen and logo into dist-electron/loading/
 │   ├── build-desktop-resources.mjs # Stages standalone app + compiled workers into desktop/resources/app

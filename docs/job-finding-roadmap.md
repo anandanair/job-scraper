@@ -53,12 +53,12 @@ Without this, nothing later can be tuned or proven.
 
 - [x] Record where every job came from: source, search query, plan version (empty for now), run ID (plan version column comes with Phase 2)
 - [x] Record how far each job got: seen → skipped (and why) → posting read → scored → good match
-- [ ] Record what the user did: opened, saved, applied, dismissed (with a one-tap reason), interview (done: interested, applied, passed with a reason; not yet: opened)
+- [x] Record what the user did: opened, saved, applied, dismissed (with a one-tap reason), interview (interested, applied, passed with a reason; opens are not tracked, decision 5)
 - [x] Keep skipped jobs as small "seen" rows (ID, title, company, reason), not full postings
 - [x] Per-search and per-source totals for each run: seen, read, scored, good matches
 - [x] Spot check: each run, fully score a small random sample of skipped jobs
 - [x] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
-- [ ] Write down baseline numbers for the table above
+- [ ] Write down baseline numbers for the table above (daily runs from 2026-12-21; write them down around 2027-01-04)
 
 **Done when:** for any run we can say which searches and sources produced the good matches, and how many good jobs the filters threw away.
 
@@ -188,5 +188,5 @@ Phase 1 (b, c) ─────────────────────�
 
 - [ ] Index repo name, and whether it's CC0 or CC BY
 - [ ] Which plan changes may apply without approval
-- [ ] Spot-check sample size per run (AI cost compared with confidence)
+- [x] Spot-check sample size per run (AI cost compared with confidence): 5 per run, within the daily scoring limit (decision 6)
 - [ ] Which countries to seed first
