@@ -82,6 +82,16 @@ export interface SpotCheckResult {
   skipped?: string;
 }
 
+/** Why a spot check didn't run, in plain words (log and run report). */
+export const SPOT_CHECK_SKIP_LABELS: Record<string, string> = {
+  dry_run: "this was a dry run",
+  no_ai_key: "no AI key is set up",
+  nothing_skipped: "no skipped jobs could be checked",
+  daily_limit: "today's scoring limit was already used",
+  no_resume: "there's no resume to score against",
+  error: "something went wrong",
+};
+
 export const emptySpotCheck = (skipped?: string): SpotCheckResult => ({
   checked: 0,
   rescued: 0,

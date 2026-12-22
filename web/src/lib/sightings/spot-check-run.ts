@@ -20,9 +20,16 @@ import {
   pickSpotCheck,
   runSpotCheck,
   SPOT_CHECK_SIZE,
+  SPOT_CHECK_SKIP_LABELS,
   type SpotCheckDeps,
   type SpotCheckResult,
 } from "./spot-check";
+
+/** A spot check that didn't run, with the reason in the log. */
+function skippedCheck(reason: string, detail?: string): SpotCheckResult {
+  console.log(`[Spot check] Skipped: ${SPOT_CHECK_SKIP_LABELS[reason] ?? reason}${detail ? ` (${detail})` : ""}.`);
+  return emptySpotCheck(reason);
+}
 
 export type CheckedBy = "spot_check" | "manual_check";
 
@@ -118,19 +125,19 @@ export interface SpotCheckRunOptions {
  */
 export async function spotCheckSkippedJobs(opts: SpotCheckRunOptions): Promise<SpotCheckResult> {
   const { supabase, recorder } = opts;
-  if (opts.dryRun) return emptySpotCheck("dry_run");
-  if (!opts.hasAiKey) return emptySpotCheck("no_ai_key");
+  if (opts.dryRun) return skippedCheck("dry_run");
+  if (!opts.hasAiKey) return skippedCheck("no_ai_key");
   const pool = recorder.judgedSkips();
-  if (pool.length === 0) return emptySpotCheck("nothing_skipped");
+  if (pool.length === 0) return skippedCheck("nothing_skipped");
 
   try {
     const scoring = await loadScoringSettings(supabase);
     const allowance = await scoringAllowance(supabase, scoring.dbSettings);
-    if (allowance === 0) return emptySpotCheck("daily_limit");
+    if (allowance === 0) return skippedCheck("daily_limit");
 
     const exclude = opts.linkedinBlocked ? (e: SightingEntry) => e.source === "linkedin" : undefined;
     const picks = pickSpotCheck(pool, Math.min(opts.size ?? SPOT_CHECK_SIZE, allowance), Math.random, exclude);
-    if (picks.length === 0) return emptySpotCheck("nothing_skipped");
+    if (picks.length === 0) return skippedCheck("nothing_skipped");
 
     const deps = await prepareChecks(supabase, "spot_check", { linkedinConfig: opts.linkedinConfig, scoring });
     console.log(`[Spot check] Scoring ${picks.length} skipped job(s) to see if the filters missed a good match...`);
@@ -146,7 +153,6 @@ export async function spotCheckSkippedJobs(opts: SpotCheckRunOptions): Promise<S
     return result;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[Spot check] Skipped: ${message}`);
-    return emptySpotCheck(/resume/i.test(message) ? "no_resume" : "error");
+    return skippedCheck(/resume/i.test(message) ? "no_resume" : "error", message);
   }
 }

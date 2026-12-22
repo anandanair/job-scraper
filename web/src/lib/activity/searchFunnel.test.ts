@@ -68,12 +68,14 @@ describe("readSpotCheck", () => {
       rescued: 1,
       unreadable: 0,
       rescuedJobs: [{ jobId: "123", title: "Dev", company: "Acme", score: 71, reason: "Wrong seniority" }],
+      skipped: null,
     });
   });
 
-  it("is null when the check didn't run", async () => {
+  it("says why the check didn't run, except on dry runs", async () => {
     const { readSpotCheck } = await import("./searchFunnel");
     expect(readSpotCheck({ checked: 0, skipped: "dry_run" })).toBeNull();
+    expect(readSpotCheck({ checked: 0, skipped: "daily_limit" })?.skipped).toBe("today's scoring limit was already used");
     expect(readSpotCheck(undefined)).toBeNull();
   });
 });

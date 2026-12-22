@@ -1,4 +1,5 @@
 import { isSkipReason, SKIP_REASON_LABELS, type SkipReason } from "@/lib/sightings/codes";
+import { SPOT_CHECK_SKIP_LABELS } from "@/lib/sightings/spot-check";
 
 /**
  * The "How we searched" view of a scrape run, read from metrics.funnel (written by the
@@ -115,11 +116,18 @@ export interface SpotCheckView {
   rescued: number;
   unreadable: number;
   rescuedJobs: { jobId: string; title: string; company: string; score: number; reason: string | null }[];
+  /** Why it didn't run, in plain words (null when it ran). */
+  skipped: string | null;
 }
 
 export function readSpotCheck(raw: unknown): SpotCheckView | null {
   const s = obj(raw);
-  if (s.skipped || (num(s.checked) === 0 && num(s.unreadable) === 0)) return null;
+  if (typeof s.skipped === "string" && s.skipped) {
+    // A dry run is expected; every other reason is worth a line in the report.
+    if (s.skipped === "dry_run") return null;
+    return { checked: 0, rescued: 0, unreadable: 0, rescuedJobs: [], skipped: SPOT_CHECK_SKIP_LABELS[s.skipped] ?? s.skipped };
+  }
+  if (num(s.checked) === 0 && num(s.unreadable) === 0) return null;
   const jobs = Array.isArray(s.rescued_jobs) ? s.rescued_jobs.map(obj) : [];
   return {
     checked: num(s.checked),
@@ -134,5 +142,6 @@ export function readSpotCheck(raw: unknown): SpotCheckView | null {
         score: num(j.score),
         reason: isSkipReason(j.reason) ? SKIP_REASON_LABELS[j.reason] : null,
       })),
+    skipped: null,
   };
 }

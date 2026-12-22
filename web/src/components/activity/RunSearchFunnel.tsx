@@ -104,7 +104,13 @@ function SpotCheckCard({ check }: { check: SpotCheckView }) {
     <div className="space-y-2 rounded-2xl border border-border/70 bg-card px-4 py-3">
       <p className="flex items-start gap-2 text-sm text-foreground-secondary">
         <LifeBuoy className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
-        <span className="text-pretty">{check.checked > 0 ? line : "We couldn't read the skipped jobs we picked to check this time."}</span>
+        <span className="text-pretty">
+          {check.skipped
+            ? `We didn't check any skipped jobs this time: ${check.skipped}.`
+            : check.checked > 0
+              ? line
+              : "We couldn't read the skipped jobs we picked to check this time."}
+        </span>
       </p>
       {check.rescuedJobs.length > 0 && (
         <ul className="space-y-1">
