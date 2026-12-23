@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
+import { SEARCH_PLANS_SQL } from "./sql/search-plans";
 
 export interface Migration {
   id: string;
@@ -952,6 +953,17 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261221_03_job_sightings')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261223_01_search_plans",
+    title: "Search Plan",
+    description:
+      "Adds search_plans (what you want and how to look for it, with its history), search_term_runs (so searches can take turns), and which plan version and direction found each listing.",
+    sql: `${SEARCH_PLANS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261223_01_search_plans')
 ON CONFLICT DO NOTHING;`,
   },
 ];
