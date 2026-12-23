@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import { usePathname } from "next/navigation";
 import {
   Database,
@@ -77,9 +78,14 @@ export default function SchemaUpdateBanner() {
 
   const handleCopy = () => {
     if (!status?.sql) return;
-    navigator.clipboard.writeText(status.sql);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2500);
+    void copyToClipboard(status.sql).then((ok) => {
+      if (!ok) {
+        toast.error("Couldn't copy to the clipboard");
+        return;
+      }
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2500);
+    });
   };
 
   const handleVerify = async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   Plus,
   Trash2,
@@ -216,9 +217,11 @@ export function BulletListEditor({
       .filter((b) => b.trim() !== "")
       .map((b) => `• ${b.trim()}`)
       .join("\n");
-    navigator.clipboard.writeText(text);
-    setCopiedNotification(true);
-    setTimeout(() => setCopiedNotification(false), 2000);
+    void copyToClipboard(text).then((ok) => {
+      if (!ok) return;
+      setCopiedNotification(true);
+      setTimeout(() => setCopiedNotification(false), 2000);
+    });
   };
 
   const nonEmptyCount = safeBullets.filter((b) => b.trim() !== "").length;

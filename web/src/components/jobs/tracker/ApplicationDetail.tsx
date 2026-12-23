@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
+import { copyToClipboard } from "@/lib/clipboard";
 import Link from "next/link";
 import {
   CalendarClock,
@@ -130,10 +131,10 @@ export default function ApplicationDetail({
   const visibleTimeline = showAllTimeline ? timeline : timeline.slice(0, 6);
 
   const copy = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       toast.success("Copied");
-    } catch {
+    } else {
       toast.error("Couldn't copy. Your browser blocked the clipboard.");
     }
   };

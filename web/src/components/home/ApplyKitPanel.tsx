@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import { COVER_LETTER_CHANGED, type CoverLetterChangedDetail } from "@/lib/cover-letter-events";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import Link from "next/link";
 import {
   Check,
@@ -80,11 +81,11 @@ export function ApplyKitPanel({
 
   const copyText = async (id: string, value?: string | null) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       setCopiedId(id);
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
-    } catch {
+    } else {
       toast.error("Couldn't copy. Your browser blocked the clipboard.");
     }
   };

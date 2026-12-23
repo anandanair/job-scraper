@@ -1,11 +1,12 @@
 import { LiveActivityProvider } from "@/components/activity/LiveActivity";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
 import Footer from "@/components/Footer";
 import UpdateNotifier from "@/components/UpdateNotifier";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
+import { PhonePairingBanner } from "@/components/phone/PhonePairingBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
@@ -37,7 +38,13 @@ export const metadata: Metadata = {
   title: APP_NAME,
   applicationName: APP_NAME,
   description: `${APP_NAME}: ${APP_TAGLINE.toLowerCase()}. Finds jobs, scores how well they fit, tailors your resume and tracks your applications.`,
-  appleWebApp: { title: APP_NAME },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -90,6 +97,7 @@ export default function RootLayout({
           <DemoBanner />
           <UpdateNotifier />
           <SchemaUpdateBanner />
+          <PhonePairingBanner />
           <RealtimeJobsProvider>
             <RealtimeUpdateToast />
             {/* Main content area with overflow scrolling */}
