@@ -14,3 +14,9 @@ export function takeHomeChanged(): boolean {
   changed = false;
   return was;
 }
+
+/**
+ * Jobs already kept, passed or put off since the app was opened. Going back to the sorting screen
+ * shows its old list, so it leaves these out.
+ */
+export const sortedJobs = new Set<string>();

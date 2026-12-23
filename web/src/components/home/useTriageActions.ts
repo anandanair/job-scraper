@@ -36,12 +36,15 @@ export function useTriageActions({
   setTriageJobs,
   setHabitState,
   undoWith = "toast",
+  onNotSaved,
 }: {
   setSprintJobs: Dispatch<SetStateAction<Job[]>>;
   setTriageJobs: Dispatch<SetStateAction<Job[]>>;
   setHabitState: Dispatch<SetStateAction<HabitState>>;
   /** "toast" offers Undo for pass and later in a toast; "button" keeps the last action of any kind for the page's own Undo. */
   undoWith?: "toast" | "button";
+  /** A change couldn't be saved and the job is back in the lists. */
+  onNotSaved?: (job: Job) => void;
 }) {
   const { markJobMutated } = useRealtimeJobs();
   const [undoRecord, setUndoRecord] = useState<UndoRecord | null>(null);
@@ -93,7 +96,7 @@ export function useTriageActions({
           snoozed_until: record.previousSnoozedUntil,
         });
       } catch {
-        // Non-fatal
+        toast.error("Couldn't undo that. Check your connection and try again.");
       }
     },
     [markJobMutated, clearUndo, putBack],
@@ -138,10 +141,15 @@ export function useTriageActions({
         await patchJob(job.job_id, changes);
         if (fromTriage) await recordProgress(false);
       } catch (err) {
+        // Not saved (a phone that lost its signal, say): bring the job back instead of losing it.
+        setUndoRecord((current) => (current === record ? null : current));
+        toast.dismiss(UNDO_TOAST_ID);
+        putBack(record);
+        onNotSaved?.(job);
         toast.error(err instanceof Error ? err.message : "Couldn't save that. Try again.");
       }
     },
-    [markJobMutated, recordUndo, setSprintJobs, setTriageJobs, recordProgress],
+    [markJobMutated, recordUndo, setSprintJobs, setTriageJobs, recordProgress, putBack, onNotSaved],
   );
 
   const pass = useCallback(
@@ -168,14 +176,13 @@ export function useTriageActions({
       markJobMutated(job.job_id);
       // A leftover pass/later undo would now act on the wrong job.
       clearUndo();
-      if (undoWith === "button") {
-        recordUndo({
-          job,
-          type: "keep",
-          previousInterest: job.is_interested ?? null,
-          previousSnoozedUntil: job.snoozed_until ?? null,
-        });
-      }
+      const record: UndoRecord = {
+        job,
+        type: "keep",
+        previousInterest: job.is_interested ?? null,
+        previousSnoozedUntil: job.snoozed_until ?? null,
+      };
+      if (undoWith === "button") recordUndo(record);
       setHabitState((prev) => ({
         ...prev,
         triage_count_today: prev.triage_count_today + 1,
@@ -186,11 +193,14 @@ export function useTriageActions({
       try {
         await patchJob(job.job_id, { is_interested: true });
         await recordProgress(true);
-      } catch {
-        // Non-fatal
+      } catch (err) {
+        setUndoRecord((current) => (current === record ? null : current));
+        putBack(record);
+        onNotSaved?.(job);
+        toast.error(err instanceof Error ? err.message : "Couldn't save that. Try again.");
       }
     },
-    [markJobMutated, clearUndo, undoWith, recordUndo, setHabitState, setTriageJobs, setSprintJobs, recordProgress],
+    [markJobMutated, clearUndo, undoWith, recordUndo, setHabitState, setTriageJobs, setSprintJobs, recordProgress, putBack, onNotSaved],
   );
 
   const undo = useCallback(() => {

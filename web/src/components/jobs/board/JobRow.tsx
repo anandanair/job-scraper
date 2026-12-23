@@ -3,6 +3,7 @@
 import { forwardRef } from "react";
 import { FileCheck2, Mail, ThumbsDown } from "lucide-react";
 import type { Job } from "@/types";
+import { realValue, shortSalary } from "@/lib/job-format";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,8 +14,6 @@ function scoreTone(score: number) {
   if (score >= 40) return "bg-warning-soft text-warning-soft-foreground";
   return "bg-surface-raised text-muted-foreground";
 }
-
-const notSpecified = (v: string | null | undefined) => !v || /^not (specified|applicable)$/i.test(v.trim());
 
 interface JobRowProps {
   job: Job;
@@ -29,13 +28,7 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
   const isNew = job.scraped_at && Date.now() - new Date(job.scraped_at).getTime() < DAY_MS;
   const hasResume = Boolean(job.customized_resume_id || job.customized_resumes);
   const hasLetter = Array.isArray(job.cover_letters) ? job.cover_letters.length > 0 : Boolean(job.cover_letters?.id);
-  const salary =
-    job.salary_min || job.salary_max
-      ? `${job.salary_currency || ""} ${[job.salary_min, job.salary_max]
-          .filter(Boolean)
-          .map((n) => (Number(n) >= 1000 ? `${Math.round(Number(n) / 100) / 10}k` : String(n)))
-          .join("–")}`.trim()
-      : null;
+  const salary = shortSalary(job);
 
   return (
     <li ref={ref} className="group relative">
@@ -67,13 +60,13 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {job.company}
-            {!notSpecified(job.location) && <span className="text-subtle-foreground"> · {job.location}</span>}
+            {realValue(job.location) && <span className="text-subtle-foreground"> · {job.location}</span>}
           </span>
           <span className="mt-1.5 flex flex-wrap items-center gap-1">
             {isNew && (
               <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary-soft-foreground">New</span>
             )}
-            {!notSpecified(job.workplace_type) && (
+            {realValue(job.workplace_type) && (
               <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium capitalize text-muted-foreground">
                 {job.workplace_type}
               </span>
