@@ -63,7 +63,7 @@ const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: st
   },
   new: {
     title: "No new jobs",
-    body: "Run a job search in Settings, or import a job you found yourself.",
+    body: "Shortlisted adds jobs here after each search. You can also import a job you found yourself.",
     cta: { label: "Open Settings", href: "/settings?tab=cloud" },
   },
 };

@@ -29,6 +29,8 @@ import OutcomesCard from "@/components/analytics/OutcomesCard";
 import BestMatchesCard from "@/components/analytics/BestMatchesCard";
 import JobPipelineCard from "@/components/analytics/JobPipelineCard";
 import SearchPerformanceCard from "@/components/analytics/SearchPerformanceCard";
+import { getPlanState } from "@/lib/plan/store";
+import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { getSearchPerformance } from "@/lib/sightings/performance-server";
 
 export const dynamic = "force-dynamic";
@@ -61,7 +63,7 @@ export default async function AnalyticsPage() {
   ).padStart(2, "0")}`;
 
   // Each call fails soft so the page still renders (with zeros) when one is unavailable.
-  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker, searchPerf] = await Promise.all([
+  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker, searchPerf, planState] = await Promise.all([
     getCachedDashboardStats(serverToday).catch(() => null),
     getAppSettings().catch(() => null),
     getJobsTabCounts().catch(() => null),
@@ -69,6 +71,7 @@ export default async function AnalyticsPage() {
     getLastScrapedAt().catch(() => null),
     getAppliedTrackerJobs().catch(() => null),
     getSearchPerformance(30),
+    getPlanState(createSupabaseStaticClient()).catch(() => null),
   ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
@@ -152,7 +155,7 @@ export default async function AnalyticsPage() {
 
           <OutcomesCard byStatus={counts.byStatus} funnel={buildProgressFunnel(jobs)} />
 
-          {searchPerf && <SearchPerformanceCard perf={searchPerf} />}
+          {searchPerf && <SearchPerformanceCard perf={searchPerf} plan={planState?.status === "active" ? planState.active.plan : null} />}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <div className="min-w-0 lg:col-span-3">

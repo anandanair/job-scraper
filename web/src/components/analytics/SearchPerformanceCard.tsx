@@ -1,17 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { Fragment } from "react";
+import Link from "next/link";
 import { AlertTriangle, Copy, ExternalLink, LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
 import { copyToClipboard } from "@/lib/clipboard";
-import { buildShareText, isWeakSearch, shareIssueUrl, type SearchPerformance } from "@/lib/sightings/performance";
+import { buildShareText, groupByDirection, isWeakSearch, shareIssueUrl, type SearchPerformance } from "@/lib/sightings/performance";
+import type { SearchPlan } from "@/lib/plan/types";
 import { card, cardHint, cardTitle, pillLink } from "./ui";
 
 const fmt = (n: number) => n.toLocaleString();
 
 /** How each search did over the last 30 days, with an opt-in anonymous share. */
-export default function SearchPerformanceCard({ perf }: { perf: SearchPerformance }) {
+export default function SearchPerformanceCard({ perf, plan }: { perf: SearchPerformance; plan: SearchPlan | null }) {
   const { searches, totals, checks } = perf;
+  const groups = groupByDirection(searches, plan);
   const weak = searches.filter(isWeakSearch).length;
 
   const copy = async () => {
@@ -51,8 +54,10 @@ export default function SearchPerformanceCard({ perf }: { perf: SearchPerformanc
           {weak > 0 && (
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {weak === 1 ? "1 search hasn't" : `${weak} searches haven't`} found a good match yet. Try other search terms in
-              Settings.
+              {weak === 1 ? "1 search hasn't" : `${weak} searches haven't`} found a good match yet. Try other search words in your plan.
+              <Link href="/plan" className="shrink-0 font-semibold underline underline-offset-2">
+                Open plan
+              </Link>
             </p>
           )}
           <div className="mt-4 overflow-x-auto">
@@ -67,22 +72,33 @@ export default function SearchPerformanceCard({ perf }: { perf: SearchPerformanc
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {searches.map((s) => (
-                  <tr key={`${s.source}\u0000${s.query}`}>
-                    <td className="max-w-0 py-2 pr-3">
-                      <span className="flex items-center gap-1.5">
-                        {isWeakSearch(s) && <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-label="No good matches yet" />}
-                        <span className="truncate font-medium text-foreground">{s.query || "Company job boards"}</span>
-                      </span>
-                      <span className="block text-xs text-muted-foreground">{s.sourceLabel}</span>
-                    </td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-foreground-secondary">{fmt(s.seen)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums text-foreground-secondary">{fmt(s.scored)}</td>
-                    <td className="py-2 pr-3 text-right tabular-nums font-semibold text-foreground">{fmt(s.good)}</td>
-                    <td className="py-2 text-right tabular-nums text-foreground-secondary">
-                      {s.goodRate === null ? "–" : `${s.goodRate}%`}
-                    </td>
-                  </tr>
+                {groups.map((g) => (
+                  <Fragment key={g.name ?? ""}>
+                    {(g.name || groups.length > 1) && (
+                      <tr>
+                        <th scope="colgroup" colSpan={5} className="pb-1 pt-4 text-left text-xs font-semibold text-foreground-secondary">
+                          {g.name ?? "Not in your plan now"}
+                        </th>
+                      </tr>
+                    )}
+                    {g.searches.map((s) => (
+                      <tr key={`${s.source}\u0000${s.query}`}>
+                        <td className="max-w-0 py-2 pr-3">
+                          <span className="flex items-center gap-1.5">
+                            {isWeakSearch(s) && <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-label="No good matches yet" />}
+                            <span className="truncate font-medium text-foreground">{s.query || "Company job boards"}</span>
+                          </span>
+                          <span className="block text-xs text-muted-foreground">{s.sourceLabel}</span>
+                        </td>
+                        <td className="py-2 pr-3 text-right tabular-nums text-foreground-secondary">{fmt(s.seen)}</td>
+                        <td className="py-2 pr-3 text-right tabular-nums text-foreground-secondary">{fmt(s.scored)}</td>
+                        <td className="py-2 pr-3 text-right tabular-nums font-semibold text-foreground">{fmt(s.good)}</td>
+                        <td className="py-2 text-right tabular-nums text-foreground-secondary">
+                          {s.goodRate === null ? "–" : `${s.goodRate}%`}
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

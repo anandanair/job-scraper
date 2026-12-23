@@ -152,7 +152,7 @@ export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStep
 
       <p className="relative mt-6 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-px size-4 shrink-0 text-primary" />
-        Your jobs, resume and keys stay in your own accounts. Change anything later in Settings.
+        Your jobs, resume and keys stay in your own accounts. You can change anything later.
       </p>
     </aside>
   );

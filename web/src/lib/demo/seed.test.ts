@@ -6,6 +6,8 @@ import { bootstrapLocalDatabase } from "@/lib/db/local/bootstrap";
 import { createLocalFetch } from "@/lib/db/local/rest/localFetch";
 import { MOVE_TABLES } from "@/lib/db/move/tables";
 import { cleanCompanyName } from "@/lib/company-intel/validators";
+import { getPlanView } from "@/lib/plan/service";
+import { planProblems } from "@/lib/plan/validate";
 import { buildDemoFixture, DEMO_SEED_TABLES } from "./fixture";
 import { seedDemoDatabase } from "./seed";
 
@@ -58,6 +60,13 @@ describe("demo fixture", () => {
     expect(await count("linkedin_geo_locations")).toBeGreaterThan(0);
     const { data } = await supabase.from("app_settings").select("setup_completed, llm_api_key").single();
     expect(data).toEqual({ setup_completed: true, llm_api_key: null });
+  });
+
+  it("has an approved plan with changes to decide on", async () => {
+    const view = await getPlanView(supabase);
+    expect(view).toMatchObject({ status: "active", version: 2, resumeChanged: false, history: [{ version: 2, active: true }, { version: 1 }] });
+    expect(planProblems(view.plan)).toEqual([]);
+    expect(view.changes).toHaveLength(2);
   });
 
   it("is idempotent: seeding again gives the same counts", async () => {

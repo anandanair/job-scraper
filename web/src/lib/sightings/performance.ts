@@ -1,4 +1,6 @@
 import { UPSTREAM_URL } from "@/lib/brand";
+import { termDirections } from "@/lib/plan/to-profile";
+import type { SearchPlan } from "@/lib/plan/types";
 import { sourceLabel } from "@/lib/activity/searchFunnel";
 
 /**
@@ -71,6 +73,24 @@ export function readSearchPerformance(raw: unknown, days: number): SearchPerform
       manualRescued: num(c.manual_rescued),
     },
   };
+}
+
+export interface SearchGroup {
+  /** The plan's direction these searches belong to; null for the rest. */
+  name: string | null;
+  searches: SearchStat[];
+}
+
+/**
+ * Searches under the plan's directions, in the plan's order. Old search words and sites without
+ * any come last. No totals per direction: a job found by two searches counts in both rows.
+ */
+export function groupByDirection(searches: SearchStat[], plan: SearchPlan | null): SearchGroup[] {
+  const owner = plan ? termDirections(plan) : new Map<string, string>();
+  const of = (id: string | undefined) => searches.filter((s) => owner.get(s.query.toLowerCase()) === id);
+  return [...(plan?.directions ?? []).map((d) => ({ name: d.name as string | null, searches: of(d.id) })), { name: null, searches: of(undefined) }].filter(
+    (g) => g.searches.length > 0
+  );
 }
 
 /** A search worth a look: enough scored jobs and not one good match. */

@@ -1,6 +1,8 @@
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { cleanCompanyName } from "@/lib/company-intel/validators";
 import type { CurationPlan, Resume } from "@/types";
+import { planFromSettings } from "@/lib/plan/from-settings";
+import { resumeFingerprint } from "@/lib/plan/resume-fp";
 import { DEMO_TIMEZONE, demoUuid, makeDemoClock, type DemoClock } from "./clock";
 import { buildCompanyProfileRow, DEMO_COMPANIES } from "./companies";
 import { buildFillerJobs, buildHeroJobs, type DemoJobRow } from "./jobs";
@@ -8,6 +10,7 @@ import {
   buildBaseResume,
   DEMO_DREAM_PROFILE,
   DEMO_PERSONA,
+  DEMO_PLAN,
   DEMO_SCREENING_VAULT,
   DEMO_SEARCH_LOCATIONS,
   DEMO_SKILLS,
@@ -26,6 +29,7 @@ export const DEMO_SEED_TABLES = [
   "job_interview_prep",
   "company_profiles",
   "automation_runs",
+  "search_plans",
 ] as const;
 
 export type DemoSeedTable = (typeof DEMO_SEED_TABLES)[number];
@@ -301,6 +305,61 @@ function automationRuns(clock: DemoClock): Row[] {
   ];
 }
 
+/** The plan in use, the one made from the old settings before it, and two changes to decide on. */
+function planRows(clock: DemoClock, settings: Row, resume: Resume): Row[] {
+  const resume_fp = resumeFingerprint(resume);
+  return [
+    {
+      id: demoUuid("plan", 1),
+      version: 1,
+      status: "superseded",
+      origin: "upgrade",
+      plan: planFromSettings(settings),
+      changes: [],
+      resume_fp,
+      created_at: clock.daysAgo(12),
+      approved_at: clock.daysAgo(12),
+    },
+    {
+      id: demoUuid("plan", 2),
+      version: 2,
+      status: "active",
+      origin: "edit",
+      plan: DEMO_PLAN,
+      changes: [],
+      resume_fp,
+      created_at: clock.daysAgo(8),
+      approved_at: clock.daysAgo(8),
+    },
+    {
+      id: demoUuid("plan", 3),
+      version: null,
+      status: "draft",
+      origin: "proposal",
+      plan: DEMO_PLAN,
+      changes: [
+        {
+          id: "c1",
+          op: "add_terms",
+          direction: "frontend-engineering",
+          terms: ["Frontend Platform Engineer"],
+          reason: "One of your best matches has this title, and none of your search words find it.",
+        },
+        {
+          id: "c2",
+          op: "remove_terms",
+          direction: "product-engineering",
+          terms: ["Software Engineer Dashboard"],
+          reason: "Employers rarely use these words together in a job title.",
+        },
+      ],
+      resume_fp: null,
+      created_at: clock.daysAgo(1),
+      approved_at: null,
+    },
+  ];
+}
+
 /**
  * The whole demo workspace as rows per table. Dates are relative to `now`, so the same
  * fixture always looks recent.
@@ -366,7 +425,7 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
     last_scraped_at: clock.hoursAgo(6),
     dream_job_profile: DEMO_DREAM_PROFILE,
     search_locations: DEMO_SEARCH_LOCATIONS,
-    job_search_mode: "get_hired_fast",
+    job_search_mode: "dream_hunter",
     automation_mode: "local",
     setup_step: 6,
     setup_completed: true,
@@ -413,5 +472,6 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
     ],
     company_profiles: companyProfiles,
     automation_runs: automationRuns(clock),
+    search_plans: planRows(clock, appSettings, base as unknown as Resume),
   };
 }

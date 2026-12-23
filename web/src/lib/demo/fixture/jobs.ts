@@ -1,4 +1,4 @@
-import type { ApplicationOutcome, ApplicationStep, ScoreBreakdown, StatusHistoryEntry } from "@/types";
+import type { ApplicationOutcome, ApplicationStep, JobLimitCheck, ScoreBreakdown, StatusHistoryEntry } from "@/types";
 import type { DemoClock } from "./clock";
 import { seededRandom } from "./clock";
 import { companyBySlug, type DemoCompany } from "./companies";
@@ -27,6 +27,7 @@ interface JobSpec {
   gaps: string[];
   strengths?: string[];
   redFlags?: string[];
+  limits?: JobLimitCheck[];
   advice?: string;
   stack: string[];
   mission: string;
@@ -70,6 +71,27 @@ ${spec.workplace === "remote" ? "Fully remote with a few in-person meetups a yea
 *This is a sample job posting created for Shortlisted's demo mode.*`;
 }
 
+/** The "what you want" half: its four parts add up to the score. */
+function wantParts(score: number, title: string, limits: JobLimitCheck[] = []): Partial<ScoreBreakdown> {
+  const level = Math.round(score * 0.2);
+  const setup = Math.round(score * 0.2);
+  const company = Math.round(score * 0.2);
+  const [direction, name] = /product/i.test(title)
+    ? ["product-engineering", "Product engineering"]
+    : ["frontend-engineering", "Frontend engineering"];
+  return {
+    want_direction_score: score - level - setup - company,
+    want_level_score: level,
+    want_setup_score: setup,
+    want_company_score: company,
+    direction,
+    direction_name: name,
+    direction_priority: "main",
+    limits,
+    plan_version: 2,
+  };
+}
+
 function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
   const score = spec.resumeScore ?? 0;
   const part = (max: number, bias = 0) => Math.max(0, Math.min(max, Math.round((score / 100) * max + bias)));
@@ -78,10 +100,7 @@ function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
     experience_score: part(30, 1),
     seniority_score: part(20),
     culture_fit_score: part(10),
-    dream_craft_score: spec.dreamScore != null ? Math.round(spec.dreamScore * 0.35) : undefined,
-    dream_workplace_score: spec.dreamScore != null ? (spec.workplace === "onsite" ? 10 : 25) : undefined,
-    dream_seniority_score: spec.dreamScore != null ? Math.round(spec.dreamScore * 0.2) : undefined,
-    dream_culture_score: spec.dreamScore != null ? Math.round((company.rating / 5) * 20) : undefined,
+    ...(spec.dreamScore != null ? wantParts(spec.dreamScore, spec.title, spec.limits) : {}),
     culture_analysis: `${company.name} has a ${company.rating.toFixed(1)}/5 rating from ${company.reviews} reviews. ${company.pros[0]}; ${company.cons[0]?.toLowerCase() ?? "few downsides mentioned"}.`,
     company_intel: {
       company_name: company.name,
@@ -282,6 +301,7 @@ export const HERO_JOB_SPECS: JobSpec[] = [
     interested: null,
     matched: ["React", "Accessibility (WCAG 2.2)", "Design Systems"],
     gaps: ["Healthcare data standards (FHIR)", "US work authorisation"],
+    limits: [{ limit: "No on-call work", status: "unclear", quote: null }],
     redFlags: ["Requires US work authorisation", "Reviews mention 6+ interview rounds"],
     stack: ["React", "TypeScript", "FHIR"],
     mission: "We make healthcare easier to navigate for 8 million patients.",
@@ -589,6 +609,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
         resumeScore == null
           ? null
           : {
+              ...(dreamScore != null ? wantParts(dreamScore, title) : {}),
               matched_skills: matched,
               skill_gaps: gaps,
               key_strengths: ["Strong React and TypeScript background"],

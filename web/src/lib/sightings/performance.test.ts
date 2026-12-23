@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildShareText, isWeakSearch, readSearchPerformance, shareIssueUrl } from "./performance";
+import { emptyPlan } from "@/lib/plan/types";
+import { buildShareText, groupByDirection, isWeakSearch, readSearchPerformance, shareIssueUrl } from "./performance";
 
 const raw = {
   searches: [
@@ -30,5 +31,16 @@ describe("search performance", () => {
     expect(text).toContain("| Search 1 | LinkedIn | 40 |");
     expect(text).toContain("| No search term | Greenhouse |");
     expect(shareIssueUrl(text)).toMatch(/\/issues\/new\?title=/);
+  });
+
+  it("groups searches under the plan's directions, with the rest last", () => {
+    const { searches } = readSearchPerformance(raw, 30);
+    const direction = { id: "d", name: "Secrets", priority: "main" as const, enabled: true, reason: "", terms: ["senior secret title"], remoteTags: [] };
+    const plan = { ...emptyPlan(), directions: [{ ...direction, id: "unused", name: "Unused", terms: ["other"] }, direction] };
+    expect(groupByDirection(searches, plan)).toMatchObject([
+      { name: "Secrets", searches: [{ query: "Senior Secret Title" }] },
+      { name: null, searches: [{ query: "" }] },
+    ]);
+    expect(groupByDirection(searches, null)).toMatchObject([{ name: null, searches: [{}, {}] }]);
   });
 });

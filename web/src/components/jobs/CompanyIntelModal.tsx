@@ -23,6 +23,7 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import LimitNotes from "@/components/jobs/LimitNotes";
 import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import { CompanyProfile, Job, ScoreBreakdown } from "@/types";
 import {
@@ -39,6 +40,32 @@ interface CompanyIntelModalProps {
   onClose: () => void;
   onRescore?: () => Promise<void>;
   isRescoring?: boolean;
+}
+
+/** The four parts of "what you want". Jobs scored before search plans had other parts and maximums. */
+function readWantParts(b: ScoreBreakdown | undefined) {
+  if (!b) return [];
+  const style = {
+    work: { icon: Briefcase, text: "text-primary", bar: "bg-primary" },
+    level: { icon: Award, text: "text-purple", bar: "bg-purple" },
+    setup: { icon: Layers, text: "text-info", bar: "bg-info" },
+    company: { icon: Flame, text: "text-warning", bar: "bg-warning" },
+  };
+  if (b.want_direction_score !== undefined) {
+    return [
+      { label: "Kind of work", value: b.want_direction_score, max: 40, ...style.work },
+      { label: "Level", value: b.want_level_score, max: 20, ...style.level },
+      { label: "Place, setup and pay", value: b.want_setup_score, max: 20, ...style.setup },
+      { label: "Company", value: b.want_company_score, max: 20, ...style.company },
+    ];
+  }
+  if (b.dream_craft_score === undefined) return [];
+  return [
+    { label: "Tools and type of work", value: b.dream_craft_score, max: 35, ...style.work },
+    { label: "Where you work", value: b.dream_workplace_score, max: 25, ...style.setup },
+    { label: "Level and room to grow", value: b.dream_seniority_score, max: 20, ...style.level },
+    { label: "Culture and work-life balance", value: b.dream_culture_score, max: 20, ...style.company },
+  ];
 }
 
 export function CompanyIntelModal({
@@ -120,10 +147,8 @@ export function CompanyIntelModal({
   const dossier = deepProfile?.dossier;
   const hiring = deepProfile?.hiring_snapshot;
 
-  const dreamCraft = breakdown?.dream_craft_score;
-  const dreamWorkplace = breakdown?.dream_workplace_score;
-  const dreamSeniority = breakdown?.dream_seniority_score;
-  const dreamCulture = breakdown?.dream_culture_score;
+  const companyPoints = breakdown?.want_company_score ?? breakdown?.dream_culture_score;
+  const wantParts = readWantParts(breakdown);
 
   const statusBadge = isLoadingDeep || isRefreshingDeep ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-soft-foreground">
@@ -590,110 +615,53 @@ export function CompanyIntelModal({
           </section>
         )}
 
-        {/* Section 4: Dream Job Evaluation Breakdown */}
-        {breakdown && dreamCraft !== undefined && (
+        {/* Section 4: how the "what you want" half adds up */}
+        {breakdown && wantParts.length > 0 && (
           <section className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 space-y-4 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
-                <h3 className="text-sm font-semibold text-foreground">
-                  How it fits your dream job
-                </h3>
-              </div>
-              <span className="text-xs font-medium text-muted-foreground">Total 100 Points</span>
+            <div className="flex items-center gap-2 border-b border-border pb-2.5">
+              <Sparkles className="size-4 text-primary" />
+              <h3 className="text-sm font-semibold text-foreground">{WHAT_YOU_WANT}</h3>
             </div>
+            {breakdown.want_summary && (
+              <p className="text-xs leading-relaxed text-foreground-secondary">{breakdown.want_summary}</p>
+            )}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Briefcase className="size-3.5 text-primary" />
-                    Tools and type of work
-                  </span>
-                  <span className="font-semibold text-foreground">{dreamCraft} / 35</span>
+              {wantParts.map(({ label, value, max, icon: Icon, text, bar }) => (
+                <div key={label} className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
+                      <Icon className={`size-3.5 ${text}`} />
+                      {label}
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {value !== undefined ? `${value} / ${max}` : "—"}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
+                    <div className={`h-2 rounded-full transition-all ${bar}`} style={{ width: `${((value ?? 0) / max) * 100}%` }} />
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-primary transition-all"
-                    style={{ width: `${(dreamCraft / 35) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Layers className="size-3.5 text-info" />
-                    Where you work
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamWorkplace !== undefined ? `${dreamWorkplace} / 25` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-info transition-all"
-                    style={{
-                      width: `${dreamWorkplace !== undefined ? (dreamWorkplace / 25) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Award className="size-3.5 text-purple" />
-                    Level and room to grow
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamSeniority !== undefined ? `${dreamSeniority} / 20` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-purple transition-all"
-                    style={{
-                      width: `${dreamSeniority !== undefined ? (dreamSeniority / 20) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Flame className="size-3.5 text-warning" />
-                    Culture and work-life balance
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamCulture !== undefined ? `${dreamCulture} / 20` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-warning transition-all"
-                    style={{
-                      width: `${dreamCulture !== undefined ? (dreamCulture / 20) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
+              ))}
             </div>
+            {breakdown.direction_priority === "fine" && (
+              <p className="text-xs text-muted-foreground">10 points off, because this work is only “fine for now” in your plan.</p>
+            )}
+            <LimitNotes job={job} />
 
             {breakdown?.culture_analysis && (
               <div
                 className={`space-y-1.5 rounded-lg border p-3.5 text-xs leading-relaxed ${
-                  dreamCulture !== undefined && dreamCulture <= 8
+                  companyPoints !== undefined && companyPoints <= 8
                     ? "border-danger-border bg-danger-soft/70 text-danger-soft-foreground"
-                    : dreamCulture !== undefined && dreamCulture <= 14
+                    : companyPoints !== undefined && companyPoints <= 14
                       ? "border-warning-border bg-warning-soft/70 text-warning-soft-foreground"
                       : "border-success-border bg-success-soft/70 text-success-soft-foreground"
                 }`}
               >
                 <span className="flex items-center gap-1.5 font-semibold">
                   <Sparkles className="size-3.5 text-primary" />
-                  AI Evaluation of Company Intel &amp; Workplace Reality:
+                  What the company is like
                 </span>
                 <p className="leading-relaxed">{breakdown.culture_analysis}</p>
               </div>

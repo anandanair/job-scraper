@@ -425,7 +425,7 @@ async function runScraper(ctx?: any) {
         }
       }
     } else {
-      console.log("ℹ️ Direct ATS is active, but no target company slugs are configured. Add slugs in Settings.");
+      console.log("ℹ️ Direct ATS is active, but no companies are set. Add some under Job sites in your plan.");
       siteFinished("ats", "skipped", "No companies added");
     }
   } else {
