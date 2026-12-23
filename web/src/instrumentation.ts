@@ -4,14 +4,21 @@
  *
  * 1. Applies any pending database migrations so a user who updates the code and
  *    launches the app gets the matching schema without clicking anything.
- * 2. When running locally with `automation_mode === "local"`, triggers a background
- *    catch-up pipeline if a scheduled scrape window was missed while the computer was off.
+ * 2. When running locally, turns phone access back on and plans the check for a scheduled
+ *    search missed while the computer was off (lib/system/startup-tasks.ts).
+ *
+ * No request is answered until register() returns, so only await what the first page needs.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   // Throwaway servers (e.g. scripts/capture-screenshots.ts on a temporary data folder) must not
   // re-point the user's hourly task, migrate folders or start a catch-up run.
   if (process.env.SHORTLISTED_SKIP_STARTUP_TASKS === "1") return;
+
+  // Seconds since the server process started, for the log: shows which part of a slow start is slow.
+  const stages: string[] = [];
+  const mark = (stage: string) => stages.push(`${stage} ${process.uptime().toFixed(1)}s`);
+  mark("code loaded");
 
   // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the
   // private .jobtrack folder and the hourly task over to the new names. Each step is safe to
@@ -54,6 +61,7 @@ export async function register() {
       const { ensureDbHost, startKeepalive } = await import("@/lib/db/local/hostClient");
       await ensureDbHost();
       startKeepalive();
+      mark("database ready");
     }
 
     // Older setup versions copied the service-role key into NEXT_PUBLIC_SUPABASE_ANON_KEY, which
@@ -69,6 +77,7 @@ export async function register() {
     const { runPendingMigrations } = await import("@/lib/setup/runMigrations");
     const supabase = createSupabaseStaticClient();
     const result = await runPendingMigrations(supabase, true);
+    mark("migrations checked");
 
     if (result.appliedCount > 0) {
       console.log(
@@ -82,51 +91,17 @@ export async function register() {
       );
     }
 
-    // Missed-schedule catch-up for local OS scheduling users (non-blocking)
+    // Not awaited: the first page doesn't need these.
     if (process.env.VERCEL !== "1" && process.env.NODE_ENV !== "test") {
-      try {
-        const { resumePhoneAccessOnStartup } = await import("@/lib/phone-access/service");
-        await resumePhoneAccessOnStartup();
-      } catch (phoneErr: unknown) {
-        console.warn(
-          "[Shortlisted] Phone access resume skipped:",
-          phoneErr instanceof Error ? phoneErr.message : String(phoneErr)
-        );
-      }
-
-      try {
-        const { data: settings } = await supabase
-          .from("app_settings")
-          .select(
-            "automation_mode, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at, setup_completed"
-          )
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (settings?.setup_completed && settings.automation_mode === "local") {
-          const { evaluateSchedule } = await import("@/lib/schedule-utils");
-          const evaluation = evaluateSchedule(settings, "schedule");
-          if (evaluation.shouldRun) {
-            const { triggerPipelineBackground } = await import(
-              "@/lib/system/local-scheduler"
-            );
-            const triggered = triggerPipelineBackground(false);
-            if (triggered.started) {
-              console.log(
-                `[Shortlisted] Started missed-schedule catch-up pipeline (PID ${triggered.pid}).`
-              );
-            }
-          }
-        }
-      } catch (schedErr: any) {
-        console.warn(
-          "[Shortlisted] Startup schedule catch-up skipped:",
-          schedErr?.message || schedErr
-        );
-      }
+      const { resumePhoneAccessInBackground, scheduleMissedRunCatchUp } = await import(
+        "@/lib/system/startup-tasks"
+      );
+      resumePhoneAccessInBackground();
+      scheduleMissedRunCatchUp();
     }
   } catch (error: any) {
     console.warn("[Shortlisted] Startup migration check skipped:", error?.message || error);
+  } finally {
+    console.log(`[Startup] server: ${stages.join(", ")}`);
   }
 }
