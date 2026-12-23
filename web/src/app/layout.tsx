@@ -84,7 +84,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
       </head>
       <body
-        className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden
+        className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-dvh bg-background text-foreground overflow-hidden`} // h-dvh: the part of the screen a phone's browser bars leave free
       >
         <ThemeProvider>
         <DesktopThemeReporter />
