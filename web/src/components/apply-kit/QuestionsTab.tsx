@@ -47,6 +47,9 @@ function emptyCard(): CardState {
   };
 }
 
+/** The saved row id, so the tick is still right after a reload. */
+const answerId = (c: CardState) => `answer_${c.id ?? c.key}`;
+
 const isBlank = (c: CardState) => !c.question.trim() && !c.notes.trim() && !c.answer.trim();
 
 const payload = (c: CardState) => ({
@@ -61,9 +64,12 @@ interface QuestionsTabProps {
   hasApiKey: boolean;
   screeningVault: ScreeningVault;
   onSaveVault: (vault: ScreeningVault) => Promise<void>;
+  /** Ids copied earlier (ticks that stay) and a call for each new copy. */
+  copiedIds?: string[];
+  onCopied?: (id: string) => void;
 }
 
-export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: QuestionsTabProps) {
+export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault, copiedIds = [], onCopied }: QuestionsTabProps) {
   const [cards, setCards] = useState<CardState[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Record<string, TweakMode | undefined>>({});
@@ -297,6 +303,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
     if (!value) return;
     if (await copyToClipboard(value)) {
       setCopiedId(id);
+      onCopied?.(id);
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
     } else {
       toast.error("Couldn't copy. Your browser blocked the clipboard.");
@@ -359,13 +366,13 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
     <div className="flex flex-col gap-3">
       {/* Saved answers: one line, opens on demand */}
       <section className="rounded-xl border border-border/70">
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2 px-3 py-2 max-md:py-0">
           <button
             type="button"
             onClick={() => setFactsOpen((v) => !v)}
             disabled={facts.length === 0}
             aria-expanded={factsOpen}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer disabled:cursor-default"
+            className="flex min-w-0 flex-1 items-center gap-2 max-md:min-h-12 text-left cursor-pointer disabled:cursor-default"
           >
             <span className={sectionLabel}>Saved answers</span>
             <span className="truncate text-[11px] text-muted-foreground">
@@ -380,7 +387,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
           <button
             type="button"
             onClick={() => setDialogTab("facts")}
-            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-primary hover:bg-primary-soft cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] max-md:h-11 max-md:text-sm font-semibold text-primary hover:bg-primary-soft cursor-pointer"
           >
             <SlidersHorizontal className="size-3" />
             {facts.length ? "Edit" : "Add"}
@@ -394,6 +401,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
                   label={f.label}
                   value={f.value}
                   copied={copiedId === `fact_${f.key}`}
+                  ticked={copiedIds.includes(`fact_${f.key}`)}
                   onCopy={() => copy(`fact_${f.key}`, f.value)}
                 />
               </li>
@@ -417,12 +425,13 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
               company={job.company}
               hasApiKey={hasApiKey}
               busy={busy[card.key]}
-              copied={copiedId === `answer_${card.key}`}
+              copied={copiedId === answerId(card)}
+              ticked={copiedIds.includes(answerId(card))}
               autoFocus={focusKey === card.key}
               onChange={(patch) => updateCard(card.key, patch)}
               onBlur={() => scheduleSave(card.key, 0)}
               onGenerate={(mode, instruction) => generate(card.key, mode, instruction)}
-              onCopy={() => copy(`answer_${card.key}`, card.answer)}
+              onCopy={() => copy(answerId(card), card.answer)}
               onDelete={() => removeCard(card.key)}
               headerActions={
                 <button
@@ -434,7 +443,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
                       ? "Saved for future applications. Click to update it with this version."
                       : "Save for future applications"
                   }
-                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] max-md:h-11 max-md:px-3 max-md:text-sm font-semibold transition-colors disabled:opacity-50 cursor-pointer ${
                     card.library_id
                       ? "text-primary hover:bg-primary-soft"
                       : "text-muted-foreground hover:bg-surface-raised hover:text-foreground"
@@ -469,7 +478,7 @@ export function QuestionsTab({ job, hasApiKey, screeningVault, onSaveVault }: Qu
           <button
             type="button"
             onClick={addCard}
-            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs font-semibold text-muted-foreground hover:border-primary/60 hover:text-primary cursor-pointer"
+            className="inline-flex h-9 max-md:h-12 max-md:text-sm items-center justify-center gap-1.5 rounded-xl border border-dashed border-border text-xs font-semibold text-muted-foreground hover:border-primary/60 hover:text-primary cursor-pointer"
           >
             <Plus className="size-3.5" />
             Add question
@@ -504,21 +513,21 @@ function LibrarySuggestions({
 }) {
   if (!matches.length) return null;
   const chip =
-    "rounded-full px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary-soft cursor-pointer";
+    "rounded-full px-2 py-0.5 text-[11px] max-md:h-11 max-md:text-sm font-semibold text-primary hover:bg-primary-soft cursor-pointer";
   return (
     <div className="rounded-xl border border-primary-border/70 bg-primary-soft/40 px-3 py-2">
       <div className="mb-1 flex items-center justify-between">
         <span className="text-[11px] font-semibold text-primary-soft-foreground">
           You answered something like this before
         </span>
-        <button type="button" onClick={onBrowse} className="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer">
+        <button type="button" onClick={onBrowse} className="text-[11px] max-md:h-11 max-md:text-sm text-muted-foreground hover:text-foreground cursor-pointer">
           See all
         </button>
       </div>
       <ul className="space-y-1">
         {matches.map((e) => (
-          <li key={e.id} className="flex items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate text-xs text-foreground-secondary" title={e.answer || e.notes || ""}>
+          <li key={e.id} className="flex items-center gap-1.5 max-md:flex-wrap">
+            <span className="min-w-0 flex-1 truncate text-xs max-md:basis-full max-md:text-sm text-foreground-secondary" title={e.answer || e.notes || ""}>
               {e.question}
               {e.source_company && <span className="text-subtle-foreground"> · {e.source_company}</span>}
             </span>
@@ -534,7 +543,7 @@ function LibrarySuggestions({
               type="button"
               onClick={() => onDismiss(e)}
               aria-label="Hide suggestion"
-              className="rounded-full p-1 text-subtle-foreground hover:bg-surface-raised hover:text-foreground cursor-pointer"
+              className="rounded-full p-1 max-md:ml-auto max-md:p-3.5 text-subtle-foreground hover:bg-surface-raised hover:text-foreground cursor-pointer"
             >
               <X className="size-3" />
             </button>

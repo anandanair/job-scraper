@@ -20,10 +20,10 @@ export interface CardState {
 }
 
 const fieldClass =
-  "w-full rounded-xl border border-input bg-card px-3 py-2 text-xs leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30";
+  "w-full rounded-xl border border-input bg-card px-3 py-2 text-xs max-md:text-base leading-relaxed text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30";
 
 const chipClass =
-  "inline-flex h-7 items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-[11px] font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer";
+  "inline-flex h-7 max-md:h-11 max-md:px-3.5 max-md:text-sm items-center gap-1 rounded-full border border-border/70 bg-card px-2.5 text-[11px] font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer";
 
 interface QuestionCardProps {
   card: CardState;
@@ -32,6 +32,8 @@ interface QuestionCardProps {
   hasApiKey: boolean;
   busy?: TweakMode;
   copied: boolean;
+  /** Copied earlier: keeps the tick. */
+  ticked?: boolean;
   autoFocus?: boolean;
   onChange: (patch: Partial<CardState>) => void;
   onBlur: () => void;
@@ -51,6 +53,7 @@ export function QuestionCard({
   hasApiKey,
   busy,
   copied,
+  ticked = false,
   autoFocus,
   onChange,
   onBlur,
@@ -77,7 +80,7 @@ export function QuestionCard({
   return (
     <article className="rounded-2xl border border-border/70 bg-card p-3 shadow-xs">
       <div className="mb-2 flex items-center gap-2">
-        <span className="text-[11px] font-semibold text-subtle-foreground">Question {index + 1}</span>
+        <span className="text-[11px] max-md:text-xs font-semibold text-subtle-foreground">Question {index + 1}</span>
         <div className="ml-auto flex items-center gap-1">
           {headerActions}
           <button
@@ -85,7 +88,7 @@ export function QuestionCard({
             onClick={onDelete}
             aria-label="Delete question"
             title="Delete question"
-            className="rounded-full p-1.5 text-subtle-foreground hover:bg-danger-soft hover:text-danger cursor-pointer"
+            className="rounded-full p-1.5 max-md:p-3.5 text-subtle-foreground hover:bg-danger-soft hover:text-danger cursor-pointer"
           >
             <Trash2 className="size-3.5" />
           </button>
@@ -122,13 +125,13 @@ export function QuestionCard({
             disabled={!canWrite}
             onClick={() => onGenerate("write")}
             title={hasApiKey ? undefined : "Add an AI key in Settings first"}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-8 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
           >
             {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
             {busy ? "Writing..." : "Write answer"}
           </button>
         )}
-        <label className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+        <label className="ml-auto inline-flex items-center gap-1.5 text-[11px] max-md:text-sm text-muted-foreground">
           Limit
           <input
             type="number"
@@ -138,7 +141,7 @@ export function QuestionCard({
             onChange={(e) => onChange({ max_length: e.target.value ? Number(e.target.value) : null })}
             onBlur={onBlur}
             placeholder="none"
-            className="h-7 w-16 rounded-lg border border-input bg-card px-2 text-[11px] text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none"
+            className="h-7 max-md:h-11 max-md:w-20 w-16 rounded-lg border border-input bg-card px-2 text-[11px] text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none"
           />
           chars
         </label>
@@ -153,7 +156,7 @@ export function QuestionCard({
               onChange={(e) => onChange({ answer: e.target.value })}
               onBlur={onBlur}
               disabled={Boolean(busy)}
-              className={`${fieldClass} min-h-24 border-primary/40 text-[13px] leading-6 disabled:opacity-60`}
+              className={`${fieldClass} min-h-24 border-primary/40 text-[13px] max-md:text-base leading-6 disabled:opacity-60`}
               maxHeight={520}
             />
             {busy && (
@@ -175,16 +178,16 @@ export function QuestionCard({
             <button type="button" disabled={!canWrite} onClick={() => onGenerate("casual")} className={chipClass}>
               More casual
             </button>
-            <span className={`ml-auto text-[11px] tabular-nums ${over ? "font-semibold text-danger" : "text-subtle-foreground"}`}>
+            <span className={`ml-auto text-[11px] max-md:text-xs tabular-nums ${over ? "font-semibold text-danger" : "text-subtle-foreground"}`}>
               {card.answer.length}
               {card.max_length ? ` / ${card.max_length}` : ""} chars
             </span>
             <button
               type="button"
               onClick={onCopy}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+              className="inline-flex h-8 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
             >
-              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              {copied || ticked ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
@@ -201,13 +204,13 @@ export function QuestionCard({
               value={instruction}
               onChange={(e) => setInstruction(e.target.value)}
               placeholder="Change it like this... (e.g. mention my SQL work)"
-              className="h-8 min-w-0 flex-1 rounded-full border border-input bg-card px-3 text-xs text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
+              className="h-8 max-md:h-11 min-w-0 flex-1 rounded-full border border-input bg-card px-3 text-xs text-foreground placeholder:text-subtle-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/30"
             />
             <button
               type="submit"
               aria-label="Apply change"
               disabled={!instruction.trim() || !canWrite}
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-foreground hover:bg-inverse-hover disabled:opacity-40 cursor-pointer"
+              className="inline-flex size-8 max-md:size-11 shrink-0 items-center justify-center rounded-full bg-inverse text-inverse-foreground hover:bg-inverse-hover disabled:opacity-40 cursor-pointer"
             >
               <ArrowUp className="size-3.5" />
             </button>
