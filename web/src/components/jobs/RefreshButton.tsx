@@ -7,8 +7,11 @@ import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 
 export default function RefreshButton({
   currentPage,
+  compact = false,
 }: {
   currentPage: number;
+  /** Phones: an icon, or a small pill with the count when new jobs are waiting. */
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [localRefreshing, setLocalRefreshing] = useState(false);
@@ -27,6 +30,23 @@ export default function RefreshButton({
       setLocalRefreshing(false);
     }, 1000);
   };
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={handleRefresh}
+        disabled={isRefreshing}
+        aria-label={hasUpdates ? `Show ${pendingCount} updates` : "Refresh jobs"}
+        className={`inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold disabled:opacity-60 ${
+          hasUpdates ? "bg-success-soft px-3.5 text-success-soft-foreground" : "text-foreground active:bg-muted"
+        }`}
+      >
+        <RefreshCw className={`size-5 ${isRefreshing ? "animate-spin" : ""}`} aria-hidden />
+        {hasUpdates && pendingCount}
+      </button>
+    );
+  }
 
   return (
     <button

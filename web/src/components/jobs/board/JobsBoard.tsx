@@ -16,26 +16,30 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
+import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
 
 import { AppSelect } from "@/components/ui/app-select";
 const TABS: {
   id: JobListTab;
   label: string;
+  /** Fits three lists next to each other on a phone. */
+  short: string;
   href: string;
   icon: typeof Star;
   count: (c: JobsTabCounts) => number;
   fresh?: (c: JobsTabCounts) => number | undefined;
 }[] = [
-  { id: "tailored", label: "Ready to apply", href: "/jobs/tailored", icon: FileCheck2, count: (c) => c.tailoredCount },
+  { id: "tailored", label: "Ready to apply", short: "Ready", href: "/jobs/tailored", icon: FileCheck2, count: (c) => c.tailoredCount },
   {
     id: "top-matches",
     label: "Best matches",
+    short: "Best",
     href: "/jobs/top-matches",
     icon: Star,
     count: (c) => c.matchesCount,
     fresh: (c) => c.matchesTodayCount,
   },
-  { id: "new", label: "New", href: "/jobs/new", icon: Sparkles, count: (c) => c.newCount, fresh: (c) => c.newTodayCount },
+  { id: "new", label: "New", short: "New", href: "/jobs/new", icon: Sparkles, count: (c) => c.newCount, fresh: (c) => c.newTodayCount },
 ];
 
 const SORTS: { id: JobListSort; label: string }[] = [
@@ -301,7 +305,8 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-1 sm:px-3">
       {/* Header */}
       <header className="shrink-0 space-y-3 pb-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <JobsPhoneHeader onAddJob={() => setIsImportOpen(true)} />
+        <div className="flex flex-col gap-3 max-md:hidden lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Jobs</h1>
             <p className="mt-1 text-sm text-muted-foreground">{headline}</p>
@@ -331,17 +336,18 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 key={t.id}
                 href={tabHref(t.href)}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all max-md:h-11 max-md:flex-1 max-md:justify-center max-md:gap-1.5 max-md:px-2 ${
                   active ? "bg-card text-foreground shadow-sm ring-1 ring-border/60" : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Icon className={`size-4 ${active ? "text-primary" : ""}`} />
-                {t.label}
-                <span className="rounded-full bg-surface-raised px-1.5 text-[11px] font-bold tabular-nums text-muted-foreground">
+                <Icon className={`size-4 max-md:hidden ${active ? "text-primary" : ""}`} />
+                <span className="md:hidden">{t.short}</span>
+                <span className="max-md:hidden">{t.label}</span>
+                <span className="rounded-full bg-surface-raised px-1.5 text-[11px] max-md:text-xs font-bold tabular-nums text-muted-foreground">
                   {t.count(counts)}
                 </span>
                 {fresh > 0 && (
-                  <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground" title="Found in the last day">
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground max-md:hidden" title="Found in the last day">
                     +{fresh}
                   </span>
                 )}
@@ -355,19 +361,19 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
       <div className="flex min-h-0 flex-1 gap-4">
         <section className="flex min-h-0 w-full flex-col rounded-2xl border border-border/70 bg-card shadow-xs lg:w-[400px] lg:shrink-0 xl:w-[430px]">
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
-            <span className="text-xs font-semibold text-muted-foreground">
+            <span className="text-xs max-md:text-sm font-semibold text-muted-foreground">
               {total} {total === 1 ? "job" : "jobs"}
               {filtered && <span className="font-normal"> · filtered</span>}
             </span>
             {tab === "top-matches" && (
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:text-sm">
                 Sort
                 <AppSelect
                   size="sm"
                   value={sort}
                   onValueChange={(v) => setSort(v as JobListSort)}
                   aria-label="Sort"
-                  className="h-7 min-w-36 rounded-full text-xs font-semibold"
+                  className="h-7 min-w-36 rounded-full text-xs font-semibold max-md:h-11 max-md:text-sm"
                   options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
                 />
               </label>
@@ -377,20 +383,20 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
             )}
           </div>
 
-          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2">
+          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2 max-md:overscroll-contain max-md:p-1">
             {jobs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center px-6 py-12 text-center">
                 <span className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-surface-raised text-subtle-foreground">
                   <Inbox className="size-5" />
                 </span>
-                <p className="text-sm font-semibold text-foreground">{filtered ? "No jobs match your filters" : empty.title}</p>
-                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                <p className="text-sm font-semibold text-foreground max-md:text-base">{filtered ? "No jobs match your filters" : empty.title}</p>
+                <p className="mt-1 max-w-xs text-xs text-muted-foreground max-md:text-sm">
                   {filtered ? "Try clearing the search or filters." : empty.body}
                 </p>
                 {!filtered && empty.cta && (
                   <Link
                     href={empty.cta.href}
-                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-md:h-12 max-md:px-6 max-md:text-base"
                   >
                     {empty.cta.label} <ArrowRight className="size-3.5" />
                   </Link>
@@ -413,13 +419,13 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                     />
                   ))}
                 </ul>
-                <div ref={sentinelRef} className="py-4 text-center text-xs text-muted-foreground">
+                <div ref={sentinelRef} className="py-4 text-center text-xs text-muted-foreground max-md:text-sm">
                   {loadingMore ? (
                     <span className="inline-flex items-center gap-1.5">
                       <Loader2 className="size-3.5 animate-spin" /> Loading more…
                     </span>
                   ) : hasMore ? (
-                    <button type="button" onClick={() => void loadMore()} className="font-semibold text-primary hover:underline cursor-pointer">
+                    <button type="button" onClick={() => void loadMore()} className="font-semibold text-primary hover:underline cursor-pointer max-md:h-11 max-md:px-6">
                       Show more
                     </button>
                   ) : (
