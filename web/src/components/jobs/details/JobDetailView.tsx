@@ -67,7 +67,7 @@ export default function JobDetailView({
   }, [job]);
   // The list keeps itself in sync, so only the full page reloads server data.
   const refreshPage = () => {
-    if (!isPane) refreshPage();
+    if (!isPane) router.refresh();
   };
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUpdatingInterest, setIsUpdatingInterest] = useState(false);
