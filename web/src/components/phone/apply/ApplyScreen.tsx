@@ -25,6 +25,7 @@ import {
 } from "@/lib/apply/progress";
 import { APPLIED_STATUSES, type AppliedStatus } from "@/lib/applied-status";
 import { emitHabitChanged } from "@/lib/habit-events";
+import { markHomeChanged } from "@/lib/home-refresh";
 import ResumeCard from "./ResumeCard";
 
 interface ApplyScreenProps {
@@ -78,6 +79,7 @@ export default function ApplyScreen({
     markJobMutated(job.job_id);
     try {
       const updated = await markJobApplied(job.job_id);
+      markHomeChanged();
       const habit = await recordApply();
       if (habit) emitHabitChanged(habit);
       setFinished({
@@ -100,6 +102,7 @@ export default function ApplyScreen({
     markJobMutated(job.job_id);
     try {
       const updated = await undoJobApplied(job.job_id, finished.previousStatus);
+      markHomeChanged();
       setJob((prev) => ({ ...prev, status: updated.status, application_date: updated.application_date }));
       saveApplyProgress(job, {
         openedForm: true,

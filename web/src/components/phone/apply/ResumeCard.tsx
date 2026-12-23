@@ -7,6 +7,7 @@ import type { Job } from "@/types";
 import PdfSheet from "@/components/phone/PdfSheet";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { fetchApplyStatus, LostConnectionError, tailorResume, withTailoredResume } from "@/lib/apply/actions";
+import { markHomeChanged } from "@/lib/home-refresh";
 import { isTailoring, saveApplyProgress, TAILORING_TIMEOUT_MS, type ApplyProgressEntry } from "@/lib/apply/progress";
 
 const CHECK_EVERY_MS = 5_000;
@@ -83,6 +84,7 @@ export default function ResumeCard({
       const data = await tailorResume(job.job_id);
       markJobMutated(job.job_id);
       onJobChange((prev) => withTailoredResume(prev, data));
+      markHomeChanged();
       saveApplyProgress(job, { tailoringSince: null });
       toast.success("Your resume is ready");
     } catch (err) {
