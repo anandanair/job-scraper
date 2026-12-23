@@ -18,7 +18,7 @@ export interface SearchSuggestions {
   source: "ai" | "rules";
 }
 
-type ResumeLike = Pick<Resume, "location" | "skills" | "experience" | "professional_title" | "summary"> &
+export type ResumeLike = Pick<Resume, "location" | "skills" | "experience" | "professional_title" | "summary"> &
   Partial<Pick<Resume, "certifications">>;
 
 const SENIORITIES: readonly Seniority[] = ["junior", "mid", "senior", "lead", "manager"];
@@ -151,8 +151,8 @@ function toText(value: unknown): string {
   return typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, 80) : "";
 }
 
-export function buildSuggestionPrompt(resume: ResumeLike, intent = ""): string {
-  const wants = intent.trim().slice(0, 600);
+/** The parts of a resume that say what kind of work someone does, as short plain text for a prompt. */
+export function resumeDigest(resume: ResumeLike): string {
   const roles = (resume.experience || [])
     .filter((e) => e && !e.hidden && e.job_title)
     .slice(0, 4)
@@ -173,6 +173,17 @@ export function buildSuggestionPrompt(resume: ResumeLike, intent = ""): string {
     .map((c) => c.name)
     .join(", ");
 
+  return `Recent roles (newest first, with a few highlights):
+${roles || "- none listed"}
+
+Headline: ${resume.professional_title || "-"}
+Skills: ${skills || "-"}
+Certifications: ${certs || "-"}
+Summary: ${(resume.summary || "").slice(0, 800) || "-"}`;
+}
+
+export function buildSuggestionPrompt(resume: ResumeLike, intent = ""): string {
+  const wants = intent.trim().slice(0, 600);
   return `Pick the 5 best LinkedIn job-title searches for this candidate.
 ${wants ? `
 What the candidate says they want, in their own words. This decides the direction; the resume decides what is realistic:
@@ -180,13 +191,7 @@ What the candidate says they want, in their own words. This decides the directio
 ${wants}
 """
 ` : ""}
-Recent roles (newest first, with a few highlights):
-${roles || "- none listed"}
-
-Headline: ${resume.professional_title || "-"}
-Skills: ${skills || "-"}
-Certifications: ${certs || "-"}
-Summary: ${(resume.summary || "").slice(0, 800) || "-"}
+${resumeDigest(resume)}
 
 Think it through in this order and fill the fields in this order:
 1. "field": the industry and kind of work they do, from the evidence (e.g. what systems, products or customers they support). Short.

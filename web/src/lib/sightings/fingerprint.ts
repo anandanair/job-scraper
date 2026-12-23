@@ -20,7 +20,7 @@ const norm = (list: string[] | null | undefined): string[] =>
   [...new Set((list || []).map((s) => String(s).trim().toLowerCase()).filter(Boolean))].sort();
 
 /** Stable JSON: object keys sorted at every level. */
-function canonical(value: unknown): string {
+export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
   if (value && typeof value === "object") {
     const keys = Object.keys(value as Record<string, unknown>).sort();
