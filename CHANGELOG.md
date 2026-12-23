@@ -2,6 +2,32 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.7.0](https://github.com/anandanair/shortlisted/compare/v3.6.1...v3.7.0) (2026-12-23)
+
+
+### Added
+
+* **apply:** remember unfinished applications on this phone ([8be8165](https://github.com/anandanair/shortlisted/commit/8be816550ce0dc7d5298f704049ccf5ade5b926b))
+* **phone:** bottom bar with Home, Jobs, Applied and More ([c51e7cb](https://github.com/anandanair/shortlisted/commit/c51e7cb798fb36629735310dd6f692f0ea682dcf))
+* **phone:** job page built around deciding ([2de71ec](https://github.com/anandanair/shortlisted/commit/2de71ec0ea396d5a8f2fc928bae59e1fe39df781))
+* **phone:** jobs list with search, filters and Add a job in sheets ([a7e5274](https://github.com/anandanair/shortlisted/commit/a7e5274aa7130ef717b3e7989f9433c156de1595))
+* **phone:** keep your place in the jobs list ([313066b](https://github.com/anandanair/shortlisted/commit/313066b238a7d9a17ef97d6ae2cebd6c3cc21e76))
+* **phone:** know when the app is open on a paired phone ([f281901](https://github.com/anandanair/shortlisted/commit/f28190140859b172e40383f1ea6ba3ebef577033))
+* **phone:** offer a job search on Home at all times ([e6adc38](https://github.com/anandanair/shortlisted/commit/e6adc38f8ff1674191e47707acc2a0a8631c2c01))
+* **phone:** one screen to apply for a job ([2b432ff](https://github.com/anandanair/shortlisted/commit/2b432ffb7d9e6b30ab10f8409babddb73b42405b))
+* **phone:** page fits the visible screen ([6b69256](https://github.com/anandanair/shortlisted/commit/6b692568e505cba736dbfa301484d6b4d41d5c68))
+* **phone:** sort new jobs one card at a time ([ffe0e44](https://github.com/anandanair/shortlisted/commit/ffe0e443c83dd0781d86fdfd19273bbd28b4b518))
+* **phone:** start and stop a job search from your phone ([fa46150](https://github.com/anandanair/shortlisted/commit/fa46150962c85a89fe44a4aa2104f1e5d9854a87))
+* **phone:** Today list on Home ([3b919ee](https://github.com/anandanair/shortlisted/commit/3b919eec0c8708df759aac116cd162e5cc73e9e5))
+* **resume:** download your base resume as a PDF ([568f482](https://github.com/anandanair/shortlisted/commit/568f4822fc1840c42297bcce4a35abdf091a0a6c))
+* use Shortlisted from your phone ([5b8cd8a](https://github.com/anandanair/shortlisted/commit/5b8cd8a9b0be4b78957140bf6db23925b455de2e))
+* use Shortlisted from your phone ([ef6ffab](https://github.com/anandanair/shortlisted/commit/ef6ffab874265cfc261c8f0f857ed66bd13b49f6))
+
+
+### Fixed
+
+* **jobs:** full job page refresh called itself forever ([17be6c8](https://github.com/anandanair/shortlisted/commit/17be6c8ec61f576944db9a3e6912f23a78bd7802))
+
 ## [3.6.1](https://github.com/anandanair/shortlisted/compare/v3.6.0...v3.6.1) (2026-12-21)
 
 
