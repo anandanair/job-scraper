@@ -3,6 +3,7 @@
 import React from "react";
 import { AlertTriangle, Copy, ExternalLink, LifeBuoy } from "lucide-react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import { buildShareText, isWeakSearch, shareIssueUrl, type SearchPerformance } from "@/lib/sightings/performance";
 import { card, cardHint, cardTitle, pillLink } from "./ui";
 
@@ -14,10 +15,9 @@ export default function SearchPerformanceCard({ perf }: { perf: SearchPerformanc
   const weak = searches.filter(isWeakSearch).length;
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(buildShareText(perf));
+    if (await copyToClipboard(buildShareText(perf))) {
       toast.success("Copied. No job titles, companies or resume details are included.");
-    } catch {
+    } else {
       toast.error("Couldn't copy to the clipboard.");
     }
   };
