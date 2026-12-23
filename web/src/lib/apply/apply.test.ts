@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { recordApply, tailorResume, undoJobApplied } from "./actions";
+import { LostConnectionError, recordApply, tailorResume, undoJobApplied } from "./actions";
 import { jobFormUrl } from "./job-link";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,6 +41,12 @@ describe("failures", () => {
   it("shows the real reason a resume couldn't be made", async () => {
     stubFetch(500, { error: "Failed to customize resume", details: "Daily AI limit reached" });
     await expect(tailorResume("1")).rejects.toThrow("Daily AI limit reached");
+  });
+  it("tells a lost connection apart from a real failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(tailorResume("1")).rejects.toBeInstanceOf(LostConnectionError);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>524</html>", { status: 524 })));
+    await expect(tailorResume("1")).rejects.toBeInstanceOf(LostConnectionError);
   });
   it("doesn't fail an application when only the goal didn't save", async () => {
     stubFetch(500, { error: "nope" });

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { markJobApplied, recordApply, tailorResume, withTailoredResume } from "@/lib/apply/actions";
+import { markJobApplied, recordApply, saveScreeningVault, tailorResume, withTailoredResume } from "@/lib/apply/actions";
 import { emitHabitChanged } from "@/lib/habit-events";
 import {
   FileText,
@@ -237,14 +237,7 @@ export function DailyApplyHub({
   };
 
   const handleSaveVault = async (nextVault: ScreeningVault) => {
-    const res = await fetch("/api/home/habit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "save_vault", screeningVault: nextVault }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || "Failed to save screening defaults");
-    setScreeningVault(data.screeningVault);
+    setScreeningVault(await saveScreeningVault(nextVault));
     toast.info("Screening defaults saved.");
   };
 

@@ -1,16 +1,30 @@
 /** Browser calls for applying to a job, shared by Home, the job page and the phone Apply screen. */
 import type { HabitSnapshot } from "@/lib/habit-events";
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
-import type { HabitState, Job } from "@/types";
+import type { HabitState, Job, ScreeningVault } from "@/types";
+
+/** No real answer came back (signal lost, app switched, link timed out): the work may still finish. */
+export class LostConnectionError extends Error {
+  constructor() {
+    super("Couldn't reach Shortlisted. Check your connection and try again.");
+  }
+}
 
 async function send<T>(url: string, method: "POST" | "PATCH", body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+    });
+  } catch {
+    throw new LostConnectionError();
+  }
   const data = await res.json().catch(() => null);
+  // Our own routes always answer with JSON; a bare error page comes from the link in between.
+  if (data === null) throw new LostConnectionError();
   if (!res.ok) throw new Error(data?.details || data?.error || `Something went wrong (${res.status})`);
   return data as T;
 }
@@ -41,6 +55,30 @@ export interface ApplyProgress extends HabitSnapshot {
 /** Counts an application towards today's goal and streak. Null when that didn't save (the job still did). */
 export function recordApply(): Promise<ApplyProgress | null> {
   return send<ApplyProgress>("/api/home/habit", "POST", { action: "record_apply" }).catch(() => null);
+}
+
+/** Saves the short answers most forms ask for (notice period, work rights...). */
+export async function saveScreeningVault(vault: ScreeningVault): Promise<ScreeningVault> {
+  const data = await send<{ screeningVault: ScreeningVault }>("/api/home/habit", "POST", {
+    action: "save_vault",
+    screeningVault: vault,
+  });
+  return data.screeningVault;
+}
+
+export interface JobApplyStatus {
+  job_id: string;
+  status: Job["status"];
+  is_interested: boolean | null;
+  is_active: boolean;
+  customized_resume_id: string | null;
+}
+
+/** Where some jobs stand now. Jobs that no longer exist are left out. */
+export async function fetchApplyStatus(jobIds: string[]): Promise<JobApplyStatus[]> {
+  const res = await fetch(`/api/jobs/apply-status?${jobIds.map((id) => `id=${encodeURIComponent(id)}`).join("&")}`);
+  if (!res.ok) throw new Error("Couldn't check your jobs");
+  return (await res.json()).jobs;
 }
 
 export interface TailoredResult {
