@@ -25,7 +25,8 @@ import JobFitPanel from "@/components/jobs/tailored/JobFitPanel";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { iconPill, segmentItem, segmentTrack } from "@/components/shared/surfaces";
-import { getCompanyAvatarClass, getCompanyInitials, jobPostingUrl } from "@/lib/applied-status";
+import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
+import { jobFormUrl } from "@/lib/apply/job-link";
 import { targetPagesFor } from "@/lib/tailoring-fit";
 import ResumeStyleSidebar from "@/components/resume-studio/ResumeStyleSidebar";
 import {
@@ -587,7 +588,7 @@ export default function TailoredResumeStudio({
     return null;
   })();
 
-  const jobLink = initialJob ? initialJob.application_url || jobPostingUrl(initialJob) : null;
+  const jobLink = initialJob ? jobFormUrl(initialJob) : null;
   const targetPages = targetPagesFor(regenPrefs.target_length);
   const tabs = [
     { id: "content", label: "Content", icon: FileText },

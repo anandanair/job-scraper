@@ -28,7 +28,9 @@ import ApplySteps from "./ApplySteps";
 import MatchCard from "./MatchCard";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
-import { emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
+import { emitHabitChanged } from "@/lib/habit-events";
+import { markJobApplied, recordApply, tailorResume, undoJobApplied, withTailoredResume } from "@/lib/apply/actions";
+import { jobFormUrl } from "@/lib/apply/job-link";
 
 export interface JobDetailViewProps {
   initialJob: Job;
@@ -151,28 +153,9 @@ export default function JobDetailView({
     setIsGeneratingResume(true);
     markJobMutated(job.job_id);
     try {
-      const res = await fetch(`/api/jobs/${job.job_id}/customize-resume`, {
-        method: "POST",
-      });
+      const data = await tailorResume(job.job_id);
       markJobMutated(job.job_id);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.details || "Failed to customize resume");
-      }
-      setJob((prev) => ({
-        ...prev,
-        customized_resume_id: data.customized_resume_id,
-        resume_link: data.resume_link,
-        customized_resumes: {
-          id: data.customized_resume_id,
-          resume_link: data.resume_link,
-        } as any,
-        resume_score: data.resume_score ?? prev.resume_score,
-        resume_score_stage: data.resume_score_stage ?? prev.resume_score_stage,
-        dream_score: data.dream_score !== undefined ? data.dream_score : prev.dream_score,
-        total_score: data.total_score !== undefined ? data.total_score : prev.total_score,
-        score_breakdown: data.score_breakdown ?? prev.score_breakdown,
-      }));
+      setJob((prev) => withTailoredResume(prev, data));
       toast.success("Resume tailored", { description: "Open it to review, then apply." });
       refreshPage();
     } catch (err: any) {
@@ -219,40 +202,23 @@ export default function JobDetailView({
     if (job.status === "applied") return;
     setIsUpdating(true);
     markJobMutated(job.job_id);
-    const currentDate = new Date().toISOString();
+    const previousStatus = job.status;
     try {
-      const response = await fetch(`/api/jobs/${job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "applied",
-          application_date: currentDate,
-        }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
-      }
-      const updatedJob: Job = await response.json();
+      const updatedJob = await markJobApplied(job.job_id);
       setJob((prev) => ({ ...prev, ...updatedJob }));
       // Refresh the navbar's daily goal ring and say how today is going.
       let progress: string | undefined;
-      try {
-        const habitRes = await fetch("/api/home/habit");
-        if (habitRes.ok) {
-          const habit: HabitSnapshot = await habitRes.json();
-          emitHabitChanged(habit);
-          progress =
-            habit.appliedTodayCount >= habit.dailyApplyGoal
-              ? `That's ${habit.appliedTodayCount} today. Daily goal done!`
-              : `${habit.appliedTodayCount} of ${habit.dailyApplyGoal} for today's goal.`;
-        }
-      } catch {
-        // The navbar refreshes on its own later.
+      const habit = await recordApply();
+      if (habit) {
+        emitHabitChanged(habit);
+        progress =
+          habit.appliedTodayCount >= habit.dailyApplyGoal
+            ? `That's ${habit.appliedTodayCount} today. Daily goal done!`
+            : `${habit.appliedTodayCount} of ${habit.dailyApplyGoal} for today's goal.`;
       }
       toast.success("Marked as applied", {
         description: progress,
-        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob) },
+        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob, previousStatus) },
         duration: 8000,
       });
       onApplied?.({ ...job, ...updatedJob });
@@ -325,26 +291,12 @@ export default function JobDetailView({
   };
 
 
-  const handleUndoApplied = async (jobToUndo: Job) => {
+  const handleUndoApplied = async (jobToUndo: Job, previousStatus: Job["status"]) => {
     markJobMutated(jobToUndo.job_id);
     try {
-      const response = await fetch(`/api/jobs/${jobToUndo.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "new",
-          application_date: null,
-          follow_up_at: null,
-          next_event_at: null,
-          next_event_label: null,
-        }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
-      }
-      setJob((prev) => ({ ...prev, status: "new", application_date: "" }));
-      onRestored?.({ ...jobToUndo, status: "new", application_date: "" });
+      const { status } = await undoJobApplied(jobToUndo.job_id, previousStatus);
+      setJob((prev) => ({ ...prev, status, application_date: "" }));
+      onRestored?.({ ...jobToUndo, status, application_date: "" });
       toast.success("Undone", { description: "The job is back in your list." });
       refreshPage();
     } catch (error) {
@@ -353,20 +305,7 @@ export default function JobDetailView({
     }
   };
 
-  const getJobListingUrl = (currentJob: Job): string => {
-    if (currentJob.application_url && currentJob.application_url.startsWith("http")) {
-      return currentJob.application_url;
-    }
-    if (currentJob.provider === "careers_future") {
-      return `https://www.mycareersfuture.gov.sg/job/${currentJob.job_id}`;
-    }
-    if (currentJob.provider === "remote_ok") {
-      return `https://remoteok.com/remote-jobs/${currentJob.job_id}`;
-    }
-    return `https://www.linkedin.com/jobs/view/${currentJob.job_id}`;
-  };
-
-  const jobLink = getJobListingUrl(job);
+  const jobLink = jobFormUrl(job);
   const providerName =
     job.provider === "careers_future"
       ? "MyCareersFuture"

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { markJobApplied, recordApply, tailorResume, withTailoredResume } from "@/lib/apply/actions";
 import { emitHabitChanged } from "@/lib/habit-events";
 import {
   FileText,
@@ -252,26 +253,9 @@ export function DailyApplyHub({
     setTailoringJobId(jobId);
     markJobMutated(jobId);
     try {
-      const res = await fetch(`/api/jobs/${jobId}/customize-resume`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
+      const data = await tailorResume(jobId);
       markJobMutated(jobId);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to tailor resume");
-
-      const patchJob = (j: Job): Job =>
-        j.job_id === jobId
-          ? {
-              ...j,
-              customized_resume_id: data.customized_resume_id ?? j.customized_resume_id,
-              resume_score: data.resume_score ?? j.resume_score,
-              total_score: data.total_score ?? j.total_score,
-              score_breakdown: data.score_breakdown ?? j.score_breakdown,
-              resume_score_stage: "custom",
-            }
-          : j;
+      const patchJob = (j: Job): Job => (j.job_id === jobId ? withTailoredResume(j, data) : j);
 
       setSprintJobs((prev) => prev.map(patchJob));
       setTriageJobs((prev) => prev.map(patchJob));
@@ -553,29 +537,16 @@ export function DailyApplyHub({
     setApplyingJobId(job.job_id);
     markJobMutated(job.job_id);
     try {
-      const res = await fetch(`/api/jobs/${job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "applied",
-          application_date: new Date().toISOString(),
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to mark job as applied");
+      await markJobApplied(job.job_id);
 
       setSprintJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
       setTriageJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
 
-      const habitRes = await fetch("/api/home/habit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "record_apply" }),
-      });
-      const habitData = await habitRes.json();
-      if (habitRes.ok) {
-        setAppliedTodayCount(habitData.appliedTodayCount);
-        setAppliedTodayJobs(habitData.appliedTodayJobs || []);
-        if (habitData.habitState) setHabitState(habitData.habitState);
+      const habit = await recordApply();
+      if (habit) {
+        setAppliedTodayCount(habit.appliedTodayCount);
+        setAppliedTodayJobs(habit.appliedTodayJobs || []);
+        if (habit.habitState) setHabitState(habit.habitState);
       } else {
         setAppliedTodayCount((c) => c + 1);
       }
