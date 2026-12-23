@@ -2,6 +2,15 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.8.1](https://github.com/anandanair/shortlisted/compare/v3.8.0...v3.8.1) (2026-12-23)
+
+
+### Performance
+
+* **startup:** keep background work out of the loading screen ([7002ae2](https://github.com/anandanair/shortlisted/commit/7002ae22702193b9b7c3ad1e6c320e0cda87632c))
+* **startup:** keep background work out of the loading screen ([5e115e8](https://github.com/anandanair/shortlisted/commit/5e115e89dea1f4e9c0acf8338e1c6a459f03425a))
+* **startup:** log how long each part of a start takes ([551dce9](https://github.com/anandanair/shortlisted/commit/551dce90b4e43e72c43075511a4f2bd07015a90c))
+
 ## [3.8.0](https://github.com/anandanair/shortlisted/compare/v3.7.0...v3.8.0) (2026-12-23)
 
 
