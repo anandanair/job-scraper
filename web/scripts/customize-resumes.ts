@@ -1,5 +1,6 @@
 import "./load-env";
 import { isDataMovedAway } from "../src/lib/system/cloudGate";
+import { isPausedForPlan } from "../src/lib/plan/gate";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -360,6 +361,7 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
 async function main() {
   // Cloud runs stop once the data moved to the user's computer (no run row is written).
   if (await isDataMovedAway(createSupabaseStaticClient())) return;
+  if ((await isPausedForPlan(createSupabaseStaticClient())).paused) return;
   await withTelemetry(
     {
       workflowName: "ATS Resume Tailor",

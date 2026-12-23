@@ -15,6 +15,8 @@ import {
   TailoringPreferences,
   ScreeningVault,
 } from "@/types";
+import { planWantedText } from "./plan/prompt";
+import type { SearchPlan } from "./plan/types";
 import {
   callLLM,
   callLLMWithResult,
@@ -1883,6 +1885,7 @@ export async function triageLinkedInCandidatesWithLLM(
   candidates: LinkedInTriageCandidateInput[],
   options: {
     queries: string[];
+    plan?: SearchPlan | null;
     baseResume?: Resume | null;
     dreamJobProfile?: DreamJobProfile | null;
     strictness?: LinkedInRelevanceStrictness;
@@ -1896,7 +1899,7 @@ export async function triageLinkedInCandidatesWithLLM(
       ? "STRICT mode: Keep only direct, high-precision role, domain, and seniority matches. Drop adjacent or ambiguous titles."
       : strictness === "broad"
         ? "BROAD mode: Keep direct matches plus plausible adjacent/transferable roles unless clearly unrelated."
-        : "BALANCED mode: Keep direct matches and strong adjacent roles matching the candidate's domain/level; drop body-text false positives and clear domain/stack/seniority mismatches.";
+        : "BALANCED mode: Keep direct matches and strong adjacent roles matching the candidate's domain/level; drop titles that only share a common word and clear mismatches in field or level.";
 
   const resumeSection = options.baseResume
     ? [
@@ -1915,15 +1918,19 @@ export async function triageLinkedInCandidatesWithLLM(
 
   const profileParts: string[] = [];
   if (options.dreamJobProfile?.target_seniorities?.length) {
-    profileParts.push(`Target Seniorities: ${options.dreamJobProfile.target_seniorities.join(", ")}`);
+    profileParts.push(`Level: ${options.dreamJobProfile.target_seniorities.join(", ")}`);
   }
   if (options.dreamJobProfile?.favorite_tech_stack?.length) {
-    profileParts.push(`Favorite Stack: ${options.dreamJobProfile.favorite_tech_stack.join(", ")}`);
+    profileParts.push(`Favourite skills: ${options.dreamJobProfile.favorite_tech_stack.join(", ")}`);
   }
   if (options.dreamJobProfile?.dealbreaker_tech_stack?.length) {
-    profileParts.push(`Dealbreaker Stack: ${options.dreamJobProfile.dealbreaker_tech_stack.join(", ")}`);
+    profileParts.push(`Skills to avoid: ${options.dreamJobProfile.dealbreaker_tech_stack.join(", ")}`);
   }
-  const profileSection = profileParts.length > 0 ? profileParts.join("\n") : "No extra profile guardrails.";
+  if (options.plan?.dealbreakers.length) {
+    profileParts.push(`Deal-breakers: ${options.plan.dealbreakers.join("; ")}`);
+  }
+  const profileSection = profileParts.length > 0 ? profileParts.join("\n") : "None given.";
+  const wantedSection = options.plan ? planWantedText(options.plan) : options.queries.map((q, i) => `${i + 1}. ${q}`).join("\n");
 
   const candidateLines = candidates
     .map(
@@ -1936,23 +1943,23 @@ export async function triageLinkedInCandidatesWithLLM(
 
   const prompt = `You are a precision job-search triage filter. Decide which job cards below are worth scraping full descriptions for.
 
---- USER SEARCH QUERIES (Priority Order) ---
-${options.queries.map((q, idx) => `${idx + 1}. ${q}`).join("\n")}
+--- WORK THE USER IS LOOKING FOR ---
+${wantedSection}
 
 --- CANDIDATE RESUME DIGEST ---
 ${resumeSection}
 
---- PROFILE GUARDRAILS ---
+--- LIMITS ---
 ${profileSection}
 
 --- STRICTNESS MODE ---
 ${strictnessGuidance}
 
 --- RULES ---
-1. DO NOT MISS GOOD JOBS: Keep direct matches AND strong adjacent role families (e.g. Product Support Engineer <-> Application Support Engineer <-> Technical Solutions Engineer <-> Forward Deployed Engineer).
-2. Query-Anchored + Resume-Guided: Search queries define acceptable role families (respect intentional pivots). Use the resume digest to drop clear domain/stack mismatches (e.g. Biotech/Medical Field Service, Hardware Support, Embedded C++, SAP Basis for a software/IT candidate unless queried).
-3. Drop LinkedIn Body-Text False Positives: Drop Recruiter, Sales, Account Executive, Mechanical/Electrical Engineer, or unrelated roles matched only by company boilerplate.
-4. Respect seniority guardrails: Drop Distinguished/Fellow/VP/Director or Intern when targeting mid/senior roles unless queried.
+1. Do not miss good jobs: keep direct matches and closely related roles that the same person could do, including different names for the same work (the user may be in any occupation, in any country).
+2. What the user is looking for decides which kinds of work are acceptable, even when it is a change from their past jobs. Use the resume to drop titles that clearly need a different profession, licence or specialism.
+3. Drop titles from another kind of work that match only on a common word or on company text.
+4. Drop levels far from the user's (for example internships, or director and above) unless the user asked for them. Titles don't always state a level: when it's unclear, keep the job.
 5. Output ONLY the exact job_id strings to keep (no sorting needed).
 
 --- CANDIDATES (${candidates.length}) ---

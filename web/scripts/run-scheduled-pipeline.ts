@@ -10,6 +10,7 @@ import { shouldUseCompiledWorker } from "../src/lib/system/compiled-worker";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
 import { isMoveInProgress } from "../src/lib/db/move/lock";
+import { isPausedForPlan } from "../src/lib/plan/gate";
 import { AppSettings } from "../src/types";
 
 const webDir = getWebDir();
@@ -192,6 +193,14 @@ async function main() {
 
     if (!evaluation.shouldRun && !isForced) {
       console.log("[Pipeline] Not within scheduled scrape window yet. Exiting cleanly.");
+      return;
+    }
+
+    // Nothing searches, scores or tailors until the plan is approved. Closed jobs are still
+    // checked, once a day (this runs hourly while it waits).
+    const pause = await isPausedForPlan(supabase);
+    if (pause.paused) {
+      if (pause.recorded) runWorkerScript("scripts/job-manager.ts", [], triggerType);
       return;
     }
 

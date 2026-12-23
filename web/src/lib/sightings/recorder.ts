@@ -53,6 +53,13 @@ export interface FunnelSummary {
   totals: { seen: number; saved: number; known: number; skipped: number; remembered: number };
 }
 
+/** The approved plan a run searched with. */
+export interface RecordedPlan {
+  version: number;
+  /** Direction id per search word (lowercase). */
+  directions: Map<string, string>;
+}
+
 const STAGE_RANK: Record<SightingStage, number> = { saved: 3, known: 2, skipped: 1 };
 const MAX_EXAMPLES = 3;
 const WRITE_CHUNK = 200;
@@ -77,6 +84,7 @@ function stronger(a: SightingEntry, b: SightingEntry): SightingEntry {
  */
 export class SightingRecorder {
   readonly settingsFp: string;
+  private readonly plan: RecordedPlan | null;
   private readonly entries = new Map<string, SightingEntry>();
   private readonly rememberedKeys = new Map<string, Set<string>>();
   private prior = new Map<string, PriorSighting>();
@@ -84,8 +92,9 @@ export class SightingRecorder {
   /** Listing ids whose earlier rows have been looked up (found or not). */
   private readonly lookedUp = new Set<string>();
 
-  constructor(settingsFp: string) {
+  constructor(settingsFp: string, plan: RecordedPlan | null = null) {
     this.settingsFp = settingsFp;
+    this.plan = plan;
   }
 
   saved(input: SightingInput): void {
@@ -245,6 +254,9 @@ export class SightingRecorder {
         matched_job_id: e.matchedJobId,
         triage_score: e.triageScore,
         settings_fp: this.settingsFp,
+        ...(this.plan
+          ? { plan_version: this.plan.version, direction: this.plan.directions.get(e.query.toLowerCase()) ?? null }
+          : {}),
         seen_at: seenAt,
       });
       const write = async (rows: SightingEntry[], ignoreDuplicates: boolean) => {

@@ -15,6 +15,7 @@ import { resolveGeoLocation } from "../setup/geoLocations";
 import { triageLinkedInCandidates } from "./linkedin-triage";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, Resume } from "@/types";
+import type { SearchPlan } from "../plan/types";
 import { ImpersonationUnavailableError, IMPIT_FIX_HINT } from "../impit-client";
 import {
   LinkedInRunGuard,
@@ -58,6 +59,21 @@ export interface FetchLinkedInPhase1Options {
   adaptiveMaxStart?: number;
   /** Circuit breaker shared across the run; once it trips no more requests are sent. */
   guard?: LinkedInRunGuard;
+  /** Called when the search ended early because a request failed. */
+  onFailed?: () => void;
+}
+
+/** Search pages a whole run may read at worst: five searches of six pages (ten cards a page). */
+const MAX_SEARCH_PAGES_PER_RUN = 30;
+
+/**
+ * How deep each search may page. More searches page less deep, so a run's total number of
+ * requests stays about the same and LinkedIn isn't given a reason to block us.
+ */
+export function maxStartFor(searches: number, configured: number): number {
+  if (searches <= 5) return Math.max(configured, 50);
+  const pages = Math.max(1, Math.floor(MAX_SEARCH_PAGES_PER_RUN / searches));
+  return pages * 10 - 5; // pages start at 0, 10, 20...
 }
 
 /**
@@ -88,6 +104,7 @@ export async function fetchLinkedInJobIds(
   const geoIdParam = effectiveGeoId ? `&geoId=${encodeURIComponent(String(effectiveGeoId))}` : "";
 
   const fWtParam = config.f_WT ? `&f_WT=${encodeURIComponent(config.f_WT)}` : "";
+  const jobTypeParam = config.jobType ? `&f_JT=${encodeURIComponent(config.jobType)}` : "";
   const sortByParam = `&sortBy=${config.sortBy === "recent" ? "DD" : "R"}`;
   const fetchOptions = { timeoutMs: timeoutMs(config), acceptLanguage: acceptLanguageFor(location, config.geoId) };
 
@@ -98,9 +115,7 @@ export async function fetchLinkedInJobIds(
   while (start <= maxStart && !guard.stopped) {
     const targetUrl = `https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=${encodeURIComponent(
       searchQuery
-    )}&location=${encodeURIComponent(effectiveLocation)}${geoIdParam}&f_TPR=${config.jobPostingDate}&f_JT=${
-      config.jobType
-    }${fWtParam}${sortByParam}&start=${start}`;
+    )}&location=${encodeURIComponent(effectiveLocation)}${geoIdParam}&f_TPR=${config.jobPostingDate}${jobTypeParam}${fWtParam}${sortByParam}&start=${start}`;
 
     if (start > 0) {
       const sleepTime = paceSeconds(guard, [8.0, 16.0], [15.0, 25.0]);
@@ -114,6 +129,7 @@ export async function fetchLinkedInJobIds(
     if (action !== "continue" || !result) {
       if (result?.state === "error") {
         console.log(`[LinkedIn] Request failed at start=${start} (${result.error || `HTTP ${result.status}`}). Stopping this search.`);
+        adaptiveOptions?.onFailed?.();
       }
       break;
     }
@@ -358,6 +374,10 @@ export async function fetchLinkedInJobDetails(
 
 export interface LinkedInGlobalFunnelOptions {
   queries: string[];
+  /** The whole plan: titles are judged against all of it, not only this run's searches. */
+  plan?: SearchPlan | null;
+  /** Posted-within filter per search (lowercase); others use the config's. */
+  lookbacks?: Record<string, string>;
   location: string;
   supabase: SupabaseClient | null | undefined;
   config: LinkedInConfig;
@@ -398,7 +418,11 @@ export async function runLinkedInGlobalFunnel(
     dreamJobProfile,
     useLlmTriage = true,
     hooks,
+    plan,
+    lookbacks = {},
   } = options;
+  /** Searches that ran to the end. */
+  const searched = new Set<string>();
 
   const strictness = config.relevanceStrictness || "balanced";
   const sortBy = config.sortBy || "relevance";
@@ -481,12 +505,12 @@ export async function runLinkedInGlobalFunnel(
   }
 
   await recordClean(supabase, "linkedin");
-  return { jobs: detailedNewJobs, metrics };
+  return { jobs: detailedNewJobs, metrics, searchedTerms: [...searched] };
 
   async function runFunnelSteps(): Promise<LinkedInFunnelMetrics> {
     const { existingIds, companyTitleKeys, companyTitleToJobId } = await getExistingJobsCache(supabase);
     const targetBuffer = Math.max(10, Math.ceil((remainingQuota * 2) / queries.length));
-    const adaptiveMaxStart = Math.max(config.maxStart, 50);
+    const adaptiveMaxStart = maxStartFor(queries.length, config.maxStart);
 
     const batches: QueryCandidateBatch[] = [];
     const perQueryYield: Record<string, { raw: number; selected: number }> = {};
@@ -499,14 +523,18 @@ export async function runLinkedInGlobalFunnel(
       console.log(`------------------------------------------------------------`);
       hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
 
-      const candidates = await fetchLinkedInJobIds(query, location, config, {
+      let failed = false;
+      const searchConfig = { ...config, jobPostingDate: lookbacks[query.toLowerCase()] ?? config.jobPostingDate };
+      const candidates = await fetchLinkedInJobIds(query, location, searchConfig, {
         existingIds,
         companyTitleKeys,
         targetBuffer,
         adaptiveMaxStart,
         guard,
+        onFailed: () => (failed = true),
       });
       queriesExecuted++;
+      if (!failed && !guard.stopped) searched.add(query);
 
       batches.push({ query, queryIndex: i, candidates });
       perQueryYield[query] = { raw: candidates.length, selected: 0 };
@@ -534,6 +562,7 @@ export async function runLinkedInGlobalFunnel(
       isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("linkedin", id) : undefined,
       batches,
       queries,
+      plan,
       existingIds,
       companyTitleKeys,
       companyTitleToJobId,

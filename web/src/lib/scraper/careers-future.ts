@@ -6,6 +6,7 @@ import { triageLinkedInCandidates } from "./linkedin-triage";
 import { careersFutureJobUrl, recordTriage, recordWinners } from "../sightings/funnel-record";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, LinkedInRelevanceStrictness, Resume } from "@/types";
+import type { SearchPlan } from "../plan/types";
 
 const CF_SUGGESTIONS_URL = "https://api.mycareersfuture.gov.sg/v2/skills/suggestions";
 const CF_SEARCH_BASE_URL = "https://api.mycareersfuture.gov.sg/v2/search";
@@ -312,6 +313,8 @@ export async function processCareersFutureQuery(
 
 export interface CareersFutureGlobalFunnelOptions {
   queries: string[];
+  /** The whole plan: titles are judged against all of it, not only this run's searches. */
+  plan?: SearchPlan | null;
   supabase: SupabaseClient | null | undefined;
   config: CareersFutureConfig;
   remainingQuota: number;
@@ -347,6 +350,7 @@ export async function runCareersFutureGlobalFunnel(
     strictness = "balanced",
     useLlmTriage = true,
     hooks,
+    plan,
   } = options;
 
   if (queries.length === 0 || remainingQuota <= 0) {
@@ -396,6 +400,7 @@ export async function runCareersFutureGlobalFunnel(
     isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("careers_future", id) : undefined,
     batches,
     queries,
+    plan,
     existingIds,
     companyTitleKeys,
     companyTitleToJobId,

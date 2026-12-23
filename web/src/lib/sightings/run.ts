@@ -1,25 +1,29 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LoadedScraperSettings } from "@/lib/scraper/supabase-utils";
 import type { Resume } from "@/types";
+import { termDirections } from "@/lib/plan/to-profile";
 import { settingsFingerprint } from "./fingerprint";
 import { SightingRecorder, type FunnelSummary } from "./recorder";
 
 /** A recorder for one scrape run, fingerprinted with the settings it runs under. */
 export function createRunRecorder(
-  settings: Pick<LoadedScraperSettings, "linkedinQueries" | "careersFutureQueries" | "dreamJobProfile" | "targetAtsCompanies" | "linkedinConfig">,
+  settings: Pick<LoadedScraperSettings, "plan" | "planVersion" | "allTerms" | "dreamJobProfile" | "targetAtsCompanies" | "linkedinConfig">,
   activeSources: string[],
   resume: Resume | null
 ): SightingRecorder {
   return new SightingRecorder(
     settingsFingerprint({
-      linkedinQueries: settings.linkedinQueries,
-      careersFutureQueries: settings.careersFutureQueries,
+      linkedinQueries: settings.allTerms,
       sources: activeSources,
       strictness: settings.linkedinConfig?.relevanceStrictness,
       targetAtsCompanies: settings.targetAtsCompanies,
       dreamJobProfile: settings.dreamJobProfile,
+      guidance: settings.plan ? [settings.plan.ownWords, settings.plan.notes, ...settings.plan.dealbreakers] : [],
       resume,
-    })
+    }),
+    settings.plan && settings.planVersion !== null
+      ? { version: settings.planVersion, directions: termDirections(settings.plan) }
+      : null
   );
 }
 

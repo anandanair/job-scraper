@@ -8,6 +8,7 @@ const runner = vi.hoisted(() => ({
   stop: vi.fn(),
 }));
 const db = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const plan = vi.hoisted(() => ({ status: "active" }));
 
 vi.mock("./workflow-runner", () => ({
   WorkflowError: class extends Error {
@@ -27,6 +28,8 @@ vi.mock("@/utils/supabase/server", () => ({
   }),
 }));
 
+vi.mock("@/lib/plan/store", () => ({ getPlanState: async () => ({ status: plan.status }) }));
+
 import { getJobSearch, startJobSearch, stopJobSearch } from "./job-search";
 
 const started = () => runner.start.mock.calls.map(([id]) => id);
@@ -40,6 +43,7 @@ beforeEach(async () => {
   runner.running.clear();
   runner.exits.clear();
   db.rows = [];
+  plan.status = "active";
   runner.start.mockReset().mockImplementation((id: string, options: { onExit: Exit }) => {
     runner.running.set(id, {});
     runner.exits.set(id, options.onExit);
@@ -72,6 +76,13 @@ describe("job search", () => {
     await startJobSearch();
     exit("scrape_jobs", true);
     expect(started()).toEqual(["scrape_jobs"]);
+    expect(getJobSearch()).toBeNull();
+  });
+
+  it("waits until the search plan is approved", async () => {
+    plan.status = "draft";
+    await expect(startJobSearch()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("search plan") });
+    expect(started()).toEqual([]);
     expect(getJobSearch()).toBeNull();
   });
 

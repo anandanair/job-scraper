@@ -1,17 +1,31 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { ScrapedJob, LinkedInConfig, CareersFutureConfig } from "./types";
-import { DreamJobProfile, Resume, SearchLocation } from "@/types";
+import { DreamJobProfile, Resume } from "@/types";
 import { resolveGeoLocation } from "../setup/geoLocations";
+import { careersFutureEmploymentTypes, JOB_TYPE_CODES, planFromSettings, WORK_MODE_CODES } from "../plan/from-settings";
+import { lookbackFor, pickTerms } from "../plan/rotation";
+import { getPlanState } from "../plan/store";
+import { loadTermRuns } from "../plan/term-runs";
+import { planTerms, planToProfile } from "../plan/to-profile";
+import type { SearchPlan } from "../plan/types";
 
 export interface LoadedScraperSettings {
   scrapingSources: string[];
   maxJobsPerSearch: Record<string, number>;
+  /** The approved plan, or the old settings turned into one (planVersion is then null). */
+  plan: SearchPlan | null;
+  planVersion: number | null;
+  /** Every search word of the plan. Sites that read whole feeds match against all of them. */
+  allTerms: string[];
+  /** This run's LinkedIn searches; the plan's words take turns. */
   linkedinQueries: string[];
+  /** LinkedIn's posted-within filter for each search (lowercase), reaching back to its last run. */
+  linkedinLookbacks: Record<string, string>;
   linkedinConfig: LinkedInConfig;
+  /** This run's MyCareersFuture searches. */
   careersFutureQueries: string[];
   careersFutureConfig: CareersFutureConfig;
   dreamJobProfile?: DreamJobProfile | null;
-  searchLocations?: SearchLocation[];
   targetAtsCompanies?: string[];
   hasLlmApiKey?: boolean;
 }
@@ -49,8 +63,11 @@ export const DEFAULT_CAREERS_FUTURE_CONFIG: CareersFutureConfig = {
 };
 
 /**
- * Loads dynamic scraper settings from the Supabase `app_settings` table.
- * Falls back to default configurations if Supabase is unconfigured or empty.
+ * What this run searches for and how: the approved search plan, plus the limits and site options
+ * kept in `app_settings`. Without an approved plan the old settings are turned into one on the
+ * fly (whether a run may go ahead without approval is up to lib/plan/gate.ts).
+ * Falls back to default configurations if Supabase is unconfigured or empty; throws when the
+ * plan can't be read, so a run never searches for the wrong things.
  */
 export async function loadScraperSettings(
   supabase?: SupabaseClient | null
@@ -65,7 +82,11 @@ export async function loadScraperSettings(
       daily_scrape_remote_ok: 10,
       daily_scrape_ats: 10,
     },
+    plan: null,
+    planVersion: null,
+    allTerms: [],
     linkedinQueries: [],
+    linkedinLookbacks: {},
     linkedinConfig: { ...DEFAULT_LINKEDIN_CONFIG },
     careersFutureQueries: [],
     careersFutureConfig: { ...DEFAULT_CAREERS_FUTURE_CONFIG },
@@ -75,6 +96,9 @@ export async function loadScraperSettings(
     console.warn("⚠️ No Supabase client provided. Using default in-memory scraper settings.");
     return defaults;
   }
+
+  const state = await getPlanState(supabase);
+  if (state.status === "error") throw new Error(`Could not read your search plan: ${state.message}`);
 
   try {
     const { data, error } = await supabase
@@ -90,10 +114,21 @@ export async function loadScraperSettings(
     }
 
     const rawMaxJobs = data.max_jobs_per_search || defaults.maxJobsPerSearch;
-    const lQueries = data.linkedin_search_queries || [];
-    const cfQueries = (data.careers_future_search_queries && data.careers_future_search_queries.length > 0)
-      ? data.careers_future_search_queries
-      : lQueries;
+    const active = state.status === "active" ? state.active : null;
+    const plan = active?.plan ?? planFromSettings(data);
+    const [linkedinRuns, cfRuns] = await Promise.all([
+      loadTermRuns(supabase, "linkedin"),
+      loadTermRuns(supabase, "careers_future"),
+    ]);
+    const lQueries = pickTerms(plan, linkedinRuns ?? new Map());
+    const cfQueries = pickTerms(plan, cfRuns ?? new Map());
+    const jobPostingDate = data.linkedin_job_posting_date || DEFAULT_LINKEDIN_CONFIG.jobPostingDate;
+    const now = Date.now();
+    const linkedinLookbacks = linkedinRuns
+      ? Object.fromEntries(
+          lQueries.map((q) => [q.toLowerCase(), lookbackFor(jobPostingDate, linkedinRuns.get(q.toLowerCase()), now)])
+        )
+      : {};
 
     const dailyScrapeLinkedin = Math.min(
       SAFE_MAX_SCRAPE_PER_SOURCE,
@@ -136,18 +171,13 @@ export async function loadScraperSettings(
       careers_future: Math.min(SAFE_MAX_SCRAPE_PER_SOURCE, cfPerQuery),
     };
 
-    const resolvedGeo = resolveGeoLocation(data.linkedin_location, data.linkedin_geo_id);
+    const place = plan.locations[0];
+    const resolvedGeo = resolveGeoLocation(place?.name, place?.geoId);
     const isSingapore = resolvedGeo.name.toLowerCase().includes("singapore");
-
-    let sources = Array.isArray(data.scraping_sources) && data.scraping_sources.length > 0
-      ? data.scraping_sources
-      : defaults.scrapingSources;
-
-    // Safety guardrail: CareersFuture only operates in Singapore. If location is non-Singapore, exclude it.
-    if (!isSingapore && sources.includes("careers_future")) {
-      console.warn(`ℹ️ [Scraper Config] Target location is "${resolvedGeo.name}" (non-Singapore). Automatically excluding Singapore-only CareersFuture scraper.`);
-      sources = sources.filter((s: string) => s !== "careers_future");
-    }
+    // MyCareersFuture only has Singapore jobs.
+    const sources = plan.sources
+      .filter((s) => s.enabled && (isSingapore || s.id !== "careers_future"))
+      .map((s) => s.id as string);
 
     const effectiveGeoId = resolvedGeo.geoId
       ? (Number(resolvedGeo.geoId) || resolvedGeo.geoId)
@@ -156,31 +186,37 @@ export async function loadScraperSettings(
     return {
       scrapingSources: sources,
       maxJobsPerSearch: maxJobs,
-      linkedinQueries: data.linkedin_search_queries || [],
+      plan,
+      planVersion: active?.version ?? null,
+      allTerms: planTerms(plan),
+      linkedinQueries: lQueries,
+      linkedinLookbacks,
       linkedinConfig: {
         ...DEFAULT_LINKEDIN_CONFIG,
         location: resolvedGeo.name,
         geoId: effectiveGeoId,
-        jobType: data.linkedin_job_type || DEFAULT_LINKEDIN_CONFIG.jobType,
-        jobPostingDate: data.linkedin_job_posting_date || DEFAULT_LINKEDIN_CONFIG.jobPostingDate,
-        f_WT: data.linkedin_f_wt || DEFAULT_LINKEDIN_CONFIG.f_WT,
+        // Nothing chosen means no filter.
+        jobType: plan.jobTypes.map((t) => JOB_TYPE_CODES[t]).join(","),
+        jobPostingDate,
+        f_WT: (place?.workModes ?? []).map((m) => WORK_MODE_CODES[m]).join(","),
         sortBy: data.linkedin_sort_by === "recent" ? "recent" : "relevance",
         relevanceStrictness:
           data.linkedin_relevance_strictness === "strict" || data.linkedin_relevance_strictness === "broad"
             ? data.linkedin_relevance_strictness
             : "balanced",
       },
-      careersFutureQueries: data.careers_future_search_queries || [],
+      careersFutureQueries: cfQueries,
       careersFutureConfig: {
         ...DEFAULT_CAREERS_FUTURE_CONFIG,
-        categories: data.careers_future_search_categories || [],
-        employmentTypes: data.careers_future_search_employment_types || [],
+        // The plan's search words decide the kind of work. The saved category can't be changed in
+        // the app and starts as "Information Technology", which would hide every other occupation.
+        categories: active ? [] : data.careers_future_search_categories || [],
+        employmentTypes: active
+          ? careersFutureEmploymentTypes(plan.jobTypes)
+          : data.careers_future_search_employment_types || [],
       },
-      dreamJobProfile: data.dream_job_profile || null,
-      searchLocations: Array.isArray(data.search_locations) ? data.search_locations : [],
-      targetAtsCompanies: Array.isArray(data.dream_job_profile?.target_ats_companies)
-        ? data.dream_job_profile.target_ats_companies
-        : [],
+      dreamJobProfile: planToProfile(plan),
+      targetAtsCompanies: plan.companies,
       hasLlmApiKey: Boolean(typeof data.llm_api_key === "string" && data.llm_api_key.trim().length > 0),
     };
   } catch (err) {

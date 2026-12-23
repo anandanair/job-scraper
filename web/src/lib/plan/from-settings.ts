@@ -1,11 +1,22 @@
 import type { AppSettings, DreamJobProfile } from "@/types";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { cleanTerms, sanitizePlan } from "./validate";
-import { emptyPlan, PLAN_LIMITS, PLAN_SOURCES, type JobType, type PlanSourceId, type SearchPlan, type WorkMode } from "./types";
+import { emptyPlan, JOB_TYPES, PLAN_LIMITS, PLAN_SOURCES, type JobType, type PlanSourceId, type SearchPlan, type WorkMode } from "./types";
 
 /** LinkedIn's filter codes, which the old settings stored. */
 export const WORK_MODE_CODES: Record<WorkMode, string> = { onsite: "1", remote: "2", hybrid: "3" };
 export const JOB_TYPE_CODES: Record<JobType, string> = { full_time: "F", contract: "C", part_time: "P", internship: "I" };
+
+const CAREERS_FUTURE_TYPES: Record<JobType, string[]> = {
+  full_time: ["Full Time", "Permanent"],
+  contract: ["Contract", "Temporary"],
+  part_time: ["Part Time"],
+  internship: ["Internship/Attachment"],
+};
+
+/** MyCareersFuture's names for the chosen job types; none when all or nothing is chosen. */
+export const careersFutureEmploymentTypes = (types: JobType[]): string[] =>
+  types.length === JOB_TYPES.length ? [] : types.flatMap((t) => CAREERS_FUTURE_TYPES[t]);
 
 export const SOURCE_REASONS: Record<PlanSourceId, string> = {
   linkedin: "The largest choice of jobs in most places",
@@ -49,11 +60,13 @@ function fromCodes<T extends string>(codes: Record<T, string>, saved: string | u
 export function planFromSettings(settings: SettingsLike): SearchPlan {
   if (!settings) return emptyPlan();
   const profile: Partial<DreamJobProfile> = settings.dream_job_profile || {};
-  const titles = cleanTerms([
-    ...(settings.linkedin_search_queries || []),
-    ...(settings.careers_future_search_queries || []),
-  ]);
   const savedSources = new Set(settings.scraping_sources || []);
+  const linkedinTitles = settings.linkedin_search_queries || [];
+  // The MyCareersFuture list was only searched when that site was on. Otherwise it may still hold
+  // the database's sample titles, which the user never chose.
+  const cfTitles =
+    savedSources.has("careers_future") || linkedinTitles.length === 0 ? settings.careers_future_search_queries || [] : [];
+  const titles = cleanTerms([...linkedinTitles, ...cfTitles]);
   const hasLocation = Boolean(settings.linkedin_location?.trim());
   const place = hasLocation ? resolveGeoLocation(settings.linkedin_location, settings.linkedin_geo_id) : null;
   const relocation = (profile.relocation_preference || []).filter(Boolean);

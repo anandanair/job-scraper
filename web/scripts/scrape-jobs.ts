@@ -1,5 +1,7 @@
 import "./load-env";
 import { isDataMovedAway } from "../src/lib/system/cloudGate";
+import { isPausedForPlan } from "../src/lib/plan/gate";
+import { markTermsRun } from "../src/lib/plan/term-runs";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import {
@@ -242,7 +244,7 @@ async function runScraper(ctx?: any) {
     );
 
     if (queries.length === 0) {
-      console.log("ℹ️ No LinkedIn search queries configured. Set queries in Settings or pass --query.");
+      console.log("ℹ️ Your search plan has no search words for LinkedIn. Add some to your plan or pass --query.");
     }
 
     // How many jobs from this site were already scraped today (UTC)
@@ -265,6 +267,8 @@ async function runScraper(ctx?: any) {
       siteStarted("linkedin", remainingDailyTarget);
       const funnelResult = await runLinkedInGlobalFunnel({
         queries,
+        plan: cli.query ? null : settings.plan,
+        lookbacks: settings.linkedinLookbacks,
         location: settings.linkedinConfig.location,
         supabase,
         config: settings.linkedinConfig,
@@ -285,6 +289,7 @@ async function runScraper(ctx?: any) {
       }
 
       linkedinFunnelMetrics = funnelResult.metrics;
+      if (!cli.dryRun && !cli.query) await markTermsRun(supabase, "linkedin", funnelResult.searchedTerms ?? []);
 
       if (funnelResult.jobs.length > 0) {
         if (!cli.dryRun) {
@@ -313,7 +318,7 @@ async function runScraper(ctx?: any) {
     );
 
     if (queries.length === 0) {
-      console.log("ℹ️ No CareersFuture search queries configured. Set queries in Settings or pass --query.");
+      console.log("ℹ️ Your search plan has no search words for MyCareersFuture. Add some to your plan or pass --query.");
     }
 
     // How many jobs from this site were already scraped today (UTC)
@@ -336,6 +341,7 @@ async function runScraper(ctx?: any) {
       siteStarted("careers_future", remainingDailyTarget);
       const cfResult = await runCareersFutureGlobalFunnel({
         queries,
+        plan: cli.query ? null : settings.plan,
         supabase,
         config: settings.careersFutureConfig,
         remainingQuota: remainingDailyTarget,
@@ -346,6 +352,7 @@ async function runScraper(ctx?: any) {
         hooks: siteHooks("careers_future"),
       });
       siteFinished("careers_future", "done");
+      if (!cli.dryRun && !cli.query) await markTermsRun(supabase, "careers_future", queries);
 
       let cfSaved = 0;
       if (cfResult.jobs.length > 0) {
@@ -400,7 +407,7 @@ async function runScraper(ctx?: any) {
         siteFinished("ats", "skipped", LIMIT_REACHED);
       } else {
         siteStarted("ats", remainingDailyTarget);
-        const queries = cli.query ? [cli.query] : settings.linkedinQueries;
+        const queries = cli.query ? [cli.query] : settings.allTerms;
         const dedupCache = await getExistingJobsCache(supabase);
         const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache, recorder);
         jobsFound("ats", atsJobs);
@@ -451,7 +458,7 @@ async function runScraper(ctx?: any) {
       siteFinished("remote_ok", "skipped", LIMIT_REACHED);
     } else {
       siteStarted("remote_ok", remainingDailyTarget);
-      const queries = cli.query ? [cli.query] : settings.linkedinQueries;
+      const queries = cli.query ? [cli.query] : settings.allTerms;
       const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
       const dedupCache = await getExistingJobsCache(supabase);
       const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache, recorder);
@@ -565,6 +572,7 @@ async function runScraper(ctx?: any) {
 async function main() {
   // Cloud runs stop once the data moved to the user's computer (no run row is written).
   if (await isDataMovedAway(createSupabaseStaticClient())) return;
+  if ((await isPausedForPlan(createSupabaseStaticClient())).paused) return;
   await withTelemetry(
     {
       workflowName: "Daily Job Scraper",

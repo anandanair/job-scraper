@@ -4,6 +4,7 @@ import fs from "fs";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
 import { isDataMovedAway } from "../src/lib/system/cloudGate";
+import { isPausedForPlan, PLAN_PAUSED_MESSAGE } from "../src/lib/plan/gate";
 import { AppSettings } from "../src/types";
 
 /**
@@ -58,6 +59,13 @@ async function main() {
     if (githubOutput) {
       fs.appendFileSync(githubOutput, "should_run=false\nreason=Your data was moved to your computer\n");
     }
+    return;
+  }
+
+  if (isSupabaseConfigured() && (await isPausedForPlan(createSupabaseStaticClient())).paused) {
+    console.log("Decision:        >>> SKIP SCRAPER <<<");
+    const githubOutput = process.env.GITHUB_OUTPUT;
+    if (githubOutput) fs.appendFileSync(githubOutput, `should_run=false\nreason=${PLAN_PAUSED_MESSAGE}\n`);
     return;
   }
 

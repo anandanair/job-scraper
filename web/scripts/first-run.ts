@@ -24,6 +24,8 @@ import {
   ScrapedJob,
   SourceProgressEvent,
 } from "../src/lib/scraper";
+import { isPausedForPlan } from "../src/lib/plan/gate";
+import { markTermsRun } from "../src/lib/plan/term-runs";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { remainingToday, resolveDailyLimits } from "../src/lib/daily-limits";
 import { scoredToday } from "../src/lib/scoring/daily-usage";
@@ -89,7 +91,7 @@ async function runFirstRun(ctx: TelemetryContext) {
 
   const linkedinQueries = settings.linkedinQueries.slice(0, MAX_QUERIES);
   const cfQueries = settings.careersFutureQueries.slice(0, MAX_QUERIES);
-  const allQueries = settings.linkedinQueries;
+  const allQueries = settings.allTerms;
   const companies = settings.targetAtsCompanies || [];
 
   // ---- Progress state --------------------------------------------------------------------
@@ -106,10 +108,10 @@ async function runFirstRun(ctx: TelemetryContext) {
       pagesLeft: skipReason ? 0 : PER_SITE_LIMIT,
     });
   };
-  addSite("linkedin", linkedinQueries.length, linkedinQueries.length ? null : "No job titles to search for");
-  addSite("careers_future", cfQueries.length, cfQueries.length ? null : "No job titles to search for");
+  addSite("linkedin", linkedinQueries.length, linkedinQueries.length ? null : "No search words in your plan");
+  addSite("careers_future", cfQueries.length, cfQueries.length ? null : "No search words in your plan");
   addSite("ats", 1, companies.length ? null : "No companies added");
-  addSite("remote_ok", 1, allQueries.length ? null : "No job titles to search for");
+  addSite("remote_ok", 1, allQueries.length ? null : "No search words in your plan");
   const site = (id: FirstRunSiteId) => sites.find((s) => s.id === id)!;
 
   const timings: Partial<Record<FirstRunSiteId, SiteTiming>> = {
@@ -258,6 +260,8 @@ async function runFirstRun(ctx: TelemetryContext) {
       async (limit) => {
         const result = await runLinkedInGlobalFunnel({
           queries: linkedinQueries,
+          plan: settings.plan,
+          lookbacks: settings.linkedinLookbacks,
           location: settings.linkedinConfig.location,
           supabase,
           config: settings.linkedinConfig,
@@ -268,6 +272,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           useLlmTriage: Boolean(settings.hasLlmApiKey),
           hooks: { recorder, onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
         });
+        await markTermsRun(supabase, "linkedin", result.searchedTerms ?? []);
         return { stopReason: result.blocked?.message };
       },
       ["linkedin"],
@@ -278,6 +283,7 @@ async function runFirstRun(ctx: TelemetryContext) {
       async (limit) => {
         await runCareersFutureGlobalFunnel({
           queries: cfQueries,
+          plan: settings.plan,
           supabase,
           config: settings.careersFutureConfig,
           remainingQuota: limit,
@@ -287,6 +293,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           useLlmTriage: Boolean(settings.hasLlmApiKey),
           hooks: { recorder, onJob: (job) => saveOne("careers_future", job), onProgress: onProgress("careers_future") },
         });
+        await markTermsRun(supabase, "careers_future", cfQueries);
       },
       ["careers_future"],
       caps.daily_scrape_careers_future ?? 15
@@ -396,6 +403,7 @@ async function runFirstRun(ctx: TelemetryContext) {
 }
 
 async function main() {
+  if ((await isPausedForPlan(createSupabaseStaticClient())).paused) return;
   await withTelemetry({ workflowName: "First Jobs (Setup)", workflowId: "first_run" }, runFirstRun);
 }
 

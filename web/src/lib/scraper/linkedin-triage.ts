@@ -6,6 +6,8 @@ import {
   scoreCandidatesDeterministically,
   type QueryCandidateBatch,
 } from "./title-relevance";
+import { planTerms } from "../plan/to-profile";
+import type { SearchPlan } from "../plan/types";
 import type { KnownCandidate, TriagedCandidate, TriageRejectionSample } from "./types";
 
 const MAX_CANDIDATES_FOR_LLM_TRIAGE = 120;
@@ -15,6 +17,11 @@ const MAX_REJECTION_SAMPLES = 8;
 export interface HybridTriageOptions {
   batches: QueryCandidateBatch[];
   queries: string[];
+  /**
+   * The whole plan. Skips are remembered across runs whose searches differ, so titles are judged
+   * against every search word, not only this run's.
+   */
+  plan?: SearchPlan | null;
   existingIds: Set<string>;
   companyTitleKeys: Set<string>;
   companyTitleToJobId?: Map<string, string>;
@@ -56,6 +63,8 @@ export async function triageLinkedInCandidates(
 ): Promise<HybridTriageResult> {
   const strictness: LinkedInRelevanceStrictness = options.strictness || "balanced";
   const threshold = getStrictnessThreshold(strictness);
+  const allQueries = options.plan ? planTerms(options.plan) : [];
+  const queries = [...options.queries, ...allQueries.filter((t) => !options.queries.includes(t))];
 
   // 1. Merge & deduplicate across queries + DB cache
   const mergeResult = mergeLinkedInCandidates(
@@ -91,7 +100,7 @@ export async function triageLinkedInCandidates(
 
   // 2. Deterministic hard filters & baseline score
   const detScored = scoreCandidatesDeterministically(merged, {
-    queries: options.queries,
+    queries,
     baseResume: options.baseResume,
     dreamJobProfile: options.dreamJobProfile,
     strictness,
@@ -131,7 +140,8 @@ export async function triageLinkedInCandidates(
             matchedQueries: c.matchedQueries,
           })),
           {
-            queries: options.queries,
+            queries,
+            plan: options.plan,
             baseResume: options.baseResume,
             dreamJobProfile: options.dreamJobProfile,
             strictness,

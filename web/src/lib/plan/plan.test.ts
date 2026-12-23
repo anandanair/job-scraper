@@ -71,6 +71,13 @@ describe("planFromSettings", () => {
     expect(planProblems(plan).length).toBeGreaterThan(0);
   });
 
+  it("ignores the MyCareersFuture list while that site is off (it may hold sample titles)", () => {
+    const plan = planFromSettings(
+      settings({ scraping_sources: ["linkedin"], careers_future_search_queries: ["Software Engineer"] })
+    );
+    expect(planTerms(plan)).toEqual(["Ward Nurse", "Clinic Nurse"]);
+  });
+
   it("leaves MyCareersFuture out of a plan outside Singapore", () => {
     const plan = planFromSettings(settings({ linkedin_location: "Germany", linkedin_geo_id: "" }));
     expect(plan.sources.map((s) => s.id)).toEqual(["linkedin", "remote_ok", "ats"]);

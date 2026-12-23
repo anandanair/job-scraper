@@ -127,6 +127,11 @@ export interface LinkedInFunnelResult {
   jobs: ScrapedJob[];
   metrics: LinkedInFunnelMetrics;
   blocked?: LinkedInBlockInfo;
+  /**
+   * Searches that finished. Missing when LinkedIn stopped the run: jobs they found weren't all
+   * read, so the same searches should come up again.
+   */
+  searchedTerms?: string[];
 }
 
 export interface ScraperOptions {

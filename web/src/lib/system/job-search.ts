@@ -1,6 +1,8 @@
 import type { AutomationWorkflowId } from "@/types";
 import { type ActivityRunInput, buildActivity, STALE_RUNNING_MS } from "@/lib/activity/activity";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { decidePlan } from "@/lib/plan/gate";
+import { getPlanState } from "@/lib/plan/store";
 import { isServerlessEnvironment } from "./local-scheduler";
 import { pruneDeadProcesses, runningProcesses, startWorkflow, stopWorkflow, WorkflowError } from "./workflow-runner";
 
@@ -54,6 +56,9 @@ export async function startJobSearch(): Promise<{ startedAt: string }> {
   const search: JobSearch = { startedAt: new Date().toISOString(), step: null, stopped: false };
   shared.shortlistedJobSearch = search;
   try {
+    if (decidePlan(await getPlanState(createSupabaseStaticClient()), false) === "paused") {
+      throw new WorkflowError("Review and approve your search plan first.", 409);
+    }
     if (await isAnythingRunning()) throw new WorkflowError(ALREADY_RUNNING, 409);
     if (!search.stopped) runStep(search, 0);
   } catch (err) {
