@@ -16,7 +16,7 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
-import { usePassReason } from "@/components/jobs/pass/PassReasonDialog";
+import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
 
@@ -84,7 +84,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { markJobMutated } = useRealtimeJobs();
-  const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
+  const tellUsWhy = useTellUsWhy();
 
   // Back from a job that was opened from this list: carry on where it was left.
   const [recalled] = useState(() =>
@@ -487,7 +487,6 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
       </div>
 
       <JobImportModal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)} />
-      {passReasonDialog}
     </div>
   );
 }

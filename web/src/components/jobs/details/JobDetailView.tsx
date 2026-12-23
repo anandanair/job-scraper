@@ -32,7 +32,7 @@ import MatchCard from "./MatchCard";
 import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
-import { usePassReason } from "@/components/jobs/pass/PassReasonDialog";
+import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { emitHabitChanged } from "@/lib/habit-events";
 import { markJobApplied, recordApply, tailorResume, undoJobApplied, withTailoredResume } from "@/lib/apply/actions";
 import { setGoneFromList, updateRememberedJob } from "@/lib/jobs-list-memory";
@@ -80,7 +80,7 @@ export default function JobDetailView({
   };
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUpdatingInterest, setIsUpdatingInterest] = useState(false);
-  const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
+  const tellUsWhy = useTellUsWhy();
   const [isGeneratingResume, setIsGeneratingResume] = useState(false);
   const [isRescoring, setIsRescoring] = useState(false);
   const [isOutreachOpen, setIsOutreachOpen] = useState(false);
@@ -504,7 +504,6 @@ export default function JobDetailView({
         onRescore={handleRescore}
         isRescoring={isRescoring}
       />
-      {passReasonDialog}
     </>
   );
 

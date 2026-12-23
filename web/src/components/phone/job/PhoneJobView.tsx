@@ -9,6 +9,7 @@ import type { Job } from "@/types";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import PhoneHeader, { PhoneActionBar, phonePrimary, phoneSecondary, useGoBack } from "@/components/phone/PhoneHeader";
 import Points, { fitReasons } from "@/components/phone/Points";
+import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { patchJob } from "@/components/home/useTriageActions";
 import { APPLIED_STATUSES, type AppliedStatus } from "@/lib/applied-status";
@@ -50,6 +51,7 @@ export default function PhoneJobView({
   const source = useSearchParams().get("source");
   const goBack = useGoBack(source?.startsWith("/") && !source.startsWith("//") ? source : "/jobs/top-matches");
   const { markJobMutated } = useRealtimeJobs();
+  const tellUsWhy = useTellUsWhy();
   const [saving, setSaving] = useState<"keep" | "pass" | null>(null);
 
   const kept = job.is_interested === true;
@@ -74,6 +76,7 @@ export default function PhoneJobView({
       }
       toast.success(keep ? "Kept. It's ready on Home." : "Hidden from your list", {
         action: { label: "Undo", onClick: () => void undo() },
+        ...(keep ? {} : { cancel: tellUsWhy(job) }),
         duration: 8000,
       });
       goBack();

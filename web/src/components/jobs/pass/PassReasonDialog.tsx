@@ -1,19 +1,19 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import React, { createContext, useCallback, useContext, useState } from "react";
 import { MessageCircleQuestion } from "lucide-react";
 import { toast } from "sonner";
 import { AppDialog, AppDialogBody, AppDialogHeader } from "@/components/ui/app-dialog";
 import { PASS_REASONS, type PassReason } from "@/lib/sightings/codes";
 
-export interface PassedJob {
+interface PassedJob {
   job_id: string;
   job_title?: string | null;
   company?: string | null;
 }
 
 /** Asks why the user passed on a job; one tap saves the reason (jobs.pass_reason). */
-export function PassReasonDialog({ job, onClose }: { job: PassedJob | null; onClose: () => void }) {
+function PassReasonDialog({ job, onClose }: { job: PassedJob | null; onClose: () => void }) {
   const [saving, setSaving] = useState<PassReason | null>(null);
 
   const save = async (reason: PassReason) => {
@@ -57,7 +57,7 @@ export function PassReasonDialog({ job, onClose }: { job: PassedJob | null; onCl
               type="button"
               disabled={Boolean(saving)}
               onClick={() => void save(r.id)}
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 ${
+              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-60 max-md:min-h-11 max-md:px-4 max-md:text-base ${
                 saving === r.id
                   ? "border-primary bg-primary-soft text-primary-soft-foreground"
                   : "border-border bg-card text-foreground-secondary hover:border-primary-border hover:bg-primary-soft/50"
@@ -72,16 +72,25 @@ export function PassReasonDialog({ job, onClose }: { job: PassedJob | null; onCl
   );
 }
 
-/**
- * Pass toasts get a second button, "Tell us why", that opens the reason dialog. Render `dialog`
- * once in the component and pass `tellUsWhy(job)` as the toast's `cancel`.
- */
-export function usePassReason() {
+type TellUsWhy = (passed: PassedJob) => { label: string; onClick: () => void };
+
+const PassReasonContext = createContext<TellUsWhy | null>(null);
+
+/** Holds the reason dialog in the app layout, so it stays open when the page that passed on the job closes. */
+export function PassReasonProvider({ children }: { children: React.ReactNode }) {
   const [job, setJob] = useState<PassedJob | null>(null);
-  const tellUsWhy = useCallback(
-    (passed: PassedJob) => ({ label: "Tell us why", onClick: () => setJob(passed) }),
-    []
+  const tellUsWhy = useCallback<TellUsWhy>((passed) => ({ label: "Tell us why", onClick: () => setJob(passed) }), []);
+  return (
+    <PassReasonContext.Provider value={tellUsWhy}>
+      {children}
+      <PassReasonDialog job={job} onClose={() => setJob(null)} />
+    </PassReasonContext.Provider>
   );
-  const dialog = <PassReasonDialog job={job} onClose={() => setJob(null)} />;
-  return { tellUsWhy, dialog };
+}
+
+/** A "Tell us why" button for a job the user passed on: pass it as a toast's `cancel`, or use it in the page. */
+export function useTellUsWhy(): TellUsWhy {
+  const tellUsWhy = useContext(PassReasonContext);
+  if (!tellUsWhy) throw new Error("useTellUsWhy must be used inside PassReasonProvider");
+  return tellUsWhy;
 }

@@ -46,7 +46,7 @@ export function useTriageActions({
   undoWith?: "toast" | "button";
   /** A change couldn't be saved and the job is back in the lists. */
   onNotSaved?: (job: Job) => void;
-  /** Adds a "Tell us why" button to the pass toast (from usePassReason). */
+  /** Adds a "Tell us why" button to the pass toast (from useTellUsWhy). */
   tellUsWhy?: (job: Job) => { label: string; onClick: () => void };
 }) {
   const { markJobMutated } = useRealtimeJobs();
