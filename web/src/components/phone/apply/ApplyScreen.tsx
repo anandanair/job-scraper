@@ -26,6 +26,7 @@ import {
 import { APPLIED_STATUSES, type AppliedStatus } from "@/lib/applied-status";
 import { emitHabitChanged } from "@/lib/habit-events";
 import { markHomeChanged } from "@/lib/home-refresh";
+import { setGoneFromList, updateRememberedJob } from "@/lib/jobs-list-memory";
 import ResumeCard from "./ResumeCard";
 
 interface ApplyScreenProps {
@@ -74,12 +75,18 @@ export default function ApplyScreen({
     if (applied) clearApplyProgress(job.job_id);
   }, [applied, job.job_id]);
 
+  const resumeId = job.customized_resume_id;
+  useEffect(() => {
+    if (resumeId) updateRememberedJob(job.job_id, { customized_resume_id: resumeId });
+  }, [resumeId, job.job_id]);
+
   const markApplied = async () => {
     setSaving(true);
     markJobMutated(job.job_id);
     try {
       const updated = await markJobApplied(job.job_id);
       markHomeChanged();
+      setGoneFromList(job.job_id);
       const habit = await recordApply();
       if (habit) emitHabitChanged(habit);
       setFinished({
@@ -103,6 +110,7 @@ export default function ApplyScreen({
     try {
       const updated = await undoJobApplied(job.job_id, finished.previousStatus);
       markHomeChanged();
+      setGoneFromList(job.job_id, false);
       setJob((prev) => ({ ...prev, status: updated.status, application_date: updated.application_date }));
       saveApplyProgress(job, {
         openedForm: true,

@@ -30,6 +30,7 @@ import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { emitHabitChanged } from "@/lib/habit-events";
 import { markJobApplied, recordApply, tailorResume, undoJobApplied, withTailoredResume } from "@/lib/apply/actions";
+import { setGoneFromList, updateRememberedJob } from "@/lib/jobs-list-memory";
 import { jobFormUrl } from "@/lib/apply/job-link";
 
 export interface JobDetailViewProps {
@@ -66,6 +67,7 @@ export default function JobDetailView({
       return;
     }
     onJobChangeRef.current?.(job);
+    updateRememberedJob(job.job_id, job);
   }, [job]);
   // The list keeps itself in sync, so only the full page reloads server data.
   const refreshPage = () => {
@@ -221,6 +223,7 @@ export default function JobDetailView({
         action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob, previousStatus) },
         duration: 8000,
       });
+      setGoneFromList(job.job_id);
       onApplied?.({ ...job, ...updatedJob });
       refreshPage();
     } catch (error) {
@@ -252,6 +255,7 @@ export default function JobDetailView({
         throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
       }
       const updatedJob: Job = await response.json();
+      setGoneFromList(job.job_id, finalInterestValue === false);
       setJob((prev) => ({ ...prev, is_interested: updatedJob.is_interested }));
       if (isPane && finalInterestValue === false) {
         const passed = { ...job, is_interested: false };
@@ -295,6 +299,7 @@ export default function JobDetailView({
     markJobMutated(jobToUndo.job_id);
     try {
       const { status } = await undoJobApplied(jobToUndo.job_id, previousStatus);
+      setGoneFromList(job.job_id, false);
       setJob((prev) => ({ ...prev, status, application_date: "" }));
       onRestored?.({ ...jobToUndo, status, application_date: "" });
       toast.success("Undone", { description: "The job is back in your list." });

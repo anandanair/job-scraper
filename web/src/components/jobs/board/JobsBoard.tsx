@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -8,6 +8,7 @@ import { ArrowRight, FileCheck2, Inbox, Loader2, Plus, Sparkles, Star } from "lu
 import type { Job } from "@/types";
 import type { JobsTabCounts } from "@/lib/supabase/queries";
 import type { JobListSort, JobListTab } from "@/lib/jobs-list";
+import { listKey, recallList, rememberList } from "@/lib/jobs-list-memory";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import SearchComponent from "../SearchComponent";
 import FilterButton from "../FilterButton";
@@ -61,6 +62,9 @@ const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: st
   },
 };
 
+/** Wide enough for the list and the job side by side. */
+const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+
 interface JobsBoardProps {
   tab: JobListTab;
   initialJobs: Job[];
@@ -75,9 +79,13 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   const searchParams = useSearchParams();
   const { markJobMutated } = useRealtimeJobs();
 
-  const [jobs, setJobs] = useState<Job[]>(initialJobs);
-  const [total, setTotal] = useState(initialTotal);
-  const [counts, setCounts] = useState(tabCounts);
+  // Back from a job that was opened from this list: carry on where it was left.
+  const [recalled] = useState(() =>
+    recallList(listKey(tab, new URLSearchParams(searchParams.toString())), searchParams.get("selectedJobId")),
+  );
+  const [jobs, setJobs] = useState<Job[]>(recalled?.jobs ?? initialJobs);
+  const [total, setTotal] = useState(recalled?.total ?? initialTotal);
+  const [counts, setCounts] = useState(recalled?.counts ?? tabCounts);
   const [loadingMore, setLoadingMore] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -87,8 +95,15 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   const sentinelRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
 
+  useLayoutEffect(() => {
+    if (recalled && listRef.current) listRef.current.scrollTop = recalled.scrollTop;
+  }, [recalled]);
+
   // Fresh server data (filters changed, refresh, new jobs found): start over from it.
+  const shownData = useRef(initialJobs);
   useEffect(() => {
+    if (shownData.current === initialJobs) return;
+    shownData.current = initialJobs;
     setJobs(initialJobs);
     setTotal(initialTotal);
     setCounts(tabCounts);
@@ -104,7 +119,8 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   // Keep the selected job in the URL (shareable, and Back returns to it).
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (selectedId) url.searchParams.set("selectedJobId", selectedId);
+    // Without the side-by-side view nothing is selected: only opening a job puts it in the URL.
+    if (selectedId && isDesktop()) url.searchParams.set("selectedJobId", selectedId);
     else url.searchParams.delete("selectedJobId");
     url.searchParams.delete("page");
     window.history.replaceState(null, "", url.toString());
@@ -146,18 +162,28 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     return () => io.disconnect();
   }, [loadMore, hasMore]);
 
-  const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-
   const select = useCallback(
     (job: Job) => {
       if (!isDesktop()) {
-        const source = `${pathname}?${new URLSearchParams({ ...Object.fromEntries(searchParams), selectedJobId: job.job_id })}`;
+        const params = new URLSearchParams(searchParams.toString());
+        rememberList({
+          key: listKey(tab, params),
+          openedId: job.job_id,
+          jobs,
+          total,
+          counts,
+          scrollTop: listRef.current?.scrollTop ?? 0,
+        });
+        params.set("selectedJobId", job.job_id);
+        const source = `${pathname}?${params}`;
+        // The phone's Back returns to this address, so it has to name the opened job as well.
+        window.history.replaceState(null, "", source);
         router.push(`/jobs/${job.job_id}?source=${encodeURIComponent(source)}`);
         return;
       }
       setSelectedId(job.job_id);
     },
-    [pathname, router, searchParams],
+    [pathname, router, searchParams, tab, jobs, total, counts],
   );
 
   // Remove a job (applied / passed) and move on to the next one.
