@@ -1,10 +1,10 @@
 import path from "path";
-import fs from "fs";
 import { spawn, execSync } from "child_process";
 import { AutomationWorkflowId } from "@/types";
-import { getPackagedMode, getWebDir } from "@/lib/paths";
+import { getWebDir } from "@/lib/paths";
 import { isMoveInProgress } from "@/lib/db/move/lock";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { resolveWorkerCommand } from "./worker-command";
 
 /**
  * Runs the background workers (find, score, tailor, clean up) as child processes of this server,
@@ -210,27 +210,13 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
     throw new WorkflowError(`Workflow "${workflowId}" is already running (PID: ${existing.pid}).`, 409, existing);
   }
 
-  // Resolve directories and worker entrypoint (prefer compiled .cjs in packaged builds)
+  // Packaged builds run the compiled worker; a source checkout only when it's newer than the code.
   const webDir = getWebDir();
-  const scriptRelative = SCRIPT_MAP[workflowId];
-  const baseName = path.basename(scriptRelative, path.extname(scriptRelative));
-  const compiledWorkerPath = path.resolve(webDir, "dist-workers", `${baseName}.cjs`);
-  const scriptPath = path.resolve(webDir, scriptRelative);
-
-  const args: string[] = [];
-  if (fs.existsSync(/*turbopackIgnore: true*/ compiledWorkerPath)) {
-    args.push(compiledWorkerPath);
-  } else {
-    if (!fs.existsSync(/*turbopackIgnore: true*/ scriptPath)) {
-      throw new WorkflowError(`Script not found at: ${scriptPath}`, 500);
-    }
-
-    const tsxDistPath = path.resolve(webDir, "node_modules", "tsx", "dist", "cli.mjs");
-    if (!fs.existsSync(tsxDistPath)) {
-      throw new WorkflowError(`tsx CLI not found at: ${tsxDistPath}. Please run npm install.`, 500);
-    }
-    args.push(tsxDistPath, scriptPath);
+  const worker = resolveWorkerCommand(path.basename(SCRIPT_MAP[workflowId], ".ts"), webDir);
+  if (!worker) {
+    throw new WorkflowError(`Couldn't find the worker for "${workflowId}". Please run npm install.`, 500);
   }
+  const args = [...worker.args];
 
   const { force = false, dryRun = false, source, limit, query, rescore = false } = options;
   if (force) args.push("--force");
@@ -240,14 +226,14 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
   if (limit) args.push(`--limit=${limit}`);
   if (query) args.push(`--query=${query}`);
 
-  console.log(`[TriggerWorkflow] Spawning: ${process.execPath} ${args.join(" ")} in ${webDir}`);
+  console.log(`[TriggerWorkflow] Spawning: ${worker.command} ${args.join(" ")} in ${webDir}`);
 
-  const child = spawn(process.execPath, args, {
-    cwd: webDir,
+  const child = spawn(worker.command, args, {
+    cwd: worker.cwd,
     env: {
       ...process.env,
       TRIGGER_TYPE: "local_web",
-      ...(getPackagedMode() === "electron" ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
+      ...worker.env,
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,

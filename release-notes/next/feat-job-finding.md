@@ -15,6 +15,10 @@
 
 - Fewer repeat checks — Jobs that were skipped before aren't checked again on the next search, unless you change your searches or filters.
 
+### Fixed
+
+- Outdated searches — If you run Shortlisted from its source code, searches started from the app no longer use an old version of the search.
+
 ### Before you update
 
 - This update adds a small database change. It runs automatically the next time you open Shortlisted.
