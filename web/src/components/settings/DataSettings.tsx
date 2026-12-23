@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import { Cloud, Copy, Download, FlaskConical, FolderOpen, HardDrive, Loader2, Upload } from "lucide-react";
 import { useDemoMode } from "@/components/demo/DemoProvider";
 import { RestoreBackupButton } from "@/components/data/RestoreBackupButton";
@@ -87,10 +88,10 @@ export function DataSettings() {
 
   const copyFolder = async () => {
     if (!info?.folder) return;
-    try {
-      await navigator.clipboard.writeText(info.folder);
+    const ok = await copyToClipboard(info.folder);
+    if (ok) {
       toast.success("Folder path copied");
-    } catch {
+    } else {
       toast.error("Couldn't copy the folder path");
     }
   };

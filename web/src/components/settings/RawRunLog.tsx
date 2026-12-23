@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
+import { copyToClipboard } from "@/lib/clipboard";
 import { ArrowDown, Check, Copy, Search, X } from "lucide-react";
 import { AutomationRun } from "@/types";
 import { subscribeToTable } from "@/lib/realtime/subscribe";
@@ -228,13 +229,11 @@ export function RawRunLog({ run }: { run: AutomationRun }) {
   }, [liveLogs, searchTerm]);
 
   const handleCopy = async () => {
-    try {
-      const fullText = liveLogs.join("\n") || "No logs available.";
-      await navigator.clipboard.writeText(fullText);
+    const fullText = liveLogs.join("\n") || "No logs available.";
+    const ok = await copyToClipboard(fullText);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
-      console.error("Failed to copy logs:", err);
     }
   };
 

@@ -18,6 +18,7 @@ import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DataSettings } from "./DataSettings";
 import { DemoModeSettings } from "./DemoModeSettings";
+import { PhoneAccessSettings } from "./PhoneAccessSettings";
 import { SavedAnswersSettings } from "./SavedAnswersSettings";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -333,6 +334,8 @@ export default function SettingsClient({
 
           {activeTab === "data" && <DataSettings />}
 
+          {activeTab === "phone" && <PhoneAccessSettings />}
+
           {activeTab === "appearance" && <AppearanceSettings />}
 
           {activeTab === "demo" && <DemoModeSettings />}
@@ -340,7 +343,7 @@ export default function SettingsClient({
       </div>
 
       {/* Conditional Floating Save Bar */}
-      {activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "demo" && (
+      {activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "phone" && activeTab !== "demo" && (
         <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}

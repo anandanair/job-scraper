@@ -36,12 +36,4 @@ export function CopyRow({
   );
 }
 
-/** Copies text to the clipboard; returns false when the browser blocks it. */
-export async function copyToClipboard(value: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
+export { copyToClipboard } from "@/lib/clipboard";

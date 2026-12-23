@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   Check,
   Copy,
@@ -176,12 +177,12 @@ export default function CoverLetterSheet({ job, open, onOpenChange }: CoverLette
   };
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(content);
+    const ok = await copyToClipboard(content);
+    if (ok) {
       setCopied(true);
       toast.success("Copied", { description: "Paste it into the application form." });
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
+    } else {
       toast.error("Couldn't copy to the clipboard");
     }
   };

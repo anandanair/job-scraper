@@ -8,6 +8,7 @@ import { app, BrowserWindow, ipcMain, shell } from "electron";
 import { DesktopScheduler } from "./scheduler";
 import { createDesktopTray } from "./tray";
 import { stopLocalDbHost } from "./dbHost";
+import { stopCloudflaredIfRunning } from "./cloudflared";
 import { APP_NAME, APP_USER_MODEL_ID, LEGACY_APP_NAME } from "./brand";
 import { migrateAppDataDir, migrateMetaDir } from "./migrate";
 import {
@@ -393,6 +394,12 @@ function startBackgroundServices() {
     assetsDir: getAssetsDir(),
     scheduler,
     onOpenWindow: () => showMainWindow(),
+    onOpenPhoneAccess: () => {
+      showMainWindow();
+      if (mainWindow && !mainWindow.isDestroyed() && booted) {
+        mainWindow.loadURL(`${activeBaseUrl}/settings?tab=phone`).catch(() => {});
+      }
+    },
     onQuit: () => {
       isQuitting = true;
       app.quit();
@@ -563,7 +570,10 @@ if (!gotLock) {
     isQuitting = true;
     stopAppProcesses();
     dbHostStopped = true;
-    await stopLocalDbHost(app.getPath("userData"));
+    await Promise.all([
+      stopLocalDbHost(app.getPath("userData")),
+      stopCloudflaredIfRunning(app.getPath("userData")),
+    ]);
   });
 
   // Windows shows notifications only for an app with an AppUserModelID matching its Start Menu
@@ -621,6 +631,9 @@ app.on("before-quit", (event) => {
   if (!dbHostStopped) {
     dbHostStopped = true;
     event.preventDefault();
-    stopLocalDbHost(app.getPath("userData")).finally(() => app.quit());
+    Promise.all([
+      stopLocalDbHost(app.getPath("userData")),
+      stopCloudflaredIfRunning(app.getPath("userData")),
+    ]).finally(() => app.quit());
   }
 });

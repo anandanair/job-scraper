@@ -8,6 +8,7 @@ import { APP_NAME, APP_TAGLINE } from "./brand";
 export function createDesktopTray(opts: {
   assetsDir: string;
   onOpenWindow: () => void;
+  onOpenPhoneAccess?: () => void;
   onQuit: () => void;
   scheduler: DesktopScheduler;
 }): { tray: Tray; refresh: () => void } {
@@ -37,6 +38,14 @@ export function createDesktopTray(opts: {
         label: `Open ${APP_NAME}`,
         click: () => opts.onOpenWindow(),
       },
+      ...(opts.onOpenPhoneAccess
+        ? [
+            {
+              label: "Phone Access...",
+              click: () => opts.onOpenPhoneAccess?.(),
+            },
+          ]
+        : []),
       { type: "separator" },
       {
         label: isRunning ? "Pipeline Running..." : "Run Pipeline Now",
