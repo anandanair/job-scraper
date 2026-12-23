@@ -29,6 +29,7 @@ import {
   renderPairingPage,
   renderUnauthorizedPage,
 } from "./pages";
+import { PHONE_MARKER_COOKIE } from "./marker";
 import { listLanInterfaces, pickLanIp } from "./network";
 import type { PhoneConnectionMode } from "./types";
 
@@ -102,17 +103,26 @@ function sendJson(res: ServerResponse, status: number, data: unknown, extraHeade
 function buildCookie(
   name: string,
   value: string,
-  opts: { maxAgeSeconds: number; secure: boolean }
+  opts: { maxAgeSeconds: number; secure: boolean; httpOnly?: boolean }
 ): string {
   const parts = [
     `${name}=${encodeURIComponent(value)}`,
     "Path=/",
-    "HttpOnly",
+    ...(opts.httpOnly === false ? [] : ["HttpOnly"]),
     "SameSite=Lax",
     `Max-Age=${opts.maxAgeSeconds}`,
   ];
   if (opts.secure) parts.push("Secure");
   return parts.join("; ");
+}
+
+/** A paired phone's login cookie plus the readable marker the page uses (see marker.ts). */
+function buildDeviceCookies(token: string, secure: boolean): string[] {
+  const maxAgeSeconds = Math.floor(DEVICE_SESSION_TTL_MS / 1000);
+  return [
+    buildCookie(PHONE_COOKIE_NAME, token, { maxAgeSeconds, secure }),
+    buildCookie(PHONE_MARKER_COOKIE, "1", { maxAgeSeconds, secure, httpOnly: false }),
+  ];
 }
 
 /**
@@ -258,16 +268,12 @@ export function handleGatewayRequest(
     const claimToken = cookies[PAIR_CLAIM_COOKIE_NAME];
     const status = consumeClaimStatus(claimToken);
     if (status.status === "approved") {
-      const deviceCookie = buildCookie(PHONE_COOKIE_NAME, status.deviceToken, {
-        maxAgeSeconds: Math.floor(DEVICE_SESSION_TTL_MS / 1000),
-        secure: isSecure,
-      });
       const clearClaim = buildCookie(PAIR_CLAIM_COOKIE_NAME, "", {
         maxAgeSeconds: 0,
         secure: isSecure,
       });
       sendJson(res, 200, { status: "approved" }, {
-        "Set-Cookie": [deviceCookie, clearClaim],
+        "Set-Cookie": [...buildDeviceCookies(status.deviceToken, isSecure), clearClaim],
       });
       return;
     }
@@ -306,12 +312,9 @@ export function handleGatewayRequest(
 
   // 6. Forward authorized request to loopback Next.js server. Pages and API calls also renew the
   //    phone's cookie, so it lasts 30 days from the last visit like the stored session does.
-  const renewCookie =
+  const renewCookies =
     wantsHtml(req, pathname) || pathname.startsWith("/api/")
-      ? buildCookie(PHONE_COOKIE_NAME, rawToken, {
-          maxAgeSeconds: Math.floor(DEVICE_SESSION_TTL_MS / 1000),
-          secure: isSecure,
-        })
+      ? buildDeviceCookies(rawToken, isSecure)
       : undefined;
   forwardToApp(req, res, {
     ...opts,
@@ -319,7 +322,7 @@ export function handleGatewayRequest(
     method,
     isSecure,
     deviceId: device.id,
-    setCookie: renewCookie,
+    setCookies: renewCookies,
   });
 }
 
@@ -329,7 +332,7 @@ interface ForwardOptions extends GatewayRequestOptions {
   isSecure: boolean;
   /** Null for the public icons: forwarded without cookies or a phone identity. */
   deviceId: string | null;
-  setCookie?: string;
+  setCookies?: string[];
 }
 
 function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOptions): void {
@@ -378,8 +381,8 @@ function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOp
           resHeaders[lower] = v;
         }
       }
-      if (opts.setCookie) {
-        resHeaders["set-cookie"] = [...(proxyRes.headers["set-cookie"] ?? []), opts.setCookie];
+      if (opts.setCookies) {
+        resHeaders["set-cookie"] = [...(proxyRes.headers["set-cookie"] ?? []), ...opts.setCookies];
       }
       res.writeHead(proxyRes.statusCode ?? 502, resHeaders);
       proxyRes.pipe(res);
