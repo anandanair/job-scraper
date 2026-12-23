@@ -25,11 +25,16 @@ export function PassReasonDialog({ job, onClose }: { job: PassedJob | null; onCl
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pass_reason: reason }),
       });
-      if (!res.ok) throw new Error();
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(res.status === 409 ? data?.error : undefined);
+      }
       toast.success("Thanks, noted.");
       onClose();
-    } catch {
-      toast.error("Couldn't save that. Try again.");
+    } catch (err) {
+      // No connection throws a TypeError with a technical message.
+      const message = err instanceof TypeError ? "" : (err as Error).message;
+      toast.error(message || "Couldn't save that. Try again.");
     } finally {
       setSaving(null);
     }

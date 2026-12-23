@@ -10,7 +10,7 @@ import {
 } from "@/lib/supabase/queries";
 import { Job, StatusHistoryEntry } from "@/types";
 import { parseStatusHistory } from "@/lib/applied-status";
-import { applyPassReasonRules } from "@/lib/jobs/pass-reason";
+import { applyPassReasonRules, DatabaseUpdateNeededError, saveWithPassReason } from "@/lib/jobs/pass-reason";
 
 // Handler for PATCH requests to update a job
 export async function PATCH(
@@ -71,7 +71,7 @@ export async function PATCH(
       updates.application_date = new Date().toISOString();
     }
 
-    const updatedJob = await updateJobById(job_id, updates);
+    const updatedJob = await saveWithPassReason(updates, (u) => updateJobById(job_id, u));
 
     if (!updatedJob) {
       return NextResponse.json(
@@ -119,6 +119,9 @@ export async function PATCH(
 
     return NextResponse.json(updatedJob, { status: 200 });
   } catch (error) {
+    if (error instanceof DatabaseUpdateNeededError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     console.error("API Error updating job:", error);
     const errorMessage =
       error instanceof Error ? error.message : "An unknown error occurred";
