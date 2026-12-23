@@ -15,6 +15,11 @@ export async function register() {
   // re-point the user's hourly task, migrate folders or start a catch-up run.
   if (process.env.SHORTLISTED_SKIP_STARTUP_TASKS === "1") return;
 
+  // Seconds since the server process started, for the log: shows which part of a slow start is slow.
+  const stages: string[] = [];
+  const mark = (stage: string) => stages.push(`${stage} ${process.uptime().toFixed(1)}s`);
+  mark("code loaded");
+
   // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the
   // private .jobtrack folder and the hourly task over to the new names. Each step is safe to
   // repeat and leaves the old names working if it can't finish. Then point the hourly task at
@@ -56,6 +61,7 @@ export async function register() {
       const { ensureDbHost, startKeepalive } = await import("@/lib/db/local/hostClient");
       await ensureDbHost();
       startKeepalive();
+      mark("database ready");
     }
 
     // Older setup versions copied the service-role key into NEXT_PUBLIC_SUPABASE_ANON_KEY, which
@@ -71,6 +77,7 @@ export async function register() {
     const { runPendingMigrations } = await import("@/lib/setup/runMigrations");
     const supabase = createSupabaseStaticClient();
     const result = await runPendingMigrations(supabase, true);
+    mark("migrations checked");
 
     if (result.appliedCount > 0) {
       console.log(
@@ -94,5 +101,7 @@ export async function register() {
     }
   } catch (error: any) {
     console.warn("[Shortlisted] Startup migration check skipped:", error?.message || error);
+  } finally {
+    console.log(`[Startup] server: ${stages.join(", ")}`);
   }
 }

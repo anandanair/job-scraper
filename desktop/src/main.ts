@@ -11,6 +11,7 @@ import { stopLocalDbHost } from "./dbHost";
 import { stopCloudflaredIfRunning } from "./cloudflared";
 import { APP_NAME, APP_USER_MODEL_ID, LEGACY_APP_NAME } from "./brand";
 import { migrateAppDataDir, migrateMetaDir } from "./migrate";
+import { createStartupTimer, type StartupTimer } from "./startupTimer";
 import {
   downloadAndInstallDesktopUpdate,
   initDesktopUpdater,
@@ -414,27 +415,35 @@ function startBackgroundServices() {
  * services, then switches the window to the app. On failure the loading screen turns into
  * an error screen with Try again / Open log / Quit.
  */
-async function boot() {
+async function boot(timer: StartupTimer) {
   if (booting || booted || isQuitting) return;
   booting = true;
   setStartupState({ status: "loading" });
   try {
     await startServer();
+    timer.mark("server ready");
 
     const envFile = path.join(app.getPath("userData"), ".env.local");
     const initialUrl = fs.existsSync(envFile) ? activeBaseUrl : `${activeBaseUrl}/setup`;
     await warmUp(initialUrl);
+    timer.mark("first page");
     if (isQuitting) return;
 
     startBackgroundServices();
     booted = true;
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.loadURL(initialUrl).catch(() => {});
+      mainWindow
+        .loadURL(initialUrl)
+        .then(() => {
+          timer.mark("shown");
+          logToServerLog(`Startup took ${timer.summary()}`);
+        })
+        .catch(() => {});
     }
   } catch (err) {
     if (isQuitting) return;
     console.error("[Shortlisted Desktop] Boot error:", err);
-    logToServerLog(`Startup failed: ${err instanceof Error ? err.stack || err.message : String(err)}`);
+    logToServerLog(`Startup failed after ${timer.summary()}. ${err instanceof Error ? err.stack || err.message : String(err)}`);
     stopServerProcess();
     setStartupState({ status: "error", message: describeStartupError(err) });
     // Also when started hidden at login: say that it failed instead of quitting silently.
@@ -458,7 +467,7 @@ function registerIpc() {
     isFromLoadingPage(event) ? startupState : null
   );
   ipcMain.on("shortlisted:startup-retry", (event) => {
-    if (isFromLoadingPage(event)) void boot();
+    if (isFromLoadingPage(event)) void boot(createStartupTimer(Date.now()));
   });
   ipcMain.on("shortlisted:startup-open-log", (event) => {
     if (!isFromLoadingPage(event) || !metaDir) return;
@@ -581,6 +590,8 @@ if (!gotLock) {
   if (process.platform === "win32") app.setAppUserModelId(APP_USER_MODEL_ID);
 
   app.whenReady().then(() => {
+    // Counted from when the program was launched, not from when this code first ran.
+    const timer = createStartupTimer(process.getCreationTime() ?? Date.now());
     // The window comes first, so a click on the app icon shows something right away; the
     // server starts behind its loading screen.
     try {
@@ -595,10 +606,11 @@ if (!gotLock) {
     mainWindow.on("closed", () => {
       mainWindow = null;
     });
+    timer.mark("window");
 
     repointLoginItem();
     removeLegacyUpdaterCache();
-    void boot();
+    void boot(timer);
   });
 }
 
