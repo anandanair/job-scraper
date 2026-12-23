@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Briefcase,
   Target,
   Bot,
   CalendarClock,
@@ -18,8 +17,6 @@ import {
 } from "lucide-react";
 
 export type SettingsTabId =
-  | "search"
-  | "dream"
   | "answers"
   | "ai"
   | "schedule"
@@ -29,12 +26,11 @@ export type SettingsTabId =
   | "appearance"
   | "demo";
 
+/** The tab shown when the address names none. */
+export const DEFAULT_SETTINGS_TAB: SettingsTabId = "answers";
+
 export function resolveSettingsTab(raw: string | null | undefined): SettingsTabId {
   switch (raw) {
-    case "search":
-      return "search";
-    case "dream":
-      return "dream";
     case "answers":
       return "answers";
     case "ai":
@@ -56,7 +52,7 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
     case "demo":
       return "demo";
     default:
-      return "search";
+      return DEFAULT_SETTINGS_TAB;
   }
 }
 
@@ -73,8 +69,6 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
   {
     label: "Job Hunt",
     items: [
-      { id: "search", label: "Job Search", icon: Briefcase },
-      { id: "dream", label: "Match Criteria", icon: Target },
       { id: "answers", label: "Saved Answers", icon: BookMarked },
     ],
   },
@@ -112,6 +106,13 @@ export function SettingsSidebar({ activeTab, onChangeTab }: SettingsSidebarProps
         aria-label="Settings sections"
         className="flex gap-1.5 overflow-x-auto pb-2 md:hidden"
       >
+        <Link
+          href="/plan"
+          className="inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <Target className="size-3.5 text-subtle-foreground" />
+          <span>Search plan</span>
+        </Link>
         {ALL_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -153,6 +154,15 @@ export function SettingsSidebar({ activeTab, onChangeTab }: SettingsSidebarProps
                 {group.label}
               </p>
               <div className="space-y-0.5">
+                {group.label === "Job Hunt" && (
+                  <Link
+                    href="/plan"
+                    className="group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                  >
+                    <Target className="size-4 shrink-0 text-subtle-foreground transition-colors group-hover:text-foreground-secondary" />
+                    <span>Search plan</span>
+                  </Link>
+                )}
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = activeTab === item.id;

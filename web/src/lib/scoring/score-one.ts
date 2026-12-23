@@ -116,8 +116,8 @@ export async function loadBaseResumeText(supabase: SupabaseClient): Promise<stri
       path.resolve(process.cwd(), "..", "resume.json"),
     ];
     for (const cand of localCandidates) {
-      if (fs.existsSync(cand)) {
-        baseResume = JSON.parse(fs.readFileSync(cand, "utf-8"));
+      if (fs.existsSync(/*turbopackIgnore: true*/ cand)) {
+        baseResume = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ cand, "utf-8"));
         console.log(`✓ Loaded base resume from local file: ${cand}`);
         break;
       }

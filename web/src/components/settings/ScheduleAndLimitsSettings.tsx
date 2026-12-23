@@ -26,6 +26,7 @@ import {
   AutomationMode,
   AutomationWorkflowId,
 } from "@/types";
+import type { PlanUsage } from "@/lib/plan/usage";
 import type { AppUpdateStatusResponse } from "@/lib/app-update-client";
 import {
   ModelDefinition,
@@ -54,6 +55,7 @@ const HARD_SAFETY_SCRAPE_MAX = 30;
 
 interface ScheduleAndLimitsSettingsProps {
   settings: AppSettings;
+  planUsage: PlanUsage;
   onChange: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => void;
   onNavigateToLogs?: () => void;
 }
@@ -126,6 +128,7 @@ const WORKFLOWS: {
 
 export function ScheduleAndLimitsSettings({
   settings,
+  planUsage,
   onChange,
   onNavigateToLogs,
 }: ScheduleAndLimitsSettingsProps) {
@@ -137,19 +140,10 @@ export function ScheduleAndLimitsSettings({
   const isFreeTier =
     settings.llm_tier === "free" && activeModel.supportsFreeTier;
 
-  const isLinkedinActive = settings.scraping_sources?.includes("linkedin") ?? true;
-  const isCfActive = settings.scraping_sources?.includes("careers_future") ?? false;
-  const isRemoteOkActive = settings.scraping_sources?.includes("remote_ok") ?? false;
-  const isAtsActive = settings.scraping_sources?.includes("ats") ?? false;
-
-  const linkedinQueries = Array.isArray(settings.linkedin_search_queries)
-    ? settings.linkedin_search_queries
-    : [];
-  const cfQueries =
-    Array.isArray(settings.careers_future_search_queries) &&
-    settings.careers_future_search_queries.length > 0
-      ? settings.careers_future_search_queries
-      : linkedinQueries;
+  const isLinkedinActive = planUsage.sources.includes("linkedin");
+  const isCfActive = planUsage.sources.includes("careers_future");
+  const isRemoteOkActive = planUsage.sources.includes("remote_ok");
+  const isAtsActive = planUsage.sources.includes("ats");
 
   const getInitialDailyJobs = () =>
     typeof settings.max_jobs_per_search?.daily_jobs === "number"
@@ -225,18 +219,17 @@ export function ScheduleAndLimitsSettings({
     () => ({
       linkedinActive: isLinkedinActive,
       linkedinDailyScrape: dailyScrapeLinkedin,
-      linkedinQueryCount: linkedinQueries.length,
+      linkedinQueryCount: planUsage.searches,
       careersFutureActive: isCfActive,
       careersFutureDailyScrape: dailyScrapeCf,
-      careersFutureQueryCount: cfQueries.length,
+      careersFutureQueryCount: planUsage.searches,
     }),
     [
       isLinkedinActive,
       dailyScrapeLinkedin,
-      linkedinQueries.length,
+      planUsage.searches,
       isCfActive,
       dailyScrapeCf,
-      cfQueries.length,
     ]
   );
 
@@ -248,13 +241,13 @@ export function ScheduleAndLimitsSettings({
   const costCalc = useMemo(
     () =>
       calculateMonthlyCost(activeModel, settings.llm_tier, dailyJobs, dailyResumes, {
-        searchMode: settings.job_search_mode,
+        dreamMode: planUsage.dreamMode,
         triage: triageConfig,
       }),
     [
       activeModel,
       settings.llm_tier,
-      settings.job_search_mode,
+      planUsage.dreamMode,
       dailyJobs,
       dailyResumes,
       triageConfig,
@@ -283,14 +276,14 @@ export function ScheduleAndLimitsSettings({
   const handleDailyScrapeLinkedinChange = (val: number) => {
     const clamped = Math.min(HARD_SAFETY_SCRAPE_MAX, Math.max(5, val));
     setDailyScrapeLinkedin(clamped);
-    const perQuery = Math.max(1, Math.floor(clamped / Math.max(1, linkedinQueries.length)));
+    const perQuery = Math.max(1, Math.floor(clamped / Math.max(1, planUsage.searches)));
     commitMaxJobs({ daily_scrape_linkedin: clamped, linkedin: perQuery });
   };
 
   const handleDailyScrapeCfChange = (val: number) => {
     const clamped = Math.min(HARD_SAFETY_SCRAPE_MAX, Math.max(5, val));
     setDailyScrapeCf(clamped);
-    const perQuery = Math.max(1, Math.floor(clamped / Math.max(1, cfQueries.length)));
+    const perQuery = Math.max(1, Math.floor(clamped / Math.max(1, planUsage.searches)));
     commitMaxJobs({ daily_scrape_careers_future: clamped, careers_future: perQuery });
   };
 

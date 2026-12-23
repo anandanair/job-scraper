@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { toast } from "sonner";
+import { loadPlanView } from "@/components/plan/client";
+import { planUsage } from "@/lib/plan/usage";
 import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/setup/setupSteps";
 import {
   Bot,
@@ -145,9 +147,11 @@ export function Step5GitHub({
 
   // Load existing batch preferences from app_settings on mount
   useEffect(() => {
-    fetch("/api/settings")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    Promise.all([
+      fetch("/api/settings").then((res) => (res.ok ? res.json() : null)),
+      loadPlanView().catch(() => null),
+    ])
+      .then(([data, view]) => {
         if (data?.settings) {
           const s = data.settings;
           if (typeof s.max_jobs_per_search?.daily_jobs === "number") {
@@ -160,23 +164,21 @@ export function Step5GitHub({
           } else if (s.jobs_to_customize_per_run && !initialResumesPerDay) {
             setResumesPerDay(s.jobs_to_customize_per_run * 6);
           }
-          const sources: string[] = Array.isArray(s.scraping_sources) ? s.scraping_sources : ["linkedin"];
-          const lQueries: string[] = Array.isArray(s.linkedin_search_queries) ? s.linkedin_search_queries : [];
-          const cfQueries: string[] =
-            Array.isArray(s.careers_future_search_queries) && s.careers_future_search_queries.length > 0
-              ? s.careers_future_search_queries
-              : lQueries;
-          setCostOptions({
-            searchMode: s.job_search_mode || "get_hired_fast",
-            triage: {
-              linkedinActive: sources.includes("linkedin"),
-              linkedinDailyScrape: s.max_jobs_per_search?.daily_scrape_linkedin ?? 15,
-              linkedinQueryCount: lQueries.length,
-              careersFutureActive: sources.includes("careers_future"),
-              careersFutureDailyScrape: s.max_jobs_per_search?.daily_scrape_careers_future ?? 15,
-              careersFutureQueryCount: cfQueries.length,
-            },
-          });
+          if (view) {
+            // The plan decides how much there is to search and score.
+            const { sources, searches, dreamMode } = planUsage(view.plan);
+            setCostOptions({
+              dreamMode,
+              triage: {
+                linkedinActive: sources.includes("linkedin"),
+                linkedinDailyScrape: s.max_jobs_per_search?.daily_scrape_linkedin ?? 15,
+                linkedinQueryCount: searches,
+                careersFutureActive: sources.includes("careers_future"),
+                careersFutureDailyScrape: s.max_jobs_per_search?.daily_scrape_careers_future ?? 15,
+                careersFutureQueryCount: searches,
+              },
+            });
+          }
         }
       })
       .catch(() => {});

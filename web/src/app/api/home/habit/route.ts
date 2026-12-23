@@ -17,8 +17,8 @@ type HabitActionBody =
   | { action: "dismiss_lock_prompt" };
 
 /**
- * Habit snapshot for the navbar "today" widget: daily goal progress, streak and
- * search mode. Saves the synced state when it changed (for example the streak
+ * Habit snapshot for the navbar "today" widget: daily goal progress, and
+ * streak. Saves the synced state when it changed (for example the streak
  * advanced because a job was marked applied outside Home), so the next day's
  * reconciliation sees it.
  */
@@ -33,7 +33,6 @@ export async function GET() {
       dailyApplyGoal: habit.dailyApplyGoal,
       appliedTodayCount: habit.appliedToday.count,
       habitState: habit.state,
-      jobSearchMode: habit.settings?.job_search_mode ?? "get_hired_fast",
       needsActionCount: countApplications(tracker.jobs).needsAction,
     });
   } catch (err) {

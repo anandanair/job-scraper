@@ -7,12 +7,11 @@ import { AppSettings, LLMTier, ScreeningVault } from "@/types";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import {
   SettingsSidebar,
+  DEFAULT_SETTINGS_TAB,
   SettingsTabId,
   resolveSettingsTab,
 } from "./SettingsSidebar";
 import { AiEngineSettings } from "./AiEngineSettings";
-import { JobSearchSettings } from "./JobSearchSettings";
-import { DreamJobSettings } from "./DreamJobSettings";
 import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
@@ -20,12 +19,15 @@ import { DataSettings } from "./DataSettings";
 import { DemoModeSettings } from "./DemoModeSettings";
 import { PhoneAccessSettings } from "./PhoneAccessSettings";
 import { SavedAnswersSettings } from "./SavedAnswersSettings";
+import type { PlanUsage } from "@/lib/plan/usage";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface SettingsClientProps {
   initialSettings: AppSettings | null;
   initialTab?: string;
+  /** What the search plan asks for, for the cost estimate. */
+  planUsage: PlanUsage;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -62,6 +64,7 @@ const DEFAULT_SETTINGS: AppSettings = {
 export default function SettingsClient({
   initialSettings,
   initialTab,
+  planUsage,
 }: SettingsClientProps) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -138,7 +141,7 @@ export default function SettingsClient({
       lastClickedTabRef.current = tabId;
       setActiveTab(tabId);
       const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      if (tabId === "search") {
+      if (tabId === DEFAULT_SETTINGS_TAB) {
         params.delete("tab");
       } else {
         params.set("tab", tabId);
@@ -280,7 +283,7 @@ export default function SettingsClient({
       <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage your job search, matching preferences, AI model, and schedule.
+          Manage your saved answers, AI model, schedule and data.
         </p>
       </header>
 
@@ -297,14 +300,6 @@ export default function SettingsClient({
                 }`
           }
         >
-          {activeTab === "search" && (
-            <JobSearchSettings settings={settings} onChange={handleFieldChange} />
-          )}
-
-          {activeTab === "dream" && (
-            <DreamJobSettings settings={settings} onChange={handleFieldChange} />
-          )}
-
           {activeTab === "answers" && (
             <SavedAnswersSettings
               vault={settings.screening_vault || {}}
@@ -325,6 +320,7 @@ export default function SettingsClient({
           {activeTab === "schedule" && (
             <ScheduleAndLimitsSettings
               settings={settings}
+              planUsage={planUsage}
               onChange={handleFieldChange}
               onNavigateToLogs={() => handleTabChange("logs")}
             />

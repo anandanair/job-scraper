@@ -23,6 +23,7 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import { CompanyProfile, Job, ScoreBreakdown } from "@/types";
 import {
   AppDialog,
@@ -240,7 +241,7 @@ export function CompanyIntelModal({
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground">
-                Resume fit
+                {CAN_GET_IT}
               </span>
               <span className="size-2 rounded-full bg-primary" />
             </div>
@@ -255,7 +256,7 @@ export function CompanyIntelModal({
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground">
-                Dream job fit
+                {WHAT_YOU_WANT}
               </span>
               <span className="size-2 rounded-full bg-warning" />
             </div>

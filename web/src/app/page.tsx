@@ -64,13 +64,12 @@ export default async function Home() {
             <div>
               <h2 className="text-sm font-bold text-foreground">Finish setting up in 2 minutes</h2>
               <p className="text-xs text-muted-foreground">
-                Add your AI key and job search preferences to get job scores, tailored resumes and
-                new jobs.
+                Add your AI key to get job scores, tailored resumes and new jobs.
               </p>
             </div>
           </div>
           <Link
-            href="/settings"
+            href="/settings?tab=ai"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Open Settings

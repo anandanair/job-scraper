@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, Lightbulb, Loader2, RefreshCw, Star } from "lucide-react";
+import LimitNotes from "@/components/jobs/LimitNotes";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
 
 const PREVIEW_SKILLS = 8;
@@ -75,7 +77,7 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-foreground">{t.label}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-            {job.resume_score != null && <span>Resume fit {job.resume_score}%</span>}
+            {job.resume_score != null && <span>{CAN_GET_IT} {job.resume_score}%</span>}
             {job.rescued_by && (
               <span title="Our filters skipped this job, and a check found it was a good match">
                 {job.rescued_by === "manual_check" ? "Rescued by your check" : "Rescued by spot check"}
@@ -83,7 +85,7 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
             )}
             {job.dream_score != null && (
               <button type="button" onClick={onOpenCompany} className="inline-flex items-center gap-0.5 font-semibold text-streak hover:underline cursor-pointer">
-                <Star className="size-3 fill-current" /> Dream fit {job.dream_score}%
+                <Star className="size-3 fill-current" /> {WHAT_YOU_WANT} {job.dream_score}%
               </button>
             )}
           </p>
@@ -99,6 +101,21 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
           <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
         </button>
       </div>
+
+      {(breakdown?.direction_name || breakdown?.want_summary) && (
+        <p className="mt-3 text-[11px] leading-relaxed text-foreground-secondary">
+          {breakdown.direction_name && (
+            <span className="font-semibold text-foreground">
+              {breakdown.direction_name}
+              {breakdown.direction_priority === "fine" && " (fine for now)"}
+              {breakdown.want_summary && ". "}
+            </span>
+          )}
+          {breakdown.want_summary}
+        </p>
+      )}
+
+      <LimitNotes job={job} className="mt-3" />
 
       {matched.length > 0 && (
         <div className="mt-4">

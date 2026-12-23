@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { BarChart3, ChevronRight, FileText, Settings, Sparkles, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronRight, FileText, Settings, Sparkles, Target, type LucideIcon } from "lucide-react";
 import { AppDialog, AppDialogBody, AppDialogHeader } from "@/components/ui/app-dialog";
 import { THEME_OPTIONS, useHydrated } from "@/components/ThemeToggle";
 
 const ROWS: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/plan", label: "Search plan", icon: Target },
   { href: "/resume-studio", label: "Resume", icon: FileText },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },

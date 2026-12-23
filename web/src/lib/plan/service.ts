@@ -59,13 +59,15 @@ export interface PlanView {
   /** The resume's work history changed since the plan was approved. */
   resumeChanged: boolean;
   history: PlanVersion[];
+  /** False when the plan was only worked out from the old settings just now. */
+  saved: boolean;
 }
 
 export async function getPlanView(supabase: SupabaseClient): Promise<PlanView> {
   const state = await getPlanState(supabase);
-  const empty = { plan: emptyPlan(), version: null, changes: [], resumeChanged: false, history: [] };
+  const empty = { plan: emptyPlan(), version: null, changes: [], resumeChanged: false, history: [], saved: false };
   if (state.status === "update_pending" || state.status === "error") return { ...empty, status: state.status };
-  if (state.status === "draft") return { ...empty, status: "review", plan: state.draft.plan };
+  if (state.status === "draft") return { ...empty, status: "review", plan: state.draft.plan, saved: true };
   if (state.status === "none") return { ...empty, status: "review", plan: preparePlan(planFromSettings(await readSettings(supabase))) };
   const { active, draft } = state;
   const [resume, history] = await Promise.all([readResume(supabase), listPlanVersions(supabase)]);
@@ -76,6 +78,7 @@ export async function getPlanView(supabase: SupabaseClient): Promise<PlanView> {
     changes: readPlanChanges(draft?.changes, active.plan),
     resumeChanged: Boolean(active.resumeFp && resume && resumeFingerprint(resume) !== active.resumeFp),
     history,
+    saved: true,
   };
 }
 

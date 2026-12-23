@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { Job } from "@/types";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import PhoneHeader, { PhoneActionBar, phonePrimary, phoneSecondary, useGoBack } from "@/components/phone/PhoneHeader";
+import LimitNotes from "@/components/jobs/LimitNotes";
 import Points, { fitReasons } from "@/components/phone/Points";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
@@ -146,6 +147,7 @@ export default function PhoneJobView({
         )}
 
         <div className="mt-6 flex flex-col gap-6">
+          <LimitNotes job={job} large />
           {reasons.length > 0 && <Points kind="fit" items={reasons} full />}
           {gaps.length > 0 && <Points kind="missing" items={gaps} full />}
           {flags.length > 0 && (

@@ -46,8 +46,8 @@ const TABS: {
 
 const SORTS: { id: JobListSort; label: string }[] = [
   { id: "total", label: "Best overall" },
-  { id: "dream", label: "Dream fit" },
-  { id: "ats", label: "Resume fit" },
+  { id: "dream", label: "What you want" },
+  { id: "ats", label: "Easiest to get" },
 ];
 
 const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: string; href: string } }> = {

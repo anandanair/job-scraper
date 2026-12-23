@@ -19,6 +19,7 @@ import {
   Target,
   ThumbsDown,
 } from "lucide-react";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
 import { classifyAtsEffort } from "@/lib/daily-sprint";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
@@ -228,9 +229,9 @@ export function QuickTriageDeck({
             <div className="flex shrink-0 flex-col items-end">
               <span className="text-2xl font-extrabold tabular-nums text-foreground">{totalScore}%</span>
               <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
-                ATS {currentJob.resume_score ?? totalScore}%
+                <span title={CAN_GET_IT}>{currentJob.resume_score ?? totalScore}%</span>
                 {currentJob.dream_score !== null && currentJob.dream_score !== undefined && (
-                  <span className="inline-flex items-center gap-0.5">
+                  <span title={WHAT_YOU_WANT} className="inline-flex items-center gap-0.5">
                     · <Star className="size-2.5 fill-warning text-warning" />
                     {currentJob.dream_score}%
                   </span>

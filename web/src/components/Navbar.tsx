@@ -13,7 +13,7 @@ import {
   Home,
   Settings,
   Sparkles,
-  Zap,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -27,8 +27,6 @@ import {
 } from "@/lib/habit-events";
 import { isPhoneFullScreen } from "@/lib/phone-nav";
 
-type SearchMode = "get_hired_fast" | "dream_hunter";
-
 interface NavLinkItem {
   href: string;
   icon: LucideIcon;
@@ -39,6 +37,7 @@ const NAV_ITEMS: NavLinkItem[] = [
   { href: "/", icon: Home, text: "Home" },
   { href: "/jobs", icon: Briefcase, text: "Jobs" },
   { href: "/jobs/applied", icon: CheckSquare, text: "Applied" },
+  { href: "/plan", icon: Target, text: "Plan" },
   { href: "/analytics", icon: BarChart3, text: "Analytics" },
   { href: "/resume-studio", icon: Sparkles, text: "Resume Studio" },
 ];
@@ -75,7 +74,6 @@ export default function Navbar() {
   // Bumped when today's goal flips from not-done to done, to replay the celebration.
   const [celebrateKey, setCelebrateKey] = useState(0);
   const lastHabitRef = useRef<HabitSnapshot | null>(null);
-  const [searchMode, setSearchMode] = useState<SearchMode>("get_hired_fast");
   const [needsActionCount, setNeedsActionCount] = useState(0);
 
   const loadHabit = useCallback(() => {
@@ -89,7 +87,6 @@ export default function Navbar() {
           appliedTodayCount: data.appliedTodayCount,
           habitState: data.habitState,
         });
-        if (data.jobSearchMode) setSearchMode(data.jobSearchMode);
         if (typeof data.needsActionCount === "number") emitNeedsAction(data.needsActionCount);
       })
       .catch(() => {});
@@ -167,7 +164,6 @@ export default function Navbar() {
               <>
                 <LiveActivityPill />
                 <TodayWidget habit={habit} celebrateKey={celebrateKey} />
-                <ModeBadge mode={searchMode} />
                 <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
               </>
             )}
@@ -370,27 +366,5 @@ function TodayWidget({
         </span>
       </Link>
     </span>
-  );
-}
-
-function ModeBadge({ mode }: { mode: SearchMode }) {
-  const isDream = mode === "dream_hunter";
-  const title = isDream
-    ? "Dream Hunter mode: jobs are scored on fit and your dream-job checklist. Click to change."
-    : "Get Hired Fast mode: jobs are scored on how well you qualify. Click to change.";
-  return (
-    <Link
-      href="/settings?tab=dream"
-      title={title}
-      aria-label={title}
-      className={`hidden h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors md:inline-flex ${
-        isDream
-          ? "text-warning-soft-foreground hover:bg-warning-soft"
-          : "text-success-soft-foreground hover:bg-success-soft"
-      }`}
-    >
-      {isDream ? <Flame className="size-4 text-warning" /> : <Zap className="size-4 text-success" />}
-      <span className="hidden xl:inline">{isDream ? "Dream Hunter" : "Fast Hire"}</span>
-    </Link>
   );
 }

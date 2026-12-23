@@ -45,10 +45,14 @@ const approveFirst = async () => {
   return approvePlan(supabase, { plan: (await getPlanView(supabase)).plan, version: null });
 };
 
+it("says when a plan was only worked out from the settings", async () => {
+  expect(await getPlanView(supabase)).toMatchObject({ status: "review", saved: false });
+});
+
 it("asks for a review once, keeps edits to it, then lets the app open", async () => {
   expect(await preparePlanGate(supabase)).toBe("review");
   const view = await getPlanView(supabase);
-  expect(view).toMatchObject({ status: "review", version: null, plan: { directions: [{ terms: ["cook", "chef"] }] } });
+  expect(view).toMatchObject({ status: "review", saved: true, version: null, plan: { directions: [{ terms: ["cook", "chef"] }] } });
   await savePlanDraft(supabase, { ...view.plan, notes: "No fish" });
   expect(await preparePlanGate(supabase)).toBe("review");
   const { plan } = await getPlanView(supabase);

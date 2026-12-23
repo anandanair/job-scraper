@@ -7,6 +7,7 @@ import { CheckCircle2, Clock, Heart, ThumbsDown, Undo2 } from "lucide-react";
 import type { HabitState, Job } from "@/types";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useTriageActions } from "@/components/home/useTriageActions";
+import LimitNotes from "@/components/jobs/LimitNotes";
 import Points, { fitReasons } from "@/components/phone/Points";
 import PhoneHeader, { PhoneActionBar, phonePrimary, useGoBack } from "@/components/phone/PhoneHeader";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
@@ -286,6 +287,7 @@ function SortCard({
       {facts.length > 0 && <p className="mt-1 text-sm capitalize text-muted-foreground">{facts.join(" · ")}</p>}
 
       <div className="mt-5 flex flex-col gap-5">
+        <LimitNotes job={job} large />
         {reasons.length > 0 && <Points kind="fit" items={reasons} />}
         {gaps.length > 0 && <Points kind="missing" items={gaps} />}
       </div>

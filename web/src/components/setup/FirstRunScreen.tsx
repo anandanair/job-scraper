@@ -126,7 +126,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
     return (
       <SetupStepLayout
         title="No jobs found for these searches"
-        description="Try broader job titles, another place, or more ways of working."
+        description="Try broader search words, another place, or more ways of working."
         width="md"
         centered
         footer={

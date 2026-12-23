@@ -985,7 +985,8 @@ export interface ScrapeTriageEstimateConfig {
 }
 
 export interface CostCalculationOptions {
-  searchMode?: "get_hired_fast" | "dream_hunter";
+  /** Each job is scored together with what was found about its company. */
+  dreamMode?: boolean;
   triage?: ScrapeTriageEstimateConfig;
 }
 
@@ -1053,7 +1054,7 @@ export function estimateScrapeTriageUsage(triage?: ScrapeTriageEstimateConfig): 
 }
 
 /**
- * Calculates estimated monthly cost and quota usage based on daily volume, scrape triage, search mode, and tier.
+ * Calculates estimated monthly cost and quota usage based on daily volume, scrape triage, dream mode, and tier.
  * Note: Stage 1 Scrape Triage = ~1-7 chunked calls/active funnel (LinkedIn/CareersFuture, <=18 cards/call).
  *       Stage 2 Job Scoring = 1 LLM request call per scored job.
  *       Stage 3 Resume Tailoring = 3-4 LLM request calls (Strategist + Copywriter + Rescore, plus a
@@ -1091,15 +1092,15 @@ export function calculateMonthlyCost(
   recommendedDelaySeconds: number;
   recommendedDelayNote: string;
 } {
-  const isDreamMode = options?.searchMode === "dream_hunter";
   const triageUsage = estimateScrapeTriageUsage(options?.triage);
   const triageCalls = triageUsage.calls;
   const scoringCalls = jobsPerDay * 1;
   const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
   const dailyCalls = triageCalls + scoringCalls + tailoringCalls;
 
-  const scoringInputPerJob = isDreamMode ? 3200 : 2000;
-  const scoringOutputPerJob = isDreamMode ? 550 : 300;
+  // Every job is checked against the resume and the search plan; dream mode adds company research.
+  const scoringInputPerJob = options?.dreamMode ? 4000 : 3200;
+  const scoringOutputPerJob = options?.dreamMode ? 650 : 550;
   const tailoringInputPerResume = 7500;
   const tailoringOutputPerResume = 2200;
   // Base prompt + resume digest per chunk (~700 in, ~150 out) plus per-card tokens (~35 in, ~6 out)
