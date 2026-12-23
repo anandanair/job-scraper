@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
+import AppMain from "@/components/phone/AppMain";
+import PhoneTabBar from "@/components/phone/PhoneTabBar";
 import Footer from "@/components/Footer";
 import UpdateNotifier from "@/components/UpdateNotifier";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
@@ -101,11 +103,10 @@ export default function RootLayout({
           <RealtimeJobsProvider>
             <RealtimeUpdateToast />
             {/* Main content area with overflow scrolling */}
-            <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
-              {children}
-            </main>
+            <AppMain>{children}</AppMain>
           </RealtimeJobsProvider>
           </LiveActivityProvider>
+          <PhoneTabBar />
           <Footer />
           <Toaster />
         </CoverLetterProvider>
