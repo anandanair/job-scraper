@@ -5,7 +5,7 @@ import { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
 import { fetchCareersFutureJobDetails } from "@/lib/scraper/careers-future";
 import { saveJobsToSupabase } from "@/lib/scraper/supabase-utils";
 import { fetchJobFromUrl } from "@/lib/jobs/fetch-from-url";
-import { remainingToday, resolveDailyLimits, startOfTodayIso } from "@/lib/daily-limits";
+import { remainingToday, resolveDailyLimits, spotCheckLimit } from "@/lib/daily-limits";
 import {
   buildScoreUpdate,
   evaluateScoreableJob,
@@ -14,6 +14,7 @@ import {
   probeScoringColumns,
   type ScoringSettings,
 } from "@/lib/scoring/score-one";
+import { scoredToday, spotChecksToday } from "@/lib/scoring/daily-usage";
 import type { SightingRecorder, SightingEntry } from "./recorder";
 import {
   emptySpotCheck,
@@ -98,14 +99,23 @@ export async function prepareChecks(
   };
 }
 
-/** Jobs that can still be scored today under the daily limit. */
-async function scoringAllowance(supabase: SupabaseClient, dbSettings: Record<string, unknown> | null): Promise<number> {
+/**
+ * Skipped jobs that can still be spot-checked today: within the scoring limit, and at most a quarter
+ * of it. Returns the reason when there are none left.
+ */
+export async function spotCheckAllowance(
+  supabase: SupabaseClient,
+  dbSettings: Record<string, unknown> | null
+): Promise<number | "no_record" | "daily_limit" | "daily_checks"> {
   const limit = resolveDailyLimits(dbSettings as never).jobs;
-  const { count, error } = await supabase
-    .from("jobs")
-    .select("job_id", { count: "exact", head: true })
-    .gte("scored_at", startOfTodayIso(dbSettings?.schedule_timezone as string | undefined));
-  return remainingToday(limit, error ? 0 : count ?? 0);
+  const timezone = dbSettings?.schedule_timezone as string | undefined;
+  const checked = await spotChecksToday(supabase, timezone);
+  // Without the table a check couldn't be recorded or counted.
+  if (checked === null) return "no_record";
+  const scoresLeft = remainingToday(limit, (await scoredToday(supabase, timezone)).count);
+  if (scoresLeft === 0) return "daily_limit";
+  const checksLeft = remainingToday(spotCheckLimit(limit), checked);
+  return checksLeft === 0 ? "daily_checks" : Math.min(scoresLeft, checksLeft);
 }
 
 export interface SpotCheckRunOptions {
@@ -121,7 +131,7 @@ export interface SpotCheckRunOptions {
 
 /**
  * Scores a few listings the filters skipped this run and saves any good match (rescued_by =
- * 'spot_check'). Checks count toward the daily scoring limit. Never throws.
+ * 'spot_check'). Checks count toward the daily scoring limit and use at most a quarter of it. Never throws.
  */
 export async function spotCheckSkippedJobs(opts: SpotCheckRunOptions): Promise<SpotCheckResult> {
   const { supabase, recorder } = opts;
@@ -132,8 +142,8 @@ export async function spotCheckSkippedJobs(opts: SpotCheckRunOptions): Promise<S
 
   try {
     const scoring = await loadScoringSettings(supabase);
-    const allowance = await scoringAllowance(supabase, scoring.dbSettings);
-    if (allowance === 0) return skippedCheck("daily_limit");
+    const allowance = await spotCheckAllowance(supabase, scoring.dbSettings);
+    if (typeof allowance === "string") return skippedCheck(allowance);
 
     const exclude = opts.linkedinBlocked ? (e: SightingEntry) => e.source === "linkedin" : undefined;
     const picks = pickSpotCheck(pool, Math.min(opts.size ?? SPOT_CHECK_SIZE, allowance), Math.random, exclude);

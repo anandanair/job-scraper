@@ -25,7 +25,8 @@ import {
   SourceProgressEvent,
 } from "../src/lib/scraper";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
-import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
+import { remainingToday, resolveDailyLimits } from "../src/lib/daily-limits";
+import { scoredToday } from "../src/lib/scoring/daily-usage";
 import { friendlyRunError } from "../src/lib/setup/firstRun";
 import {
   CAREERS_FUTURE_TIMING,
@@ -138,15 +139,8 @@ async function runFirstRun(ctx: TelemetryContext) {
     const scoringSettings = await loadScoringSettings(supabase);
     const columns = await probeScoringColumns(supabase);
     const dailyLimit = resolveDailyLimits(scoringSettings.dbSettings as Parameters<typeof resolveDailyLimits>[0]).jobs;
-    let scoredToday = 0;
-    if (columns.hasScoredAtColumn) {
-      const { count } = await supabase
-        .from("jobs")
-        .select("job_id", { count: "exact", head: true })
-        .gte("scored_at", startOfTodayIso(scoringSettings.dbSettings?.schedule_timezone));
-      scoredToday = count ?? 0;
-    }
-    scoreBudget = remainingToday(dailyLimit, scoredToday);
+    const { count: doneToday } = await scoredToday(supabase, scoringSettings.dbSettings?.schedule_timezone);
+    scoreBudget = remainingToday(dailyLimit, doneToday);
     scoring = {
       ...scoringSettings,
       ...columns,

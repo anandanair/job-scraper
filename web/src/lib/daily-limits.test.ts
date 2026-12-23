@@ -4,6 +4,7 @@ import {
   DEFAULT_DAILY_RESUMES,
   legacyPerRunBatch,
   remainingToday,
+  spotCheckLimit,
   resolveDailyLimits,
   startOfTodayIso,
 } from "./daily-limits";
@@ -39,6 +40,12 @@ describe("startOfTodayIso", () => {
     // 2026-12-18 03:00 UTC is 22:00 on Dec 17 in New York (UTC-5) -> midnight 2026-12-17T05:00Z
     expect(startOfTodayIso("America/New_York", new Date("2026-12-18T03:00:00Z"))).toBe("2026-12-17T05:00:00.000Z");
     expect(startOfTodayIso("UTC", new Date("2026-12-18T23:59:59Z"))).toBe("2026-12-18T00:00:00.000Z");
+  });
+});
+
+describe("spotCheckLimit", () => {
+  it("is a quarter of the daily limit, and at least one", () => {
+    expect([20, 12, 7, 3, 1].map(spotCheckLimit)).toEqual([5, 3, 1, 1, 1]);
   });
 });
 

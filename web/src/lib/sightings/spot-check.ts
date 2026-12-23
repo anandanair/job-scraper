@@ -88,6 +88,8 @@ export const SPOT_CHECK_SKIP_LABELS: Record<string, string> = {
   no_ai_key: "no AI key is set up",
   nothing_skipped: "no skipped jobs could be checked",
   daily_limit: "today's scoring limit was already used",
+  daily_checks: "today's checks of skipped jobs are done",
+  no_record: "Shortlisted couldn't read its list of skipped jobs",
   no_resume: "there's no resume to score against",
   error: "something went wrong",
 };

@@ -986,6 +986,9 @@ export function ScheduleAndLimitsSettings({
                 <span>12 recommended</span>
                 <span>60</span>
               </div>
+              <p className="text-xs text-muted-foreground">
+                Up to a quarter goes to double-checking jobs your filters skipped.
+              </p>
             </div>
 
             <div className="rounded-xl border border-border bg-muted/40 p-4 space-y-2.5">

@@ -2,7 +2,8 @@ import "./load-env";
 import { isDataMovedAway } from "../src/lib/system/cloudGate";
 
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
-import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
+import { remainingToday, resolveDailyLimits } from "../src/lib/daily-limits";
+import { scoredToday } from "../src/lib/scoring/daily-usage";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { createStepReporter } from "../src/lib/activity/stepProgress";
 import {
@@ -65,7 +66,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
   const scoringSettings = await loadScoringSettings(supabase);
   const { dbSettings } = scoringSettings;
 
-  // Daily limit: counts jobs scored since local midnight (schedule time zone), wherever this runs.
+  // Daily limit: counts jobs scored and skipped jobs checked since local midnight (schedule time zone), wherever this runs.
   const dailyJobLimit = resolveDailyLimits(dbSettings).jobs;
   let hasScoredAtColumn = true;
   let batchLimit: number;
@@ -74,17 +75,13 @@ async function runJobScorer(ctx?: TelemetryContext) {
   } else if (cli.force || cli.jobId) {
     batchLimit = cli.force ? Math.max(dailyJobLimit, 50) : dailyJobLimit;
   } else {
-    const since = startOfTodayIso(dbSettings?.schedule_timezone);
-    const { count: scoredToday, error: countError } = await supabase
-      .from("jobs")
-      .select("job_id", { count: "exact", head: true })
-      .gte("scored_at", since);
+    const { count: doneToday, error: countError } = await scoredToday(supabase, dbSettings?.schedule_timezone);
     if (countError) {
-      hasScoredAtColumn = !/scored_at/i.test(countError.message || "");
-      console.warn(`  ⚠ Could not count today's scored jobs (${countError.message}); using the full daily limit.`);
+      hasScoredAtColumn = !/scored_at/i.test(countError);
+      console.warn(`  ⚠ Could not count today's scored jobs (${countError}).`);
     }
-    batchLimit = remainingToday(dailyJobLimit, countError ? 0 : scoredToday ?? 0);
-    console.log(`Daily limit: ${dailyJobLimit} jobs; scored today: ${countError ? "unknown" : scoredToday ?? 0}; this run: up to ${batchLimit}.`);
+    batchLimit = remainingToday(dailyJobLimit, doneToday);
+    console.log(`Daily limit: ${dailyJobLimit} jobs; scored today: ${countError ? "unknown" : doneToday}; this run: up to ${batchLimit}.`);
     if (batchLimit === 0) {
       const msg = `Daily scoring limit of ${dailyJobLimit} jobs reached. The rest will be scored tomorrow.`;
       console.log(msg);
