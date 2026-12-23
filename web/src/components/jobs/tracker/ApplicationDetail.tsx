@@ -1,7 +1,9 @@
 "use client";
 
+import { jobFormUrl } from "@/lib/apply/job-link";
 import { useState } from "react";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
+import { copyToClipboard } from "@/lib/clipboard";
 import Link from "next/link";
 import {
   CalendarClock,
@@ -32,7 +34,6 @@ import {
   getNextAction,
   getStatusMeta,
   isClosedStatus,
-  jobPostingUrl,
   parseStatusHistory,
   parseSteps,
   type AppliedStatus,
@@ -130,10 +131,10 @@ export default function ApplicationDetail({
   const visibleTimeline = showAllTimeline ? timeline : timeline.slice(0, 6);
 
   const copy = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       toast.success("Copied");
-    } catch {
+    } else {
       toast.error("Couldn't copy. Your browser blocked the clipboard.");
     }
   };
@@ -362,7 +363,7 @@ export default function ApplicationDetail({
           <Info className="size-3.5" />
           Job details
         </Link>
-        <a href={job.application_url?.startsWith("http") ? job.application_url : jobPostingUrl(job)} target="_blank" rel="noopener noreferrer" className={linkPill}>
+        <a href={jobFormUrl(job)} target="_blank" rel="noopener noreferrer" className={linkPill}>
           <ExternalLink className="size-3.5" />
           Original posting
         </a>

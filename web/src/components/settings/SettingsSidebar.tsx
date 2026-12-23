@@ -13,6 +13,7 @@ import {
   BookMarked,
   HardDrive,
   FlaskConical,
+  Smartphone,
   type LucideIcon,
 } from "lucide-react";
 
@@ -24,6 +25,7 @@ export type SettingsTabId =
   | "schedule"
   | "logs"
   | "data"
+  | "phone"
   | "appearance"
   | "demo";
 
@@ -46,6 +48,9 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
     case "data":
     case "backup":
       return "data";
+    case "phone":
+    case "mobile":
+      return "phone";
     case "appearance":
       return "appearance";
     case "demo":
@@ -85,6 +90,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     label: "App",
     items: [
       { id: "data", label: "Data", icon: HardDrive },
+      { id: "phone", label: "Phone Access", icon: Smartphone },
       { id: "appearance", label: "Appearance", icon: Palette },
       { id: "demo", label: "Demo mode", icon: FlaskConical },
     ],

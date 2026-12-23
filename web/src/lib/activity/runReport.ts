@@ -198,6 +198,9 @@ function doneHeadline(id: RunWorkflowId, c: ReturnType<typeof finalCounts>, p: S
       return `${plural(c.main, "job", "jobs")} found, ${c.second} scored against your resume.`;
     case "scrape_jobs": {
       const siteCount = p?.sites?.length ?? (Array.isArray(m.sources) ? m.sources.length : 0);
+      if (c.main === 0 && p?.sites?.length && p.sites.every((s) => s.state === "skipped" && s.error?.startsWith("Today's limit"))) {
+        return "You've reached today's search limit. Shortlisted looks again tomorrow.";
+      }
       if (c.main === 0) return "No new jobs this time.";
       return `${plural(c.main, "new job", "new jobs")}${siteCount > 1 ? ` from ${siteCount} sites` : ""}.`;
     }
@@ -305,7 +308,9 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     status === "failed"
       ? friendlyRunError(runText(run))
       : status === "stopped"
-      ? "It stopped before it finished, for example because Shortlisted or the computer was closed."
+      ? /terminated by user/.test(runText(run))
+        ? "You stopped it. Everything found so far is saved."
+        : "It stopped before it finished, for example because Shortlisted or the computer was closed."
       : null;
   const tone: RunTone = status === "done" && notes.length > 0 ? "notes" : status;
 

@@ -8,6 +8,8 @@ import { clampDailyApplyGoal, sanitizeScreeningVault } from "@/lib/daily-sprint"
 import { AppSettings } from "@/types";
 import { isDemoRequest } from "@/lib/demo/profile";
 import { AI_SETTING_KEYS } from "@/lib/demo/aiSettings";
+import { isPhoneRequest } from "@/lib/phone-access/secret";
+import { PHONE_BLOCKED_MESSAGE, PROTECTED_PHONE_SETTINGS_KEYS } from "@/lib/phone-access/policy";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -48,6 +50,25 @@ export async function POST(request: Request) {
 
     const body: Partial<AppSettings> & Record<string, unknown> = { ...raw };
     for (const key of PROTECTED_KEYS) delete body[key];
+
+    // Paired phones may not modify AI credentials, GitHub link, or automation mode.
+    if (isPhoneRequest(request.headers)) {
+      const current = await getAppSettings();
+      const submittedKey = typeof body.llm_api_key === "string" ? body.llm_api_key.trim() : "";
+      if (submittedKey.length > 0) {
+        return NextResponse.json({ error: PHONE_BLOCKED_MESSAGE, phoneBlocked: true }, { status: 403 });
+      }
+      for (const key of PROTECTED_PHONE_SETTINGS_KEYS) {
+        if (key === "llm_api_key") continue;
+        if (body[key] !== undefined) {
+          const prevVal = current ? (current as unknown as Record<string, unknown>)[key] : undefined;
+          if (JSON.stringify(body[key]) !== JSON.stringify(prevVal)) {
+            return NextResponse.json({ error: PHONE_BLOCKED_MESSAGE, phoneBlocked: true }, { status: 403 });
+          }
+          delete body[key];
+        }
+      }
+    }
 
     // A demo uses the user's real AI settings and can't change them: the form sends every
     // field back, so AI fields are dropped rather than refused.

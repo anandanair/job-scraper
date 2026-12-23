@@ -3,7 +3,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity as ActivityIcon, ArrowRight, Sparkles } from "lucide-react";
+import { Activity as ActivityIcon, ArrowRight, Loader2, Sparkles, Square } from "lucide-react";
+import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import type { Activity } from "@/lib/activity/activity";
 import { formatTimeLeft } from "@/lib/setup/firstRunProgress";
@@ -19,12 +20,15 @@ const IDLE_POLL_MS = 30_000;
 
 interface LiveActivityContextValue {
   activity: Activity | null;
+  /** A job search that can be stopped is running (or just starting). */
+  searching: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
 }
 
 const LiveActivityContext = createContext<LiveActivityContextValue>({
   activity: null,
+  searching: false,
   open: false,
   setOpen: () => {},
 });
@@ -37,8 +41,9 @@ export function LiveActivityProvider({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const onSetup = pathname?.startsWith("/setup") ?? false;
   const [activity, setActivity] = useState<Activity | null>(null);
+  const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
-  const fast = open || Boolean(activity?.active);
+  const fast = open || searching || Boolean(activity?.active);
   const fastRef = useRef(fast);
   useEffect(() => {
     fastRef.current = fast;
@@ -53,7 +58,10 @@ export function LiveActivityProvider({ children }: { children: React.ReactNode }
       try {
         const res = await fetch("/api/activity", { cache: "no-store" });
         const data = await res.json().catch(() => null);
-        if (alive && data?.activity) setActivity(data.activity);
+        if (alive && data?.activity) {
+          setActivity(data.activity);
+          setSearching(Boolean(data.searching));
+        }
       } catch {
         // a missed tick is fine
       }
@@ -67,7 +75,7 @@ export function LiveActivityProvider({ children }: { children: React.ReactNode }
   }, [onSetup, open]);
 
   return (
-    <LiveActivityContext.Provider value={{ activity, open, setOpen }}>
+    <LiveActivityContext.Provider value={{ activity, searching, open, setOpen }}>
       {children}
       {!onSetup && <LiveActivityPanel />}
     </LiveActivityContext.Provider>
@@ -79,9 +87,11 @@ export function LiveActivityProvider({ children }: { children: React.ReactNode }
 // ---------------------------------------------------------------------------------------------
 
 function LiveActivityPanel() {
-  const { activity, open, setOpen } = useLiveActivity();
+  const { activity, searching, open, setOpen } = useLiveActivity();
   const current = activity?.current ?? null;
-  const report = current?.report ?? null;
+  // Just started, or between finding and scoring: the last report isn't the news.
+  const starting = searching && !activity?.active;
+  const report = starting ? null : current?.report ?? null;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -92,7 +102,15 @@ function LiveActivityPanel() {
         </SheetHeader>
 
         <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
-          {!report ? (
+          {starting ? (
+            <div className="flex flex-col items-center gap-3 px-4 py-16 text-center" role="status">
+              <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+              <p className="text-sm font-semibold text-foreground max-md:text-base">Getting ready</p>
+              <p className="max-w-xs text-sm text-muted-foreground text-pretty">
+                Finding new jobs and scoring them. You can close this and carry on.
+              </p>
+            </div>
+          ) : !report ? (
             <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
               <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-raised text-muted-foreground">
                 <Sparkles className="size-6" aria-hidden />
@@ -117,17 +135,45 @@ function LiveActivityPanel() {
           )}
         </div>
 
-        <div className="border-t border-border/70 px-5 py-3">
+        <div className="flex items-center justify-between gap-3 border-t border-border/70 px-5 py-3">
           <Link
             href={current ? `/settings?tab=logs&run=${encodeURIComponent(current.runId)}` : "/settings?tab=logs"}
             onClick={() => setOpen(false)}
-            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground max-md:min-h-11 max-md:text-sm"
           >
             {current ? "Open this run's report" : "See run history"} <ArrowRight className="size-3" aria-hidden />
           </Link>
+          {searching && <StopSearchButton />}
         </div>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Ends the whole job search (finding and scoring). */
+function StopSearchButton() {
+  const [stopping, setStopping] = useState(false);
+  const stop = async () => {
+    setStopping(true);
+    try {
+      const res = await fetch("/api/job-search", { method: "DELETE" });
+      // 404: it finished in the meantime, which is fine too.
+      if (!res.ok && res.status !== 404) throw new Error();
+    } catch {
+      setStopping(false);
+      toast.error("Couldn't stop the search. Try again.");
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void stop()}
+      disabled={stopping}
+      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-surface-raised disabled:opacity-60 max-md:h-11 max-md:px-5 cursor-pointer"
+    >
+      {stopping ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Square className="size-3.5 fill-current" aria-hidden />}
+      {stopping ? "Stopping" : "Stop"}
+    </button>
   );
 }
 

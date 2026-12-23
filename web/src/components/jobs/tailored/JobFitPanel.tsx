@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   ArrowRight,
   Briefcase,
@@ -62,10 +63,10 @@ export default function JobFitPanel({
   const tone = scoreTone(score ?? 0);
 
   const copy = async (kw: string) => {
-    try {
-      await navigator.clipboard.writeText(kw);
+    const ok = await copyToClipboard(kw);
+    if (ok) {
       toast.success(`Copied "${kw}"`, { description: "Paste it where it fits truthfully." });
-    } catch {
+    } else {
       toast.error("Couldn't copy to the clipboard");
     }
   };

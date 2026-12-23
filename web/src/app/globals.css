@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Screens without hover (phones, tablets): show what a mouse would reveal on hover. */
+@custom-variant touch (@media (hover: none));
 @plugin "@tailwindcss/typography";
 @plugin "@tailwindcss/forms";
 
@@ -89,6 +91,27 @@
   }
   .goal-spark {
     display: none;
+  }
+}
+
+/*
+ * Phone layout (below md). Safe areas keep bars clear of the notch and home indicator;
+ * --phone-bottom is the room the bottom bar takes, for anything floating above it.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --phone-bottom: 0px;
+}
+@media (max-width: 767.98px) {
+  :root {
+    --phone-bottom: calc(3.5rem + var(--safe-bottom));
+  }
+  /* iPhones zoom the page when a field with smaller text gets focus. */
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
   }
 }
 

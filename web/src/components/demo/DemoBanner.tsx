@@ -62,7 +62,7 @@ export function DemoBanner() {
       <button
         type="button"
         onClick={() => setCollapsedSaved(false)}
-        className="fixed bottom-4 left-4 z-50 inline-flex items-center gap-1.5 rounded-full border border-info-border bg-info-soft px-3 py-1.5 text-xs font-semibold text-info-soft-foreground shadow-md transition-colors hover:bg-info-soft/80 cursor-pointer"
+        className="fixed bottom-[calc(var(--phone-bottom)+1rem)] left-4 z-50 inline-flex items-center gap-1.5 rounded-full border border-info-border bg-info-soft px-3 py-1.5 text-xs font-semibold text-info-soft-foreground shadow-md transition-colors hover:bg-info-soft/80 cursor-pointer"
         aria-label="Demo mode is on. Show the demo bar."
       >
         <FlaskConical className="size-3.5" />

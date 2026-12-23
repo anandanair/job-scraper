@@ -130,7 +130,7 @@ export function ConfirmDialog({
           data-slot="confirm-dialog-content"
           className={cn(
             "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-card text-foreground shadow-2xl ring-1 ring-border/90 outline-none",
-            "inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl rounded-b-none",
+            "inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl rounded-b-none max-sm:pb-(--safe-bottom)",
             "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl",
             "transition-[opacity,transform] duration-150 ease-out data-[starting-style]:opacity-0 data-[starting-style]:translate-y-4 sm:data-[starting-style]:translate-y-0 sm:data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:translate-y-4 sm:data-[ending-style]:translate-y-0 sm:data-[ending-style]:scale-95"
           )}
@@ -169,7 +169,7 @@ export function ConfirmDialog({
               type="button"
               disabled={isConfirming}
               onClick={handleCancelClick}
-              className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm"
+              className="inline-flex h-9 max-md:h-11 max-md:text-sm items-center justify-center rounded-xl border border-border bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm"
             >
               {cancelLabel}
             </button>
@@ -180,7 +180,7 @@ export function ConfirmDialog({
                 disabled={isConfirming || secondaryAction.disabled}
                 onClick={secondaryAction.onClick}
                 className={cn(
-                  "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm",
+                  "inline-flex h-9 max-md:h-11 max-md:text-sm items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-semibold transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer sm:text-sm",
                   secondaryVariantClass
                 )}
               >
@@ -194,7 +194,7 @@ export function ConfirmDialog({
               disabled={isConfirming}
               onClick={onConfirm}
               className={cn(
-                "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 cursor-pointer sm:text-sm",
+                "inline-flex h-9 max-md:h-11 max-md:text-sm items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 cursor-pointer sm:text-sm",
                 CONFIRM_BUTTON_STYLES[tone]
               )}
             >

@@ -5,6 +5,11 @@ import { DEMO_COOKIE, isDemoCookieValue } from "@/lib/demo/cookie";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 import { appEnv } from "@/lib/env-compat";
 import {
+  PHONE_DEVICE_HEADER,
+  PHONE_GATEWAY_HEADER,
+  verifyGatewayHeader,
+} from "@/lib/phone-access/secret";
+import {
   hasSetupCookie,
   LEGACY_SETUP_COOKIE,
   SETUP_COOKIE,
@@ -37,8 +42,24 @@ export function proxy(request: NextRequest) {
   if (!verdict.ok) {
     return NextResponse.json({ error: verdict.reason }, { status: verdict.status });
   }
-  if (isApi) {
+
+  // Strip spoofed Phone Gateway identity headers unless verified by this process's secret.
+  const hasGatewayHeaders =
+    request.headers.has(PHONE_GATEWAY_HEADER) || request.headers.has(PHONE_DEVICE_HEADER);
+  const trustedGateway =
+    hasGatewayHeaders && verifyGatewayHeader(request.headers.get(PHONE_GATEWAY_HEADER));
+  const sanitizedNext = () => {
+    if (hasGatewayHeaders && !trustedGateway) {
+      const cleaned = new Headers(request.headers);
+      cleaned.delete(PHONE_GATEWAY_HEADER);
+      cleaned.delete(PHONE_DEVICE_HEADER);
+      return NextResponse.next({ request: { headers: cleaned } });
+    }
     return NextResponse.next();
+  };
+
+  if (isApi) {
+    return sanitizedNext();
   }
 
   // 2. Allow internal Next.js assets and public files
@@ -47,20 +68,20 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/public") ||
     pathname.includes(".") // static assets like favicon.ico, images, fonts
   ) {
-    return NextResponse.next();
+    return sanitizedNext();
   }
 
   // A browser in demo mode sees the demo workspace, which is always set up: no setup
   // redirects, even before the user has chosen where to keep their own data.
   if (isLocalDbSupported() && isDemoCookieValue(request.cookies.get(DEMO_COOKIE)?.value)) {
-    return NextResponse.next();
+    return sanitizedNext();
   }
 
   // 3. Check setup completion status:
   // If no database has been set up yet, redirect to /setup
   if (!hasDatabase()) {
     if (pathname === "/setup" || pathname.startsWith("/setup/")) {
-      return NextResponse.next();
+      return sanitizedNext();
     }
     const setupUrl = request.nextUrl.clone();
     setupUrl.pathname = "/setup";
@@ -91,12 +112,12 @@ export function proxy(request: NextRequest) {
         return withCookieRename(NextResponse.redirect(homeUrl));
       }
     }
-    return withCookieRename(NextResponse.next());
+    return withCookieRename(sanitizedNext());
   }
 
   // If cookie is not present yet, but a database IS configured:
   // Allow the request to pass to server components (which verify against app_settings)
-  return NextResponse.next();
+  return sanitizedNext();
 }
 
 export const config = {

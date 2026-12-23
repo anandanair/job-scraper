@@ -85,6 +85,16 @@ export async function register() {
     // Missed-schedule catch-up for local OS scheduling users (non-blocking)
     if (process.env.VERCEL !== "1" && process.env.NODE_ENV !== "test") {
       try {
+        const { resumePhoneAccessOnStartup } = await import("@/lib/phone-access/service");
+        await resumePhoneAccessOnStartup();
+      } catch (phoneErr: unknown) {
+        console.warn(
+          "[Shortlisted] Phone access resume skipped:",
+          phoneErr instanceof Error ? phoneErr.message : String(phoneErr)
+        );
+      }
+
+      try {
         const { data: settings } = await supabase
           .from("app_settings")
           .select(

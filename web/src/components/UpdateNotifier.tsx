@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { compareVersions } from "@/lib/whats-new/version";
 import { updatePrefs, useUpdateStatus } from "@/lib/app-update-client";
+import { usePairedPhone } from "@/components/phone/usePairedPhone";
 import { readDemoCookieInBrowser } from "@/lib/demo/cookie";
 
 /** How recent an updater run must be to count as "just updated" on first visit. */
@@ -20,11 +21,13 @@ export default function UpdateNotifier() {
   const pathname = usePathname();
   const router = useRouter();
   const onSetup = pathname?.startsWith("/setup") ?? false;
-  const status = useUpdateStatus(!onSetup);
+  // Updates are installed on the computer.
+  const onPhone = usePairedPhone();
+  const status = useUpdateStatus(!onSetup && !onPhone);
   const handled = useRef(false);
 
   useEffect(() => {
-    if (!status || onSetup || handled.current || readDemoCookieInBrowser()) return;
+    if (!status || onSetup || onPhone || handled.current || readDemoCookieInBrowser()) return;
     handled.current = true;
 
     const current = status.currentVersion;
@@ -66,7 +69,7 @@ export default function UpdateNotifier() {
       duration: 12000,
       action: { label: "See what's new", onClick: () => router.push("/whats-new") },
     });
-  }, [status, onSetup, pathname, router]);
+  }, [status, onSetup, onPhone, pathname, router]);
 
   return null;
 }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   X,
   Send,
@@ -98,9 +99,14 @@ export function OutreachDrawer({ job, isOpen, onClose }: OutreachDrawerProps) {
   if (!isOpen) return null;
 
   const handleCopy = (text: string, key: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 2000);
+    void copyToClipboard(text).then((ok) => {
+      if (!ok) {
+        toast.error("Couldn't copy to the clipboard");
+        return;
+      }
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 2000);
+    });
   };
 
   const selectedToneObj = TONE_OPTIONS.find((t) => t.id === tone) || TONE_OPTIONS[0];

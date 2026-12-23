@@ -111,6 +111,15 @@ describe("buildRunReport", () => {
     expect(r.headline).toBe("4 new jobs from 2 sites.");
   });
 
+  it("says when today's search limit is used up", () => {
+    const site = { id: "linkedin" as const, label: "LinkedIn", state: "skipped" as const, found: 0, searchesLeft: 0, pagesLeft: 0 };
+    const headline = (sites: object[]) =>
+      buildRunReport(base({ workflow_id: "scrape_jobs", metrics: { progress: { ...step({ done: 0 }), sites } } }), t0)!.headline;
+    const used = { ...site, error: "Today's limit for this site is reached" };
+    expect(headline([used])).toMatch(/today's search limit/);
+    expect(headline([used, { ...site, state: "done", error: null }])).toBe("No new jobs this time.");
+  });
+
   it("mentions other warnings only when nothing else explains them", () => {
     const r = buildRunReport(base({ status: "warning", warning_count: 3, metrics: { progress: step({ done: 2 }) } }), t0)!;
     expect(r.notes).toEqual(["Finished with 3 warnings. See Technical details."]);
@@ -127,6 +136,9 @@ describe("buildRunReport", () => {
     )!;
     expect(gone.status).toBe("stopped");
     expect(gone.reason).toMatch(/stopped before it finished/);
+
+    const byHand = buildRunReport(base({ status: "stopped", error_message: "Process manually terminated by user (PID: 12)." }), t0)!;
+    expect(byHand.reason).toMatch(/You stopped it/);
   });
 
   it("reads the quick first search, with its jobs", () => {

@@ -119,7 +119,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
               role="tab"
               aria-selected={activeTab === id}
               onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer max-md:h-11 max-md:text-sm ${
                 activeTab === id
                   ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
                   : "text-muted-foreground hover:text-foreground"
@@ -235,14 +235,14 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
             type="button"
             onClick={onClose}
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 max-md:h-12 max-md:text-base items-center justify-center rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised disabled:opacity-50 cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={isLoading}
-            className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+            className="inline-flex h-9 max-md:h-12 max-md:flex-1 max-md:text-base items-center justify-center gap-2 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? (
               <>

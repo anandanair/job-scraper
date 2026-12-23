@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import { COVER_LETTER_CHANGED, type CoverLetterChangedDetail } from "@/lib/cover-letter-events";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
 import Link from "next/link";
 import {
   Check,
@@ -28,8 +29,11 @@ interface ApplyKitPanelProps {
   screeningVault: ScreeningVault;
   onSaveVault: (vault: ScreeningVault) => Promise<void>;
   hasApiKey: boolean;
-  /** "panel" = card beside the job (desktop); "sheet" = inside the phone bottom sheet. */
-  variant?: "panel" | "sheet";
+  /** "panel" = card beside the job; "sheet" = inside a bottom sheet; "screen" = part of the phone Apply screen. */
+  variant?: "panel" | "sheet" | "screen";
+  /** Ids copied earlier (ticks that stay) and a call for each new copy. */
+  copiedIds?: string[];
+  onCopied?: (id: string) => void;
 }
 
 /**
@@ -43,6 +47,8 @@ export function ApplyKitPanel({
   onSaveVault,
   hasApiKey,
   variant = "panel",
+  copiedIds = [],
+  onCopied,
 }: ApplyKitPanelProps) {
   const [tab, setTab] = useState<KitTab>("details");
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -80,11 +86,12 @@ export function ApplyKitPanel({
 
   const copyText = async (id: string, value?: string | null) => {
     if (!value) return;
-    try {
-      await navigator.clipboard.writeText(value);
+    const ok = await copyToClipboard(value);
+    if (ok) {
       setCopiedId(id);
+      onCopied?.(id);
       setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
-    } catch {
+    } else {
       toast.error("Couldn't copy. Your browser blocked the clipboard.");
     }
   };
@@ -101,7 +108,8 @@ export function ApplyKitPanel({
     })),
   ].filter((c) => Boolean(c.value && c.value.trim()));
 
-  const isSheet = variant === "sheet";
+  const isScreen = variant === "screen";
+  const isSheet = variant === "sheet" || isScreen;
 
   return (
     <aside
@@ -112,7 +120,7 @@ export function ApplyKitPanel({
       }
     >
       {/* Header + tabs */}
-      <div className={`shrink-0 ${isSheet ? "px-4 pt-3" : "px-4 pt-5 sm:px-5"}`}>
+      <div className={`shrink-0 ${isScreen ? "sticky top-0 z-10 bg-background px-4 py-3" : isSheet ? "px-4 pt-3" : "px-4 pt-5 sm:px-5"}`}>
         {!isSheet && (
           <div className="mb-4 flex items-center gap-3">
             <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-primary">
@@ -129,9 +137,9 @@ export function ApplyKitPanel({
         <div className={`${segmentTrack} w-full`} role="tablist">
           {(
             [
-              { id: "details", label: "Copy details" },
+              { id: "details", label: isScreen ? "Details" : "Copy details" },
               { id: "questions", label: "Questions" },
-              { id: "letter", label: "Cover letter" },
+              { id: "letter", label: isScreen ? "Letter" : "Cover letter" },
             ] as const
           ).map((t) => (
             <button
@@ -140,7 +148,7 @@ export function ApplyKitPanel({
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`${segmentItem(tab === t.id)} flex-1 justify-center`}
+              className={`${segmentItem(tab === t.id)} flex-1 justify-center max-md:h-11 max-md:text-sm`}
             >
               {t.label}
             </button>
@@ -151,7 +159,7 @@ export function ApplyKitPanel({
       <div
         className={`custom-scrollbar ${
           isSheet
-            ? "px-4 py-4"
+            ? isScreen ? "px-4 pb-6 pt-1" : "px-4 py-4"
             : "px-4 pb-5 pt-4 sm:px-5 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:overflow-y-auto"
         }`}
       >
@@ -165,13 +173,14 @@ export function ApplyKitPanel({
                     label={chip.label}
                     value={chip.value as string}
                     copied={copiedId === chip.id}
+                    ticked={copiedIds.includes(chip.id)}
                     onCopy={() => copyText(chip.id, chip.value)}
                   />
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs max-md:text-sm text-muted-foreground">
               Add your contact details and links in{" "}
               <Link href="/resume-studio" className="font-semibold text-primary underline">
                 Resume Studio
@@ -187,6 +196,8 @@ export function ApplyKitPanel({
             hasApiKey={hasApiKey}
             screeningVault={screeningVault}
             onSaveVault={onSaveVault}
+            copiedIds={copiedIds}
+            onCopied={onCopied}
           />
         )}
 
@@ -202,10 +213,10 @@ export function ApplyKitPanel({
               <>
                 <div
                   className={`custom-scrollbar overflow-y-auto rounded-xl border border-border/70 bg-muted/30 px-4 py-3.5 ${
-                    isSheet ? "max-h-72" : "max-h-96 lg:max-h-none lg:min-h-0 lg:flex-1"
+                    isScreen ? "" : isSheet ? "max-h-72" : "max-h-96 lg:max-h-none lg:min-h-0 lg:flex-1"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap text-[13px] leading-6 text-foreground-secondary">
+                  <p className="whitespace-pre-wrap text-[13px] max-md:text-base leading-6 text-foreground-secondary">
                     {coverLetterContent}
                   </p>
                 </div>
@@ -213,14 +224,14 @@ export function ApplyKitPanel({
                   <button
                     type="button"
                     onClick={() => copyText("cover_letter", coverLetterContent)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                    className="inline-flex h-9 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 cursor-pointer"
                   >
-                    {copiedId === "cover_letter" ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                    {copiedId === "cover_letter" || copiedIds.includes("cover_letter") ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                     {copiedId === "cover_letter" ? "Copied" : "Copy text"}
                   </button>
                   <a
                     href={`/api/jobs/${job.job_id}/cover-letter/pdf?download=true`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary hover:bg-surface-raised"
+                    className="inline-flex h-9 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full border border-border/70 bg-card px-4 text-xs font-semibold text-foreground-secondary hover:bg-surface-raised"
                   >
                     <Download className="size-3.5" />
                     PDF
@@ -228,7 +239,7 @@ export function ApplyKitPanel({
                   <button
                     type="button"
                     onClick={() => openCoverLetter(job)}
-                    className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                    className="ml-auto inline-flex h-9 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                   >
                     <PenLine className="size-3.5" />
                     Edit or rewrite
@@ -238,14 +249,14 @@ export function ApplyKitPanel({
             ) : (
               <div className="rounded-xl border border-dashed border-border p-5 text-center">
                 <Mail className="mx-auto mb-2 size-5 text-subtle-foreground" />
-                <p className="mb-3 text-xs text-muted-foreground">
+                <p className="mb-3 text-xs max-md:text-sm text-muted-foreground">
                   No cover letter for this job yet.
                 </p>
                 <button
                   type="button"
                   disabled={!hasApiKey}
                   onClick={() => openCoverLetter(job)}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
+                  className="inline-flex h-8 max-md:h-11 max-md:text-sm items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
                 >
                   <Sparkles className="size-3.5" />
                   Write cover letter

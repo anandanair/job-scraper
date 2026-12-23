@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { markJobApplied, recordApply, saveScreeningVault, tailorResume, withTailoredResume } from "@/lib/apply/actions";
 import { emitHabitChanged } from "@/lib/habit-events";
 import {
   FileText,
@@ -31,10 +32,7 @@ import type {
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
 import {
   classifyAtsEffort,
-  rankSprintJobs,
-  SNOOZE_DEFAULT_DAYS,
 } from "@/lib/daily-sprint";
-import { GAMIFICATION_CONFIG } from "@/lib/gamification";
 import { toast } from "sonner";
 import { CompanyIntelModal } from "@/components/jobs/CompanyIntelModal";
 import { OutreachDrawer } from "@/components/jobs/OutreachDrawer";
@@ -46,6 +44,7 @@ import {
 } from "./MomentumBar";
 import { ApplySprintCard } from "./ApplySprintCard";
 import { ApplyKitPanel } from "./ApplyKitPanel";
+import { useTriageActions } from "./useTriageActions";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
 import { homeCard } from "@/components/shared/surfaces";
@@ -55,15 +54,6 @@ const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
   ssr: false,
   loading: () => null,
 });
-
-interface UndoRecord {
-  job: Job;
-  type: "pass" | "snooze";
-  previousInterest: boolean | null;
-  previousSnoozedUntil: string | null;
-}
-
-const UNDO_TOAST_ID = "daily-apply-undo";
 
 interface DailyApplyHubProps {
   initialSprintJobs: Job[];
@@ -158,9 +148,17 @@ export function DailyApplyHub({
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [isRescoringIntel, setIsRescoringIntel] = useState(false);
 
-  // Pass/Snooze undo (shown as a Sonner toast with an Undo action; "Z" also undoes)
-  const [undoRecord, setUndoRecord] = useState<UndoRecord | null>(null);
   const { tellUsWhy, dialog: passReasonDialog } = usePassReason();
+
+  // Pass/Snooze undo is shown as a Sonner toast with an Undo action; "Z" also undoes.
+  const {
+    undoRecord,
+    keep,
+    pass,
+    later,
+    undo: handleUndo,
+    clearUndo,
+  } = useTriageActions({ setSprintJobs, setTriageJobs, setHabitState, tellUsWhy });
 
   // Modals
   const [intelJob, setIntelJob] = useState<Job | null>(null);
@@ -238,14 +236,7 @@ export function DailyApplyHub({
   };
 
   const handleSaveVault = async (nextVault: ScreeningVault) => {
-    const res = await fetch("/api/home/habit", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "save_vault", screeningVault: nextVault }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error || "Failed to save screening defaults");
-    setScreeningVault(data.screeningVault);
+    setScreeningVault(await saveScreeningVault(nextVault));
     toast.info("Screening defaults saved.");
   };
 
@@ -254,26 +245,9 @@ export function DailyApplyHub({
     setTailoringJobId(jobId);
     markJobMutated(jobId);
     try {
-      const res = await fetch(`/api/jobs/${jobId}/customize-resume`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
+      const data = await tailorResume(jobId);
       markJobMutated(jobId);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to tailor resume");
-
-      const patchJob = (j: Job): Job =>
-        j.job_id === jobId
-          ? {
-              ...j,
-              customized_resume_id: data.customized_resume_id ?? j.customized_resume_id,
-              resume_score: data.resume_score ?? j.resume_score,
-              total_score: data.total_score ?? j.total_score,
-              score_breakdown: data.score_breakdown ?? j.score_breakdown,
-              resume_score_stage: "custom",
-            }
-          : j;
+      const patchJob = (j: Job): Job => (j.job_id === jobId ? withTailoredResume(j, data) : j);
 
       setSprintJobs((prev) => prev.map(patchJob));
       setTriageJobs((prev) => prev.map(patchJob));
@@ -307,25 +281,6 @@ export function DailyApplyHub({
     }
   };
 
-  const recordTriageProgress = async (locked: boolean = false) => {
-    try {
-      const res = await fetch("/api/home/habit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "record_triage", count: 1, locked }),
-      });
-      const data = await res.json();
-      if (res.ok && data.habitState) {
-        setHabitState(data.habitState);
-        if (data.rewards?.livesEarned > 0) {
-          toast.success(`❤️ +1 Life earned for reviewing ${GAMIFICATION_CONFIG.lives.reviewsRequiredForLife} jobs today! (${data.habitState.lives}/${GAMIFICATION_CONFIG.lives.maxLives} Lives)`);
-        }
-      }
-    } catch {
-      // Non-fatal
-    }
-  };
-
   const handleDismissLockPrompt = async () => {
     setTargetHitDialog(null);
     setHabitState((prev) => ({
@@ -347,60 +302,6 @@ export function DailyApplyHub({
     }
   };
 
-  const clearUndo = useCallback(() => {
-    setUndoRecord(null);
-    toast.dismiss(UNDO_TOAST_ID);
-  }, []);
-
-  const undoJob = useCallback(
-    async (record: UndoRecord) => {
-      markJobMutated(record.job.job_id);
-      clearUndo();
-
-      setSprintJobs((prev) => rankSprintJobs([record.job, ...prev]));
-      if (record.previousInterest === null) {
-        setTriageJobs((prev) => [record.job, ...prev]);
-      }
-
-      try {
-        await fetch(`/api/jobs/${record.job.job_id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            is_interested: record.previousInterest,
-            snoozed_until: record.previousSnoozedUntil,
-          }),
-        });
-      } catch {
-        // Non-fatal
-      }
-    },
-    [markJobMutated, clearUndo],
-  );
-
-  /** Remember a Pass/Snooze so it can be undone via the toast's Undo action or the "Z" key. */
-  const recordUndo = useCallback(
-    (record: UndoRecord) => {
-      setUndoRecord(record);
-      const releaseRecord = () =>
-        setUndoRecord((current) => (current === record ? null : current));
-      toast(
-        record.type === "pass"
-          ? `Passed on "${record.job.job_title}" at ${record.job.company}.`
-          : `Snoozed "${record.job.job_title}" for ${SNOOZE_DEFAULT_DAYS} days.`,
-        {
-          id: UNDO_TOAST_ID,
-          duration: 8000,
-          action: { label: "Undo", onClick: () => void undoJob(record) },
-          ...(record.type === "pass" ? { cancel: tellUsWhy(record.job) } : {}),
-          onDismiss: releaseRecord,
-          onAutoClose: releaseRecord,
-        },
-      );
-    },
-    [undoJob, tellUsWhy],
-  );
-
   const handleMoveToSprintFromDialog = () => {
     void handleDismissLockPrompt();
     clearUndo();
@@ -411,94 +312,36 @@ export function DailyApplyHub({
     setMode("sprint");
   };
 
+  /** Sorting the last job (by passing or snoozing) offers to move on to applying. */
+  const askIfSorted = useCallback(
+    (job: Job) => {
+      if (triageJobs.some((j) => j.job_id !== job.job_id)) return;
+      setTargetHitDialog({
+        lockedCount: lockedCountToday,
+        reason: "completed",
+        remainingTriage: 0,
+      });
+    },
+    [triageJobs, lockedCountToday],
+  );
+
   const handlePass = useCallback(
     async (job: Job, fromTriage: boolean = false) => {
-      markJobMutated(job.job_id);
-      recordUndo({
-        job,
-        type: "pass",
-        previousInterest: job.is_interested ?? null,
-        previousSnoozedUntil: job.snoozed_until ?? null,
-      });
-      const remainingTriageCount = fromTriage
-        ? triageJobs.filter((j) => j.job_id !== job.job_id).length
-        : triageJobs.length;
-      setSprintJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
-      setTriageJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
-
-      if (fromTriage && remainingTriageCount === 0) {
-        setTargetHitDialog({
-          lockedCount: lockedCountToday,
-          reason: "completed",
-          remainingTriage: 0,
-        });
-      }
-
-      try {
-        const res = await fetch(`/api/jobs/${job.job_id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ is_interested: false }),
-        });
-        if (!res.ok) throw new Error("Failed to pass job");
-        if (fromTriage) await recordTriageProgress(false);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to update job");
-      }
+      if (fromTriage) askIfSorted(job);
+      await pass(job, fromTriage);
     },
-    [markJobMutated, triageJobs, lockedCountToday, recordUndo],
+    [askIfSorted, pass],
   );
 
   const handleSnooze = useCallback(
     async (job: Job, fromTriage: boolean = false) => {
-      markJobMutated(job.job_id);
-      const snoozeUntil = new Date(
-        Date.now() + SNOOZE_DEFAULT_DAYS * 24 * 60 * 60 * 1000,
-      ).toISOString();
-
-      recordUndo({
-        job,
-        type: "snooze",
-        previousInterest: job.is_interested ?? null,
-        previousSnoozedUntil: job.snoozed_until ?? null,
-      });
-      const remainingTriageCount = fromTriage
-        ? triageJobs.filter((j) => j.job_id !== job.job_id).length
-        : triageJobs.length;
-      setSprintJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
-      setTriageJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
-
-      if (fromTriage && remainingTriageCount === 0) {
-        setTargetHitDialog({
-          lockedCount: lockedCountToday,
-          reason: "completed",
-          remainingTriage: 0,
-        });
-      }
-
-      try {
-        const res = await fetch(`/api/jobs/${job.job_id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            snoozed_until: snoozeUntil,
-            last_surfaced_at: new Date().toISOString(),
-          }),
-        });
-        if (!res.ok) throw new Error("Failed to snooze job");
-        if (fromTriage) await recordTriageProgress(false);
-      } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Failed to snooze job");
-      }
+      if (fromTriage) askIfSorted(job);
+      await later(job, fromTriage);
     },
-    [markJobMutated, triageJobs, lockedCountToday, recordUndo],
+    [askIfSorted, later],
   );
 
   const handleLockIn = useCallback(async (job: Job) => {
-    markJobMutated(job.job_id);
-    // Clear any stale Pass/Snooze undo toast when locking in a role
-    clearUndo();
-
     const remainingTriageCount = triageJobs.filter(
       (j) => j.job_id !== job.job_id,
     ).length;
@@ -506,17 +349,6 @@ export function DailyApplyHub({
     const promptAlreadyDismissedToday = Boolean(habitState.lock_prompt_dismissed_date);
 
     setRecentLockedJobId((prev) => prev || job.job_id);
-    setHabitState((prev) => ({
-      ...prev,
-      triage_count_today: prev.triage_count_today + 1,
-      locked_count_today: (prev.locked_count_today ?? 0) + 1,
-    }));
-    setTriageJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
-    setSprintJobs((prev) => {
-      const updatedJob: Job = { ...job, is_interested: true };
-      const without = prev.filter((j) => j.job_id !== job.job_id);
-      return rankSprintJobs([updatedJob, ...without]);
-    });
 
     const hitTarget = nextLocked >= dailyApplyGoal;
     if (remainingTriageCount === 0) {
@@ -535,50 +367,24 @@ export function DailyApplyHub({
       toast.info(`Locked "${job.job_title}" at ${job.company} (${nextLocked}/${dailyApplyGoal} today).`);
     }
 
-    try {
-      await fetch(`/api/jobs/${job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_interested: true }),
-      });
-      await recordTriageProgress(true);
-    } catch {
-      // Non-fatal
-    }
-  }, [markJobMutated, triageJobs, habitState, dailyApplyGoal, clearUndo]);
-
-  const handleUndo = useCallback(() => {
-    if (undoRecord) void undoJob(undoRecord);
-  }, [undoRecord, undoJob]);
+    await keep(job);
+  }, [triageJobs, habitState, dailyApplyGoal, keep]);
 
   const handleMarkApplied = async (job: Job) => {
     if (applyingJobId) return;
     setApplyingJobId(job.job_id);
     markJobMutated(job.job_id);
     try {
-      const res = await fetch(`/api/jobs/${job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "applied",
-          application_date: new Date().toISOString(),
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to mark job as applied");
+      await markJobApplied(job.job_id);
 
       setSprintJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
       setTriageJobs((prev) => prev.filter((j) => j.job_id !== job.job_id));
 
-      const habitRes = await fetch("/api/home/habit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "record_apply" }),
-      });
-      const habitData = await habitRes.json();
-      if (habitRes.ok) {
-        setAppliedTodayCount(habitData.appliedTodayCount);
-        setAppliedTodayJobs(habitData.appliedTodayJobs || []);
-        if (habitData.habitState) setHabitState(habitData.habitState);
+      const habit = await recordApply();
+      if (habit) {
+        setAppliedTodayCount(habit.appliedTodayCount);
+        setAppliedTodayJobs(habit.appliedTodayJobs || []);
+        if (habit.habitState) setHabitState(habit.habitState);
       } else {
         setAppliedTodayCount((c) => c + 1);
       }

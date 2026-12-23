@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { copyToClipboard } from "@/lib/clipboard";
+import { isPairedPhoneInBrowser } from "@/lib/phone-access/marker";
 import { usePathname } from "next/navigation";
 import {
   Database,
@@ -49,6 +51,8 @@ export default function SchemaUpdateBanner() {
   useEffect(() => {
     // Skip checking on setup wizard pages
     if (pathname?.startsWith("/setup")) return;
+    // Database updates are applied on the computer.
+    if (isPairedPhoneInBrowser()) return;
 
     // Check once per page load. The endpoint is read-only, but there is no
     // reason to re-poll on every client-side navigation.
@@ -77,9 +81,14 @@ export default function SchemaUpdateBanner() {
 
   const handleCopy = () => {
     if (!status?.sql) return;
-    navigator.clipboard.writeText(status.sql);
-    setIsCopied(true);
-    setTimeout(() => setIsCopied(false), 2500);
+    void copyToClipboard(status.sql).then((ok) => {
+      if (!ok) {
+        toast.error("Couldn't copy to the clipboard");
+        return;
+      }
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2500);
+    });
   };
 
   const handleVerify = async () => {

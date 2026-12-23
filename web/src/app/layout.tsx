@@ -1,11 +1,14 @@
 import { LiveActivityProvider } from "@/components/activity/LiveActivity";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Navbar from "@/components/Navbar"; // Import the Navbar component
+import AppMain from "@/components/phone/AppMain";
+import PhoneTabBar from "@/components/phone/PhoneTabBar";
 import Footer from "@/components/Footer";
 import UpdateNotifier from "@/components/UpdateNotifier";
 import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
+import { PhonePairingBanner } from "@/components/phone/PhonePairingBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
@@ -37,7 +40,13 @@ export const metadata: Metadata = {
   title: APP_NAME,
   applicationName: APP_NAME,
   description: `${APP_NAME}: ${APP_TAGLINE.toLowerCase()}. Finds jobs, scores how well they fit, tailors your resume and tracks your applications.`,
-  appleWebApp: { title: APP_NAME },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -77,7 +86,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
       </head>
       <body
-        className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-screen bg-background text-foreground overflow-hidden`} // Added h-screen and overflow-hidden
+        className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-dvh bg-background text-foreground overflow-hidden`} // h-dvh: the part of the screen a phone's browser bars leave free
       >
         <ThemeProvider>
         <DesktopThemeReporter />
@@ -90,14 +99,14 @@ export default function RootLayout({
           <DemoBanner />
           <UpdateNotifier />
           <SchemaUpdateBanner />
+          <PhonePairingBanner />
           <RealtimeJobsProvider>
             <RealtimeUpdateToast />
             {/* Main content area with overflow scrolling */}
-            <main className="flex-1 min-h-0 container mx-auto p-2.5 sm:p-3 overflow-auto">
-              {children}
-            </main>
+            <AppMain>{children}</AppMain>
           </RealtimeJobsProvider>
           </LiveActivityProvider>
+          <PhoneTabBar />
           <Footer />
           <Toaster />
         </CoverLetterProvider>

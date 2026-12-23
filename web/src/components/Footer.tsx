@@ -46,7 +46,7 @@ export default function Footer() {
   if (isSetup) return null;
 
   return (
-    <footer className="shrink-0 border-t border-border/70 bg-background/80 backdrop-blur-xl">
+    <footer className="max-md:hidden shrink-0 border-t border-border/70 bg-background/80 backdrop-blur-xl">
       <div className="container mx-auto flex h-10 max-w-7xl items-center gap-3 px-4 text-xs text-muted-foreground">
         {/* Brand */}
         <Link href="/" className="group flex shrink-0 items-center gap-2" aria-label="Shortlisted home">

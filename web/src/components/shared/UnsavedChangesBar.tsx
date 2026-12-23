@@ -27,7 +27,7 @@ export function UnsavedChangesBar({
     <div
       role="region"
       aria-label="Unsaved changes"
-      className={`fixed bottom-5 left-1/2 ${zClass} w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-border-strong bg-card/95 px-4 py-2.5 shadow-xl backdrop-blur-md`}
+      className={`fixed bottom-[calc(var(--phone-bottom)+1.25rem)] left-1/2 ${zClass} w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-2xl border border-border-strong bg-card/95 px-4 py-2.5 shadow-xl backdrop-blur-md`}
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">

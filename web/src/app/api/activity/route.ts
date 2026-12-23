@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
+import { getJobSearch } from "@/lib/system/job-search";
 import { ActivityRunInput, buildActivity, STALE_RUNNING_MS } from "@/lib/activity/activity";
 
 export const dynamic = "force-dynamic";
 
 /**
  * What Shortlisted is doing in the background right now (or just finished), in plain words.
- * GET /api/activity → { activity }
+ * GET /api/activity → { activity, searching } (searching: a job search that can be stopped is running)
  */
 export async function GET() {
   if (!isSupabaseConfigured()) {
@@ -22,7 +23,7 @@ export async function GET() {
       .order("started_at", { ascending: false })
       .limit(30);
     if (error) throw error;
-    return NextResponse.json({ activity: buildActivity((data || []) as ActivityRunInput[], Date.now()) });
+    return NextResponse.json({ activity: buildActivity((data || []) as ActivityRunInput[], Date.now()), searching: getJobSearch() !== null });
   } catch (err) {
     console.error("Error reading activity:", err);
     const message = err instanceof Error ? err.message : "Could not read activity.";
