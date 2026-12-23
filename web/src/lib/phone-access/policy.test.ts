@@ -28,6 +28,14 @@ describe("isPhoneRouteBlocked", () => {
     expect(isPhoneRouteBlocked("POST", "/api/demo")).toBe(true);
   });
 
+  it("lets a phone start and stop a job search, but never pick a task or skip the limits", () => {
+    expect(isPhoneRouteBlocked("GET", "/api/job-search")).toBe(false);
+    expect(isPhoneRouteBlocked("POST", "/api/job-search")).toBe(false);
+    expect(isPhoneRouteBlocked("DELETE", "/api/job-search")).toBe(false);
+    expect(isPhoneRouteBlocked("POST", "/api/system/trigger-workflow?workflow_id=scrape_jobs")).toBe(true);
+    expect(isPhoneRouteBlocked("POST", "/api/system/trigger-workflow/")).toBe(true);
+  });
+
   it("allows everyday job-hunt routes", () => {
     expect(isPhoneRouteBlocked("GET", "/")).toBe(false);
     expect(isPhoneRouteBlocked("GET", "/jobs/tailored")).toBe(false);

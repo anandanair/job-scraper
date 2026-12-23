@@ -16,6 +16,7 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
+import FindJobsButton from "@/components/phone/FindJobsButton";
 import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
 
 import { AppSelect } from "@/components/ui/app-select";
@@ -391,12 +392,24 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 </span>
                 <p className="text-sm font-semibold text-foreground max-md:text-base">{filtered ? "No jobs match your filters" : empty.title}</p>
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground max-md:text-sm">
-                  {filtered ? "Try clearing the search or filters." : empty.body}
+                  {filtered ? (
+                    "Try clearing the search or filters."
+                  ) : tab === "new" ? (
+                    <>
+                      <span className="max-md:hidden">{empty.body}</span>
+                      <span className="md:hidden">Search for new jobs, or add one you found yourself.</span>
+                    </>
+                  ) : (
+                    empty.body
+                  )}
                 </p>
+                {!filtered && tab === "new" && <FindJobsButton className="mt-4 md:hidden" />}
                 {!filtered && empty.cta && (
                   <Link
                     href={empty.cta.href}
-                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-md:h-12 max-md:px-6 max-md:text-base"
+                    className={`mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-md:h-12 max-md:px-6 max-md:text-base ${
+                      tab === "new" ? "max-md:hidden" : ""
+                    }`}
                   >
                     {empty.cta.label} <ArrowRight className="size-3.5" />
                   </Link>

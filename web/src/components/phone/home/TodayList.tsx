@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Flame, Layers, Sparkles } from "lucide-react";
+import { useLiveActivity } from "@/components/activity/LiveActivity";
+import FindJobsButton from "@/components/phone/FindJobsButton";
 import { fetchApplyStatus } from "@/lib/apply/actions";
 import {
   clearApplyProgress,
@@ -45,6 +47,14 @@ export default function TodayList({ goal, appliedToday, streak, toSort, ready, f
   useEffect(() => {
     if (takeHomeChanged()) router.refresh();
   }, [router]);
+
+  // A search just ended: show what it found.
+  const { searching } = useLiveActivity();
+  const wasSearching = useRef(false);
+  useEffect(() => {
+    if (wasSearching.current && !searching) router.refresh();
+    wasSearching.current = searching;
+  }, [searching, router]);
 
   // Drop applications that were finished or passed on somewhere else, like the computer.
   const idKey = startedIds.slice().sort().join("\n");
@@ -106,12 +116,7 @@ export default function TodayList({ goal, appliedToday, streak, toSort, ready, f
           </span>
           <h2 className="text-lg font-bold text-foreground">You&apos;re all caught up</h2>
           <p className="text-sm text-muted-foreground text-pretty">Nothing to sort, send or follow up on right now.</p>
-          <Link
-            href="/settings?tab=cloud"
-            className="mt-1 inline-flex h-12 items-center rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground"
-          >
-            Find new jobs
-          </Link>
+          <FindJobsButton className="mt-1" />
         </div>
       )}
     </div>

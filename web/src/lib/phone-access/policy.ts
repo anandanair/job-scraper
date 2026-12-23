@@ -70,7 +70,7 @@ export function isPhoneRouteBlocked(method: string, pathname: string): boolean {
   // Schema migrations can mutate DDL.
   if (p === "/api/system/schema-status" && m !== "GET" && m !== "HEAD") return true;
 
-  // Remote shell/worker spawning and cancellation.
+  // Remote shell/worker spawning and cancellation. Phones use /api/job-search, which takes no options.
   if (p === "/api/system/trigger-workflow" && m !== "GET" && m !== "HEAD") return true;
 
   // Demo mode toggle changes real vs sample database routing.

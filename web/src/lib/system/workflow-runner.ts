@@ -19,6 +19,8 @@ export interface WorkflowOptions {
   limit?: number;
   query?: string;
   rescore?: boolean;
+  /** Called once when the worker ends. `stopped`: someone stopped it. */
+  onExit?: (result: { stopped: boolean }) => void;
 }
 
 /** A start that was refused, with the HTTP status to answer with. */
@@ -51,10 +53,13 @@ export interface RunningWorkflowRecord {
   workflow_id: AutomationWorkflowId;
   pid: number;
   started_at: string;
-  options: Omit<WorkflowOptions, "rescore">;
+  options: Omit<WorkflowOptions, "rescore" | "onExit">;
   child?: any;
   logs: string[];
   listeners?: Set<WorkflowStreamListener>;
+  /** Someone stopped it, so its exit was already recorded. */
+  stopped?: boolean;
+  onExit?: (result: { stopped: boolean }) => void;
 }
 
 interface CompletedWorkflowRecord {
@@ -182,8 +187,16 @@ export function pruneDeadProcesses() {
           rec.started_at
         ).catch(() => {});
       }
+      reportExit(rec);
     }
   }
+}
+
+/** Tells the starter that the worker ended, once. */
+function reportExit(record: RunningWorkflowRecord) {
+  const { onExit } = record;
+  record.onExit = undefined;
+  onExit?.({ stopped: Boolean(record.stopped) });
 }
 
 /** Starts a worker. Throws WorkflowError when it can't. */
@@ -255,6 +268,7 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
       `[${new Date().toLocaleTimeString()}] [INFO] Starting local worker process for ${workflowId} (PID: ${pid})...`,
     ],
     listeners: new Set<WorkflowStreamListener>(),
+    onExit: options.onExit,
   };
 
   runningProcesses.set(workflowId, record);
@@ -279,6 +293,8 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
   });
 
   child.on("exit", async (code, signal) => {
+    // Stopped by hand: stopWorkflow already saved that, and a new run may have started since.
+    if (record.stopped) return;
     console.log(`[TriggerWorkflow] Process ${pid} for ${workflowId} exited with code ${code}, signal ${signal}`);
     const exitLine = `[${new Date().toLocaleTimeString()}] [INFO] Process ${pid} completed with exit code ${code ?? 0}.`;
     appendWorkflowLog(record, exitLine);
@@ -303,6 +319,7 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
         : `Process exited with error code ${code ?? 1}. Check execution logs.`;
       await syncTerminationToSupabase(workflowId, status, reason, record.logs, record.started_at);
     }
+    reportExit(record);
   });
 
   child.on("error", async (err) => {
@@ -328,6 +345,7 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
       record.logs,
       record.started_at
     );
+    reportExit(record);
   });
 
   return record;
@@ -338,6 +356,7 @@ export async function stopWorkflow(workflowId: AutomationWorkflowId): Promise<Ru
   const record = runningProcesses.get(workflowId);
   if (!record) return null;
   const pid = record.pid;
+  record.stopped = true;
 
   console.log(`[TriggerWorkflow] Terminating running workflow ${workflowId} (PID: ${pid})`);
 
@@ -374,6 +393,7 @@ export async function stopWorkflow(workflowId: AutomationWorkflowId): Promise<Ru
     record.logs,
     record.started_at
   );
+  reportExit(record);
 
   return record;
 }
