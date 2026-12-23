@@ -2,10 +2,17 @@ import Link from "next/link";
 import { Sparkles, ArrowRight, RefreshCw } from "lucide-react";
 import {
   getAppSettings,
+  getAppliedTrackerJobs,
   getHomeSprintData,
 } from "@/lib/supabase/queries";
 import { ensureSetupCompleted } from "@/lib/setup/page-guard";
 import { isDemoRequest } from "@/lib/demo/profile";
+import type { Job } from "@/types";
+import { needsAction } from "@/lib/applied-status";
+import { isReadyToApply } from "@/lib/daily-sprint";
+import { describeJourney } from "@/components/jobs/tracker/journey-text";
+import FindJobsButton from "@/components/phone/FindJobsButton";
+import TodayList from "@/components/phone/home/TodayList";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
@@ -25,11 +32,14 @@ function computeHomeRenderMeta(lastScrapedAt: string | null): {
   };
 }
 
+const toTodayJob = (job: Job) => ({ id: job.job_id, title: job.job_title ?? "", company: job.company ?? "" });
+
 export default async function Home() {
-  const [appSettings, sprintData, isDemo] = await Promise.all([
+  const [appSettings, sprintData, isDemo, tracker] = await Promise.all([
     getAppSettings().catch(() => null),
     getHomeSprintData().catch(() => null),
     isDemoRequest(),
+    getAppliedTrackerJobs().catch(() => null),
   ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
@@ -40,6 +50,8 @@ export default async function Home() {
   const { nowIso, isScrapeStale } = computeHomeRenderMeta(
     sprintData?.lastScrapedAt ?? null,
   );
+
+  const nowMs = Date.parse(nowIso);
 
   return (
     <div className="w-full lg:h-full lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden">
@@ -72,7 +84,7 @@ export default async function Home() {
 
       {isScrapeStale && (
         <HideDuringFirstRun>
-          <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-warning-border/70 bg-warning-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-warning-soft-foreground">
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-warning-border/70 bg-warning-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-warning-soft-foreground max-md:hidden">
             <span className="flex items-center gap-2">
               <RefreshCw className="size-3.5 shrink-0 text-warning" />
               {sprintData?.lastScrapedAt
@@ -86,23 +98,50 @@ export default async function Home() {
               Find new jobs
             </Link>
           </div>
+          <div className="mx-1.5 mb-3 flex flex-col gap-3 rounded-2xl border border-warning-border/70 bg-warning-soft/60 p-4 md:hidden">
+            <p className="text-sm text-warning-soft-foreground">
+              {sprintData?.lastScrapedAt
+                ? "Your job list hasn't been updated in over a day."
+                : "No job search has run yet."}
+            </p>
+            <FindJobsButton />
+          </div>
         </HideDuringFirstRun>
       )}
 
       {sprintData && (
-        <DailyApplyHub
-          initialSprintJobs={sprintData.sprintJobs}
-          initialTriageJobs={sprintData.triageJobs}
-          initialDailyApplyGoal={sprintData.dailyApplyGoal}
-          initialAppliedTodayCount={sprintData.appliedTodayCount}
-          initialAppliedTodayJobs={sprintData.appliedTodayJobs}
-          initialHabitState={sprintData.habitState}
-          initialScreeningVault={sprintData.screeningVault}
-          candidateProfile={sprintData.candidateProfile}
-          hasApiKey={hasApiKey}
-          upcomingInterviewsCount={sprintData.upcomingInterviewsCount}
-          initialNowIso={nowIso}
+        <TodayList
+          goal={sprintData.dailyApplyGoal}
+          appliedToday={sprintData.appliedTodayCount}
+          streak={sprintData.habitState.current_streak}
+          toSort={sprintData.triageJobs.length}
+          offerSearch={!isScrapeStale}
+          ready={sprintData.sprintJobs.filter(isReadyToApply).map((job) => ({
+            ...toTodayJob(job),
+            note: job.customized_resume_id ? "Resume ready" : null,
+          }))}
+          followUps={(tracker?.jobs ?? [])
+            .filter((job) => needsAction(job, nowMs))
+            .map((job) => ({ ...toTodayJob(job), note: describeJourney(job, nowMs) }))}
         />
+      )}
+
+      {sprintData && (
+        <div className="max-md:hidden md:contents">
+          <DailyApplyHub
+            initialSprintJobs={sprintData.sprintJobs}
+            initialTriageJobs={sprintData.triageJobs}
+            initialDailyApplyGoal={sprintData.dailyApplyGoal}
+            initialAppliedTodayCount={sprintData.appliedTodayCount}
+            initialAppliedTodayJobs={sprintData.appliedTodayJobs}
+            initialHabitState={sprintData.habitState}
+            initialScreeningVault={sprintData.screeningVault}
+            candidateProfile={sprintData.candidateProfile}
+            hasApiKey={hasApiKey}
+            upcomingInterviewsCount={sprintData.upcomingInterviewsCount}
+            initialNowIso={nowIso}
+          />
+        </div>
       )}
     </div>
   );

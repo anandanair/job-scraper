@@ -11,10 +11,8 @@ import {
   CheckSquare,
   Flame,
   Home,
-  Menu,
   Settings,
   Sparkles,
-  X,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -24,8 +22,10 @@ import {
   HABIT_CHANGED_EVENT,
   NEEDS_ACTION_EVENT,
   emitHabitChanged,
+  emitNeedsAction,
   type HabitSnapshot,
 } from "@/lib/habit-events";
+import { isPhoneFullScreen } from "@/lib/phone-nav";
 
 type SearchMode = "get_hired_fast" | "dream_hunter";
 
@@ -71,7 +71,6 @@ export default function Navbar() {
   const pathname = usePathname();
   const isSetup = pathname === "/setup" || pathname.startsWith("/setup/");
 
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [habit, setHabit] = useState<HabitSnapshot | null>(null);
   // Bumped when today's goal flips from not-done to done, to replay the celebration.
   const [celebrateKey, setCelebrateKey] = useState(0);
@@ -91,7 +90,7 @@ export default function Navbar() {
           habitState: data.habitState,
         });
         if (data.jobSearchMode) setSearchMode(data.jobSearchMode);
-        if (typeof data.needsActionCount === "number") setNeedsActionCount(data.needsActionCount);
+        if (typeof data.needsActionCount === "number") emitNeedsAction(data.needsActionCount);
       })
       .catch(() => {});
   }, []);
@@ -131,28 +130,16 @@ export default function Navbar() {
     };
   }, [isSetup, loadHabit]);
 
-  // Close the mobile menu on navigation (state adjusted during render) and on Escape.
-  const [menuPathname, setMenuPathname] = useState(pathname);
-  if (menuPathname !== pathname) {
-    setMenuPathname(pathname);
-    setIsMenuOpen(false);
-  }
-
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setIsMenuOpen(false);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [isMenuOpen]);
-
   if (isSetup) return null;
 
   const isSettingsActive = isItemActive("/settings", pathname);
 
   return (
     <>
-      <header className="relative z-50 shrink-0 border-b border-border/70 bg-background/80 backdrop-blur-xl">
-        <nav className="container mx-auto flex h-16 max-w-7xl items-center gap-3 px-4">
+      <header className={`relative z-50 shrink-0 border-b border-border/70 bg-background/80 pt-(--safe-top) backdrop-blur-xl ${
+          isPhoneFullScreen(pathname) ? "max-md:hidden" : ""
+        }`}>
+        <nav className="container mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 max-md:h-13">
           {/* Logo */}
           <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label="Shortlisted home">
             <Image
@@ -162,7 +149,7 @@ export default function Navbar() {
               height={32}
               priority
               unoptimized
-              className="size-8 rounded-lg transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
+              className="size-8 rounded-lg max-md:size-7 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-105"
             />
             <span className="text-[17px] font-bold tracking-tight text-foreground">Shortlisted</span>
           </Link>
@@ -184,7 +171,7 @@ export default function Navbar() {
                 <span className="mx-1 hidden h-5 w-px bg-border md:block" aria-hidden />
               </>
             )}
-            <ThemeToggle />
+            <ThemeToggle className="max-md:hidden" />
             <Link
               href="/settings"
               aria-label="Settings"
@@ -196,77 +183,10 @@ export default function Navbar() {
             >
               <Settings className="size-[18px] transition-transform duration-500 hover:rotate-90" />
             </Link>
-            <button
-              type="button"
-              onClick={() => setIsMenuOpen((v) => !v)}
-              className={`${iconButton} ${isSetup ? "hidden" : "inline-flex"} md:hidden`}
-              aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={isMenuOpen}
-              aria-controls="mobile-nav"
-            >
-              {isMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
-            </button>
           </div>
         </nav>
       </header>
 
-      {/* Mobile menu */}
-      <div
-        className={`fixed inset-0 top-16 z-40 bg-black/20 backdrop-blur-sm transition-opacity duration-200 md:hidden ${
-          isMenuOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-        onClick={() => setIsMenuOpen(false)}
-        aria-hidden
-      />
-      <div
-        id="mobile-nav"
-        className={`fixed inset-x-0 top-16 z-50 px-3 pt-2 transition-all duration-200 ease-out md:hidden ${
-          isMenuOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-2 opacity-0"
-        }`}
-      >
-        <div className="rounded-2xl border border-border bg-popover p-2 shadow-xl">
-          <div className="grid grid-cols-2 gap-1.5">
-            {[...NAV_ITEMS, { href: "/settings", icon: Settings, text: "Settings" }].map((item) => {
-              const active = isItemActive(item.href, pathname);
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition-colors ${
-                    active
-                      ? "bg-primary-soft text-primary-soft-foreground"
-                      : "text-foreground-secondary hover:bg-muted"
-                  }`}
-                >
-                  <Icon className={`size-[18px] ${active ? "text-primary" : "text-muted-foreground"}`} />
-                  {item.text}
-                  {item.href === "/jobs/applied" && needsActionCount > 0 && (
-                    <span className="ml-auto">
-                      <NavBadge count={needsActionCount} />
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-          <Link
-            href="/settings?tab=dream"
-            className="mt-2 flex items-center justify-between rounded-xl border border-border bg-muted/60 px-3 py-2.5 text-xs font-semibold text-foreground-secondary"
-          >
-            <span className="flex items-center gap-2">
-              {searchMode === "dream_hunter" ? (
-                <Flame className="size-4 text-warning" />
-              ) : (
-                <Zap className="size-4 text-success" />
-              )}
-              Mode: {searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}
-            </span>
-            <span className="font-normal text-muted-foreground">Change &rarr;</span>
-          </Link>
-        </div>
-      </div>
     </>
   );
 }
@@ -348,10 +268,10 @@ function DesktopNav({
 }
 
 /** Count badge. `floating` pins it to the icon corner when the desktop nav shows icons only. */
-function NavBadge({ count, floating = false }: { count: number; floating?: boolean }) {
+export function NavBadge({ count, floating = false }: { count: number; floating?: boolean }) {
   return (
     <span
-      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-bold tabular-nums text-warning-foreground ${
+      className={`inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-bold tabular-nums text-warning-foreground max-md:text-[11px] ${
         floating ? "max-lg:absolute max-lg:-right-0.5 max-lg:-top-0.5" : ""
       }`}
       aria-label={`${count} need you`}

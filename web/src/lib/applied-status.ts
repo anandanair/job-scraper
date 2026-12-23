@@ -281,12 +281,6 @@ export function parseStatusHistory(raw: unknown): StatusHistoryEntry[] {
   );
 }
 
-export function jobPostingUrl(job: Pick<Job, "job_id" | "provider">): string {
-  return job.provider === "careers_future"
-    ? `https://www.mycareersfuture.gov.sg/job/${job.job_id}`
-    : `https://www.linkedin.com/jobs/view/${job.job_id}`;
-}
-
 // ---------------------------------------------------------------------------
 // Application journey: steps, waiting time and the single "next action"
 // ---------------------------------------------------------------------------

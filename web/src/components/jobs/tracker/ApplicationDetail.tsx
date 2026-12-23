@@ -1,5 +1,6 @@
 "use client";
 
+import { jobFormUrl } from "@/lib/apply/job-link";
 import { useState } from "react";
 import { useCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -33,7 +34,6 @@ import {
   getNextAction,
   getStatusMeta,
   isClosedStatus,
-  jobPostingUrl,
   parseStatusHistory,
   parseSteps,
   type AppliedStatus,
@@ -363,7 +363,7 @@ export default function ApplicationDetail({
           <Info className="size-3.5" />
           Job details
         </Link>
-        <a href={job.application_url?.startsWith("http") ? job.application_url : jobPostingUrl(job)} target="_blank" rel="noopener noreferrer" className={linkPill}>
+        <a href={jobFormUrl(job)} target="_blank" rel="noopener noreferrer" className={linkPill}>
           <ExternalLink className="size-3.5" />
           Original posting
         </a>

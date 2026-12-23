@@ -161,6 +161,11 @@ export function classifyAtsEffort(
   };
 }
 
+/** Kept while sorting, or already has a resume made for it: next step is applying. */
+export function isReadyToApply(job: Pick<Job, "is_interested" | "customized_resume_id">): boolean {
+  return job.is_interested === true || (job.is_interested !== false && Boolean(job.customized_resume_id));
+}
+
 function getEffectiveMatchScore(job: Job): number {
   return job.total_score ?? job.resume_score ?? 0;
 }

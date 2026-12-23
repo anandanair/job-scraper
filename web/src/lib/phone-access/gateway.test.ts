@@ -4,6 +4,7 @@ import os from "os";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
 import { handleGatewayRequest, resolveNormalizedPathname } from "./gateway";
+import { hasPhoneMarker } from "./marker";
 import { approvePairRequest, resetPairingStateForTests } from "./pairing";
 import { PHONE_DEVICE_HEADER, verifyGatewayHeader, PHONE_GATEWAY_HEADER } from "./secret";
 import { revokePairedDevice } from "./store";
@@ -128,6 +129,15 @@ describe("Phone Gateway end-to-end", () => {
     const renewed = okRes.headers.getSetCookie().find((c) => c.startsWith("shortlisted_phone="));
     expect(renewed).toContain(deviceCookie!);
     expect(renewed).toContain("Max-Age=2592000");
+    expect(renewed).toContain("HttpOnly");
+    // A readable marker (no secret in it) tells the page it's on a phone.
+    for (const cookies of [setCookies, okRes.headers.getSetCookie()]) {
+      const marker = cookies.find((c) => c.startsWith("shortlisted_on_phone="));
+      expect(marker).toContain("shortlisted_on_phone=1;");
+      expect(marker).not.toContain("HttpOnly");
+    }
+    expect(hasPhoneMarker("a=b; shortlisted_on_phone=1")).toBe(true);
+    expect(hasPhoneMarker("a=b; not_shortlisted_on_phone=1")).toBe(false);
     const rescan = await fetch(claimUrl, { method: "POST", headers: { Cookie: deviceCookie! } });
     expect(await rescan.json()).toEqual({ status: "paired" });
 

@@ -104,7 +104,7 @@ export function AppDialog({
             data-slot="app-dialog-content"
             className={cn(
               "fixed z-50 flex flex-col overflow-hidden overscroll-contain bg-card text-foreground shadow-2xl ring-1 ring-border/90 outline-none",
-              "inset-x-0 bottom-0 max-h-[92dvh] w-full rounded-t-2xl rounded-b-none",
+              "inset-x-0 bottom-0 max-h-[92dvh] w-full rounded-t-2xl rounded-b-none max-sm:pb-(--safe-bottom)",
               "sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-h-[88dvh] sm:rounded-2xl",
               SIZE_CLASSES[size],
               "transition-[opacity,transform] duration-150 ease-out data-[starting-style]:opacity-0 data-[starting-style]:translate-y-4 sm:data-[starting-style]:translate-y-0 sm:data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[ending-style]:translate-y-4 sm:data-[ending-style]:translate-y-0 sm:data-[ending-style]:scale-95",
@@ -194,7 +194,7 @@ export function AppDialogHeader({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close dialog"
-                className="inline-flex size-8 items-center justify-center rounded-lg text-subtle-foreground transition-colors hover:bg-surface-raised hover:text-foreground-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+                className="inline-flex size-8 items-center justify-center rounded-lg max-md:-my-1 max-md:-mr-2 max-md:size-11 text-subtle-foreground transition-colors hover:bg-surface-raised hover:text-foreground-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
               >
                 <X className="size-4" />
               </button>

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { Job } from "@/types";
 import { buildResumePdfFilename, classifyAtsEffort } from "@/lib/daily-sprint";
+import { jobFormUrl } from "@/lib/apply/job-link";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import { homeCard, iconPill, sectionLabel, segmentItem, segmentTrack } from "@/components/shared/surfaces";
@@ -51,16 +52,6 @@ interface ApplySprintCardProps {
 }
 
 const SKILLS_COLLAPSED = 4;
-
-function getListingUrl(job: Job): string {
-  if (job.application_url && job.application_url.startsWith("http")) {
-    return job.application_url;
-  }
-  if (job.provider === "linkedin") {
-    return `https://www.linkedin.com/jobs/view/${job.job_id}/`;
-  }
-  return `https://www.mycareersfuture.gov.sg/job/${job.job_id}`;
-}
 
 function formatSalary(job: Job): string | null {
   if (!job.salary_min && !job.salary_max) return null;
@@ -468,7 +459,7 @@ export function ApplySprintCard({
             {/* 2. Open the application */}
             <li className="flex flex-1">
               <a
-                href={getListingUrl(job)}
+                href={jobFormUrl(job)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setHasOpenedExternal(true)}

@@ -9,8 +9,11 @@ import {
   BuildingIcon,
   ChevronRight,
   ExternalLink,
+  FileCheck2,
+  Mail,
   Maximize2,
   MapPin,
+  RefreshCw,
   Send,
   Star,
   ThumbsDown,
@@ -26,9 +29,13 @@ import { Job } from "@/types";
 import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import ApplySteps from "./ApplySteps";
 import MatchCard from "./MatchCard";
+import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
-import { emitHabitChanged, type HabitSnapshot } from "@/lib/habit-events";
+import { emitHabitChanged } from "@/lib/habit-events";
+import { markJobApplied, recordApply, tailorResume, undoJobApplied, withTailoredResume } from "@/lib/apply/actions";
+import { setGoneFromList, updateRememberedJob } from "@/lib/jobs-list-memory";
+import { jobFormUrl } from "@/lib/apply/job-link";
 
 export interface JobDetailViewProps {
   initialJob: Job;
@@ -64,10 +71,11 @@ export default function JobDetailView({
       return;
     }
     onJobChangeRef.current?.(job);
+    updateRememberedJob(job.job_id, job);
   }, [job]);
   // The list keeps itself in sync, so only the full page reloads server data.
   const refreshPage = () => {
-    if (!isPane) refreshPage();
+    if (!isPane) router.refresh();
   };
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUpdatingInterest, setIsUpdatingInterest] = useState(false);
@@ -151,28 +159,9 @@ export default function JobDetailView({
     setIsGeneratingResume(true);
     markJobMutated(job.job_id);
     try {
-      const res = await fetch(`/api/jobs/${job.job_id}/customize-resume`, {
-        method: "POST",
-      });
+      const data = await tailorResume(job.job_id);
       markJobMutated(job.job_id);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || data.details || "Failed to customize resume");
-      }
-      setJob((prev) => ({
-        ...prev,
-        customized_resume_id: data.customized_resume_id,
-        resume_link: data.resume_link,
-        customized_resumes: {
-          id: data.customized_resume_id,
-          resume_link: data.resume_link,
-        } as any,
-        resume_score: data.resume_score ?? prev.resume_score,
-        resume_score_stage: data.resume_score_stage ?? prev.resume_score_stage,
-        dream_score: data.dream_score !== undefined ? data.dream_score : prev.dream_score,
-        total_score: data.total_score !== undefined ? data.total_score : prev.total_score,
-        score_breakdown: data.score_breakdown ?? prev.score_breakdown,
-      }));
+      setJob((prev) => withTailoredResume(prev, data));
       toast.success("Resume tailored", { description: "Open it to review, then apply." });
       refreshPage();
     } catch (err: any) {
@@ -219,42 +208,26 @@ export default function JobDetailView({
     if (job.status === "applied") return;
     setIsUpdating(true);
     markJobMutated(job.job_id);
-    const currentDate = new Date().toISOString();
+    const previousStatus = job.status;
     try {
-      const response = await fetch(`/api/jobs/${job.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "applied",
-          application_date: currentDate,
-        }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
-      }
-      const updatedJob: Job = await response.json();
+      const updatedJob = await markJobApplied(job.job_id);
       setJob((prev) => ({ ...prev, ...updatedJob }));
       // Refresh the navbar's daily goal ring and say how today is going.
       let progress: string | undefined;
-      try {
-        const habitRes = await fetch("/api/home/habit");
-        if (habitRes.ok) {
-          const habit: HabitSnapshot = await habitRes.json();
-          emitHabitChanged(habit);
-          progress =
-            habit.appliedTodayCount >= habit.dailyApplyGoal
-              ? `That's ${habit.appliedTodayCount} today. Daily goal done!`
-              : `${habit.appliedTodayCount} of ${habit.dailyApplyGoal} for today's goal.`;
-        }
-      } catch {
-        // The navbar refreshes on its own later.
+      const habit = await recordApply();
+      if (habit) {
+        emitHabitChanged(habit);
+        progress =
+          habit.appliedTodayCount >= habit.dailyApplyGoal
+            ? `That's ${habit.appliedTodayCount} today. Daily goal done!`
+            : `${habit.appliedTodayCount} of ${habit.dailyApplyGoal} for today's goal.`;
       }
       toast.success("Marked as applied", {
         description: progress,
-        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob) },
+        action: { label: "Undo", onClick: () => handleUndoApplied(updatedJob, previousStatus) },
         duration: 8000,
       });
+      setGoneFromList(job.job_id);
       onApplied?.({ ...job, ...updatedJob });
       refreshPage();
     } catch (error) {
@@ -286,6 +259,7 @@ export default function JobDetailView({
         throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
       }
       const updatedJob: Job = await response.json();
+      setGoneFromList(job.job_id, finalInterestValue === false);
       setJob((prev) => ({ ...prev, is_interested: updatedJob.is_interested }));
       if (isPane && finalInterestValue === false) {
         const passed = { ...job, is_interested: false };
@@ -325,26 +299,13 @@ export default function JobDetailView({
   };
 
 
-  const handleUndoApplied = async (jobToUndo: Job) => {
+  const handleUndoApplied = async (jobToUndo: Job, previousStatus: Job["status"]) => {
     markJobMutated(jobToUndo.job_id);
     try {
-      const response = await fetch(`/api/jobs/${jobToUndo.job_id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "new",
-          application_date: null,
-          follow_up_at: null,
-          next_event_at: null,
-          next_event_label: null,
-        }),
-      });
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => null);
-        throw new Error(errorData?.error || `HTTP error! status: ${response.status}`);
-      }
-      setJob((prev) => ({ ...prev, status: "new", application_date: "" }));
-      onRestored?.({ ...jobToUndo, status: "new", application_date: "" });
+      const { status } = await undoJobApplied(jobToUndo.job_id, previousStatus);
+      setGoneFromList(job.job_id, false);
+      setJob((prev) => ({ ...prev, status, application_date: "" }));
+      onRestored?.({ ...jobToUndo, status, application_date: "" });
       toast.success("Undone", { description: "The job is back in your list." });
       refreshPage();
     } catch (error) {
@@ -353,20 +314,7 @@ export default function JobDetailView({
     }
   };
 
-  const getJobListingUrl = (currentJob: Job): string => {
-    if (currentJob.application_url && currentJob.application_url.startsWith("http")) {
-      return currentJob.application_url;
-    }
-    if (currentJob.provider === "careers_future") {
-      return `https://www.mycareersfuture.gov.sg/job/${currentJob.job_id}`;
-    }
-    if (currentJob.provider === "remote_ok") {
-      return `https://remoteok.com/remote-jobs/${currentJob.job_id}`;
-    }
-    return `https://www.linkedin.com/jobs/view/${currentJob.job_id}`;
-  };
-
-  const jobLink = getJobListingUrl(job);
+  const jobLink = jobFormUrl(job);
   const providerName =
     job.provider === "careers_future"
       ? "MyCareersFuture"
@@ -388,6 +336,12 @@ export default function JobDetailView({
   const rating = job.score_breakdown?.company_intel?.glassdoor_rating;
   // Some sources store "Not specified" instead of leaving a field empty.
   const real = (v: string | null | undefined) => (v && !/^not (specified|applicable)$/i.test(v.trim()) ? v : null);
+
+  const foundLine =
+    (job.provider === "imported" ? providerName : `From ${providerName}`) +
+    (found && !isNaN(found.getTime())
+      ? ` · found ${found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : "");
 
   const titleBlock = (
     <div className="flex min-w-0 items-start gap-3.5">
@@ -432,10 +386,7 @@ export default function JobDetailView({
           )}
         </div>
         <p className="mt-1.5 text-[11px] text-subtle-foreground">
-          {job.provider === "imported" ? providerName : `From ${providerName}`}
-          {found && !isNaN(found.getTime())
-            ? ` · found ${found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-            : ""}
+          {foundLine}
         </p>
       </div>
     </div>
@@ -606,47 +557,85 @@ export default function JobDetailView({
     );
   }
 
-  return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 sm:px-3">
-      {/* Header (fixed; only the content below scrolls) */}
-      <header className="shrink-0 pb-4">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
-        >
-          <ArrowLeft className="size-3.5" />
-          {backLabel}
-        </button>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          {titleBlock}
-          <div className="flex shrink-0 items-center gap-2">
-            {interestSwitch}
-            {openPost}
-          </div>
-        </div>
-      </header>
+  const phoneTools = [
+    ...(tailoredResumeId
+      ? [
+          {
+            icon: <FileCheck2 className="size-4" />,
+            title: "Your resume for this job",
+            hint: "Read it before you send it",
+            onClick: () => handleViewResume(job.job_id, tailoredResumeId),
+          },
+        ]
+      : []),
+    {
+      icon: <Mail className="size-4" />,
+      title: "Cover letter",
+      hint: hasCoverLetter ? "Written and saved" : "Write one for this job",
+      onClick: () => openCoverLetter(job),
+    },
+    ...tools,
+    {
+      icon: <RefreshCw className="size-4" />,
+      title: job.total_score == null && job.resume_score == null ? "Score this job" : "Score it again",
+      hint: "How well it fits you, with the latest company info",
+      onClick: handleRescore,
+      busy: isRescoring,
+    },
+  ];
 
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
-          {/* Sidebar first on phones so the next step is right there */}
-          <aside className="min-w-0 space-y-4 lg:order-2">
-            {applySteps}
-            {matchCard}
-            <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">
-              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
-                More help
-              </p>
-              {tools.map((t) => (
-                <ToolRow key={t.short} icon={t.icon} title={t.title} hint={t.hint} onClick={t.onClick} />
-              ))}
-            </section>
-          </aside>
-          {description}
+  return (
+    <>
+      <PhoneJobView
+        job={job}
+        jobLink={jobLink}
+        salary={salary}
+        foundLine={foundLine}
+        tools={phoneTools}
+        savingInterest={isUpdatingInterest}
+        onToggleKeep={() => handleSetInterest(true)}
+      />
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 max-md:hidden sm:px-3">
+        {/* Header (fixed; only the content below scrolls) */}
+        <header className="shrink-0 pb-4">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="size-3.5" />
+            {backLabel}
+          </button>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            {titleBlock}
+            <div className="flex shrink-0 items-center gap-2">
+              {interestSwitch}
+              {openPost}
+            </div>
+          </div>
+        </header>
+
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
+            {/* Sidebar first on phones so the next step is right there */}
+            <aside className="min-w-0 space-y-4 lg:order-2">
+              {applySteps}
+              {matchCard}
+              <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">
+                <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+                  More help
+                </p>
+                {tools.map((t) => (
+                  <ToolRow key={t.short} icon={t.icon} title={t.title} hint={t.hint} onClick={t.onClick} />
+                ))}
+              </section>
+            </aside>
+            {description}
+          </div>
         </div>
       </div>
       {modals}
-    </div>
+    </>
   );
 }
 
