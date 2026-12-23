@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, CheckCircle2, Clock, Heart, ThumbsDown, Undo2 } from "lucide-react";
+import { CheckCircle2, Clock, Heart, ThumbsDown, Undo2 } from "lucide-react";
 import type { HabitState, Job } from "@/types";
 import { useTriageActions } from "@/components/home/useTriageActions";
+import Points, { fitReasons } from "@/components/phone/Points";
 import PhoneHeader, { PhoneActionBar, phonePrimary, useGoBack } from "@/components/phone/PhoneHeader";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { markHomeChanged, sortedJobs } from "@/lib/home-refresh";
@@ -165,9 +166,8 @@ function SortCard({
   const href = `/jobs/${encodeURIComponent(job.job_id)}?source=${encodeURIComponent("/sort")}`;
 
   const score = job.total_score ?? job.resume_score;
-  const breakdown = job.score_breakdown;
-  const reasons = (breakdown?.key_strengths?.length ? breakdown.key_strengths : breakdown?.matched_skills ?? []).slice(0, 3);
-  const gaps = (breakdown?.skill_gaps ?? []).slice(0, 2);
+  const reasons = fitReasons(job).slice(0, 3);
+  const gaps = (job.score_breakdown?.skill_gaps ?? []).slice(0, 2);
   const facts = [realValue(job.location), realValue(job.workplace_type), shortSalary(job)].filter(Boolean);
 
   const release = (e: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
@@ -263,31 +263,11 @@ function SortCard({
       {facts.length > 0 && <p className="mt-1 text-sm capitalize text-muted-foreground">{facts.join(" · ")}</p>}
 
       <div className="mt-5 flex flex-col gap-5">
-        {reasons.length > 0 && (
-          <Points title="Why you fit" items={reasons} icon={<Check className="mt-1 size-4 shrink-0 text-success" strokeWidth={3} aria-hidden />} />
-        )}
-        {gaps.length > 0 && (
-          <Points title="What's missing" items={gaps} icon={<AlertTriangle className="mt-1 size-4 shrink-0 text-warning" aria-hidden />} />
-        )}
+        {reasons.length > 0 && <Points kind="fit" items={reasons} />}
+        {gaps.length > 0 && <Points kind="missing" items={gaps} />}
       </div>
 
       <p className="mt-auto pt-5 text-center text-sm font-medium text-muted-foreground">Tap to read the full job</p>
     </article>
-  );
-}
-
-function Points({ title, items, icon }: { title: string; items: string[]; icon: React.ReactNode }) {
-  return (
-    <section>
-      <h3 className="mb-1.5 text-sm font-semibold text-foreground">{title}</h3>
-      <ul className="space-y-1.5">
-        {items.map((text, i) => (
-          <li key={i} className="flex gap-2 text-base leading-snug text-foreground-secondary">
-            {icon}
-            <span className="line-clamp-3">{text}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

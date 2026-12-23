@@ -9,8 +9,11 @@ import {
   BuildingIcon,
   ChevronRight,
   ExternalLink,
+  FileCheck2,
+  Mail,
   Maximize2,
   MapPin,
+  RefreshCw,
   Send,
   Star,
   ThumbsDown,
@@ -26,6 +29,7 @@ import { Job } from "@/types";
 import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import ApplySteps from "./ApplySteps";
 import MatchCard from "./MatchCard";
+import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { emitHabitChanged } from "@/lib/habit-events";
@@ -333,6 +337,12 @@ export default function JobDetailView({
   // Some sources store "Not specified" instead of leaving a field empty.
   const real = (v: string | null | undefined) => (v && !/^not (specified|applicable)$/i.test(v.trim()) ? v : null);
 
+  const foundLine =
+    (job.provider === "imported" ? providerName : `From ${providerName}`) +
+    (found && !isNaN(found.getTime())
+      ? ` · found ${found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
+      : "");
+
   const titleBlock = (
     <div className="flex min-w-0 items-start gap-3.5">
       <span
@@ -376,10 +386,7 @@ export default function JobDetailView({
           )}
         </div>
         <p className="mt-1.5 text-[11px] text-subtle-foreground">
-          {job.provider === "imported" ? providerName : `From ${providerName}`}
-          {found && !isNaN(found.getTime())
-            ? ` · found ${found.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-            : ""}
+          {foundLine}
         </p>
       </div>
     </div>
@@ -550,47 +557,85 @@ export default function JobDetailView({
     );
   }
 
-  return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 sm:px-3">
-      {/* Header (fixed; only the content below scrolls) */}
-      <header className="shrink-0 pb-4">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
-        >
-          <ArrowLeft className="size-3.5" />
-          {backLabel}
-        </button>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          {titleBlock}
-          <div className="flex shrink-0 items-center gap-2">
-            {interestSwitch}
-            {openPost}
-          </div>
-        </div>
-      </header>
+  const phoneTools = [
+    ...(tailoredResumeId
+      ? [
+          {
+            icon: <FileCheck2 className="size-4" />,
+            title: "Your resume for this job",
+            hint: "Read it before you send it",
+            onClick: () => handleViewResume(job.job_id, tailoredResumeId),
+          },
+        ]
+      : []),
+    {
+      icon: <Mail className="size-4" />,
+      title: "Cover letter",
+      hint: hasCoverLetter ? "Written and saved" : "Write one for this job",
+      onClick: () => openCoverLetter(job),
+    },
+    ...tools,
+    {
+      icon: <RefreshCw className="size-4" />,
+      title: job.total_score == null && job.resume_score == null ? "Score this job" : "Score it again",
+      hint: "How well it fits you, with the latest company info",
+      onClick: handleRescore,
+      busy: isRescoring,
+    },
+  ];
 
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
-          {/* Sidebar first on phones so the next step is right there */}
-          <aside className="min-w-0 space-y-4 lg:order-2">
-            {applySteps}
-            {matchCard}
-            <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">
-              <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
-                More help
-              </p>
-              {tools.map((t) => (
-                <ToolRow key={t.short} icon={t.icon} title={t.title} hint={t.hint} onClick={t.onClick} />
-              ))}
-            </section>
-          </aside>
-          {description}
+  return (
+    <>
+      <PhoneJobView
+        job={job}
+        jobLink={jobLink}
+        salary={salary}
+        foundLine={foundLine}
+        tools={phoneTools}
+        savingInterest={isUpdatingInterest}
+        onToggleKeep={() => handleSetInterest(true)}
+      />
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 max-md:hidden sm:px-3">
+        {/* Header (fixed; only the content below scrolls) */}
+        <header className="shrink-0 pb-4">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="mb-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground cursor-pointer"
+          >
+            <ArrowLeft className="size-3.5" />
+            {backLabel}
+          </button>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            {titleBlock}
+            <div className="flex shrink-0 items-center gap-2">
+              {interestSwitch}
+              {openPost}
+            </div>
+          </div>
+        </header>
+
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-6 custom-scrollbar">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
+            {/* Sidebar first on phones so the next step is right there */}
+            <aside className="min-w-0 space-y-4 lg:order-2">
+              {applySteps}
+              {matchCard}
+              <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">
+                <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-subtle-foreground">
+                  More help
+                </p>
+                {tools.map((t) => (
+                  <ToolRow key={t.short} icon={t.icon} title={t.title} hint={t.hint} onClick={t.onClick} />
+                ))}
+              </section>
+            </aside>
+            {description}
+          </div>
         </div>
       </div>
       {modals}
-    </div>
+    </>
   );
 }
 

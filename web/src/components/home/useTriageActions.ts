@@ -16,7 +16,7 @@ export interface UndoRecord {
 
 const UNDO_TOAST_ID = "daily-apply-undo";
 
-async function patchJob(jobId: string, body: Partial<Job>): Promise<void> {
+export async function patchJob(jobId: string, body: Partial<Job>): Promise<void> {
   const res = await fetch(`/api/jobs/${jobId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
