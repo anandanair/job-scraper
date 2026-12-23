@@ -85,16 +85,38 @@ Each phase gets its own branch from `main` and its own PR, and is released when 
 
 Replace the 5 fixed titles with a plan built from the resume and what the user says they want.
 
-- [ ] Setup asks what they want in their own words: the work, deal-breakers, locations or remote, salary floor, languages, work authorization
-- [ ] Plan format: intent, role families (titles, skills, occupation codes, weight, status), rules, sources, queries, budget (S3)
-- [ ] The AI planner builds plan v1 from the resume and intent
+- [ ] Plan format: the user's own words, notes, directions (name, priority, search words), one location, job types, seniority, salary floor, languages, work authorization, deal-breakers, culture, job sites with reasons, dream mode (occupation codes stay empty until Phase 7)
+- [ ] The AI drafts the plan from the resume and the user's words; a review screen shows everything editable
 - [ ] Compile the plan into each source's own search terms (LinkedIn keywords and filters, CareersFuture skills, RemoteOK tags)
 - [ ] One plain term per request, never `OR`. Location goes in the location filter
-- [ ] "How I'll search for you" screen: see and edit families, titles, deal-breakers
-- [ ] Plan versions saved, with change history and undo
-- [ ] Move existing users over: today's titles become plan v1 automatically
+- [ ] Search budget: about 8 searches per source per run, rotating
+- [ ] One score with two parts, and limits that keep a job out of good matches
+- [ ] "How I'll search for you" screen: see and edit directions, search words, limits and job sites
+- [ ] Plan versions saved, with proposed changes to approve, change history and undo
+- [ ] Existing users review a pre-filled draft before daily runs continue
+- [ ] One-off script: re-score about 100 baseline jobs with the new score
 
-**Done when:** every run comes from a plan version, and Phase 1 totals are recorded per role family and per query.
+**Done when:** every run comes from a plan version, and Phase 1 totals are recorded per direction and per search word.
+
+**Design decisions (grilled 2026-12-23; build plan in [phase-2-search-plan.md](phase-2-search-plan.md)):**
+
+1. One plan holds both what the user wants and how to search. Search and scoring both read it.
+2. The plan is structured data (the same fields for everyone, different values per user), not a prompt. It also keeps the user's own words and a free-text notes field, which scoring reads.
+3. The user writes in their own words, the AI drafts the plan, and the user reviews it. Anything not stated stays empty.
+4. The user edits **directions** ("main goal" or "fine for now"), each with its search words underneath. Code turns them into each source's searches.
+5. When drafting, the AI may suggest up to 2 extra directions, switched off.
+6. One location for now. It is stored so more can be added later without converting existing plans.
+7. The plan picks job sites, each with a reason, and the user can switch any off.
+8. About 8 searches per source per run, shared by direction priority. The best words run daily, others take turns and look back to their last run.
+9. Get hired fast and dream mode as two modes are removed. Every job gets one score with two parts, "can you get it" and "is it what you want". Direction priority nudges the second. A good match needs a headline of 50 or more and at least 40 on each part.
+10. Dream mode becomes a switch that adds company research to "is it what you want". It starts on for current dream mode users and off for everyone else. If the plan mentions company culture while it is off, the app suggests turning it on.
+11. A job that clearly breaks a limit is scored, marked out with the quoted line, and kept out of good matches (headline held at 49). Unclear cases are only flagged. Search filters apply where a source supports them, and the existing blacklist and deal-breaker tech rules stay. Free pre-AI rules stay in Phase 5.
+12. Later changes (new words or a new resume) are proposed as a list of edits with reasons, each accepted or rejected. Hand edits are never overwritten silently, and every accepted set is a version that can be undone.
+13. After updating, a review screen blocks the app and daily runs pause until the plan is approved. A paused run says why. GitHub runs get new code without the user updating, so they keep running on the converted settings until the user opens the updated app. The draft is pre-filled from current titles, settings and resume; if the AI draft fails, current titles and settings alone fill it.
+14. Old jobs keep their old scores. A one-off script re-scores about 100 baseline jobs so the good-match rate can be compared.
+15. Phase 2 ships as one release, after Phase 0.
+
+Phase 2 is built on `feat/search-plan` in its own worktree with its own data folder (`SHORTLISTED_DATA_DIR`), so daily baseline runs on `main` stay untouched. It does not merge until the baseline is written down and Phase 0 has landed.
 
 ## Phase 3: Sources as data (in the app)
 
