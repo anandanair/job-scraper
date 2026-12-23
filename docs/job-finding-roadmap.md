@@ -69,7 +69,7 @@ Without this, nothing later can be tuned or proven.
 3. Skip reasons are fixed codes plus an optional detail (e.g. `seniority`, "Internship role not targeted").
 4. Good match = total ≥ 50, Great = ≥ 70, with user actions (applied or saved = yes, Pass = no) shown alongside as the stronger signal.
 5. User actions reuse `is_interested`, `status_history` and outcomes, plus optional one-tap Pass reasons. Opens are not tracked.
-6. Spot check: 5 skipped jobs per run, spread across skip reasons. Daily-cap, read-failed and source-stopped skips are never picked.
+6. Spot check: 5 skipped jobs per run, spread across skip reasons, and at most a quarter of the daily scoring limit per day (added 2026-12-23). Daily-cap, read-failed and source-stopped skips are never picked.
 7. A spot-checked job scoring 50 or more is saved like any job, with a "Rescued by spot check" note, and the miss is logged against the filter. Filters aren't changed until Phase 5.
 8. Skipped sightings are kept 90 days, then folded into permanent daily totals. Sightings of saved jobs last as long as the job.
 9. Remembered skips are only judged again if the searches, filters or resume changed (a settings fingerprint on each sighting).
@@ -79,7 +79,7 @@ Without this, nothing later can be tuned or proven.
 13. Baseline: Phase 1 slice (a) lands first on the feature branch, then about 2 weeks of daily runs on the local database, and only then the Phase 0 commits.
 14. Slices: (a) sightings, skip codes, run-report funnel → (b) spot check, rescued jobs, "Check this job" → (c) Pass reasons, Analytics card, share button.
 
-All phases are built on one long-lived branch, `feat/job-finding`, with atomic commits, and merged in a single PR once everything works. Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
+Each phase gets its own branch from `main` and its own PR, and is released when it works (changed 2026-12-23; Phase 1 ships in 3.8.0 from `feat/job-finding`). Phase 0 waits until the baseline numbers are written down (around 2027-01-04). Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
 
 ## Phase 2: Search Plan v1
 
@@ -188,5 +188,5 @@ Phase 1 (b, c) ─────────────────────�
 
 - [ ] Index repo name, and whether it's CC0 or CC BY
 - [ ] Which plan changes may apply without approval
-- [x] Spot-check sample size per run (AI cost compared with confidence): 5 per run, within the daily scoring limit (decision 6)
+- [x] Spot-check sample size per run (AI cost compared with confidence): 5 per run, up to a quarter of the daily scoring limit (decision 6)
 - [ ] Which countries to seed first
