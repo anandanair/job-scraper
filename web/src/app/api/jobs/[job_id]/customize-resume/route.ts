@@ -5,9 +5,8 @@ import {
   updateJobById,
   getUserProfileByEmail,
   getActiveResumeStyle,
-  getAppSettings,
 } from "@/lib/supabase/queries";
-import { computeTotalScore } from "@/lib/scoring";
+import { headlineAfterTailoring } from "@/lib/scoring";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import {
   customizeResumeWithLLM,
@@ -200,10 +199,8 @@ export async function POST(
     if (newScore !== null) {
       jobUpdates.resume_score = newScore;
       jobUpdates.resume_score_stage = "custom";
-      // Keep the composite in sync so Top Matches ordering reflects the new ATS score.
-      const settingsForScore = await getAppSettings().catch(() => null);
-      const isDreamMode = settingsForScore?.job_search_mode === "dream_hunter";
-      jobUpdates.total_score = computeTotalScore(newScore, isDreamMode ? job.dream_score : null);
+      // What the user wants hasn't changed, so the stored score for that part still counts.
+      jobUpdates.total_score = headlineAfterTailoring(newScore, job);
     }
 
     await updateJobById(job_id, jobUpdates);
@@ -227,7 +224,7 @@ export async function POST(
         resume_score_stage:
           newScore !== null ? "custom" : job.resume_score_stage,
         // Return the full scoring state so clients never overwrite fields they did not get.
-        // Tailoring re-scores ATS fit only: the dream score and company intel are unchanged.
+        // Tailoring re-scores "can you get it" only.
         dream_score: job.dream_score ?? null,
         total_score: jobUpdates.total_score ?? job.total_score ?? null,
         score_breakdown: job.score_breakdown ?? null,

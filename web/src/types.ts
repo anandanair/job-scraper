@@ -49,12 +49,33 @@ export interface Job {
   rescued_by?: "spot_check" | "manual_check" | null;
 }
 
+/** One of the user's limits, checked against a job posting. */
+export interface JobLimitCheck {
+  limit: string;
+  /** broken: the quote is really in the posting. unclear: only a hint, so no score changes. */
+  status: "broken" | "unclear";
+  quote: string | null;
+}
+
 export interface ScoreBreakdown {
   hard_skills_score?: number;
   experience_score?: number;
   seniority_score?: number;
   culture_fit_score?: number;
-  // Dream Hunter sub-scores (sum up to 100)
+  // "Is it what you want": the job against the search plan (sum up to 100)
+  want_direction_score?: number;
+  want_level_score?: number;
+  want_setup_score?: number;
+  want_company_score?: number;
+  want_summary?: string;
+  /** The plan direction the job fits (null when none). The name is kept in case the plan changes. */
+  direction?: string | null;
+  direction_name?: string | null;
+  direction_priority?: "main" | "fine" | null;
+  /** Limits of the plan this job breaks or may break. Present on every job scored with a plan. */
+  limits?: JobLimitCheck[];
+  plan_version?: number | null;
+  // Sub-scores of jobs scored in the old dream mode
   dream_craft_score?: number;
   dream_workplace_score?: number;
   dream_seniority_score?: number;

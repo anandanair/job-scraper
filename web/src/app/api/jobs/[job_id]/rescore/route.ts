@@ -5,10 +5,10 @@ import {
   updateJobById,
   getCustomizedResumeById,
   getUserProfileByEmail,
-  getAppSettings,
 } from "@/lib/supabase/queries";
-import { formatResumeToText, evaluateJobFit } from "@/lib/llm";
-import { getCompanyIntelligence } from "@/lib/company-intel";
+import { formatResumeToText } from "@/lib/llm";
+import { evaluateScoreableJob, loadScoringSettings } from "@/lib/scoring/score-one";
+import { createSupabaseStaticClient } from "@/utils/supabase/server";
 
 export async function POST(
   request: Request,
@@ -62,47 +62,18 @@ export async function POST(
       );
     }
 
-    const settings = await getAppSettings();
-    const resumeText = formatResumeToText(resumeData);
-
-    const searchMode = settings?.job_search_mode || "get_hired_fast";
-
-    // 3. Fetch real-world company intelligence in Dream Hunter mode
-    let companyIntel = null;
-    if (searchMode === "dream_hunter" && job.company) {
-      try {
-        // In on-demand testing rescore, always live fetch to bypass the cache completely as requested
-        companyIntel = await getCompanyIntelligence(
-          job.company,
-          job.location || "Singapore",
-          null,
-          true, // forceLive: true for on-demand test rescores
-          {
-            applicationUrl: job.application_url,
-            jobTitle: job.job_title,
-          }
-        );
-      } catch (err: any) {
-        console.warn(`[Rescore] Error fetching company intel for ${job.company}:`, err.message);
-      }
-    }
-
-    const evalResult = await evaluateJobFit(
-      resumeText,
+    const supabase = createSupabaseStaticClient();
+    const companyIntelMemo = new Map();
+    const evalResult = await evaluateScoreableJob(
       {
-        job_id: job.job_id,
-        job_title: job.job_title,
-        company: job.company,
-        level: job.level,
-        description: job.description,
-        salary_min: job.salary_min,
-        salary_max: job.salary_max,
-        salary_currency: job.salary_currency,
-        salary_period: job.salary_period,
+        ...(await loadScoringSettings(supabase)),
+        supabase,
+        baseResumeText: formatResumeToText(resumeData),
+        // Someone asked for this score by hand, so look the company up again too.
+        refreshCompanyIntel: true,
+        companyIntelMemo,
       },
-      settings?.dream_job_profile,
-      searchMode,
-      companyIntel
+      job
     );
 
     if (!evalResult) {
@@ -140,7 +111,7 @@ export async function POST(
         dream_score: evalResult.dream_score,
         total_score: evalResult.total_score,
         score_breakdown: evalResult.score_breakdown,
-        company_intel: companyIntel,
+        company_intel: [...companyIntelMemo.values()][0] ?? null,
         resume_score_stage: stage,
       },
       { status: 200 }

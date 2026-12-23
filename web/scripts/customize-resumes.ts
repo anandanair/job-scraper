@@ -8,10 +8,10 @@ import crypto from "crypto";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
 import { customizeResumeWithLLM, formatResumeToText, scoreJobWithResume } from "../src/lib/llm";
 import { getActiveResumeStyle } from "../src/lib/supabase/queries";
-import { Resume } from "../src/types";
+import { Resume, ScoreBreakdown } from "../src/types";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
 import { createStepReporter } from "../src/lib/activity/stepProgress";
-import { computeTotalScore } from "../src/lib/scoring";
+import { GOOD_MATCH, headlineAfterTailoring } from "../src/lib/scoring";
 import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
 
 /** Columns selected for tailoring candidates (keep in sync with the .select() below). */
@@ -24,12 +24,13 @@ interface TailorCandidateJob {
   resume_score: number | null;
   dream_score: number | null;
   total_score: number | null;
+  score_breakdown: ScoreBreakdown | null;
   status: string | null;
   is_interested: boolean | null;
 }
 
+/** "Can you get it" must reach this before a resume is tailored (the job must be a good match too). */
 const MIN_SCORE_THRESHOLD = 60;
-const MIN_DREAM_THRESHOLD = 60;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -77,7 +78,7 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
   // 1. Load dynamic AI configuration from Supabase app_settings (Single Source of Truth)
   const { data: dbSettings } = await supabase
     .from("app_settings")
-    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_customize_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, job_search_mode")
+    .select("llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_customize_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -115,12 +116,10 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
   }
   const delayMs = (dbSettings?.llm_request_delay_seconds ?? 8) * 1000;
   const activeModel = validatedLLM.model;
-  const searchMode = (dbSettings?.job_search_mode as "get_hired_fast" | "dream_hunter") || "get_hired_fast";
-  const isDreamMode = searchMode === "dream_hunter";
 
   console.log(
     `✓ Using AI Engine: ${validatedLLM.provider} / "${activeModel}" from Supabase app_settings ` +
-    `(Batch limit: ${batchLimit} resumes, Delay: ${delayMs / 1000}s, Strategy: ${isDreamMode ? "Dream Hunter" : "Get Hired Fast"}).`
+    `(Batch limit: ${batchLimit} resumes, Delay: ${delayMs / 1000}s).`
   );
 
   // 2. Fetch base resume
@@ -161,7 +160,7 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
   // 3. Query top scored jobs lacking customized resumes
   let query = supabase
     .from("jobs")
-    .select("job_id, job_title, company, description, level, resume_score, dream_score, total_score, status, is_interested")
+    .select("job_id, job_title, company, description, level, resume_score, dream_score, total_score, score_breakdown, status, is_interested")
     .eq("is_active", true);
 
   if (cli.jobId) {
@@ -172,11 +171,9 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
     if (!cli.force) {
       query = query
         .gte("resume_score", MIN_SCORE_THRESHOLD)
+        // Only good matches: a job that breaks a limit is held below this.
+        .or(`total_score.gte.${GOOD_MATCH},total_score.is.null`)
         .or("is_interested.is.null,is_interested.eq.true");
-
-      if (isDreamMode) {
-        query = query.gte("dream_score", MIN_DREAM_THRESHOLD);
-      }
     }
 
     query = query
@@ -224,17 +221,10 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
         reporter.skip();
         continue;
       }
-
-      // Explicit Dream Gate guard: only enforce if in Dream Hunter mode
-      if (isDreamMode && job.dream_score !== null && job.dream_score !== undefined && job.dream_score < MIN_DREAM_THRESHOLD) {
-        console.log(`[${i + 1}/${candidateJobs.length}] Skipping job "${job.job_title}" (${job.job_id}) - Dream Match ${job.dream_score}% is below ${MIN_DREAM_THRESHOLD}%.`);
-        reporter.skip();
-        continue;
-      }
     }
 
     const overallScore = job.total_score ?? job.resume_score;
-    console.log(`[${i + 1}/${candidateJobs.length}] Customizing resume for: "${job.job_title}" at "${job.company}" (${job.job_id}) [Match: ${overallScore}% | ATS: ${job.resume_score}% | Dream: ${job.dream_score ?? "N/A"}%]`);
+    console.log(`[${i + 1}/${candidateJobs.length}] Customizing resume for: "${job.job_title}" at "${job.company}" (${job.job_id}) [Match: ${overallScore}% | Can get it: ${job.resume_score}% | Wants it: ${job.dream_score ?? "not judged"}]`);
 
     reporter.start({ id: job.job_id, title: job.job_title, company: job.company });
     let newScoreForReport: number | null = null;
@@ -308,8 +298,8 @@ async function runResumeCustomizer(ctx?: TelemetryContext) {
               .update({
                 resume_score: newScore,
                 resume_score_stage: "custom",
-                // Keep the composite in sync so Top Matches ordering reflects the new ATS score.
-                total_score: computeTotalScore(newScore, isDreamMode ? job.dream_score : null),
+                // What the user wants hasn't changed, so the stored score for that part still counts.
+                total_score: headlineAfterTailoring(newScore, job),
               })
               .eq("job_id", job.job_id);
 

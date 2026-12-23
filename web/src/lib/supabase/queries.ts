@@ -7,7 +7,6 @@ import {
   AppSettings,
   CoverLetter,
   CoverLetterTone,
-  JobSearchMode,
   ApplyProfileChips,
   HabitState,
   ScreeningVault,
@@ -72,18 +71,10 @@ export async function getTopScoredJobs(
   isInterested?: boolean | null, // Optional interest filter (true, false, or null for 'not marked')
   searchQuery?: string, // Optional search query
   sortBy: "total" | "dream" | "ats" = "total", // Ranking strategy: composite match, dream fit first, or ATS fit first
-  searchMode?: JobSearchMode,
 ): Promise<Job[]> {
   const supabase = await createSupabaseServerClient();
   const from = (page - 1) * pageSize;
   const to = from + pageSize - 1;
-
-  let activeMode = searchMode;
-  if (!activeMode) {
-    const settings = await getAppSettings();
-    activeMode = settings?.job_search_mode || "get_hired_fast";
-  }
-  const isDreamMode = activeMode === "dream_hunter";
 
   let query = supabase
     .from("jobs")
@@ -92,10 +83,6 @@ export async function getTopScoredJobs(
     .in("status", ACTIVE_UNAPPLIED_STATUSES)
     .eq("job_state", "new")
     .not("resume_score", "is", null);
-
-  if (isDreamMode) {
-    query = query.gte("dream_score", 60);
-  }
 
   if (minScore !== undefined && maxScore !== undefined && maxScore < 100) {
     query = query.or(
@@ -142,7 +129,7 @@ export async function getTopScoredJobs(
       .order("scraped_at", { ascending: false })
       .order("job_id", { ascending: false });
   } else {
-    // Default: Overall composite match score (50% ATS + 50% Dream)
+    // Default: the headline score (half "can you get it", half "is it what you want")
     query = query
       .order("total_score", { ascending: false, nullsFirst: false })
       .order("resume_score", { ascending: false })
@@ -165,16 +152,8 @@ export async function getTopScoredJobsCount(
   maxScore: number = 100, // Default maxScore
   isInterested?: boolean | null, // Optional interest filter
   searchQuery?: string, // Optional search query
-  searchMode?: JobSearchMode,
 ): Promise<number> {
   const supabase = await createSupabaseServerClient();
-
-  let activeMode = searchMode;
-  if (!activeMode) {
-    const settings = await getAppSettings();
-    activeMode = settings?.job_search_mode || "get_hired_fast";
-  }
-  const isDreamMode = activeMode === "dream_hunter";
 
   let query = supabase
     .from("jobs")
@@ -183,10 +162,6 @@ export async function getTopScoredJobsCount(
     .in("status", ACTIVE_UNAPPLIED_STATUSES)
     .eq("job_state", "new")
     .not("resume_score", "is", null);
-
-  if (isDreamMode) {
-    query = query.gte("dream_score", 60);
-  }
 
   if (minScore !== undefined && maxScore !== undefined && maxScore < 100) {
     query = query.or(
@@ -477,8 +452,6 @@ export interface JobsTabCounts {
 // Helper to fetch live counts for all 3 Jobs Hub tabs in parallel
 export async function getJobsTabCounts(): Promise<JobsTabCounts> {
   const supabase = await createSupabaseServerClient();
-  const settings = await getAppSettings();
-  const isDreamMode = settings?.job_search_mode === "dream_hunter";
   // "New" badge: found in the last 24 hours.
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
 
@@ -491,12 +464,8 @@ export async function getJobsTabCounts(): Promise<JobsTabCounts> {
       .eq("job_state", "new")
       .or("is_interested.is.null,is_interested.eq.true");
 
-  const matches = () => {
-    const q = base().not("resume_score", "is", null);
-    return isDreamMode
-      ? q.gte("dream_score", 60)
-      : q.or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)");
-  };
+  const matches = () =>
+    base().not("resume_score", "is", null).or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)");
 
   const [newRes, matchesRes, tailoredRes, newTodayRes, matchesTodayRes] = await Promise.all([
     base(),
@@ -1229,12 +1198,11 @@ export async function getHomeSprintData(): Promise<HomeSprintData> {
   const supabase = createSupabaseStaticClient();
   const appSettings = await getAppSettings().catch(() => null);
   const scheduleTimezone = normalizeTimezone(appSettings?.schedule_timezone);
-  const activeMode: JobSearchMode = appSettings?.job_search_mode || "get_hired_fast";
   const now = new Date();
   const nowIso = now.toISOString();
   const sevenDaysIso = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  let poolQuery = supabase
+  const poolQuery = supabase
     .from("jobs")
     .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
     .eq("is_active", true)
@@ -1246,10 +1214,6 @@ export async function getHomeSprintData(): Promise<HomeSprintData> {
     .or(`snoozed_until.is.null,snoozed_until.lte.${nowIso}`)
     .order("scraped_at", { ascending: false })
     .limit(200);
-
-  if (activeMode === "dream_hunter") {
-    poolQuery = poolQuery.gte("dream_score", 60);
-  }
 
   const [
     baseResume,

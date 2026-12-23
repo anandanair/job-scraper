@@ -1,70 +1,77 @@
 import { describe, expect, it } from "vitest";
-import { computeTotalScore, finalizeJobScores, isBelowSalaryFloor } from "./scoring";
+import type { ScoreBreakdown } from "@/types";
+import { computeHeadline, finalizeJobScores, headlineAfterTailoring, isBelowSalaryFloor } from "./scoring";
 
-const resumeSubs = { hard_skills_score: 30, experience_score: 25, seniority_score: 10, culture_fit_score: 5 }; // 70
-const goodDream = { dream_craft_score: 30, dream_workplace_score: 25, dream_seniority_score: 18, dream_culture_score: 15 }; // 88
+const resume = { hard_skills_score: 30, experience_score: 25, seniority_score: 10, culture_fit_score: 5 }; // 70
+const want = { want_direction_score: 36, want_level_score: 18, want_setup_score: 14, want_company_score: 20 }; // 88
+const main = { direction: "main" as const, breaksLimit: false, companyChecked: true };
 
 describe("finalizeJobScores", () => {
-  it("keeps a genuine dream score of 0 (regression: `|| resumeScore`)", () => {
-    const r = finalizeJobScores({
-      parsed: {
-        resume_score: 70,
-        dream_score: 0,
-        score_breakdown: { ...resumeSubs, dream_craft_score: 0, dream_workplace_score: 0, dream_seniority_score: 0, dream_culture_score: 0 },
-      },
-      isDreamMode: true,
-    });
-    expect(r.dream_score).toBe(0);
-    expect(r.total_score).toBe(35);
+  it("averages both parts, from sub-scores only (a total the model states is ignored)", () => {
+    const r = finalizeJobScores({ breakdown: { ...resume, ...want, resume_score: 100, total_score: 100 }, want: main });
+    expect(r).toMatchObject({ resume_score: 70, dream_score: 88, total_score: 79 });
   });
 
-  it("bounds an inflated top-level score by its rubric sum (prompt injection)", () => {
-    const r = finalizeJobScores({ parsed: { resume_score: 100, score_breakdown: resumeSubs }, isDreamMode: false });
-    expect(r.resume_score).toBe(70);
-    expect(r.dream_score).toBeNull();
-    expect(r.total_score).toBe(70);
+  it("scores only the resume without a plan", () => {
+    expect(finalizeJobScores({ breakdown: resume, want: null })).toMatchObject({ resume_score: 70, dream_score: null, total_score: 70 });
   });
 
-  it("clamps sub-scores to their rubric ranges", () => {
-    const r = finalizeJobScores({
-      parsed: { resume_score: 100, score_breakdown: { hard_skills_score: 400, experience_score: 35, seniority_score: 15, culture_fit_score: 10 } },
-      isDreamMode: false,
-    });
-    expect(r.subscores.hard_skills_score).toBe(40);
-    expect(r.resume_score).toBe(100);
+  it("clamps sub-scores to their range", () => {
+    const r = finalizeJobScores({ breakdown: { ...resume, hard_skills_score: 400, seniority_score: -3 }, want: null });
+    expect(r?.subscores).toMatchObject({ hard_skills_score: 40, seniority_score: 0 });
   });
 
-  it("falls back to the model score when the rubric is incomplete", () => {
-    const r = finalizeJobScores({ parsed: { resume_score: "64", score_breakdown: {} }, isDreamMode: false });
-    expect(r.resume_score).toBe(64);
+  it("gives no score when part of the rubric is missing", () => {
+    expect(finalizeJobScores({ breakdown: { ...resume, experience_score: "n/a" }, want: null })).toBeNull();
+    expect(finalizeJobScores({ breakdown: { ...resume, ...want, want_level_score: undefined }, want: main })).toBeNull();
   });
 
-  it("caps seniority downgrades at 40 and adds the red flag", () => {
-    const r = finalizeJobScores({
-      parsed: { resume_score: 70, dream_score: 90, score_breakdown: { ...resumeSubs, ...goodDream, dream_seniority_score: 0 } },
-      isDreamMode: true,
-    });
-    expect(r.dream_score).toBe(40);
-    expect(r.added_red_flags.some((f) => f.startsWith("Career Downgrade"))).toBe(true);
+  it("keeps the company neutral when it wasn't looked up, whatever the model says", () => {
+    const r = finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, companyChecked: false } });
+    expect(r?.dream_score).toBe(82);
   });
 
-  it("enforces the salary floor in code when currencies match", () => {
-    const r = finalizeJobScores({
-      parsed: { resume_score: 70, dream_score: 88, score_breakdown: { ...resumeSubs, ...goodDream } },
-      isDreamMode: true,
-      salary: { salaryMax: 4000, salaryCurrency: "SGD", salaryPeriod: "month", floorMin: 80000, floorCurrency: "sgd", floorPeriod: "year" },
-    });
-    expect(r.dream_score).toBe(40);
-    expect(r.added_red_flags.some((f) => f.startsWith("Below Salary Floor"))).toBe(true);
+  it("takes 10 off for work that is fine for now, and never goes below 0", () => {
+    expect(finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, direction: "fine" } })?.dream_score).toBe(78);
+    const none = { want_direction_score: 0, want_level_score: 0, want_setup_score: 0, want_company_score: 5 };
+    expect(finalizeJobScores({ breakdown: { ...resume, ...none }, want: { ...main, direction: "fine" } })?.dream_score).toBe(0);
   });
 
-  it("caps low-rated companies at 50", () => {
-    const r = finalizeJobScores({
-      parsed: { resume_score: 70, dream_score: 88, score_breakdown: { ...resumeSubs, ...goodDream } },
-      isDreamMode: true,
-      glassdoorRating: 2.6,
-    });
-    expect(r.dream_score).toBe(50);
+  it("limits the direction points of a job that fits no direction", () => {
+    const r = finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, direction: null } });
+    expect(r?.subscores.want_direction_score).toBe(10);
+  });
+});
+
+describe("computeHeadline", () => {
+  it("is a good match only when both parts reach 40 and no limit is broken", () => {
+    expect(computeHeadline(90, 40, false)).toBe(65);
+    expect(computeHeadline(90, 39, false)).toBe(49);
+    expect(computeHeadline(39, 90, false)).toBe(49);
+    expect(computeHeadline(90, 90, true)).toBe(49);
+    expect(computeHeadline(30, 20, true)).toBe(25);
+  });
+  it("is the resume score for jobs scored before plans", () => {
+    expect(computeHeadline(38, null, false)).toBe(38);
+    expect(computeHeadline(72, undefined, false)).toBe(72);
+  });
+});
+
+describe("headlineAfterTailoring", () => {
+  const breakdown = (limits: ScoreBreakdown["limits"]): ScoreBreakdown => ({ matched_skills: [], skill_gaps: [], limits });
+
+  it("keeps the stored want score and broken limits", () => {
+    expect(headlineAfterTailoring(90, { resume_score: 60, dream_score: 70, total_score: 65, score_breakdown: breakdown([]) })).toBe(80);
+    const broken = breakdown([{ limit: "No nights", status: "broken", quote: "Night shifts only" }]);
+    expect(headlineAfterTailoring(90, { resume_score: 60, dream_score: 70, total_score: 49, score_breakdown: broken })).toBe(49);
+    const unclear = breakdown([{ limit: "No nights", status: "unclear", quote: null }]);
+    expect(headlineAfterTailoring(90, { resume_score: 60, dream_score: 70, total_score: 65, score_breakdown: unclear })).toBe(80);
+  });
+
+  it("keeps the old rule for jobs scored before plans", () => {
+    expect(headlineAfterTailoring(80, { resume_score: 60, dream_score: null, total_score: 60 })).toBe(80);
+    expect(headlineAfterTailoring(80, { resume_score: 60, dream_score: 30, total_score: 45 })).toBe(55);
+    expect(headlineAfterTailoring(80, { resume_score: 60, dream_score: 30, total_score: 60 })).toBe(80);
   });
 });
 
@@ -77,12 +84,5 @@ describe("isBelowSalaryFloor", () => {
   it("normalises periods", () => {
     expect(isBelowSalaryFloor({ salaryMax: 120000, salaryCurrency: "USD", salaryPeriod: "year", floorMin: 9000, floorCurrency: "USD", floorPeriod: "month" })).toBe(false);
     expect(isBelowSalaryFloor({ salaryMax: 90000, salaryCurrency: "USD", salaryPeriod: "year", floorMin: 9000, floorCurrency: "USD", floorPeriod: "month" })).toBe(true);
-  });
-});
-
-describe("computeTotalScore", () => {
-  it("uses the ATS score alone without a dream score", () => {
-    expect(computeTotalScore(72, null)).toBe(72);
-    expect(computeTotalScore(72, 40)).toBe(56);
   });
 });

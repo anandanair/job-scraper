@@ -91,11 +91,11 @@ async function runJobScorer(ctx?: TelemetryContext) {
       return;
     }
   }
-  const { delayMs, searchMode, model: activeModel } = scoringSettings;
+  const { delayMs, plan, model: activeModel } = scoringSettings;
 
   console.log(
     `✓ Using AI Engine: ${scoringSettings.provider} / "${activeModel}" from Supabase app_settings ` +
-    `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s, Strategy: ${searchMode === "dream_hunter" ? "Dream Hunter" : "Get Hired Fast"}).`
+    `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s, Dream mode: ${plan.dreamMode ? "on" : "off"}).`
   );
 
   // 2. Fetch base resume

@@ -10,6 +10,8 @@ import { formatResumeToText, evaluateJobFit } from "@/lib/llm";
 import { getCompanyIntelligence } from "@/lib/company-intel";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { overlayRealAiSettingsIfDemo } from "@/lib/demo/aiSettings";
+import { loadRunPlan } from "@/lib/plan/run-plan";
+import type { SearchPlan } from "@/lib/plan/types";
 import { Resume } from "@/types";
 
 /** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
@@ -35,15 +37,15 @@ export interface ScoreableJob {
   salary_period?: string | null;
 }
 
-export type SearchMode = "get_hired_fast" | "dream_hunter";
-
 export interface ScoringSettings {
   /** Raw app_settings row (AI + scoring fields). */
   dbSettings: Record<string, any> | null;
   provider: string;
   model: string;
   delayMs: number;
-  searchMode: SearchMode;
+  /** What the user wants: every job is scored against it as well as the resume. */
+  plan: SearchPlan;
+  planVersion: number | null;
 }
 
 export interface ScoringContext extends ScoringSettings {
@@ -65,13 +67,11 @@ export interface ScoreJobResult {
   error?: string;
 }
 
-/** Loads the AI settings the scorer needs from app_settings. */
+/** Loads the AI settings and the search plan the scorer needs. Throws when the plan can't be read. */
 export async function loadScoringSettings(supabase: SupabaseClient): Promise<ScoringSettings> {
   const { data: rawSettings } = await supabase
     .from("app_settings")
-    .select(
-      "llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, dream_job_profile, job_search_mode"
-    )
+    .select("*")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -85,12 +85,15 @@ export async function loadScoringSettings(supabase: SupabaseClient): Promise<Sco
     baseUrl: dbSettings?.llm_base_url,
   });
 
+  const { plan, version } = await loadRunPlan(supabase, rawSettings);
+
   return {
     dbSettings: dbSettings ?? null,
     provider: validated.provider,
     model: validated.model,
     delayMs: (dbSettings?.llm_request_delay_seconds ?? 8) * 1000,
-    searchMode: (dbSettings?.job_search_mode as SearchMode) || "get_hired_fast",
+    plan,
+    planVersion: version,
   };
 }
 
@@ -161,18 +164,18 @@ export type JobEvaluation = NonNullable<Awaited<ReturnType<typeof evaluateJobFit
 /** What evaluating a job needs: no write access or attempt tracking. */
 export type EvaluationContext = Pick<
   ScoringContext,
-  "supabase" | "baseResumeText" | "dbSettings" | "searchMode" | "refreshCompanyIntel" | "companyIntelMemo"
+  "supabase" | "baseResumeText" | "plan" | "planVersion" | "refreshCompanyIntel" | "companyIntelMemo"
 >;
 
-/** Stage 1 company intel in Dream Hunter mode, once per company per run. */
+/** Company research, when dream mode is on: once per company per run. */
 async function companyIntelFor(ctx: EvaluationContext, job: ScoreableJob) {
-  if (ctx.searchMode !== "dream_hunter" || !job.company) return null;
+  if (!ctx.plan.dreamMode || !job.company) return null;
   const memoKey = job.company.trim().toLowerCase();
   if (ctx.companyIntelMemo.has(memoKey)) return ctx.companyIntelMemo.get(memoKey);
   try {
     const intel = await getCompanyIntelligence(
       job.company,
-      job.location || "Singapore",
+      job.location || ctx.plan.locations[0]?.name || "",
       ctx.supabase,
       Boolean(ctx.refreshCompanyIntel),
       { applicationUrl: job.application_url, jobTitle: job.job_title }
@@ -197,16 +200,17 @@ export async function evaluateScoreableJob(ctx: EvaluationContext, job: Scoreabl
       job_id: job.job_id,
       job_title: job.job_title,
       company: job.company,
-      level: job.level ?? undefined,
+      level: job.level,
+      location: job.location,
       description: job.description,
       salary_min: job.salary_min,
       salary_max: job.salary_max,
       salary_currency: job.salary_currency,
       salary_period: job.salary_period,
     },
-    ctx.dbSettings?.dream_job_profile,
-    ctx.searchMode,
-    companyIntel
+    ctx.plan,
+    companyIntel,
+    ctx.planVersion
   );
 }
 
@@ -239,10 +243,10 @@ export async function scoreAndSaveJob(ctx: ScoringContext, job: ScoreableJob): P
       return { ok: false, error: message };
     }
 
+    const broken = evalResult.score_breakdown.limits?.filter((l) => l.status === "broken") ?? [];
     const scoreLabel =
-      evalResult.dream_score !== null
-        ? `ATS: ${evalResult.resume_score} | Dream: ${evalResult.dream_score}`
-        : `ATS: ${evalResult.resume_score} | Fast Hire`;
+      `Can get it: ${evalResult.resume_score} | Wants it: ${evalResult.dream_score ?? "not judged"}` +
+      (broken.length ? ` | Breaks: ${broken.map((l) => l.limit).join("; ")}` : "");
 
     if (ctx.dryRun) {
       console.log(`  [Dry-Run] Evaluated: Overall: ${evalResult.total_score}/100 (${scoreLabel}).`);

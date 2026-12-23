@@ -2,9 +2,9 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { ScrapedJob, LinkedInConfig, CareersFutureConfig } from "./types";
 import { DreamJobProfile, Resume } from "@/types";
 import { resolveGeoLocation } from "../setup/geoLocations";
-import { careersFutureEmploymentTypes, JOB_TYPE_CODES, planFromSettings, WORK_MODE_CODES } from "../plan/from-settings";
+import { careersFutureEmploymentTypes, JOB_TYPE_CODES, WORK_MODE_CODES } from "../plan/from-settings";
 import { lookbackFor, pickTerms } from "../plan/rotation";
-import { getPlanState } from "../plan/store";
+import { loadRunPlan, type RunPlan } from "../plan/run-plan";
 import { loadTermRuns } from "../plan/term-runs";
 import { planTerms, planToProfile } from "../plan/to-profile";
 import type { SearchPlan } from "../plan/types";
@@ -97,25 +97,28 @@ export async function loadScraperSettings(
     return defaults;
   }
 
-  const state = await getPlanState(supabase);
-  if (state.status === "error") throw new Error(`Could not read your search plan: ${state.message}`);
-
+  let data;
   try {
-    const { data, error } = await supabase
+    const { data: row, error } = await supabase
       .from("app_settings")
       .select("*")
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    if (error || !data) {
+    if (error || !row) {
       console.warn("⚠️ Could not load remote app_settings (falling back to defaults):", error?.message || "Empty table");
-      return defaults;
     }
+    data = row;
+  } catch (err) {
+    console.warn("⚠️ Error fetching app_settings from Supabase:", err);
+  }
+  const runPlan: RunPlan = await loadRunPlan(supabase, data);
+  if (!data) return defaults;
 
+  try {
     const rawMaxJobs = data.max_jobs_per_search || defaults.maxJobsPerSearch;
-    const active = state.status === "active" ? state.active : null;
-    const plan = active?.plan ?? planFromSettings(data);
+    const { plan, version } = runPlan;
+    const approved = version !== null;
     const [linkedinRuns, cfRuns] = await Promise.all([
       loadTermRuns(supabase, "linkedin"),
       loadTermRuns(supabase, "careers_future"),
@@ -187,7 +190,7 @@ export async function loadScraperSettings(
       scrapingSources: sources,
       maxJobsPerSearch: maxJobs,
       plan,
-      planVersion: active?.version ?? null,
+      planVersion: version,
       allTerms: planTerms(plan),
       linkedinQueries: lQueries,
       linkedinLookbacks,
@@ -210,8 +213,8 @@ export async function loadScraperSettings(
         ...DEFAULT_CAREERS_FUTURE_CONFIG,
         // The plan's search words decide the kind of work. The saved category can't be changed in
         // the app and starts as "Information Technology", which would hide every other occupation.
-        categories: active ? [] : data.careers_future_search_categories || [],
-        employmentTypes: active
+        categories: approved ? [] : data.careers_future_search_categories || [],
+        employmentTypes: approved
           ? careersFutureEmploymentTypes(plan.jobTypes)
           : data.careers_future_search_employment_types || [],
       },
