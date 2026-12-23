@@ -115,6 +115,7 @@ export default async function Home() {
           appliedToday={sprintData.appliedTodayCount}
           streak={sprintData.habitState.current_streak}
           toSort={sprintData.triageJobs.length}
+          offerSearch={!isScrapeStale}
           ready={sprintData.sprintJobs.filter(isReadyToApply).map((job) => ({
             ...toTodayJob(job),
             note: job.customized_resume_id ? "Resume ready" : null,

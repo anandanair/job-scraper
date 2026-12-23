@@ -32,13 +32,15 @@ interface TodayListProps {
   toSort: number;
   ready: TodayJob[];
   followUps: TodayJob[];
+  /** False when the page already offers a job search above. */
+  offerSearch: boolean;
 }
 
 const SHOWN = 3;
 const OPEN_STATUSES = ["new", "tailored", "resume_generated"];
 
 /** Phones: Home as a short list of what to do today. Each row opens its own screen. */
-export default function TodayList({ goal, appliedToday, streak, toSort, ready, followUps }: TodayListProps) {
+export default function TodayList({ goal, appliedToday, streak, toSort, ready, followUps, offerSearch }: TodayListProps) {
   const router = useRouter();
   const started = useSyncExternalStore(subscribeApplyProgress, readApplyProgress, () => NO_PROGRESS);
   const startedIds = started.map((e) => e.jobId);
@@ -116,9 +118,11 @@ export default function TodayList({ goal, appliedToday, streak, toSort, ready, f
           </span>
           <h2 className="text-lg font-bold text-foreground">You&apos;re all caught up</h2>
           <p className="text-sm text-muted-foreground text-pretty">Nothing to sort, send or follow up on right now.</p>
-          <FindJobsButton className="mt-1" />
+          {offerSearch && <FindJobsButton className="mt-1" />}
         </div>
       )}
+
+      {!nothing && offerSearch && <FindJobsButton quiet className="w-full" />}
     </div>
   );
 }
