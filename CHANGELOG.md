@@ -2,6 +2,21 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [3.8.0](https://github.com/anandanair/shortlisted/compare/v3.7.0...v3.8.0) (2026-12-23)
+
+
+### Added
+
+* **phone:** tell us why you passed ([70a3dc7](https://github.com/anandanair/shortlisted/commit/70a3dc7c2b4aa6b4c12ca79bf277d3b35251e81e))
+
+
+### Fixed
+
+* **analytics:** copy search stats on a phone over Wi-Fi ([7af4f88](https://github.com/anandanair/shortlisted/commit/7af4f8875cd547f44d75e684edb6445ed80bad05))
+* **jobs:** keep and undo work before the database update has run ([fd2b2b6](https://github.com/anandanair/shortlisted/commit/fd2b2b6953334d8e715b594ee72bcd16cf291a7d))
+* **scoring:** count spot checks towards the daily limit ([73923f3](https://github.com/anandanair/shortlisted/commit/73923f3680310cc5460c417ec518c3ae2eeb7285))
+* **system:** don't run outdated workers for searches started in the app ([775fff0](https://github.com/anandanair/shortlisted/commit/775fff0f0ef4cb34bef53d3ccb8bccf7d917e6ad))
+
 ## [3.7.0](https://github.com/anandanair/shortlisted/compare/v3.6.1...v3.7.0) (2026-12-23)
 
 
