@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Clock, Heart, ThumbsDown, Undo2 } from "lucide-react";
 import type { HabitState, Job } from "@/types";
+import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useTriageActions } from "@/components/home/useTriageActions";
 import Points, { fitReasons } from "@/components/phone/Points";
 import PhoneHeader, { PhoneActionBar, phonePrimary, useGoBack } from "@/components/phone/PhoneHeader";
@@ -34,6 +35,7 @@ export default function SortScreen({
   const [keptCount, setKeptCount] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const goBack = useGoBack("/");
+  const tellUsWhy = useTellUsWhy();
   const { undoRecord, keep, pass, later, undo } = useTriageActions({
     setSprintJobs: setKept,
     setTriageJobs: setJobs,
@@ -47,6 +49,7 @@ export default function SortScreen({
   }, []);
 
   const job = jobs[0];
+  const passed = undoRecord?.type === "pass" ? undoRecord.job : null;
 
   const decide = (decision: Decision) => {
     if (!job || leaving) return;
@@ -71,6 +74,24 @@ export default function SortScreen({
     undo();
   };
 
+  // Always takes its space, so the card doesn't jump when it appears.
+  const passedLine = (
+    <div role="status" className="flex h-11 shrink-0 items-center justify-center gap-1 px-4 text-sm text-muted-foreground">
+      {passed && (
+        <>
+          <span className="truncate">Passed on {passed.job_title}</span>
+          <button
+            type="button"
+            onClick={tellUsWhy(passed).onClick}
+            className="h-11 shrink-0 rounded-full px-2 font-semibold text-primary active:bg-muted"
+          >
+            Tell us why
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div className="mx-auto flex h-full w-full max-w-xl flex-col">
       <PhoneHeader
@@ -91,9 +112,10 @@ export default function SortScreen({
 
       {job ? (
         <>
-          <div className="min-h-0 flex-1 overflow-hidden p-3">
+          <div className="min-h-0 flex-1 overflow-hidden p-3 pb-1">
             <SortCard key={job.job_id} job={job} leaving={leaving} onSwipe={decide} />
           </div>
+          {passedLine}
           <PhoneActionBar className="grid grid-cols-3 gap-2">
             <DecisionButton label="Pass" icon={<ThumbsDown className="size-5" aria-hidden />} onClick={() => decide("pass")} />
             <DecisionButton label="Later" icon={<Clock className="size-5" aria-hidden />} onClick={() => decide("later")} />
@@ -113,6 +135,7 @@ export default function SortScreen({
                 : "There are no new matches to look at right now."}
             </p>
           </div>
+          {passedLine}
           <PhoneActionBar>
             <Link href="/" replace className={`${phonePrimary} w-full`}>
               {keptCount > 0 ? "Start applying" : "Done"}

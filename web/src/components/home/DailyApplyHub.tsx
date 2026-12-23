@@ -48,6 +48,7 @@ import { useTriageActions } from "./useTriageActions";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
 import { homeCard } from "@/components/shared/surfaces";
+import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
   ssr: false,
@@ -147,6 +148,8 @@ export function DailyApplyHub({
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
   const [isRescoringIntel, setIsRescoringIntel] = useState(false);
 
+  const tellUsWhy = useTellUsWhy();
+
   // Pass/Snooze undo is shown as a Sonner toast with an Undo action; "Z" also undoes.
   const {
     undoRecord,
@@ -155,7 +158,7 @@ export function DailyApplyHub({
     later,
     undo: handleUndo,
     clearUndo,
-  } = useTriageActions({ setSprintJobs, setTriageJobs, setHabitState });
+  } = useTriageActions({ setSprintJobs, setTriageJobs, setHabitState, tellUsWhy });
 
   // Modals
   const [intelJob, setIntelJob] = useState<Job | null>(null);

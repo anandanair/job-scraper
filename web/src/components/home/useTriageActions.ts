@@ -37,6 +37,7 @@ export function useTriageActions({
   setHabitState,
   undoWith = "toast",
   onNotSaved,
+  tellUsWhy,
 }: {
   setSprintJobs: Dispatch<SetStateAction<Job[]>>;
   setTriageJobs: Dispatch<SetStateAction<Job[]>>;
@@ -45,6 +46,8 @@ export function useTriageActions({
   undoWith?: "toast" | "button";
   /** A change couldn't be saved and the job is back in the lists. */
   onNotSaved?: (job: Job) => void;
+  /** Adds a "Tell us why" button to the pass toast (from useTellUsWhy). */
+  tellUsWhy?: (job: Job) => { label: string; onClick: () => void };
 }) {
   const { markJobMutated } = useRealtimeJobs();
   const [undoRecord, setUndoRecord] = useState<UndoRecord | null>(null);
@@ -116,12 +119,13 @@ export function useTriageActions({
           id: UNDO_TOAST_ID,
           duration: 8000,
           action: { label: "Undo", onClick: () => void undoJob(record) },
+          ...(record.type === "pass" && tellUsWhy ? { cancel: tellUsWhy(record.job) } : {}),
           onDismiss: releaseRecord,
           onAutoClose: releaseRecord,
         },
       );
     },
-    [undoJob, undoWith],
+    [undoJob, undoWith, tellUsWhy],
   );
 
   /** Shared by pass and later: take the job off both lists, save, and count the review. */

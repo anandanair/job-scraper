@@ -6,6 +6,7 @@ import { spawnSync } from "child_process";
 import { getDataDir, getWebDir } from "../src/lib/paths";
 import { appEnv } from "../src/lib/env-compat";
 import { getMetaDir } from "../src/lib/meta-dir";
+import { shouldUseCompiledWorker } from "../src/lib/system/compiled-worker";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
 import { isMoveInProgress } from "../src/lib/db/move/lock";
@@ -71,7 +72,7 @@ function runWorkerScript(scriptRelPath: string, args: string[], triggerType: str
 
   let cmd = "npx";
   let cmdArgs: string[] = ["tsx", scriptRelPath, ...args];
-  if (fs.existsSync(compiledWorker)) {
+  if (shouldUseCompiledWorker(compiledWorker, webDir, fs.existsSync(tsxCli))) {
     cmd = process.execPath;
     cmdArgs = [compiledWorker, ...args];
   } else if (fs.existsSync(tsxCli)) {

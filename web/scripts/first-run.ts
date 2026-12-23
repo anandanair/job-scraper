@@ -25,7 +25,8 @@ import {
   SourceProgressEvent,
 } from "../src/lib/scraper";
 import { withTelemetry, TelemetryContext } from "../src/lib/telemetry";
-import { remainingToday, resolveDailyLimits, startOfTodayIso } from "../src/lib/daily-limits";
+import { remainingToday, resolveDailyLimits } from "../src/lib/daily-limits";
+import { scoredToday } from "../src/lib/scoring/daily-usage";
 import { friendlyRunError } from "../src/lib/setup/firstRun";
 import {
   CAREERS_FUTURE_TIMING,
@@ -49,6 +50,7 @@ import {
   scoreAndSaveJob,
 } from "../src/lib/scoring/score-one";
 import { RUN_ITEMS_MAX } from "../src/lib/activity/stepProgress";
+import { createRunRecorder, finishRunRecorder } from "../src/lib/sightings/run";
 
 /** Jobs the quick batch aims for in total. */
 const FIRST_BATCH_TARGET = 10;
@@ -137,15 +139,8 @@ async function runFirstRun(ctx: TelemetryContext) {
     const scoringSettings = await loadScoringSettings(supabase);
     const columns = await probeScoringColumns(supabase);
     const dailyLimit = resolveDailyLimits(scoringSettings.dbSettings as Parameters<typeof resolveDailyLimits>[0]).jobs;
-    let scoredToday = 0;
-    if (columns.hasScoredAtColumn) {
-      const { count } = await supabase
-        .from("jobs")
-        .select("job_id", { count: "exact", head: true })
-        .gte("scored_at", startOfTodayIso(scoringSettings.dbSettings?.schedule_timezone));
-      scoredToday = count ?? 0;
-    }
-    scoreBudget = remainingToday(dailyLimit, scoredToday);
+    const { count: doneToday } = await scoredToday(supabase, scoringSettings.dbSettings?.schedule_timezone);
+    scoreBudget = remainingToday(dailyLimit, doneToday);
     scoring = {
       ...scoringSettings,
       ...columns,
@@ -255,6 +250,7 @@ async function runFirstRun(ctx: TelemetryContext) {
   const baseResume = needsResume ? await loadBaseResumeForScraper(supabase) : null;
   const caps = settings.maxJobsPerSearch;
   const strictness = settings.linkedinConfig.relevanceStrictness || "balanced";
+  const recorder = createRunRecorder(settings, [...sources], baseResume);
 
   const siteWork: Promise<void>[] = [
     runSite(
@@ -270,7 +266,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           baseResume,
           dreamJobProfile: settings.dreamJobProfile,
           useLlmTriage: Boolean(settings.hasLlmApiKey),
-          hooks: { onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
+          hooks: { recorder, onJob: (job) => saveOne("linkedin", job), onProgress: onProgress("linkedin") },
         });
         return { stopReason: result.blocked?.message };
       },
@@ -289,7 +285,7 @@ async function runFirstRun(ctx: TelemetryContext) {
           dreamJobProfile: settings.dreamJobProfile,
           strictness,
           useLlmTriage: Boolean(settings.hasLlmApiKey),
-          hooks: { onJob: (job) => saveOne("careers_future", job), onProgress: onProgress("careers_future") },
+          hooks: { recorder, onJob: (job) => saveOne("careers_future", job), onProgress: onProgress("careers_future") },
         });
       },
       ["careers_future"],
@@ -300,7 +296,7 @@ async function runFirstRun(ctx: TelemetryContext) {
       async (limit) => {
         site("ats").detail = `Checking ${companies.length} ${companies.length === 1 ? "company" : "companies"}`;
         publish();
-        const jobs = await scrapeTargetCompanies(companies, allQueries, limit, await getExistingJobsCache(supabase));
+        const jobs = await scrapeTargetCompanies(companies, allQueries, limit, await getExistingJobsCache(supabase), recorder);
         site("ats").searchesLeft = 0;
         site("ats").pagesLeft = jobs.length;
         for (const job of jobs) await saveOne("ats", job);
@@ -314,7 +310,7 @@ async function runFirstRun(ctx: TelemetryContext) {
         site("remote_ok").detail = "Checking remote jobs";
         publish();
         const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
-        const jobs = await fetchRemoteOkJobs(allQueries, limit, favoriteTech, await getExistingJobsCache(supabase));
+        const jobs = await fetchRemoteOkJobs(allQueries, limit, favoriteTech, await getExistingJobsCache(supabase), recorder);
         site("remote_ok").searchesLeft = 0;
         site("remote_ok").pagesLeft = jobs.length;
         for (const job of jobs) await saveOne("remote_ok", job);
@@ -369,6 +365,7 @@ async function runFirstRun(ctx: TelemetryContext) {
   publish();
   await Promise.allSettled(siteWork);
   sitesDone = true;
+  const funnel = await finishRunRecorder(recorder, supabase, ctx.runId, false);
   if (queue.length > 0 && !scoringOff()) {
     progress.phase = "scoring";
     publish();
@@ -382,6 +379,7 @@ async function runFirstRun(ctx: TelemetryContext) {
     progress: { ...progress, sites: sites.map((s) => ({ ...s })) },
     jobs_saved: progress.saved,
     jobs_scored: progress.scored,
+    funnel,
   });
 
   const failed = sites.filter((s) => s.state === "failed");

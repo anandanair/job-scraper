@@ -19,6 +19,7 @@ export interface LoadedScraperSettings {
 // Module-level cache for in-memory deduplication across multiple queries in a single execution
 let cachedExistingIds: Set<string> | null = null;
 let cachedCompanyTitleKeys: Set<string> | null = null;
+let cachedCompanyTitleToJobId: Map<string, string> | null = null;
 
 export const SAFE_MAX_SCRAPE_PER_SOURCE = 30;
 
@@ -191,10 +192,32 @@ export async function loadScraperSettings(
 export interface ExistingJobsCache {
   existingIds: Set<string>;
   companyTitleKeys: Set<string>;
+  /** company:::title key → the stored job's id, so a duplicate can point at the job it matched. */
+  companyTitleToJobId?: Map<string, string>;
 }
 
 export function makeCompanyTitleKey(company: string, title: string): string {
   return `${company.trim().toLowerCase()}:::${title.trim().toLowerCase()}`;
+}
+
+/**
+ * The id of the stored job this listing duplicates (same id, or same company + title), or null.
+ * A company + title match whose id isn't known returns the listing's own id.
+ */
+export function findDuplicateJobId(
+  jobId: string,
+  company: string | null | undefined,
+  title: string | null | undefined,
+  cache?: Partial<ExistingJobsCache> | null
+): string | null {
+  if (!cache) return null;
+  const id = String(jobId);
+  if (cache.existingIds?.has(id)) return id;
+  if (company && title) {
+    const key = makeCompanyTitleKey(company, title);
+    if (cache.companyTitleKeys?.has(key)) return cache.companyTitleToJobId?.get(key) ?? id;
+  }
+  return null;
 }
 
 export function isDuplicateJob(
@@ -203,12 +226,7 @@ export function isDuplicateJob(
   title: string | null | undefined,
   cache?: Partial<ExistingJobsCache> | null
 ): boolean {
-  if (!cache) return false;
-  if (cache.existingIds?.has(String(jobId))) return true;
-  if (company && title && cache.companyTitleKeys?.has(makeCompanyTitleKey(company, title))) {
-    return true;
-  }
-  return false;
+  return findDuplicateJobId(jobId, company, title, cache) !== null;
 }
 
 /**
@@ -220,17 +238,23 @@ export async function getExistingJobsCache(
   batchSize: number = 1000,
   forceRefresh: boolean = false
 ): Promise<ExistingJobsCache> {
-  if (!forceRefresh && cachedExistingIds !== null && cachedCompanyTitleKeys !== null) {
-    return { existingIds: cachedExistingIds, companyTitleKeys: cachedCompanyTitleKeys };
+  if (!forceRefresh && cachedExistingIds !== null && cachedCompanyTitleKeys !== null && cachedCompanyTitleToJobId !== null) {
+    return {
+      existingIds: cachedExistingIds,
+      companyTitleKeys: cachedCompanyTitleKeys,
+      companyTitleToJobId: cachedCompanyTitleToJobId,
+    };
   }
 
   const existingIds = new Set<string>();
   const companyTitleKeys = new Set<string>();
+  const companyTitleToJobId = new Map<string, string>();
 
   if (!supabase) {
     cachedExistingIds = existingIds;
     cachedCompanyTitleKeys = companyTitleKeys;
-    return { existingIds, companyTitleKeys };
+    cachedCompanyTitleToJobId = companyTitleToJobId;
+    return { existingIds, companyTitleKeys, companyTitleToJobId };
   }
 
   try {
@@ -255,7 +279,9 @@ export async function getExistingJobsCache(
           existingIds.add(String(item.job_id));
         }
         if (item.company && item.job_title) {
-          companyTitleKeys.add(makeCompanyTitleKey(item.company, item.job_title));
+          const key = makeCompanyTitleKey(item.company, item.job_title);
+          companyTitleKeys.add(key);
+          if (item.job_id && !companyTitleToJobId.has(key)) companyTitleToJobId.set(key, String(item.job_id));
         }
       }
 
@@ -268,11 +294,12 @@ export async function getExistingJobsCache(
     console.log(`✓ Fetched ${existingIds.size} existing job IDs and ${companyTitleKeys.size} company-title pairs from Supabase.`);
     cachedExistingIds = existingIds;
     cachedCompanyTitleKeys = companyTitleKeys;
+    cachedCompanyTitleToJobId = companyTitleToJobId;
   } catch (err) {
     console.warn("⚠️ Error while checking existing jobs in Supabase:", err);
   }
 
-  return { existingIds, companyTitleKeys };
+  return { existingIds, companyTitleKeys, companyTitleToJobId };
 }
 
 /**

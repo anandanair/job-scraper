@@ -69,6 +69,11 @@ export function startOfTodayIso(timezone: string | null | undefined, now: Date =
   return new Date(Date.UTC(y, m - 1, d) - offsetMs).toISOString();
 }
 
+/** Skipped jobs a day may spot-check: a quarter of the scoring limit, so new jobs keep the rest. */
+export function spotCheckLimit(dailyJobs: number): number {
+  return Math.max(1, Math.floor(dailyJobs / 4));
+}
+
 /** How many more items a run may do today. */
 export function remainingToday(dailyLimit: number, doneToday: number): number {
   return Math.max(0, Math.floor(dailyLimit) - Math.max(0, Math.floor(doneToday)));

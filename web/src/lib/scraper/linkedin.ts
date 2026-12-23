@@ -24,6 +24,7 @@ import {
   guardedLinkedInFetch,
 } from "./linkedin-transport";
 import { currentEnvironment, getCooldown, recordBlock, recordClean } from "./cooldowns";
+import { linkedInJobUrl, recordTriage, recordWinners } from "../sightings/funnel-record";
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -483,7 +484,7 @@ export async function runLinkedInGlobalFunnel(
   return { jobs: detailedNewJobs, metrics };
 
   async function runFunnelSteps(): Promise<LinkedInFunnelMetrics> {
-    const { existingIds, companyTitleKeys } = await getExistingJobsCache(supabase);
+    const { existingIds, companyTitleKeys, companyTitleToJobId } = await getExistingJobsCache(supabase);
     const targetBuffer = Math.max(10, Math.ceil((remainingQuota * 2) / queries.length));
     const adaptiveMaxStart = Math.max(config.maxStart, 50);
 
@@ -525,16 +526,23 @@ export async function runLinkedInGlobalFunnel(
 
     console.log(`\n[LinkedIn] --- Global Hybrid Triage (Strictness: ${strictness}) ---`);
     hooks?.onProgress?.({ kind: "triaging", candidates: totalCandidates });
+    const recorder = hooks?.recorder;
+    if (recorder && supabase) {
+      await recorder.loadPriorFor(supabase, batches.flatMap((b) => b.candidates.map((c) => c.job_id)));
+    }
     const triage = await triageLinkedInCandidates({
+      isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("linkedin", id) : undefined,
       batches,
       queries,
       existingIds,
       companyTitleKeys,
+      companyTitleToJobId,
       baseResume,
       dreamJobProfile,
       strictness,
       useLlmTriage,
     });
+    recordTriage(hooks?.recorder, "linkedin", triage, linkedInJobUrl);
 
     console.log(
       `[LinkedIn Funnel] Discovered: ${triage.discoveredRaw} raw cards -> ` +
@@ -572,6 +580,7 @@ export async function runLinkedInGlobalFunnel(
     }
     if (guard.stopped) {
       console.log("[LinkedIn Funnel] LinkedIn stopped during search, so job details can't be fetched this run.");
+      recordWinners(hooks?.recorder, "linkedin", triage.winners, { saved: new Set(), failed: new Set(), stopped: true }, linkedInJobUrl);
       return baseMetrics;
     }
 
@@ -585,6 +594,8 @@ export async function runLinkedInGlobalFunnel(
     console.log(`\n[LinkedIn] --- Phase 2: Fetching Job Details (Target: up to ${targetCount} of ${triage.winners.length} Qualifying Jobs) ---`);
 
     let attempted = 0;
+    const failedIds = new Set<string>();
+    const savedIds = new Set<string>();
     for (const candidate of triage.winners) {
       if (detailedNewJobs.length >= remainingQuota || guard.stopped) {
         break;
@@ -605,13 +616,23 @@ export async function runLinkedInGlobalFunnel(
       const details = await fetchLinkedInJobDetails(candidate.job_id, candidate, config, guard);
       if (details && details.description) {
         detailedNewJobs.push(details);
+        savedIds.add(candidate.job_id);
         await hooks?.onJob?.(details);
         const primaryQuery = queries[candidate.bestQueryIndex] || candidate.matchedQueries[0];
         if (primaryQuery && perQueryYield[primaryQuery]) {
           perQueryYield[primaryQuery].selected += 1;
         }
+      } else if (!guard.stopped) {
+        failedIds.add(candidate.job_id);
       }
     }
+    recordWinners(
+      hooks?.recorder,
+      "linkedin",
+      triage.winners,
+      { saved: savedIds, failed: failedIds, stopped: Boolean(guard.stopped) },
+      linkedInJobUrl
+    );
 
     console.log(`[LinkedIn] --- Finished Phase 2: Successfully fetched details for ${detailedNewJobs.length} job(s) ---`);
     return { ...baseMetrics, details_fetched: detailedNewJobs.length };

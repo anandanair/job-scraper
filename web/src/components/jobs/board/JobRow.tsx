@@ -66,6 +66,14 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
             {isNew && (
               <span className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary-soft-foreground">New</span>
             )}
+            {job.rescued_by && (
+              <span
+                className="rounded-full bg-primary-soft px-1.5 py-0.5 text-[10px] font-semibold text-primary-soft-foreground"
+                title="Our filters skipped this job, and a check found it was a good match"
+              >
+                Rescued
+              </span>
+            )}
             {realValue(job.workplace_type) && (
               <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium capitalize text-muted-foreground">
                 {job.workplace_type}

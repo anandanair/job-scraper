@@ -11,6 +11,7 @@ import SchemaUpdateBanner from "@/components/SchemaUpdateBanner";
 import { PhonePairingBanner } from "@/components/phone/PhonePairingBanner";
 import { RealtimeJobsProvider } from "@/components/providers/RealtimeJobsProvider";
 import RealtimeUpdateToast from "@/components/realtime/RealtimeUpdateToast";
+import { PassReasonProvider } from "@/components/jobs/pass/PassReasonDialog";
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import { CoverLetterProvider } from "@/components/cover-letter/CoverLetterProvider";
 import { Toaster } from "@/components/ui/sonner";
@@ -92,6 +93,7 @@ export default function RootLayout({
         <DesktopThemeReporter />
         <ConfirmDialogProvider>
         <DemoProvider>
+        <PassReasonProvider>
         <CoverLetterProvider>
           {/* Live activity: one poller + side panel, opened from the navbar pill or dashboard banner */}
           <LiveActivityProvider>
@@ -110,6 +112,7 @@ export default function RootLayout({
           <Footer />
           <Toaster />
         </CoverLetterProvider>
+        </PassReasonProvider>
         </DemoProvider>
         </ConfirmDialogProvider>
         </ThemeProvider>

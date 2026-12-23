@@ -17,6 +17,8 @@ import {
   LinkedInBlockInfo,
 } from "../src/lib/scraper";
 import { withTelemetry } from "../src/lib/telemetry";
+import { createRunRecorder, finishRunRecorder } from "../src/lib/sightings/run";
+import { spotCheckSkippedJobs } from "../src/lib/sightings/spot-check-run";
 import {
   CAREERS_FUTURE_TIMING,
   FAST_SITE_TIMING,
@@ -200,6 +202,7 @@ async function runScraper(ctx?: any) {
     publishProgress();
   };
   const siteHooks = (id: FirstRunSiteId) => ({
+    recorder,
     onJob: (job: { job_id: string; job_title: string | null; company: string | null }) => jobsFound(id, [job]),
     onProgress: (e: Parameters<typeof applySiteEvent>[1]) => {
       const x = site(id);
@@ -226,6 +229,8 @@ async function runScraper(ctx?: any) {
       console.log("[Scraper] No parsed master resume found; running Phase 1 Triage in Query-Anchored + Guardrails mode.");
     }
   }
+  // Records what each site decided about every listing (job_sightings), for the run report.
+  const recorder = createRunRecorder(settings, activeSources, baseResume);
 
   // 1. LinkedIn Scraping (Smart Global Funnel)
   if (activeSources.includes("linkedin")) {
@@ -397,7 +402,7 @@ async function runScraper(ctx?: any) {
         siteStarted("ats", remainingDailyTarget);
         const queries = cli.query ? [cli.query] : settings.linkedinQueries;
         const dedupCache = await getExistingJobsCache(supabase);
-        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache);
+        const atsJobs = await scrapeTargetCompanies(targetCompanies, queries, remainingDailyTarget, dedupCache, recorder);
         jobsFound("ats", atsJobs);
         siteFinished("ats", "done");
         if (atsJobs.length > 0) {
@@ -449,7 +454,7 @@ async function runScraper(ctx?: any) {
       const queries = cli.query ? [cli.query] : settings.linkedinQueries;
       const favoriteTech = settings.dreamJobProfile?.favorite_tech_stack || [];
       const dedupCache = await getExistingJobsCache(supabase);
-      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache);
+      const remoteJobs = await fetchRemoteOkJobs(queries, remainingDailyTarget, favoriteTech, dedupCache, recorder);
       jobsFound("remote_ok", remoteJobs);
       siteFinished("remote_ok", "done");
       if (remoteJobs.length > 0) {
@@ -474,6 +479,18 @@ async function runScraper(ctx?: any) {
       siteFinished(x.id, x.state === "queued" ? "skipped" : "done", x.state === "queued" ? "Nothing to search for" : undefined);
     }
   }
+
+  const funnel = await finishRunRecorder(recorder, supabase, ctx?.runId ?? null, Boolean(cli.dryRun));
+  // Score a few skipped jobs to see if the filters missed a good match (saved when they did).
+  const spotCheck = await spotCheckSkippedJobs({
+    supabase,
+    recorder,
+    dryRun: Boolean(cli.dryRun),
+    hasAiKey: Boolean(settings.hasLlmApiKey),
+    linkedinBlocked: Boolean(linkedinBlocked),
+    linkedinConfig: settings.linkedinConfig,
+  });
+  totalNewJobsSaved += spotCheck.rescued;
 
   console.log("\n=================================================================");
   console.log(`Job scraping complete. Total new jobs saved: ${totalNewJobsSaved}`);
@@ -505,6 +522,8 @@ async function runScraper(ctx?: any) {
       jobs_saved: totalNewJobsSaved,
       sources: activeSources,
       dry_run: Boolean(cli.dryRun),
+      funnel,
+      spot_check: spotCheck,
     };
 
     if (linkedinFunnelMetrics) {
