@@ -85,16 +85,16 @@ Each phase gets its own branch from `main` and its own PR, and is released when 
 
 Replace the 5 fixed titles with a plan built from the resume and what the user says they want.
 
-- [ ] Plan format: the user's own words, notes, directions (name, priority, search words), one location, job types, seniority, salary floor, languages, work authorization, deal-breakers, culture, job sites with reasons, dream mode (occupation codes stay empty until Phase 7)
-- [ ] The AI drafts the plan from the resume and the user's words; a review screen shows everything editable
+- [x] Plan format: the user's own words, notes, directions (name, priority, search words), one location, job types, seniority, salary floor, languages, work authorization, deal-breakers, culture, job sites with reasons, dream mode (occupation codes stay empty until Phase 7)
+- [x] The AI drafts the plan from the resume and the user's words; a review screen shows everything editable
 - [ ] Compile the plan into each source's own search terms (LinkedIn keywords and filters, CareersFuture skills, RemoteOK tags)
-- [ ] One plain term per request, never `OR`. Location goes in the location filter
-- [ ] Search budget: about 8 searches per source per run, rotating
-- [ ] One score with two parts, and limits that keep a job out of good matches
-- [ ] "How I'll search for you" screen: see and edit directions, search words, limits and job sites
-- [ ] Plan versions saved, with proposed changes to approve, change history and undo
-- [ ] Existing users review a pre-filled draft before daily runs continue
-- [ ] One-off script: re-score about 100 baseline jobs with the new score
+- [x] One plain term per request, never `OR`. Location goes in the location filter
+- [x] Search budget: about 8 searches per source per run, rotating
+- [x] One score with two parts, and limits that keep a job out of good matches
+- [x] "How I'll search for you" screen: see and edit directions, search words, limits and job sites
+- [x] Plan versions saved, with proposed changes to approve, change history and undo
+- [x] Existing users review a pre-filled draft before daily runs continue
+- [x] One-off script: re-score about 100 baseline jobs with the new score
 
 **Done when:** every run comes from a plan version, and Phase 1 totals are recorded per direction and per search word.
 

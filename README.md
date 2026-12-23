@@ -188,7 +188,7 @@ Your streak, weekly goal, a year of activity and how your applications are going
 - **Gentle on job sites:** at most 30 new jobs per source each day, so your searches don't get blocked.
 
 ### Scoring and research
-- **Two ways to score:** **Get Hired Fast** (how well your resume fits) or **Dream Hunter**, which also weighs the work, the workplace, the seniority and the company culture, with a salary floor.
+- **One score, two halves:** can you get the job, and is it what you want? Jobs that break one of your limits, like your lowest pay, never count as good matches. Turn on **dream mode** to look up each company first.
 - **Skill gaps and red flags:** see what you have, what you're missing and what to watch out for in every job.
 - **Company Intel:** ratings, company facts, recent news and discussions, and an AI summary of the company's culture and risks.
 
