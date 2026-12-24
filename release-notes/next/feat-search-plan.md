@@ -10,7 +10,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - One plan for your whole search — It holds the kinds of work, the words to search for, the place, your limits, what you'd like and the job sites. Check it, change anything, and approve it. It's in Settings, under Search plan.
 
 <!-- icon: wand -->
-- Plan it in a short interview — Fill in a few basics, then the AI reads your resume and asks about the rest, one question at a time. Pick an answer, write your own, or say you have no preference. Before it makes the plan, it shows you what it understood.
+- Plan it by answering a few questions — Fill in a few basics, then the AI reads your resume and asks about the rest, one question at a time. Pick an answer, write your own, or say you have no preference. Your answers stay on screen and you can change any of them. Before it makes the plan, it shows you what it understood, and what you didn't talk about yet.
 
 <!-- icon: chart -->
 - What you'd like now counts — Say what makes a job better for you and how much it matters. Every job post is checked for each one, and the job page shows the line that proves it.

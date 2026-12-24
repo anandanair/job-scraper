@@ -5,8 +5,7 @@ import { bootstrapLocalDatabase } from "@/lib/db/local/bootstrap";
 import { createLocalFetch } from "@/lib/db/local/rest/localFetch";
 import { getFullInitSql } from "@/lib/setup/schema";
 import { approvePlan, getPlanView, preparePlanGate, restoreVersion } from "../service";
-import { changeAction, interviewAction, stepBack } from "./service";
-import type { InterviewTurn } from "./types";
+import { changeAction, interviewAction } from "./service";
 
 /** The planning interview and later changes on a real PGlite database, with a scripted AI. */
 let db: PGlite;
@@ -41,7 +40,7 @@ afterAll(async () => {
 });
 
 const ask = (text: string) => ({ type: "question", question: { text, help: "", multiple: false, options: ["Yes", "No"] }, recap: {}, edits: [], brief: "" });
-const recap = (brief = "You want to bake.") => ({ type: "recap", question: {}, recap: { brief, missing: [], clashes: [], companyMatters: true } });
+const recap = (brief = "You want to bake.", missing: string[] = []) => ({ type: "recap", question: {}, recap: { brief, missing, clashes: [], companyMatters: true } });
 const draft = {
   directions: [{ name: "Baker", priority: "main", suggested: false, reason: "", terms: ["baker"], remote_tags: [] }],
   dealbreakers: [{ text: "No nights", from: 1 }, { text: "No travel", from: 7 }],
@@ -110,14 +109,16 @@ describe("planning interview", () => {
     expect((await view()).interview?.turns).toHaveLength(2);
   });
 
-  it("goes back, finishes early, takes a correction and asks more", async () => {
+  it("changes an earlier answer, finishes early, takes a correction and asks more", async () => {
     let { interview } = await start(ask("A?"));
     const act = async (action: string, over: object, ...answers: (object | string)[]) =>
       ({ interview } = await interviewAction(supabase, { action, revision: interview!.revision, ...over }, ai(...answers)));
     await act("answer", { answer: { skipped: true } }, ask("B?"));
-    await act("back", {});
-    expect(interview?.turns).toMatchObject([{ question: { text: "A?" }, answer: null }]);
-    await act("answer", { answer: yes }, ask("B?"));
+    await act("change", { turn: 0, answer: { skipped: true } }); // the same: no AI call, nothing lost
+    expect(interview?.turns).toMatchObject([{ answer: { skipped: true } }, { question: { text: "B?" }, answer: null }]);
+    await act("answer", { answer: yes }, ask("C?"));
+    await act("change", { turn: 0, answer: yes }, ask("D?"));
+    expect(interview?.turns).toMatchObject([{ answer: { choices: ["Yes"] } }, { question: { text: "D?" }, answer: null }]);
     await act("finish", {}, recap());
     expect(interview?.turns).toHaveLength(1); // the open question is dropped
     await act("correct", { text: "Not cakes" }, recap("You want to bake bread."));
@@ -127,6 +128,39 @@ describe("planning interview", () => {
     await act("finish", {}, recap());
     await act("basics", { basics: { ...basics, salaryFloor: null } }, recap());
     expect(interview?.basics.salaryFloor).toBeNull();
+  });
+
+  it("counts an answer that was picked but not sent when finishing", async () => {
+    const { interview } = await start(ask("A?"));
+    const done = await interviewAction(supabase, { action: "finish", revision: interview!.revision, answer: yes }, ai(recap()));
+    expect(done.interview).toMatchObject({ turns: [{ answer: { choices: ["Yes"] } }], recap: { brief: "You want to bake." } });
+  });
+
+  it("asks about a subject that wasn't talked about", async () => {
+    const { interview } = await start(recap("You want to bake.", ["Team size"]));
+    const next = await interviewAction(supabase, { action: "more", revision: interview!.revision, topic: "Team size" }, ai(ask("How big?")));
+    expect(next.interview?.turns).toMatchObject([{ answer: { text: "Please ask me about: Team size" } }, { question: { text: "How big?" } }]);
+    expect(next.interview?.recap).toBeNull();
+  });
+
+  it("uses one AI call for someone who leaves while it's thinking and comes back", async () => {
+    const { interview } = await start(ask("A?"));
+    let answerNow = (_: string) => {};
+    let asked = () => {};
+    const thinking = new Promise<void>((resolve) => (asked = resolve));
+    const slow = () => {
+      asked();
+      return new Promise<string>((resolve) => (answerNow = resolve));
+    };
+    const left = interviewAction(supabase, { action: "answer", revision: interview!.revision, answer: yes }, slow);
+    await thinking;
+    // The screen may still know an older revision.
+    const back = interviewAction(supabase, { action: "next", revision: interview!.revision }, ai());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    answerNow(JSON.stringify(ask("B?")));
+    expect(await back).toEqual(await left);
+    // Afterwards it only shows where the conversation is.
+    expect((await interviewAction(supabase, { action: "next", revision: 0 }, ai())).interview?.turns).toHaveLength(2);
   });
 
   it("keeps the interview when the plan can't be made, and offers a simple one", async () => {
@@ -153,16 +187,6 @@ describe("planning interview", () => {
   });
 });
 
-it("goes back over what the user said by themselves", () => {
-  const q = (text: string, answer: string | null): InterviewTurn => ({
-    question: { text, help: "", multiple: false, options: [] },
-    answer: answer === null ? null : { choices: [], text: answer, skipped: false },
-  });
-  const note: InterviewTurn = { question: null, answer: { choices: [], text: "More", skipped: false } };
-  expect(stepBack([q("A?", "a"), note, q("B?", null)])).toEqual([q("A?", null)]);
-  expect(stepBack([q("A?", null)])).toEqual([]);
-});
-
 describe("changing the plan", () => {
   it("asks back when needed, then shows the changed plan, and applies it", async () => {
     await approveFirst();
@@ -175,6 +199,16 @@ describe("changing the plan", () => {
     await expect(approvePlan(supabase, { plan: suggested.plan, version: 1 })).rejects.toMatchObject({ status: 409 });
     await changeAction(supabase, { action: "apply" }, ai());
     expect(await view()).toMatchObject({ version: 2, proposal: null, interview: null, plan: { brief: moreWords.brief } });
+  });
+
+  it("changes an answer until there is a suggestion made from it", async () => {
+    await approveFirst();
+    let { interview } = await changeAction(supabase, { action: "ask", text: "Faster" }, ai(ask("A?")));
+    ({ interview } = await changeAction(supabase, { action: "answer", revision: interview!.revision, answer: yes }, ai(ask("B?"))));
+    const no = { choices: ["No"], text: "" };
+    ({ interview } = await changeAction(supabase, { action: "change", revision: interview!.revision, turn: 1, answer: no }, ai(moreWords)));
+    expect(interview?.turns).toMatchObject([{ question: null }, { answer: { choices: ["No"] } }]);
+    await expect(changeAction(supabase, { action: "change", revision: interview!.revision, turn: 1, answer: yes }, ai())).rejects.toMatchObject({ status: 409 });
   });
 
   it("works on from the suggestion when it isn't right yet, and discarding changes nothing", async () => {

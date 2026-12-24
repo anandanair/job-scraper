@@ -10,6 +10,8 @@ export interface PlanBasics {
 }
 
 export interface InterviewQuestion {
+  /** One sentence about the answer before this question. May be empty. */
+  reaction: string;
   text: string;
   /** Why it's asked, or what an option means. May be empty. */
   help: string;

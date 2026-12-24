@@ -100,7 +100,7 @@ export function Step4LookFor({
   const [version, setVersion] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
   const [interview, setInterview] = useState<Interview | null>(null);
-  /** In the interview, or looking at the plan. */
+  /** Answering the questions, or looking at the plan. */
   const [interviewing, setInterviewing] = useState(false);
   /** Planning again made a new plan next to an approved one. Finishing saves what is on screen. */
   const [hasProposal, setHasProposal] = useState(false);
@@ -234,7 +234,6 @@ export function Step4LookFor({
   if (plan && interviewing) {
     return (
       <PlanInterview
-        key={interview ? `${interview.id}-${interview.revision}` : "new"}
         initial={interview}
         initialBasics={basicsFromPlan(plan)}
         dreamModeOn={plan.dreamMode}
@@ -247,7 +246,9 @@ export function Step4LookFor({
         onStale={async () => {
           const view = await loadPlanView();
           showPlan(view, view.saved ? undefined : plan);
-          if (view.interview?.kind !== "full" && view.plan.directions.length > 0 && view.saved) setInterviewing(false);
+          if (view.interview?.kind === "full") return view.interview;
+          if (view.plan.directions.length > 0 && view.saved) setInterviewing(false);
+          return null;
         }}
         frame={({ title, description, body, actions }) => (
           <SetupStepLayout

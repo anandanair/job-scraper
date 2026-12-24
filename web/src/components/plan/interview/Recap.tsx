@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import type { InterviewRecap } from "@/lib/plan/interview/types";
 import { ToggleRow } from "../fields";
 import { plainButton } from "../buttons";
@@ -9,11 +9,13 @@ import { plainButton } from "../buttons";
 export function Recap({
   recap,
   onChangeBasics,
+  onAskAbout,
   dreamMode,
   onDreamMode,
 }: {
   recap: InterviewRecap;
   onChangeBasics: () => void;
+  onAskAbout: (topic: string) => void;
   /** Undefined when it's already on, or wouldn't help. */
   dreamMode?: boolean;
   onDreamMode: (on: boolean) => void;
@@ -37,9 +39,18 @@ export function Recap({
         </div>
       )}
       {recap.missing.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground-secondary">We didn&apos;t talk about:</span> {recap.missing.join(", ")}
-        </p>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground-secondary">We didn&apos;t talk about these.</span> Choose one if it matters to you, and the AI asks about it.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {recap.missing.map((topic) => (
+              <button key={topic} type="button" className={`${plainButton} h-auto min-h-11 py-1.5 md:h-auto md:min-h-9`} onClick={() => onAskAbout(topic)}>
+                <Plus className="size-3.5 shrink-0" aria-hidden /> {topic}
+              </button>
+            ))}
+          </div>
+        </div>
       )}
       {dreamMode !== undefined && (
         <ToggleRow

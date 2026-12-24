@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import { SettingsCard, SettingsSectionHeader } from "@/components/settings/SettingsPrimitives";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { basicsFromPlan } from "@/lib/plan/interview/types";
 import type { PlanView } from "@/lib/plan/service";
 import type { SearchPlan } from "@/lib/plan/types";
@@ -43,6 +44,7 @@ interface PlanScreenProps {
  */
 export default function PlanScreen({ initialView, searchOptions, onSearchOptionsSaved, embedded = false }: PlanScreenProps) {
   const router = useRouter();
+  const confirm = useConfirm();
   const top = useRef<HTMLDivElement>(null);
   // Decided on arrival, so approving here doesn't move the page away from its own confirmation.
   const [belongsInSettings] = useState(() => !embedded && initialView.status === "active");
@@ -74,7 +76,11 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
     setRevision((n) => n + 1);
   };
 
-  const reload = async () => showView(await loadPlanView());
+  const reload = async () => {
+    const next = await loadPlanView();
+    showView(next);
+    return next;
+  };
 
   const retry = async () => {
     setBusy("reload");
@@ -87,12 +93,26 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
     }
   };
 
-  const startInterview = () => {
+  const startInterview = async () => {
     if (!reviewing && isDirty) {
       toast("Save or discard your edits first.");
       return;
     }
-    setInterviewing(true);
+    if (!openInterview) {
+      setInterviewing(true);
+      return;
+    }
+    // The AI may have gone on after the user left: show where it is now.
+    setBusy("reload");
+    try {
+      await settleDraft();
+      const next = await reload();
+      setInterviewing(next.interview?.kind === "full");
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(null);
+    }
   };
 
   const leaveInterview = async () => {
@@ -101,6 +121,14 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   };
 
   const dropInterview = async () => {
+    const ok = await confirm({
+      title: "Stop planning?",
+      description: "The answers you gave this time are thrown away. The plan you use now stays as it is.",
+      confirmLabel: "Stop planning",
+      cancelLabel: "Keep my answers",
+      tone: "danger",
+    });
+    if (!ok) return;
     try {
       await planRequest("/interview", "POST", { action: "drop", revision: openInterview?.revision });
     } catch (err) {
@@ -163,7 +191,6 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   if (interviewing) {
     return (
       <PlanInterview
-        key={openInterview ? `${openInterview.id}-${openInterview.revision}` : "new"}
         initial={openInterview}
         initialBasics={basicsFromPlan(plan)}
         dreamModeOn={plan.dreamMode}
@@ -174,9 +201,10 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
         }}
         onLeave={() => void leaveInterview()}
         onStale={async () => {
-          const next = await loadPlanView();
-          showView(next);
-          if (next.interview?.kind !== "full") setInterviewing(false);
+          const next = await reload();
+          if (next.interview?.kind === "full") return next.interview;
+          setInterviewing(false);
+          return null;
         }}
         frame={({ title, description, body, actions }) => frame(title, description, <div className="mx-auto max-w-2xl">{body}</div>, actions)}
       />
@@ -224,7 +252,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primaryButton} onClick={startInterview}>
+          <button type="button" className={primaryButton} disabled={busy !== null} onClick={() => void startInterview()}>
             <Sparkles className="size-4" aria-hidden /> {openInterview ? "Continue" : "Start planning"}
           </button>
           <button type="button" className={quietButton} onClick={() => setKeepsSettings(true)}>
@@ -264,7 +292,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
         <SettingsCard className="flex flex-wrap items-center justify-between gap-3 border-info-border bg-info-soft/40">
           <p className="text-sm text-foreground">You started planning again. Your answers are saved, and this plan stays in use.</p>
           <div className="flex gap-2">
-            <button type="button" className={primaryButton} onClick={startInterview}>
+            <button type="button" className={primaryButton} disabled={busy !== null} onClick={() => void startInterview()}>
               Continue
             </button>
             <button type="button" className={quietButton} onClick={() => void dropInterview()}>
@@ -281,8 +309,8 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
           interview={view.interview}
           resumeChanged={view.resumeChanged}
           hasUnsavedEdits={isDirty}
-          onChanged={reload}
-          onPlanAgain={startInterview}
+          onChanged={async () => void (await reload())}
+          onPlanAgain={() => void startInterview()}
         />
       )}
 
@@ -293,7 +321,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
             <PlanEditor key={revision} plan={plan} onChange={setPlan} />
           </div>
           <SearchOptions initial={searchOptions} onSaved={onSearchOptionsSaved} />
-          <PlanHistory history={view.history} hasUnsavedEdits={isDirty} onChanged={reload} />
+          <PlanHistory history={view.history} hasUnsavedEdits={isDirty} onChanged={async () => void (await reload())} />
         </>
       )}
 
@@ -303,7 +331,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
     </div>,
     reviewing && (
       <>
-        <button type="button" className={quietButton} disabled={busy !== null} onClick={startInterview}>
+        <button type="button" className={quietButton} disabled={busy !== null} onClick={() => void startInterview()}>
           <MessagesSquare className="size-4" aria-hidden /> {openInterview ? "Continue planning" : "Plan again from the start"}
         </button>
         {problem && <p className="text-sm text-muted-foreground">{problem}</p>}

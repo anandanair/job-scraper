@@ -2,6 +2,7 @@ import { PLAN_LIMITS } from "../types";
 import { cleanBlock, cleanList, cleanText, record, sanitizePlan } from "../validate";
 import {
   basicsFromPlan,
+  type Interview,
   type InterviewAnswer,
   type InterviewQuestion,
   type InterviewRecap,
@@ -27,6 +28,7 @@ export function sanitizeQuestion(raw: unknown): InterviewQuestion | null {
   if (!text) return null;
   const options = cleanList(q.options, 10, 160).filter((o) => !BUILT_IN_OPTION.test(o)).slice(0, MAX_OPTIONS);
   return {
+    reaction: cleanText(q.reaction, 240),
     text,
     help: cleanText(q.help, 300),
     multiple: q.multiple === true && options.length > 1,
@@ -46,6 +48,35 @@ export function sanitizeAnswer(raw: unknown, question: InterviewQuestion | null)
   if (a.skipped === true || (question && isBlank(answer))) return { choices: [], text: "", skipped: true };
   return answer;
 }
+
+/** Two answers to one question say the same, in whatever order the options were picked. */
+export const sameAnswer = (a: InterviewAnswer, b: InterviewAnswer): boolean =>
+  a.skipped === b.skipped && a.text === b.text && a.choices.length === b.choices.length && a.choices.every((c) => b.choices.includes(c));
+
+/**
+ * The answer at this place can still be changed. In a conversation about a change, only what was
+ * said since the last request can: the suggestion that came before it is already worked in.
+ */
+export function canChangeAnswer({ kind, turns, recap }: Pick<Interview, "kind" | "turns" | "recap">, at: number): boolean {
+  if (!turns[at]?.question || !turns[at].answer) return false;
+  return kind === "full" || (!recap && at > turns.findLastIndex((t) => !t.question));
+}
+
+/** The turns with another answer at this place. What came after it was based on the old answer, so it goes. */
+export const changeAnswer = (turns: InterviewTurn[], at: number, answer: InterviewAnswer): InterviewTurn[] => [
+  ...turns.slice(0, at),
+  { ...turns[at], answer },
+];
+
+/** The turns without a question that is still waiting for an answer. */
+export const withoutOpenQuestion = (turns: InterviewTurn[]): InterviewTurn[] =>
+  turns.at(-1)?.question && !turns.at(-1)?.answer ? turns.slice(0, -1) : turns;
+
+/** Something the user said by themselves. */
+export const said = (text: string): InterviewTurn => ({ question: null, answer: { choices: [], text, skipped: false } });
+
+export const ASK_MORE = "Please ask me more.";
+export const askAbout = (topic: string): string => `Please ask me about: ${topic}`;
 
 export function sanitizeTurns(raw: unknown): InterviewTurn[] {
   return (Array.isArray(raw) ? raw : []).map((item) => {

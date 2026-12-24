@@ -9,7 +9,7 @@ import { SalaryField } from "../SalaryField";
 import { usePlaces } from "../usePlaces";
 import { WorkPermissionField } from "../WorkPermissionField";
 
-/** The facts everyone is asked for before the interview. */
+/** The facts everyone is asked for before the questions. */
 export function BasicsForm({ basics, onChange }: { basics: PlanBasics; onChange: (basics: PlanBasics) => void }) {
   const places = usePlaces();
   const update = (changes: Partial<PlanBasics>) => onChange({ ...basics, ...changes });

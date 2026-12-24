@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { allowedStep, isBacked, isRepeated, MAX_QUESTIONS, sanitizeAnswer, sanitizeQuestion, transcript } from "./engine";
+import { allowedStep, canChangeAnswer, isBacked, isRepeated, MAX_QUESTIONS, sameAnswer, sanitizeAnswer, sanitizeQuestion, transcript } from "./engine";
 import { nextInterviewStep } from "./prompt";
 import type { InterviewTurn } from "./types";
 import { basicsFromPlan } from "./types";
 import { emptyPlan } from "../types";
 
-const q = (text: string, options = ["Yes", "No"], multiple = false) => ({ text, help: "", multiple, options });
+const q = (text: string, options = ["Yes", "No"], multiple = false) => ({ reaction: "", text, help: "", multiple, options });
 const turn = (text: string, answer = "Sure"): InterviewTurn => ({ question: q(text), answer: { choices: [], text: answer, skipped: !answer } });
 const note = (text: string): InterviewTurn => ({ question: null, answer: { choices: [], text, skipped: false } });
+const sampleRecap = { brief: "You want calm work.", missing: [], clashes: [], companyMatters: false };
 const many = (n: number) => Array.from({ length: n }, (_, i) => turn(`Question ${i}?`));
 
 describe("questions and answers", () => {
@@ -28,6 +29,24 @@ describe("questions and answers", () => {
     const turns = [turn("A?"), turn("B?", ""), note("Also this"), { question: q("C?"), answer: null }];
     expect([1, 2, 3, 4, 5, 0, -1, "1", 1.5, undefined].map((n) => isBacked(n, turns))).toEqual([true, false, true, ...Array(7).fill(false)]);
     expect(transcript(turns)).toContain("(no preference)");
+  });
+});
+
+describe("changing an answer", () => {
+  it("compares what was said, not the order it was picked in", () => {
+    const a = { choices: ["Yes", "No"], text: "", skipped: false };
+    expect(sameAnswer(a, { ...a, choices: ["No", "Yes"] })).toBe(true);
+    expect(sameAnswer(a, { ...a, choices: ["Yes"] })).toBe(false);
+    expect(sameAnswer(a, { ...a, text: "Mostly" })).toBe(false);
+  });
+
+  it("allows any answered question, but in a change only those since the last request", () => {
+    const turns = [note("Faster"), turn("A?"), note("Not quite"), turn("B?"), { question: q("C?"), answer: null }];
+    const allowed = (kind: "full" | "change", recap: typeof sampleRecap | null = null) => turns.map((_, i) => canChangeAnswer({ kind, turns, recap }, i));
+    expect(allowed("full", sampleRecap)).toEqual([false, true, false, true, false]);
+    expect(allowed("change")).toEqual([false, false, false, true, false]);
+    expect(allowed("change", sampleRecap)).toEqual(Array(5).fill(false));
+    expect(canChangeAnswer({ kind: "full", turns, recap: null }, 9)).toBe(false);
   });
 });
 

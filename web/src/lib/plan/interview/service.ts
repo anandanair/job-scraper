@@ -8,7 +8,7 @@ import { CHANGED_ELSEWHERE, noteResumeSeen, PlanError, readResume, readSettings,
 import { activatePlan, deleteDraft, saveDraft } from "../store";
 import { emptyPlan, PLAN_LIMITS, type SearchPlan } from "../types";
 import { cleanBlock, planProblems } from "../validate";
-import { sanitizeAnswer, sanitizeBasics } from "./engine";
+import { ASK_MORE, askAbout, canChangeAnswer, changeAnswer, said, sameAnswer, sanitizeAnswer, sanitizeBasics, withoutOpenQuestion } from "./engine";
 import { nextInterviewStep, type InterviewStep } from "./prompt";
 import { closeInterview, createInterview, getOpenInterview, updateInterview } from "./store";
 import { basicsFromPlan, interviewStage, type Interview, type InterviewKind, type InterviewTurn } from "./types";
@@ -23,19 +23,38 @@ export interface InterviewResult {
   unchanged?: boolean;
 }
 
-const said = (text: string): InterviewTurn => ({ question: null, answer: { choices: [], text, skipped: false } });
-
 const textFrom = (raw: unknown): string => {
   const text = cleanBlock(raw, PLAN_LIMITS.request);
   if (!text) throw new PlanError("Write what you'd like to change.", 400);
   return text;
 };
 
+async function openInterview(supabase: SupabaseClient, kind: InterviewKind): Promise<Interview> {
+  const interview = await getOpenInterview(supabase);
+  if (!interview || interview.kind !== kind) throw new PlanError(CHANGED_ELSEWHERE, 409);
+  return interview;
+}
+
 /** The open interview, if it is still the one the user sees. */
 async function current(supabase: SupabaseClient, kind: InterviewKind, revision: unknown): Promise<Interview> {
-  const interview = await getOpenInterview(supabase);
-  if (!interview || interview.kind !== kind || interview.revision !== revision) throw new PlanError(CHANGED_ELSEWHERE, 409);
+  const interview = await openInterview(supabase, kind);
+  if (interview.revision !== revision) throw new PlanError(CHANGED_ELSEWHERE, 409);
   return interview;
+}
+
+const running = new Map<string, Promise<InterviewResult>>();
+
+/**
+ * One AI call per step. Someone who leaves while the AI is thinking and comes back waits for the
+ * call that is still running, instead of paying for a second one.
+ */
+function once(step: string, { id, revision }: Interview, work: () => Promise<InterviewResult>): Promise<InterviewResult> {
+  const key = `${step}:${id}:${revision}`;
+  const busy = running.get(key);
+  if (busy) return busy;
+  const started = work().finally(() => running.delete(key));
+  running.set(key, started);
+  return started;
 }
 
 async function save(supabase: SupabaseClient, interview: Interview, changes: Parameters<typeof updateInterview>[2]): Promise<Interview> {
@@ -51,14 +70,12 @@ function answered(interview: Interview, raw: unknown): InterviewTurn[] {
   return [...interview.turns.slice(0, -1), { ...last, answer: sanitizeAnswer(raw, last.question) }];
 }
 
-const withoutOpenQuestion = (turns: InterviewTurn[]): InterviewTurn[] =>
-  turns.at(-1)?.question && !turns.at(-1)?.answer ? turns.slice(0, -1) : turns;
-
-/** Back to the question before, waiting for a new answer. What came after it is gone. */
-export function stepBack(turns: InterviewTurn[]): InterviewTurn[] {
-  const before = withoutOpenQuestion(turns);
-  const last = before.findLastIndex((t) => t.question);
-  return last < 0 ? before : [...before.slice(0, last), { ...before[last], answer: null }];
+/** The turns after changing an earlier answer, or null when it stays the same. */
+function changedAnswer(interview: Interview, at: unknown, raw: unknown): InterviewTurn[] | null {
+  if (!Number.isInteger(at) || !canChangeAnswer(interview, at as number)) throw new PlanError(CHANGED_ELSEWHERE, 409);
+  const turn = interview.turns[at as number];
+  const answer = sanitizeAnswer(raw, turn.question);
+  return turn.answer && sameAnswer(turn.answer, answer) ? null : changeAnswer(interview.turns, at as number, answer);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -72,8 +89,10 @@ async function planSoFar(supabase: SupabaseClient): Promise<SearchPlan> {
 }
 
 /** Lets the AI ask the next question or sum up. The answers are already saved by now. */
-async function advance(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> {
-  if (interviewStage(interview) !== "waiting") return { interview };
+const advance = async (supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> =>
+  interviewStage(interview) === "waiting" ? once("next", interview, () => askNext(supabase, interview, llm)) : { interview };
+
+async function askNext(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> {
   let step: InterviewStep;
   try {
     const { basics, turns, nextStep } = interview;
@@ -131,26 +150,32 @@ export async function interviewAction(supabase: SupabaseClient, body: Record<str
     return advance(supabase, await createInterview(supabase, { kind: "full", basics }), llm);
   }
 
+  // Only asks where the conversation is, which may be further than the screen knows.
+  if (body.action === "next") return advance(supabase, await openInterview(supabase, "full"), llm);
+
   const interview = await current(supabase, "full", body.revision);
   const go = async (changes: Parameters<typeof updateInterview>[2]) => advance(supabase, await save(supabase, interview, changes), llm);
   switch (body.action) {
-    case "next":
-      return advance(supabase, interview, llm);
     case "answer":
       return go({ turns: answered(interview, body.answer), nextStep: "any" });
-    case "back":
-      return go({ turns: stepBack(interview.turns), recap: null, nextStep: "any" });
+    case "change": {
+      const turns = changedAnswer(interview, body.turn, body.answer);
+      return turns ? go({ turns, recap: null, nextStep: "any" }) : { interview };
+    }
     case "finish":
-      return go({ turns: withoutOpenQuestion(interview.turns), nextStep: "recap" });
+      // An answer that was picked but not sent yet counts too.
+      return go({ turns: body.answer ? answered(interview, body.answer) : withoutOpenQuestion(interview.turns), nextStep: "recap" });
     case "correct":
       return go({ turns: [...interview.turns, said(textFrom(body.text))], recap: null, nextStep: "recap" });
-    case "more":
-      return go({ turns: [...interview.turns, said("Please ask me more.")], recap: null, nextStep: "question" });
+    case "more": {
+      const topic = interview.recap?.missing.find((t) => t === body.topic);
+      return go({ turns: [...interview.turns, said(topic ? askAbout(topic) : ASK_MORE)], recap: null, nextStep: "question" });
+    }
     case "basics":
       return go({ basics: sanitizeBasics(body.basics), ...(interview.recap ? { recap: null, nextStep: "recap" as const } : {}) });
     case "create":
       if (!interview.recap) throw new PlanError(CHANGED_ELSEWHERE, 409);
-      return finish(supabase, interview, llm, body.dreamMode === true);
+      return once("create", interview, () => finish(supabase, interview, llm, body.dreamMode === true));
     case "simple":
       return finish(supabase, interview, null, false);
     case "drop":
@@ -172,8 +197,10 @@ async function activeState(supabase: SupabaseClient) {
 }
 
 /** Lets the AI ask back, or suggest the changed plan. */
-async function advanceChange(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> {
-  if (interviewStage(interview) !== "waiting") return { interview };
+const advanceChange = async (supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> =>
+  interviewStage(interview) === "waiting" ? once("change", interview, () => suggestChange(supabase, interview, llm)) : { interview };
+
+async function suggestChange(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM): Promise<InterviewResult> {
   const { active, draft } = await activeState(supabase);
   const resume = await readResume(supabase);
   let step: ChangeStep;
@@ -211,10 +238,15 @@ export async function changeAction(supabase: SupabaseClient, body: Record<string
       if (draft) throw new PlanError("Decide on the suggested plan first.", 409);
       return start(body.action === "ask" ? textFrom(body.text) : "");
     case "next":
-      return advanceChange(supabase, await current(supabase, "change", body.revision), llm);
+      return advanceChange(supabase, await openInterview(supabase, "change"), llm);
     case "answer": {
       const interview = await current(supabase, "change", body.revision);
       return go(interview, { turns: answered(interview, body.answer) });
+    }
+    case "change": {
+      const interview = await current(supabase, "change", body.revision);
+      const turns = changedAnswer(interview, body.turn, body.answer);
+      return turns ? go(interview, { turns }) : { interview };
     }
     case "revise": {
       if (!draft) throw new PlanError(CHANGED_ELSEWHERE, 409);

@@ -28,12 +28,13 @@ export function QuestionCard({
   const toggle = (option: string) => {
     const on = answer.choices.includes(option);
     const choices = multiple ? (on ? answer.choices.filter((c) => c !== option) : [...answer.choices, option]) : on ? [] : [option];
-    onChange({ ...answer, choices });
+    onChange({ ...answer, choices, skipped: false });
   };
 
   return (
     <div className="space-y-4">
       <div>
+        {question.reaction && <p className="mb-3 text-sm leading-relaxed text-foreground-secondary">{question.reaction}</p>}
         <h3 id={`${id}-q`} className="text-lg font-bold leading-snug tracking-tight text-foreground">
           {question.text}
         </h3>
@@ -75,7 +76,7 @@ export function QuestionCard({
           rows={2}
           value={answer.text}
           maxLength={PLAN_LIMITS.request}
-          onChange={(e) => onChange({ ...answer, text: e.target.value })}
+          onChange={(e) => onChange({ ...answer, text: e.target.value, skipped: false })}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();

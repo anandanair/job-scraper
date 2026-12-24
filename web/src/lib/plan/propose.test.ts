@@ -11,10 +11,10 @@ const plan = preparePlan(sanitizePlan({
 }));
 const said = (text: string): InterviewTurn => ({ question: null, answer: { choices: [], text, skipped: false } });
 const asked = (text: string): InterviewTurn => ({
-  question: { text, help: "", multiple: false, options: [] },
+  question: { reaction: "", text, help: "", multiple: false, options: [] },
   answer: { choices: [], text: "Yes", skipped: false },
 });
-const question = (text: string) => ({ type: "question", question: { text, help: "", multiple: false, options: ["Yes", "No"] }, edits: [], brief: "" });
+const question = (text: string) => ({ type: "question", question: { reaction: "", text, help: "", multiple: false, options: ["Yes", "No"] }, edits: [], brief: "" });
 const change = { type: "change", question: {}, edits: [{ op: "add_terms", direction: "nurse", terms: ["clinic nurse"] }], brief: "You want ward or clinic work." };
 
 /** Answers with each item in turn and keeps the prompts. */
@@ -31,7 +31,7 @@ describe("nextChangeStep", () => {
 
   it("may ask first, but three times at most", async () => {
     const turns = [said("Something calmer")];
-    expect(await nextChangeStep({ plan, resume: null, turns }, ai(question("Fewer patients?")).llm)).toMatchObject({ question: { text: "Fewer patients?" } });
+    expect(await nextChangeStep({ plan, resume: null, turns }, ai(question("Fewer patients?")).llm)).toMatchObject({ question: { reaction: "", text: "Fewer patients?" } });
     const more = [...turns, asked("A?"), asked("B?"), asked("C?")];
     const { llm, prompts } = ai(change);
     expect(await nextChangeStep({ plan, resume: null, turns: more }, llm)).toHaveProperty("plan");

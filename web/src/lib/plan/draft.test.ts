@@ -20,7 +20,7 @@ const basics: PlanBasics = {
 };
 
 const turn = (text: string, answer: string, skipped = false): InterviewTurn => ({
-  question: { text, help: "", multiple: false, options: [] },
+  question: { reaction: "", text, help: "", multiple: false, options: [] },
   answer: { choices: [], text: answer, skipped },
 });
 const turns = [turn("What next?", "I want to run a kitchen, no weekends"), turn("Languages?", "", true)];

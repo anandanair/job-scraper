@@ -10,12 +10,13 @@ import type { InterviewQuestion, InterviewRecap, InterviewTurn, NextStep, PlanBa
 export const QUESTION_SCHEMA = {
   type: "object",
   properties: {
+    reaction: { type: "string" },
     text: { type: "string" },
     help: { type: "string" },
     multiple: { type: "boolean" },
     options: { type: "array", items: { type: "string" } },
   },
-  required: ["text", "help", "multiple", "options"],
+  required: ["reaction", "text", "help", "multiple", "options"],
   additionalProperties: false,
 };
 
@@ -40,7 +41,8 @@ const STEP_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
 };
 
-export const QUESTION_RULES = `- "text": one short, friendly question about one thing, in everyday words. No jargon.
+export const QUESTION_RULES = `- "reaction": one short, plain sentence, at most 20 words, that shows you understood their latest answer and what it means for the search, for example "So no nights, but a weekend now and then is fine." Don't praise, thank or judge, don't repeat their words back, and don't add anything they didn't say. Use "" when they haven't answered a question yet or had no preference.
+- "text": one short, friendly question about one thing, in everyday words. No jargon.
 - "options": 2 to 5 short, clearly different answers that fit this person. Don't mark one as better, and don't add "No preference" or "Something else": the screen always shows those. Use an empty list only when options would be silly.
 - "multiple": true when more than one can be true at once.
 - "help": one short sentence when it helps to know why you ask or what an answer means. Otherwise "".`;
@@ -91,7 +93,7 @@ export function buildInterviewPrompt({ resume, basics, turns, current }: Intervi
   const existing = currentPlanText(current);
   const task: Record<NextStep, string> = {
     any: `Decide: ask the next question, or, when another answer would hardly change which jobs suit them, give the recap. Most people need 6 to 10 questions; ${questionsInARow(turns)} were asked so far. Stop earlier when things are clear.`,
-    question: "They want to be asked more. Ask the next most useful question.",
+    question: "They want to be asked more. When they just named a subject, ask about that. Otherwise ask the next most useful question.",
     recap: `Don't ask anything else. Give the recap now ("type": "recap").`,
   };
   return `You interview someone about the job they want next, so an app can search and score jobs for them. They may work in any occupation, at any level, in any country.
