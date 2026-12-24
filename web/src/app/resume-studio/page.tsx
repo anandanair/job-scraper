@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { isPhoneRequest } from "@/lib/phone-access/secret";
 import {
   getUserProfileByEmail,
   getActiveResumeStyle,
@@ -22,6 +24,8 @@ export default async function ResumeStudioPage({
       searchParams ? searchParams : Promise.resolve({ tab: undefined }),
     ]);
 
+  const onPhone = isPhoneRequest(await headers());
+
   const defaultTab =
     resolvedSearchParams?.tab === "style" ? "style" : "content";
 
@@ -32,6 +36,7 @@ export default async function ResumeStudioPage({
         initialThemeConfig={activeStyle}
         initialSavedSettings={allPresets}
         defaultTab={defaultTab}
+        canUpload={!onPhone}
       />
     </div>
   );

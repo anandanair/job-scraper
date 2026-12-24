@@ -27,6 +27,7 @@ import {
   Eye,
   PanelLeft,
   Sparkles,
+  UploadCloud,
 } from "lucide-react";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
@@ -37,6 +38,8 @@ import {
   AppDialogHeader,
 } from "@/components/ui/app-dialog";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useDemoMode } from "@/components/demo/DemoProvider";
+import { useResumeUpload } from "@/components/resume/useResumeUpload";
 
 import { AppSelect } from "@/components/ui/app-select";
 interface ResumeStudioClientProps {
@@ -44,6 +47,8 @@ interface ResumeStudioClientProps {
   initialThemeConfig: ResumeThemeConfig;
   initialSavedSettings?: ResumeStyleSetting[];
   defaultTab?: "content" | "style";
+  /** False on a paired phone: replacing the resume is done on the computer. */
+  canUpload?: boolean;
 }
 
 // Fallback sample resume data if the user's base resume is not populated yet
@@ -128,6 +133,7 @@ export default function ResumeStudioClient({
   initialThemeConfig,
   initialSavedSettings,
   defaultTab = "content",
+  canUpload = true,
 }: ResumeStudioClientProps) {
   // Tab Mode: Content editing vs Design & Style
   const [activeTab, setActiveTab] = useState<"content" | "style">(defaultTab);
@@ -634,6 +640,44 @@ export default function ResumeStudioClient({
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
+  // --- Upload a new resume PDF over the saved one ---
+  const isContentDirty = useMemo(
+    () => JSON.stringify(formData) !== JSON.stringify(baselineFormDataRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [formData, savedVersion],
+  );
+  const { isDemo } = useDemoMode();
+  const uploadInputRef = useRef<HTMLInputElement>(null);
+  // Remounts the form after an upload so no field keeps state from the old resume.
+  const [formRevision, setFormRevision] = useState(0);
+  const { upload, dialog: uploadDialog, error: uploadError, isUploading } = useResumeUpload({
+    keyHint: "Check it in Settings.",
+    hasUnsavedEdits: isContentDirty,
+    onSaved: (resume, profile, replaced) => {
+      const next = hydrateResumeSectionFields(resume, theme);
+      setFormData(next);
+      baselineFormDataRef.current = JSON.parse(JSON.stringify(next));
+      setSavedVersion((v) => v + 1);
+      setFormRevision((v) => v + 1);
+
+      const notes = [
+        replaced
+          ? "Scores already on your jobs haven't changed. Rescore any job from its page."
+          : "",
+        profile.unplacedCount
+          ? `Check the "Other" section: some lines couldn't be placed.`
+          : "",
+      ].filter(Boolean);
+      toast.success(replaced ? "Resume replaced" : "Resume saved", {
+        description: notes.join(" ") || undefined,
+      });
+    },
+  });
+
+  useEffect(() => {
+    if (uploadError) toast.error(uploadError);
+  }, [uploadError]);
+
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header: title, view controls and main actions (fixed; only the panes scroll) */}
@@ -704,6 +748,36 @@ export default function ResumeStudioClient({
             <span className="hidden xl:inline font-medium text-muted-foreground">· {aiPrefsBadge}</span>
           </button>
 
+          {canUpload && (
+            <>
+              <input
+                ref={uploadInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void upload(file);
+                }}
+              />
+              <button
+                type="button"
+                disabled={isUploading || isDemo}
+                onClick={() => uploadInputRef.current?.click()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 text-xs font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised hover:text-foreground disabled:opacity-60 cursor-pointer disabled:cursor-default"
+                title={isDemo ? "Not available in demo mode" : "Replace this resume with a new PDF"}
+              >
+                {isUploading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <UploadCloud className="size-3.5 text-primary" />
+                )}
+                <span aria-live="polite">{isUploading ? "Reading resume…" : "Upload new"}</span>
+              </button>
+            </>
+          )}
+
           <button
             type="button"
             disabled={isDownloading}
@@ -732,6 +806,7 @@ export default function ResumeStudioClient({
           <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 sm:p-4 space-y-3 pb-24">
             {activeTab === "content" && (
               <ResumeFormFields
+                key={formRevision}
                 formData={formData}
                 updateField={updateField}
                 updateNestedField={updateNestedField}
@@ -788,6 +863,8 @@ export default function ResumeStudioClient({
         onReset={handleResetToBaseline}
         onSave={handleSaveAll}
       />
+
+      {uploadDialog}
 
       {/* Default AI Tailoring Preferences Modal */}
       <AppDialog
