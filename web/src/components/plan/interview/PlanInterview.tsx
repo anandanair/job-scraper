@@ -185,12 +185,13 @@ export function PlanInterview({
           {spinner} {busy === "create" ? "Making your plan. This can take up to a minute…" : "Making your plan…"}
         </div>
       ),
-      actions: leaveButton,
+      // No way out here: edits to the plan so far would mix with the one being made.
+      actions: null,
     });
   }
 
-  // Saving the basics takes a moment, unless the AI has to sum up again.
-  const thinking = busy !== null && !(busy === "basics" && stage !== "recap");
+  // With a question open, saving the basics takes a moment. Otherwise the AI goes on from them.
+  const thinking = busy !== null && !(busy === "basics" && stage === "question");
 
   if (showBasics && !thinking) {
     return frame({
@@ -271,7 +272,7 @@ export function PlanInterview({
       description: `${SAVED} You can leave, and the AI goes on.`,
       body: talk(
         <div ref={top} tabIndex={-1} className={part}>
-          <Thinking key={busy} lines={THINKING[busy] ?? THINKING.next} />
+          <Thinking key={busy} lines={(busy === "basics" && stage !== "recap" ? null : THINKING[busy]) ?? THINKING.next} />
         </div>
       ),
       actions: leaveButton,

@@ -152,6 +152,11 @@ export async function interviewAction(supabase: SupabaseClient, body: Record<str
 
   // Only asks where the conversation is, which may be further than the screen knows.
   if (body.action === "next") return advance(supabase, await openInterview(supabase, "full"), llm);
+  // Stopping counts however far the AI got in the meantime.
+  if (body.action === "drop") {
+    await closeInterview(supabase, "dropped", "full");
+    return { interview: null };
+  }
 
   const interview = await current(supabase, "full", body.revision);
   const go = async (changes: Parameters<typeof updateInterview>[2]) => advance(supabase, await save(supabase, interview, changes), llm);
@@ -178,9 +183,6 @@ export async function interviewAction(supabase: SupabaseClient, body: Record<str
       return once("create", interview, () => finish(supabase, interview, llm, body.dreamMode === true));
     case "simple":
       return finish(supabase, interview, null, false);
-    case "drop":
-      await closeInterview(supabase, "dropped");
-      return { interview: null };
     default:
       throw new PlanError("Unknown step.", 400);
   }

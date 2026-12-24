@@ -8,10 +8,11 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 180;
 
 /**
- * One step of the planning interview. Body: { action, revision, ... }. Every action but `start`
- * names the revision it was made from.
- * start { basics, setup? } · answer { answer } · back · finish · correct { text } · more ·
- * basics { basics } · next (try again) · create { dreamMode? } · simple (without AI) · drop
+ * One step of the planning interview. Body: { action, revision, ... }. Every action but `start`,
+ * `next` and `drop` names the revision it was made from.
+ * start { basics, setup? } · answer { answer } · change { turn, answer } · finish { answer? } ·
+ * correct { text } · more { topic? } · basics { basics } · next (go on, or try again) ·
+ * create { dreamMode? } · simple (without AI) · drop
  */
 export async function POST(req: Request) {
   try {

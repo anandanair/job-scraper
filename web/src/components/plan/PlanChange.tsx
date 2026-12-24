@@ -39,6 +39,7 @@ export function PlanChange({
   interview,
   resumeChanged,
   hasUnsavedEdits,
+  onRunning,
   onChanged,
   onPlanAgain,
 }: {
@@ -49,6 +50,8 @@ export function PlanChange({
   interview: Interview | null;
   resumeChanged: boolean;
   hasUnsavedEdits: boolean;
+  /** A step is being worked on, and the plan loads again after it: edits made meanwhile would be lost. */
+  onRunning: (running: boolean) => void;
   /** Load the plan again: it, or what is suggested, changed. */
   onChanged: () => Promise<void>;
   onPlanAgain: () => void;
@@ -70,6 +73,7 @@ export function PlanChange({
       return;
     }
     setBusy(action);
+    onRunning(true);
     setSent(shown ?? null);
     try {
       const result = await planRequest<InterviewResult>("/changes", "POST", { action, revision: interview?.revision, ...body });
@@ -85,6 +89,7 @@ export function PlanChange({
     await onChanged().catch((err) => toast.error(errorText(err)));
     setSent(null);
     setBusy(null);
+    onRunning(false);
   };
 
   const saveEdit = async (raw: InterviewAnswer) => {

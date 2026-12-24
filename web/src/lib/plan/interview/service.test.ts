@@ -145,7 +145,7 @@ describe("planning interview", () => {
 
   it("uses one AI call for someone who leaves while it's thinking and comes back", async () => {
     const { interview } = await start(ask("A?"));
-    let answerNow = (_: string) => {};
+    let answerNow: (text: string) => void = () => {};
     let asked = () => {};
     const thinking = new Promise<void>((resolve) => (asked = resolve));
     const slow = () => {
@@ -161,6 +161,13 @@ describe("planning interview", () => {
     expect(await back).toEqual(await left);
     // Afterwards it only shows where the conversation is.
     expect((await interviewAction(supabase, { action: "next", revision: 0 }, ai())).interview?.turns).toHaveLength(2);
+  });
+
+  it("stops planning even when the AI asked something after the screen was loaded", async () => {
+    const { interview } = await start(ask("A?"));
+    await interviewAction(supabase, { action: "answer", revision: interview!.revision, answer: yes }, ai(ask("B?")));
+    await interviewAction(supabase, { action: "drop", revision: interview!.revision }, ai());
+    expect((await view()).interview).toBeNull();
   });
 
   it("keeps the interview when the plan can't be made, and offers a simple one", async () => {

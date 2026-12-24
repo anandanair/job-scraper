@@ -7,7 +7,6 @@ import { preparePlan } from "./prepare";
 import { resumeFingerprint } from "./resume-fp";
 import {
   activatePlan,
-  deleteDraft,
   getPlanState,
   getPlanVersion,
   isMissingTable,

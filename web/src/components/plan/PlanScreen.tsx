@@ -55,6 +55,8 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   const [busy, setBusy] = useState<"save" | "reload" | null>(null);
   const [justApproved, setJustApproved] = useState(false);
   const [interviewing, setInterviewing] = useState(false);
+  /** The AI is working on a change to the plan. */
+  const [changeRunning, setChangeRunning] = useState(false);
   /** The user chose to go on with the plan made from their old settings. */
   const [keepsSettings, setKeepsSettings] = useState(false);
   const sync = usePlanSync();
@@ -98,16 +100,14 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
       toast("Save or discard your edits first.");
       return;
     }
-    if (!openInterview) {
-      setInterviewing(true);
-      return;
-    }
-    // The AI may have gone on after the user left: show where it is now.
+    // The AI may have gone on after the user left, and starting anew would drop saved answers.
     setBusy("reload");
     try {
       await settleDraft();
-      const next = await reload();
-      setInterviewing(next.interview?.kind === "full");
+      const next = await loadPlanView();
+      const open = next.interview?.kind === "full";
+      if (open || openInterview) showView(next);
+      setInterviewing(open || !openInterview);
     } catch (err) {
       toast.error(errorText(err));
     } finally {
@@ -264,7 +264,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
     );
   }
 
-  const changing = view.status === "active" && (view.proposal !== null || view.interview?.kind === "change");
+  const changing = view.status === "active" && (changeRunning || view.proposal !== null || view.interview?.kind === "change");
 
   return frame(
     title,
@@ -309,12 +309,13 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
           interview={view.interview}
           resumeChanged={view.resumeChanged}
           hasUnsavedEdits={isDirty}
+          onRunning={setChangeRunning}
           onChanged={async () => void (await reload())}
           onPlanAgain={() => void startInterview()}
         />
       )}
 
-      {/* While a suggestion waits, the plan can't be edited: applying it would undo the edits. */}
+      {/* While a suggestion is made or waits, the plan can't be edited: it would undo the edits. */}
       {!changing && (
         <>
           <div inert={busy === "save"}>

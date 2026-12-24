@@ -10,7 +10,7 @@ export const maxDuration = 180;
 /**
  * One step of changing the approved plan. Body: { action, ... }
  * ask { text } · resume (look at a changed resume) · answer { revision, answer } ·
- * next { revision } (try again) · revise { text } · apply · discard
+ * change { revision, turn, answer } · next (go on, or try again) · revise { text } · apply · discard
  */
 export async function POST(req: Request) {
   try {
