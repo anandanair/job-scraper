@@ -1,21 +1,22 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Clock, GitFork, Loader2, Lock, Rocket } from "lucide-react";
+import { ArrowLeft, Clock, GitFork, Loader2, Lock, MessagesSquare, Rocket } from "lucide-react";
 import { AppSettings } from "@/types";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { getAllowedExecutionTimes, getDefaultScheduleTime, isValidTimezone } from "@/lib/schedule-utils";
+import { basicsFromPlan, type Interview } from "@/lib/plan/interview/types";
 import { preparePlan } from "@/lib/plan/prepare";
 import type { PlanView } from "@/lib/plan/service";
 import { emptyPlan, type SearchPlan } from "@/lib/plan/types";
 import { planProblems } from "@/lib/plan/validate";
-import { errorText, loadPlanView, planRequest, samePlan } from "@/components/plan/client";
-import { OwnWords } from "@/components/plan/OwnWords";
+import { errorText, loadPlanView, planRequest } from "@/components/plan/client";
+import { PlanInterview } from "@/components/plan/interview/PlanInterview";
 import { PlanEditor } from "@/components/plan/PlanEditor";
 import { usePlanDraftSaving } from "@/components/plan/usePlanDraftSaving";
+import { usePlanSync } from "@/components/plan/usePlanSync";
 import { AppSelect } from "@/components/ui/app-select";
-import { useConfirm } from "@/components/ui/confirm-dialog";
 import { GitHubAutomationDialog } from "./GitHubAutomationDialog";
 import { SetupStepLayout, setupCard, setupGhostButton, setupPrimaryButton, setupSecondaryButton, stepEyebrow } from "./SetupLayout";
 
@@ -90,8 +91,6 @@ export function Step4LookFor({
   onBack,
   onFinished,
 }: Step4LookForProps) {
-  const confirm = useConfirm();
-
   // --- The plan ---
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadTry, setLoadTry] = useState(0);
@@ -100,9 +99,24 @@ export function Step4LookFor({
   /** Set once a plan is approved, for example when coming back from a search that found nothing. */
   const [version, setVersion] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
-  const [isDrafting, setIsDrafting] = useState(false);
+  const [interview, setInterview] = useState<Interview | null>(null);
+  /** In the interview, or looking at the plan. */
+  const [interviewing, setInterviewing] = useState(false);
+  /** Planning again made a new plan next to an approved one. Finishing saves what is on screen. */
+  const [hasProposal, setHasProposal] = useState(false);
+  const planSync = usePlanSync();
   const [isSaving, setIsSaving] = useState(false);
   const hadSetup = Boolean(initialSettings?.setup_completed);
+
+  const showPlan = useCallback((view: PlanView, blank?: SearchPlan) => {
+    const next = blank ?? view.proposal ?? view.plan;
+    setPlan(next);
+    setSavedPlan(next);
+    setHasProposal(view.proposal !== null);
+    setVersion(view.version);
+    setInterview(view.interview?.kind === "full" ? view.interview : null);
+    setRevision((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -114,12 +128,12 @@ export function Step4LookFor({
         }
         if (view.status === "error") throw new Error("Couldn't read your database. Check your connection and try again.");
         // A new database comes with sample job titles in its settings. They are not the user's.
-        const next = view.saved || hadSetup ? view.plan : await blankPlan();
+        const usable = (view.saved && view.plan.locations.length > 0) || hadSetup;
+        const blank = usable ? undefined : await blankPlan();
         if (!alive) return;
-        setPlan(next);
-        setSavedPlan(next);
-        setVersion(view.version);
-        setRevision((n) => n + 1);
+        showPlan(view, blank);
+        // Without a plan to look at, the interview is what this step is about.
+        setInterviewing(view.interview?.kind === "full" || (blank ?? view.plan).directions.length === 0);
       } catch (err) {
         if (alive) setLoadError(errorText(err));
       }
@@ -127,10 +141,10 @@ export function Step4LookFor({
     return () => {
       alive = false;
     };
-  }, [hadSetup, loadTry]);
+  }, [hadSetup, loadTry, showPlan]);
 
-  const settleDraft = usePlanDraftSaving(plan ?? savedPlan, savedPlan, version === null && !isDrafting && !isSaving);
   const hasDirections = Boolean(plan?.directions.length);
+  const settleDraft = usePlanDraftSaving(plan ?? savedPlan, savedPlan, version === null && !interviewing && !isSaving);
 
   // --- Schedule ---
   const [timezone, setTimezone] = useState(() => detectTimezone(initialSettings?.schedule_timezone));
@@ -164,40 +178,6 @@ export function Step4LookFor({
     allowedTimes.find((t) => t.hour24 === scheduleHour && t.minute === scheduleMinute)?.label ||
     `${String(scheduleHour).padStart(2, "0")}:${String(scheduleMinute).padStart(2, "0")}`;
 
-  const makePlan = async () => {
-    if (!plan) return;
-    const editedByHand = hasDirections && !samePlan({ ...plan, ownWords: "" }, { ...savedPlan, ownWords: "" });
-    if (
-      editedByHand &&
-      !(await confirm({
-        title: "Replace your edits?",
-        description: "A new plan replaces the kinds of work and search words you changed here.",
-        tone: "warning",
-        confirmLabel: "Make a new plan",
-        cancelLabel: "Keep my edits",
-      }))
-    ) {
-      return;
-    }
-    setIsDrafting(true);
-    try {
-      await settleDraft();
-      const result = await planRequest<{ plan: SearchPlan; source: "ai" | "rules" }>("/draft", "POST", { words: plan.ownWords, plan, setup: true });
-      setPlan(result.plan);
-      setSavedPlan(result.plan);
-      setRevision((n) => n + 1);
-      if (result.plan.directions.length === 0) {
-        toast.warning("The AI couldn't make a plan just now", { description: "Try again, or add the work you want yourself." });
-      } else if (result.source === "rules") {
-        toast.warning("The AI couldn't help just now", { description: "Check the kinds of work below and edit them, or try again." });
-      }
-    } catch (err) {
-      toast.error(errorText(err));
-    } finally {
-      setIsDrafting(false);
-    }
-  };
-
   const handleFinish = async () => {
     if (!plan) return;
     const [problem] = planProblems(plan);
@@ -210,9 +190,19 @@ export function Step4LookFor({
     setIsSaving(true);
     try {
       await settleDraft();
-      const saved = await planRequest<{ plan: SearchPlan; version: number }>("", "POST", { plan, version, setup: true });
+      const checked = await planSync.check(savedPlan, plan);
+      if (!checked) {
+        setIsSaving(false);
+        return;
+      }
+      if (hasProposal) {
+        await planRequest("/changes", "POST", { action: "discard" });
+        setHasProposal(false);
+      }
+      const saved = await planRequest<{ plan: SearchPlan; version: number }>("", "POST", { plan: checked, version, setup: true });
       // If a later step fails, trying again saves over this version instead of clashing with it.
       setVersion(saved.version);
+      setPlan(saved.plan);
       setSavedPlan(saved.plan);
 
       const automationMode: FinishedAutomationMode = githubConnected ? "github" : localSupported ? "local" : "manual";
@@ -241,24 +231,57 @@ export function Step4LookFor({
     }
   };
 
+  if (plan && interviewing) {
+    return (
+      <PlanInterview
+        key={interview ? `${interview.id}-${interview.revision}` : "new"}
+        initial={interview}
+        initialBasics={basicsFromPlan(plan)}
+        dreamModeOn={plan.dreamMode}
+        setup
+        onFinished={async () => {
+          showPlan(await loadPlanView());
+          setInterviewing(false);
+        }}
+        onLeave={onBack}
+        onStale={async () => {
+          const view = await loadPlanView();
+          showPlan(view, view.saved ? undefined : plan);
+          if (view.interview?.kind !== "full" && view.plan.directions.length > 0 && view.saved) setInterviewing(false);
+        }}
+        frame={({ title, description, body, actions }) => (
+          <SetupStepLayout
+            eyebrow={stepEyebrow(4)}
+            title={title}
+            description={description}
+            footer={actions && <div className="flex w-full flex-wrap items-center gap-2">{actions}</div>}
+          >
+            {body}
+          </SetupStepLayout>
+        )}
+      />
+    );
+  }
+
   return (
     <SetupStepLayout
       eyebrow={stepEyebrow(4)}
-      title={hasDirections ? "Here's how I'll search for you" : "What are you looking for?"}
-      description={
-        hasDirections
-          ? "Look it over and change anything that's wrong. You can edit it later too."
-          : "Say it in your own words, and we'll turn it into a plan you can check."
-      }
+      title="Here's how I'll search for you"
+      description="Look it over and change anything that's wrong. You can edit it later too."
       footer={
         <>
           <button type="button" onClick={onBack} disabled={isSaving} className={setupGhostButton}>
             <ArrowLeft className="size-4" /> Back
           </button>
+          {plan && (
+            <button type="button" onClick={() => setInterviewing(true)} disabled={isSaving} className={setupGhostButton}>
+              <MessagesSquare className="size-4" /> {interview ? "Continue planning" : "Plan again"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleFinish}
-            disabled={isSaving || isDrafting || !hasDirections || !isValidTimezone(timezone)}
+            disabled={isSaving || !hasDirections || !isValidTimezone(timezone)}
             className={`${setupPrimaryButton} ml-auto`}
           >
             {isSaving ? (
@@ -292,35 +315,9 @@ export function Step4LookFor({
         ) : !plan ? (
           <div className="h-48 animate-pulse rounded-2xl bg-muted" role="status" aria-label="Loading" />
         ) : (
-          <>
-            <OwnWords
-              value={plan.ownWords}
-              onChange={(ownWords) => setPlan({ ...plan, ownWords })}
-              onDraft={() => void makePlan()}
-              drafting={isDrafting}
-              hasPlan={hasDirections}
-            />
-            {hasDirections ? (
-              <div inert={isDrafting} className={isDrafting ? "opacity-50 transition-opacity" : ""}>
-                <PlanEditor key={revision} plan={plan} onChange={setPlan} />
-              </div>
-            ) : (
-              !isDrafting && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPlan({
-                      ...plan,
-                      directions: [{ id: "own-1", name: "", priority: "main", enabled: true, reason: "", terms: [], remoteTags: [] }],
-                    })
-                  }
-                  className={setupGhostButton}
-                >
-                  Or fill it in yourself
-                </button>
-              )
-            )}
-          </>
+          <div inert={isSaving}>
+            <PlanEditor key={revision} plan={plan} onChange={setPlan} />
+          </div>
         )}
 
         {/* Schedule */}
@@ -422,6 +419,7 @@ export function Step4LookFor({
         )}
       </div>
 
+      {planSync.dialog}
       <GitHubAutomationDialog
         open={githubOpen}
         onOpenChange={setGithubOpen}

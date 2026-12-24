@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bootstrapLocalDatabase } from "@/lib/db/local/bootstrap";
 import { createLocalFetch } from "@/lib/db/local/rest/localFetch";
 import { getFullInitSql } from "@/lib/setup/schema";
+import { PLAN_INTERVIEWS_SQL } from "@/lib/setup/sql/plan-interviews";
 import { activatePlan, deleteDraft, getPlanState, getPlanVersion, listPlanVersions, saveDraft } from "./store";
 import { sanitizePlan } from "./validate";
 
@@ -11,7 +12,7 @@ import { sanitizePlan } from "./validate";
 let db: PGlite;
 let supabase: SupabaseClient;
 
-const plan = (name: string) => sanitizePlan({ directions: [{ name, terms: [name] }], notes: "it's 100% \"fine\"" });
+const plan = (name: string) => sanitizePlan({ directions: [{ name, terms: [name] }], brief: "it's 100% \"fine\"" });
 
 beforeAll(async () => {
   db = await PGlite.create();
@@ -32,9 +33,9 @@ describe("plan store", () => {
     expect(await getPlanState(supabase)).toEqual({ status: "none" });
 
     await saveDraft(supabase, { plan: plan("nurse"), origin: "upgrade" });
-    await saveDraft(supabase, { plan: plan("ward nurse"), origin: "upgrade", changes: [{ id: "1" }] });
+    await saveDraft(supabase, { plan: plan("ward nurse"), origin: "upgrade" });
     const drafted = await getPlanState(supabase);
-    expect(drafted).toMatchObject({ status: "draft", draft: { plan: plan("ward nurse"), changes: [{ id: "1" }] } });
+    expect(drafted).toMatchObject({ status: "draft", draft: { plan: plan("ward nurse") } });
 
     expect(await activatePlan(supabase, plan("ward nurse"), "upgrade", "fp1")).toBe(1);
     expect(await getPlanState(supabase)).toMatchObject({
@@ -58,6 +59,18 @@ describe("plan store", () => {
     await saveDraft(supabase, { plan: plan("x"), origin: "proposal" });
     await deleteDraft(supabase);
     expect(await getPlanState(supabase)).toMatchObject({ status: "active", draft: null });
+  });
+
+  it("updates a database that still kept a list of changes, more than once", async () => {
+    await db.exec(`
+      ALTER TABLE search_plans ADD COLUMN changes jsonb DEFAULT '[]'::jsonb NOT NULL;
+      INSERT INTO search_plans (status, origin, plan, changes) VALUES ('draft', 'proposal', '{}', '[{"id": "c1"}]');`);
+    await db.exec(PLAN_INTERVIEWS_SQL);
+    await db.exec(PLAN_INTERVIEWS_SQL);
+    // The plan stays; the old list of edits can't be shown any more.
+    expect(await getPlanState(supabase)).toMatchObject({ status: "active", active: { version: 2 }, draft: null });
+    const { rows } = await db.query("SELECT 1 FROM information_schema.columns WHERE table_name = 'search_plans' AND column_name = 'changes'");
+    expect(rows).toEqual([]);
   });
 
   it("reports a missing table as a pending update and other failures as errors", async () => {

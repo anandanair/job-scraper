@@ -1,7 +1,8 @@
-import type { ApplicationOutcome, ApplicationStep, JobLimitCheck, ScoreBreakdown, StatusHistoryEntry } from "@/types";
+import type { ApplicationOutcome, ApplicationStep, JobLikeCheck, JobLimitCheck, ScoreBreakdown, StatusHistoryEntry } from "@/types";
 import type { DemoClock } from "./clock";
 import { seededRandom } from "./clock";
 import { companyBySlug, type DemoCompany } from "./companies";
+import { DEMO_PLAN } from "./persona";
 
 /** A jobs row as the demo seeds it (column names match the jobs table). */
 export type DemoJobRow = Record<string, unknown> & { job_id: string; company: string; job_title: string };
@@ -71,28 +72,54 @@ ${spec.workplace === "remote" ? "Fully remote with a few in-person meetups a yea
 *This is a sample job posting created for Shortlisted's demo mode.*`;
 }
 
-/** The "what you want" half: its four parts add up to the score. */
-function wantParts(score: number, title: string, limits: JobLimitCheck[] = []): Partial<ScoreBreakdown> {
-  const level = Math.round(score * 0.2);
-  const setup = Math.round(score * 0.2);
-  const company = Math.round(score * 0.2);
+/** Lines of a demo posting that answer the plan's likes. */
+interface LikeLines {
+  skills: string[];
+  /** The line that names those skills. */
+  skillsLine: string;
+  /** The line about small teams and quality, when the posting has one. */
+  teamLine: string | null;
+}
+
+/** The demo plan's likes, checked against lines that really are in the posting. */
+function likeChecks({ skills, skillsLine, teamLine }: LikeLines): JobLikeCheck[] {
+  return DEMO_PLAN.likes.map(({ text, about, weight }) => {
+    const quote = about === "skill" ? (skills.includes(text) ? skillsLine : null) : text === "Mentoring others" ? null : teamLine;
+    return { like: text, weight, status: quote ? "yes" : "unknown", quote };
+  });
+}
+
+/** The "what you want" half: its parts add up to the score. */
+function wantParts(score: number, title: string, lines: LikeLines, limits: JobLimitCheck[] = []): Partial<ScoreBreakdown> {
+  const level = Math.round(score * 0.15);
+  const setup = Math.round(score * 0.15);
+  const likes = Math.round(score * 0.2);
+  const company = Math.round(score * 0.1);
   const [direction, name] = /product/i.test(title)
     ? ["product-engineering", "Product engineering"]
     : ["frontend-engineering", "Frontend engineering"];
   return {
-    want_direction_score: score - level - setup - company,
+    want_direction_score: score - level - setup - likes - company,
     want_level_score: level,
     want_setup_score: setup,
+    want_likes_score: likes,
     want_company_score: company,
     direction,
     direction_name: name,
     direction_priority: "main",
     limits,
+    likes: likeChecks(lines),
     plan_version: 2,
   };
 }
 
 function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
+  const skills = spec.stack.slice(0, 3);
+  const lines = {
+    skills,
+    skillsLine: `Deep experience with ${skills.join(", ")}`,
+    teamLine: "Small teams, weekly releases, and time set aside for engineering quality",
+  };
   const score = spec.resumeScore ?? 0;
   const part = (max: number, bias = 0) => Math.max(0, Math.min(max, Math.round((score / 100) * max + bias)));
   return {
@@ -100,7 +127,7 @@ function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
     experience_score: part(30, 1),
     seniority_score: part(20),
     culture_fit_score: part(10),
-    ...(spec.dreamScore != null ? wantParts(spec.dreamScore, spec.title, spec.limits) : {}),
+    ...(spec.dreamScore != null ? wantParts(spec.dreamScore, spec.title, lines, spec.limits) : {}),
     culture_analysis: `${company.name} has a ${company.rating.toFixed(1)}/5 rating from ${company.reviews} reviews. ${company.pros[0]}; ${company.cons[0]?.toLowerCase() ?? "few downsides mentioned"}.`,
     company_intel: {
       company_name: company.name,
@@ -572,6 +599,8 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
     const id = `demo-f-${provider}-${(1000 + i).toString()}`;
     const matched = SKILL_POOL.filter(() => rand() < 0.45).slice(0, 5);
     const gaps = GAP_POOL.filter(() => rand() < 0.2).slice(0, 3);
+    const asked = [...matched, ...gaps].slice(0, 3);
+    const lines = { skills: asked, skillsLine: `Comfortable with ${asked.join(", ")}`, teamLine: null };
     const total = resumeScore == null ? null : Math.round((resumeScore + (dreamScore ?? resumeScore)) / 2);
 
     const row: DemoJobRow = {
@@ -580,7 +609,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
       job_title: title,
       level: title.startsWith("Senior") ? "Senior" : title.includes("Manager") ? "Manager" : "Mid-Senior",
       location,
-      description: `## About ${company}\n${company} is hiring a ${title} to help build its web products.\n\n## What you'll do\n- Build and ship features in ${matched.slice(0, 2).join(" and ") || "React"}\n- Work closely with design and product\n- Improve quality, performance and accessibility\n\n## What we're looking for\n- 3+ years of frontend experience\n- Comfortable with ${[...matched, ...gaps].slice(0, 3).join(", ") || "modern JavaScript"}\n\n*This is a sample job posting created for Shortlisted's demo mode.*`,
+      description: `## About ${company}\n${company} is hiring a ${title} to help build its web products.\n\n## What you'll do\n- Build and ship features in ${matched.slice(0, 2).join(" and ") || "React"}\n- Work closely with design and product\n- Improve quality, performance and accessibility\n\n## What we're looking for\n- 3+ years of frontend experience\n- Comfortable with ${asked.join(", ") || "modern JavaScript"}\n\n*This is a sample job posting created for Shortlisted's demo mode.*`,
       status: "new",
       is_active: true,
       application_date: null,
@@ -609,7 +638,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
         resumeScore == null
           ? null
           : {
-              ...(dreamScore != null ? wantParts(dreamScore, title) : {}),
+              ...(dreamScore != null ? wantParts(dreamScore, title, lines) : {}),
               matched_skills: matched,
               skill_gaps: gaps,
               key_strengths: ["Strong React and TypeScript background"],

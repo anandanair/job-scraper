@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId } from "react";
 import { Plus } from "lucide-react";
 import { LocationCombobox } from "@/components/setup/LocationCombobox";
 import { SettingsCard } from "@/components/settings/SettingsPrimitives";
-import { AppSelect } from "@/components/ui/app-select";
 import { JOB_TYPE_LABELS, SENIORITY_LABELS, SOURCE_NAMES, WORK_MODE_LABELS } from "@/lib/plan/labels";
 import { planSources } from "@/lib/plan/prepare";
 import { SEARCHES_PER_RUN } from "@/lib/plan/rotation";
@@ -16,12 +15,15 @@ import {
   PLAN_SENIORITIES,
   WORK_MODES,
   type PlanDirection,
-  type PlanSalaryFloor,
   type SearchPlan,
 } from "@/lib/plan/types";
-import { PRESET_GEO_LOCATIONS, resolveGeoLocation, type GeoLocationItem } from "@/lib/setup/geoLocations";
+import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { DirectionCard } from "./DirectionCard";
 import { ChoiceChips, FieldLabel, ListField, planInput, ToggleRow } from "./fields";
+import { LikesField } from "./LikesField";
+import { SalaryField } from "./SalaryField";
+import { usePlaces } from "./usePlaces";
+import { WorkPermissionField } from "./WorkPermissionField";
 
 function SectionTitle({ title, text }: { title: string; text: string }) {
   return (
@@ -32,99 +34,16 @@ function SectionTitle({ title, text }: { title: string; text: string }) {
   );
 }
 
-/** Every currency the browser knows, by code. */
-function currencyOptions(current: string) {
-  const codes = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("currency") : ["AUD", "CAD", "EUR", "GBP", "INR", "SGD", "USD"];
-  const names = new Intl.DisplayNames(["en"], { type: "currency" });
-  return [...new Set([current, ...codes])].map((code) => ({ value: code, label: code, description: names.of(code) }));
-}
-
-function SalaryField({ value, fallbackCurrency, onChange }: { value: PlanSalaryFloor | null; fallbackCurrency: string; onChange: (value: PlanSalaryFloor | null) => void }) {
-  const id = useId();
-  // Kept here too, so the currency stays chosen while the amount is empty.
-  const [amount, setAmount] = useState(value ? String(value.amount) : "");
-  const [currency, setCurrency] = useState(value?.currency ?? fallbackCurrency);
-  const [period, setPeriod] = useState<PlanSalaryFloor["period"]>(value?.period ?? "month");
-  const [options] = useState(() => currencyOptions(currency));
-
-  const save = (next: { amount?: string; currency?: string; period?: PlanSalaryFloor["period"] }) => {
-    const n = Number(next.amount ?? amount);
-    onChange(n > 0 ? { amount: n, currency: next.currency ?? currency, period: next.period ?? period } : null);
-  };
-
-  return (
-    <div className="space-y-2">
-      <FieldLabel htmlFor={id} hint="A job that says it pays less counts as breaking a limit. Leave empty for no lowest pay.">
-        Lowest pay you&apos;d accept
-      </FieldLabel>
-      <div className="flex flex-wrap gap-2">
-        <AppSelect
-          value={currency}
-          onValueChange={(v) => {
-            setCurrency(v);
-            save({ currency: v });
-          }}
-          options={options}
-          aria-label="Currency"
-          className="w-24"
-        />
-        <input
-          id={id}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          value={amount}
-          onChange={(e) => {
-            const digits = e.target.value.replace(/\D/g, "").slice(0, 10);
-            setAmount(digits);
-            save({ amount: digits });
-          }}
-          placeholder="No limit"
-          className={`${planInput} h-10 w-36`}
-        />
-        <AppSelect
-          value={period}
-          onValueChange={(v) => {
-            const next = v === "year" ? "year" : "month";
-            setPeriod(next);
-            save({ period: next });
-          }}
-          options={[
-            { value: "month", label: "a month" },
-            { value: "year", label: "a year" },
-          ]}
-          aria-label="Pay period"
-          className="w-28"
-        />
-      </div>
-    </div>
-  );
-}
-
 /**
  * The whole plan as a form. Give it a new `key` when the plan is replaced from outside (a new
  * draft, an undo), so half-typed fields start over.
  */
 export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (plan: SearchPlan) => void }) {
-  const [places, setPlaces] = useState<GeoLocationItem[]>(PRESET_GEO_LOCATIONS);
-  const notesId = useId();
-  const authorizationId = useId();
+  const places = usePlaces();
+  const briefId = useId();
   const update = (changes: Partial<SearchPlan>) => onChange({ ...plan, ...changes });
   const location = plan.locations[0];
   const words = planTerms(plan).length;
-
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/setup/locations")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (alive && Array.isArray(data?.locations) && data.locations.length > 0) setPlaces(data.locations);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const setDirection = (id: string, next: PlanDirection) =>
     update({ directions: plan.directions.map((d) => (d.id === id ? next : d)) });
@@ -152,9 +71,24 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
 
   return (
     <div className="space-y-5">
+      <SettingsCard className="space-y-3">
+        <FieldLabel htmlFor={briefId} hint="Every job is scored against this. Change it in your own words, and the details below follow when you save.">
+          What you&apos;re looking for
+        </FieldLabel>
+        <textarea
+          id={briefId}
+          rows={6}
+          value={plan.brief}
+          maxLength={PLAN_LIMITS.brief}
+          onChange={(e) => update({ brief: e.target.value })}
+          placeholder="e.g. Ward or clinic nursing in Leeds, day shifts only. Care home work is fine for now. A small team matters more to me than pay."
+          className={`${planInput} field-sizing-content min-h-32 resize-y py-3 leading-relaxed`}
+        />
+      </SettingsCard>
+
       <section className="space-y-3">
         <SectionTitle
-          title="What to look for"
+          title="Kinds of work"
           text={
             words > SEARCHES_PER_RUN
               ? `${words} search words take turns, ${SEARCHES_PER_RUN} on each site per run. Main goals get most of them.`
@@ -228,18 +162,7 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
             onChange={(languages) => update({ languages })}
             placeholder="e.g. English"
           />
-          <div className="space-y-2">
-            <FieldLabel htmlFor={authorizationId}>Permission to work</FieldLabel>
-            <input
-              id={authorizationId}
-              type="text"
-              value={plan.workAuthorization}
-              maxLength={300}
-              onChange={(e) => update({ workAuthorization: e.target.value })}
-              placeholder="e.g. Need a visa sponsor"
-              className={`${planInput} h-11 md:h-10`}
-            />
-          </div>
+          <WorkPermissionField value={plan.workAuthorization} onChange={(workAuthorization) => update({ workAuthorization })} />
           <ListField
             label="Skills or tools to avoid"
             hint="Jobs with one of these in the title are skipped."
@@ -260,41 +183,18 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
       </section>
 
       <section className="space-y-3">
-        <SectionTitle title="What you'd like" text="These raise a job's score but never rule one out." />
-        <SettingsCard className="grid gap-6 md:grid-cols-2">
-          <ListField
-            label="Skills you enjoy using"
-            items={plan.favouriteSkills}
-            onChange={(favouriteSkills) => update({ favouriteSkills })}
-            placeholder="e.g. Teaching"
-          />
-          <ListField
-            label="What matters in a company"
-            items={plan.culture}
-            onChange={(culture) => update({ culture })}
-            placeholder="e.g. Time to learn"
-          />
-          <div className="space-y-2 md:col-span-2">
-            <FieldLabel htmlFor={notesId} hint="Used when scoring jobs.">
-              Anything else
-            </FieldLabel>
-            <textarea
-              id={notesId}
-              rows={2}
-              value={plan.notes}
-              maxLength={PLAN_LIMITS.notes}
-              onChange={(e) => update({ notes: e.target.value })}
-              className={`${planInput} resize-y py-2.5`}
-            />
-          </div>
-          <div className="space-y-2 md:col-span-2">
+        <SectionTitle title="What you'd like" text="Every job is checked for these. They change its score but never rule it out." />
+        <SettingsCard className="space-y-6">
+          <LikesField likes={plan.likes} onChange={(likes) => update({ likes })} />
+
+          <div className="space-y-2">
             <ToggleRow
               checked={plan.dreamMode}
               onChange={(dreamMode) => update({ dreamMode })}
               label="Dream mode"
               hint="Also looks up each company's reviews and news before scoring. Takes longer and uses a little more AI."
             />
-            {!plan.dreamMode && plan.culture.length > 0 && (
+            {!plan.dreamMode && plan.likes.some((l) => l.about === "company") && (
               <p className="text-xs text-muted-foreground">
                 Dream mode would help here: job posts rarely say what a company is really like.
               </p>

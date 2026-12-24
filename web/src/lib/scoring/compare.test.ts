@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compareScores, evenSample } from "./compare";
+import { compareScores, countLikes, evenSample } from "./compare";
 
 it("compares good-match rates and says why jobs dropped out", () => {
   const pair = (oldScore: number, newScore: number, over = {}) => ({ oldScore, newScore, breaksLimit: false, weakPart: false, ...over });
@@ -16,6 +16,14 @@ it("compares good-match rates and says why jobs dropped out", () => {
     gained: 1,
   });
   expect(compareScores([])).toMatchObject({ jobs: 0, oldRate: 0, newRate: 0 });
+});
+
+it("counts how often each like was found", () => {
+  const like = (name: string, status: "yes" | "no" | "unknown") => ({ like: name, weight: "nice" as const, status, quote: null });
+  expect(countLikes([[like("Small team", "yes"), like("Mentoring", "unknown")], [], [like("Small team", "no"), like("Mentoring", "unknown")]])).toEqual([
+    { like: "Small team", yes: 1, no: 1, unknown: 0 },
+    { like: "Mentoring", yes: 0, no: 0, unknown: 2 },
+  ]);
 });
 
 it("spreads a sample over the whole list", () => {

@@ -7,6 +7,7 @@ import { createLocalFetch } from "@/lib/db/local/rest/localFetch";
 import { MOVE_TABLES } from "@/lib/db/move/tables";
 import { cleanCompanyName } from "@/lib/company-intel/validators";
 import { getPlanView } from "@/lib/plan/service";
+import { diffPlans } from "@/lib/plan/diff";
 import { planProblems } from "@/lib/plan/validate";
 import { buildDemoFixture, DEMO_SEED_TABLES } from "./fixture";
 import { seedDemoDatabase } from "./seed";
@@ -62,11 +63,14 @@ describe("demo fixture", () => {
     expect(data).toEqual({ setup_completed: true, llm_api_key: null });
   });
 
-  it("has an approved plan with changes to decide on", async () => {
+  it("has an approved plan with a suggested change to decide on", async () => {
     const view = await getPlanView(supabase);
     expect(view).toMatchObject({ status: "active", version: 2, resumeChanged: false, history: [{ version: 2, active: true }, { version: 1 }] });
     expect(planProblems(view.plan)).toEqual([]);
-    expect(view.changes).toHaveLength(2);
+    expect(view.interview?.kind).toBe("change");
+    expect(view.proposal && planProblems(view.proposal)).toEqual([]);
+    expect(diffPlans(view.plan, view.proposal!).map((s) => s.title)).toEqual(["Kinds of work", "What you'd like"]);
+    expect(view.proposal!.brief).not.toBe(view.plan.brief);
   });
 
   it("is idempotent: seeding again gives the same counts", async () => {

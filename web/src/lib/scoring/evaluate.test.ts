@@ -15,7 +15,11 @@ import type { CompanyProfile } from "@/types";
 import { checkLimits, planLimits, quoteInPosting } from "./limits";
 
 const plan = sanitizePlan({
-  ownWords: "I want to look after children",
+  brief: "You want to look after children",
+  likes: [
+    { text: "Paid training", about: "job", weight: "important" },
+    { text: "Kind managers", about: "company", weight: "nice" },
+  ],
   directions: [
     { id: "paeds", name: "Paediatric nurse", terms: ["paediatric nurse"] },
     { id: "ward", name: "Ward nurse", priority: "fine", terms: ["ward nurse"] },
@@ -36,7 +40,7 @@ const job = {
 
 const scores = {
   hard_skills_score: 32, experience_score: 28, seniority_score: 12, culture_fit_score: 8, // 80
-  want_direction_score: 36, want_level_score: 18, want_setup_score: 16, want_company_score: 2, // 84 with a neutral company
+  want_direction_score: 36, want_level_score: 14, want_setup_score: 13, want_company_score: 2, // 63, and 7 for a neutral company and 14 for neutral likes: 84
   direction: "D1",
   want_summary: "This is the work you asked for.",
   matched_skills: ["Triage"],
@@ -56,11 +60,11 @@ describe("evaluateJobFit with a plan", () => {
       resume_score: 80,
       dream_score: 84,
       total_score: 82,
-      score_breakdown: { direction: "paeds", direction_name: "Paediatric nurse", plan_version: 4, limits: [], want_company_score: 14 },
+      score_breakdown: { direction: "paeds", direction_name: "Paediatric nurse", plan_version: 4, limits: [], want_company_score: 7, want_likes_score: 14 },
     });
     expect(ai.prompts).toHaveLength(1);
     const prompt = ai.prompts[0];
-    for (const text of ["RESUME TEXT", "D1. Paediatric nurse [main goal]", "D2. Ward nurse [fine for now]", "look after children", "L1. No night shifts", "English, Mandarin"]) {
+    for (const text of ["RESUME TEXT", "D1. Paediatric nurse [main goal]", "D2. Ward nurse [fine for now]", "look after children", "L1. No night shifts", "K1. Paid training", "K2. Kind managers", "English, Mandarin"]) {
       expect(prompt).toContain(text);
     }
     expect(prompt).not.toContain("hidden word");
@@ -89,7 +93,26 @@ describe("evaluateJobFit with a plan", () => {
     expect(without?.score_breakdown.company_intel).toBeUndefined();
     const dream = await evaluateJobFit("R", job, { ...plan, dreamMode: true }, company);
     expect(ai.prompts[1]).toContain("burnout");
-    expect(dream).toMatchObject({ dream_score: 72, score_breakdown: { want_company_score: 2, company_intel: { glassdoor_rating: 2.1 } } });
+    expect(dream).toMatchObject({ dream_score: 79, score_breakdown: { want_company_score: 2, company_intel: { glassdoor_rating: 2.1 } } });
+  });
+
+  it("believes a like only with a line from the posting, or from the company research in dream mode", async () => {
+    ai.answer = {
+      score_breakdown: { ...scores, likes: [
+        { id: "K1", answer: "yes", quote: "We pay for all your training" },
+        { id: "K2", answer: "no", quote: "Staff report burnout" },
+      ] },
+    };
+    const company = { company_name: "City Hospital", glassdoor_rating: 2.1, culture_summary: "Staff report burnout" } as CompanyProfile;
+    const without = await evaluateJobFit("R", job, plan, company);
+    expect(without?.score_breakdown).toMatchObject({ want_likes_score: 14, likes: [{ status: "unknown", quote: null }, { status: "unknown" }] });
+    const dream = await evaluateJobFit("R", job, { ...plan, dreamMode: true }, company);
+    expect(dream?.score_breakdown).toMatchObject({
+      want_likes_score: 9,
+      likes: [{ like: "Paid training", status: "unknown" }, { like: "Kind managers", status: "no", quote: "Staff report burnout", source: "company" }],
+    });
+    const training = await evaluateJobFit("R", { ...job, description: "We pay for all your training." }, plan);
+    expect(training?.score_breakdown).toMatchObject({ want_likes_score: 18, likes: [{ status: "yes", weight: "important" }, {}] });
   });
 
   it("gives no result when the AI leaves out part of the rubric", async () => {

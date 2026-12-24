@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
+import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
 import { SEARCH_PLANS_SQL } from "./sql/search-plans";
 
 export interface Migration {
@@ -964,6 +965,17 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261223_01_search_plans')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261224_01_plan_interviews",
+    title: "Planning Interview",
+    description:
+      "Adds plan_interviews (the questions and answers a search plan is made from), and keeps a suggested plan as a whole instead of as a list of edits.",
+    sql: `${PLAN_INTERVIEWS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261224_01_plan_interviews')
 ON CONFLICT DO NOTHING;`,
   },
 ];

@@ -1,9 +1,9 @@
 import "./load-env";
 import fs from "node:fs";
 
-import type { ScoreBreakdown } from "../src/types";
+import type { JobLikeCheck, ScoreBreakdown } from "../src/types";
 import { MIN_PART } from "../src/lib/scoring";
-import { compareScores, evenSample, type ScorePair } from "../src/lib/scoring/compare";
+import { compareScores, countLikes, evenSample, type ScorePair } from "../src/lib/scoring/compare";
 import {
   evaluateScoreableJob,
   loadBaseResumeText,
@@ -82,7 +82,7 @@ async function main() {
     planVersion: settings.planVersion,
     companyIntelMemo: new Map(),
   };
-  const pairs: (ScorePair & { job_id: string; job_title: string; canGetIt: number; whatYouWant: number | null })[] = [];
+  const pairs: (ScorePair & { job_id: string; job_title: string; canGetIt: number; whatYouWant: number | null; likes: JobLikeCheck[] })[] = [];
   let failed = 0;
   let failuresInARow = 0;
   for (const [i, job] of sample.entries()) {
@@ -107,6 +107,7 @@ async function main() {
       newScore: result.total_score,
       canGetIt: result.resume_score,
       whatYouWant: result.dream_score,
+      likes: result.score_breakdown.likes ?? [],
       breaksLimit: result.score_breakdown.limits?.some((l) => l.status === "broken") ?? false,
       weakPart: result.resume_score < MIN_PART || (result.dream_score ?? 100) < MIN_PART,
     };
@@ -121,8 +122,11 @@ Compared ${c.jobs} jobs${failed ? ` (${failed} couldn't be scored)` : ""}
   Good matches with the new rules: ${c.newGood} (${c.newRate}%)
   No longer good: ${c.lost.total} (${c.lost.breaksLimit} break a limit, ${c.lost.weakPart} too low on one part, ${c.lost.other} lower overall)
   Newly good: ${c.gained}`);
+  const likes = countLikes(pairs.map((p) => p.likes));
+  if (likes.length) console.log("\nWhat you'd like, in these jobs:");
+  for (const l of likes) console.log(`  ${l.like}: ${l.yes} yes, ${l.no} no, ${l.unknown} not mentioned`);
   if (out) {
-    fs.writeFileSync(out, JSON.stringify({ model: settings.model, planVersion: settings.planVersion, comparison: c, failed, jobs: pairs }, null, 2));
+    fs.writeFileSync(out, JSON.stringify({ model: settings.model, planVersion: settings.planVersion, comparison: c, likes, failed, jobs: pairs }, null, 2));
     console.log(`Details saved to ${out}`);
   }
 }

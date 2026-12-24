@@ -1,6 +1,7 @@
 import { finalizeJobScores } from "@/lib/scoring";
+import { checkLikes } from "@/lib/scoring/likes";
 import { checkLimits } from "@/lib/scoring/limits";
-import { buildFitPrompt, canJudgeWant, numberedDirections, postingText, type JobForScoring } from "@/lib/scoring/prompt";
+import { buildFitPrompt, canJudgeWant, companyBlock, numberedDirections, postingText, type JobForScoring } from "@/lib/scoring/prompt";
 import {
   Resume,
   CurationPlan,
@@ -326,12 +327,14 @@ export async function evaluateJobFit(
     const ref = typeof sb.direction === "string" ? sb.direction.trim().toUpperCase() : "";
     const direction = wanted ? numberedDirections(wanted).find((d) => d.ref === ref)?.direction ?? null : null;
     const limits = wanted ? checkLimits(wanted, sb.limits, postingText(job), job) : [];
+    const likes = wanted ? checkLikes(wanted, sb.likes, postingText(job), company ? companyBlock(company) : "") : [];
     const finalized = finalizeJobScores({
       breakdown: sb,
       want: wanted
         ? {
             direction: direction?.priority ?? null,
             breaksLimit: limits.some((l) => l.status === "broken"),
+            likes,
             companyChecked: Boolean(company),
           }
         : null,
@@ -349,6 +352,7 @@ export async function evaluateJobFit(
             direction_priority: direction?.priority ?? null,
             want_summary: text(sb.want_summary),
             limits,
+            likes,
             plan_version: planVersion ?? null,
           }
         : {}),

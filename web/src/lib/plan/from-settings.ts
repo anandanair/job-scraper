@@ -1,7 +1,7 @@
 import type { AppSettings, DreamJobProfile } from "@/types";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
-import { cleanTerms, sanitizePlan } from "./validate";
-import { emptyPlan, JOB_TYPES, PLAN_LIMITS, PLAN_SOURCES, type JobType, type PlanSourceId, type SearchPlan, type WorkMode } from "./types";
+import { cleanTerms, likesFromLists, sanitizePlan } from "./validate";
+import { emptyPlan, JOB_TYPES, PLAN_SOURCES, type JobType, type PlanSourceId, type SearchPlan, type WorkMode } from "./types";
 
 /** LinkedIn's filter codes, which the old settings stored. */
 export const WORK_MODE_CODES: Record<WorkMode, string> = { onsite: "1", remote: "2", hybrid: "3" };
@@ -73,14 +73,13 @@ export function planFromSettings(settings: SettingsLike): SearchPlan {
   const stages = (profile.company_stages || []).filter(Boolean);
 
   return sanitizePlan({
-    ownWords: profile.search_intent || "",
-    notes: [
+    brief: [
+      profile.search_intent,
       relocation.length ? `Open to relocating: ${relocation.join(", ")}` : "",
       stages.length ? `Preferred company stage: ${stages.join(", ")}` : "",
     ]
       .filter(Boolean)
-      .join("\n")
-      .slice(0, PLAN_LIMITS.notes),
+      .join("\n"),
     directions: titles.length ? [{ name: titles[0], priority: "main", enabled: true, terms: titles }] : [],
     locations: place
       ? [{ name: place.name, geoId: place.geoId, workModes: fromCodes(WORK_MODE_CODES, settings.linkedin_f_wt || "1,2,3") }]
@@ -96,8 +95,10 @@ export function planFromSettings(settings: SettingsLike): SearchPlan {
       : null,
     avoidSkills: profile.dealbreaker_tech_stack,
     blockedCompanies: profile.blacklisted_companies,
-    favouriteSkills: profile.favorite_tech_stack,
-    culture: (profile.culture_priorities || []).map((id) => CULTURE_NAMES[id] || id),
+    likes: likesFromLists(
+      profile.favorite_tech_stack,
+      (profile.culture_priorities || []).map((id) => CULTURE_NAMES[id] || id)
+    ),
     dreamMode: settings.job_search_mode === "dream_hunter",
     sources: PLAN_SOURCES.map((id) => ({
       id,

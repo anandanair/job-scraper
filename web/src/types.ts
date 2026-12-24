@@ -57,6 +57,17 @@ export interface JobLimitCheck {
   quote: string | null;
 }
 
+/** One thing the user would like, checked against a job posting. */
+export interface JobLikeCheck {
+  like: string;
+  weight: "important" | "nice";
+  /** yes and no always have a quote. unknown: nothing was said about it. */
+  status: "yes" | "no" | "unknown";
+  quote: string | null;
+  /** The quote is from the company research (dream mode), not the posting. */
+  source?: "company";
+}
+
 export interface ScoreBreakdown {
   hard_skills_score?: number;
   experience_score?: number;
@@ -66,6 +77,7 @@ export interface ScoreBreakdown {
   want_direction_score?: number;
   want_level_score?: number;
   want_setup_score?: number;
+  want_likes_score?: number;
   want_company_score?: number;
   want_summary?: string;
   /** The plan direction the job fits (null when none). The name is kept in case the plan changes. */
@@ -74,6 +86,8 @@ export interface ScoreBreakdown {
   direction_priority?: "main" | "fine" | null;
   /** Limits of the plan this job breaks or may break. Present on every job scored with a plan. */
   limits?: JobLimitCheck[];
+  /** Each like of the plan, in the plan's order. */
+  likes?: JobLikeCheck[];
   plan_version?: number | null;
   // Sub-scores of jobs scored in the old dream mode
   dream_craft_score?: number;

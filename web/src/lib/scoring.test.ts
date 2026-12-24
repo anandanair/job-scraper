@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { ScoreBreakdown } from "@/types";
-import { computeHeadline, finalizeJobScores, headlineAfterTailoring, isBelowSalaryFloor } from "./scoring";
+import type { JobLikeCheck, ScoreBreakdown } from "@/types";
+import { computeHeadline, finalizeJobScores, headlineAfterTailoring, isBelowSalaryFloor, likesScore } from "./scoring";
 
 const resume = { hard_skills_score: 30, experience_score: 25, seniority_score: 10, culture_fit_score: 5 }; // 70
-const want = { want_direction_score: 36, want_level_score: 18, want_setup_score: 14, want_company_score: 20 }; // 88
-const main = { direction: "main" as const, breaksLimit: false, companyChecked: true };
+const want = { want_direction_score: 36, want_level_score: 14, want_setup_score: 14, want_company_score: 10 }; // 74, and 14 for no likes: 88
+const main = { direction: "main" as const, breaksLimit: false, likes: [], companyChecked: true };
+const like = (status: JobLikeCheck["status"], weight: JobLikeCheck["weight"] = "nice"): JobLikeCheck => ({ like: "x", weight, status, quote: null });
 
 describe("finalizeJobScores", () => {
   it("averages both parts, from sub-scores only (a total the model states is ignored)", () => {
@@ -28,18 +29,35 @@ describe("finalizeJobScores", () => {
 
   it("keeps the company neutral when it wasn't looked up, whatever the model says", () => {
     const r = finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, companyChecked: false } });
-    expect(r?.dream_score).toBe(82);
+    expect(r?.dream_score).toBe(85);
   });
 
   it("takes 10 off for work that is fine for now, and never goes below 0", () => {
     expect(finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, direction: "fine" } })?.dream_score).toBe(78);
     const none = { want_direction_score: 0, want_level_score: 0, want_setup_score: 0, want_company_score: 5 };
-    expect(finalizeJobScores({ breakdown: { ...resume, ...none }, want: { ...main, direction: "fine" } })?.dream_score).toBe(0);
+    expect(finalizeJobScores({ breakdown: { ...resume, ...none }, want: { ...main, direction: "fine", likes: [like("no")] } })?.dream_score).toBe(0);
   });
 
   it("limits the direction points of a job that fits no direction", () => {
     const r = finalizeJobScores({ breakdown: { ...resume, ...want }, want: { ...main, direction: null } });
     expect(r?.subscores.want_direction_score).toBe(10);
+  });
+});
+
+describe("likesScore", () => {
+  it("is neutral without likes or when nothing is mentioned", () => {
+    expect(likesScore([])).toBe(14);
+    expect(likesScore([like("unknown"), like("unknown", "important")])).toBe(14);
+  });
+  it("counts important ones double", () => {
+    expect(likesScore([like("yes"), like("yes", "important")])).toBe(20);
+    expect(likesScore([like("no"), like("no", "important")])).toBe(0);
+    expect(likesScore([like("yes", "important"), like("no")])).toBe(13);
+    expect(likesScore([like("no", "important"), like("yes")])).toBe(7);
+  });
+  it("is worked out in code, whatever the model says", () => {
+    const breakdown = { ...resume, ...want, want_likes_score: 20 };
+    expect(finalizeJobScores({ breakdown, want: { ...main, likes: [like("no")] } })).toMatchObject({ dream_score: 74, subscores: { want_likes_score: 0 } });
   });
 });
 

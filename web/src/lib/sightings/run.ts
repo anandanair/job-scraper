@@ -18,7 +18,7 @@ export function createRunRecorder(
       strictness: settings.linkedinConfig?.relevanceStrictness,
       targetAtsCompanies: settings.targetAtsCompanies,
       dreamJobProfile: settings.dreamJobProfile,
-      guidance: settings.plan ? [settings.plan.ownWords, settings.plan.notes, ...settings.plan.dealbreakers] : [],
+      guidance: settings.plan ? [settings.plan.brief, ...settings.plan.dealbreakers] : [],
       resume,
     }),
     settings.plan && settings.planVersion !== null

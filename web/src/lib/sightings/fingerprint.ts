@@ -11,7 +11,7 @@ export interface FingerprintInput {
     DreamJobProfile,
     "blacklisted_companies" | "dealbreaker_tech_stack" | "target_seniorities" | "target_titles" | "favorite_tech_stack"
   > | null;
-  /** The user's own words, notes and deal-breakers, which the title check reads. */
+  /** The plan's brief and deal-breakers, which the title check reads. */
   guidance?: string[];
   resume?: Resume | null;
 }

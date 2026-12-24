@@ -1,85 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { applyPlanChanges, proposePlanChanges, readPlanChanges } from "./propose";
+import type { InterviewTurn } from "./interview/types";
+import { preparePlan } from "./prepare";
+import { isResumeCheck, nextChangeStep } from "./propose";
 import { sanitizePlan } from "./validate";
 
-const plan = sanitizePlan({
-  directions: [
-    { id: "nurse", name: "Nurse", terms: ["ward nurse", "staff nurse"] },
-    { id: "carer", name: "Carer", priority: "fine", terms: ["carer"] },
-  ],
-  locations: [{ name: "Leeds", workModes: ["onsite"] }],
-  dealbreakers: ["No nights"],
-  salaryFloor: { amount: 2000, currency: "GBP", period: "month" },
+const plan = preparePlan(sanitizePlan({
+  brief: "You want ward work.",
+  directions: [{ id: "nurse", name: "Nurse", terms: ["ward nurse"] }],
+  locations: [{ name: "Leeds", geoId: "123", workModes: ["onsite"] }],
+}));
+const said = (text: string): InterviewTurn => ({ question: null, answer: { choices: [], text, skipped: false } });
+const asked = (text: string): InterviewTurn => ({
+  question: { text, help: "", multiple: false, options: [] },
+  answer: { choices: [], text: "Yes", skipped: false },
 });
+const question = (text: string) => ({ type: "question", question: { text, help: "", multiple: false, options: ["Yes", "No"] }, edits: [], brief: "" });
+const change = { type: "change", question: {}, edits: [{ op: "add_terms", direction: "nurse", terms: ["clinic nurse"] }], brief: "You want ward or clinic work." };
 
-const read = (changes: object[], p = plan) => readPlanChanges(changes.map((c, i) => ({ id: `c${i + 1}`, reason: "Because", ...c })), p);
+/** Answers with each item in turn and keeps the prompts. */
+const ai = (...answers: object[]) => {
+  const prompts: string[] = [];
+  return { prompts, llm: async ({ prompt }: { prompt: string }) => (prompts.push(prompt), JSON.stringify(answers[Math.min(prompts.length, answers.length) - 1])) };
+};
 
-describe("readPlanChanges", () => {
-  it("describes each edit in plain words", () => {
-    expect(
-      read([
-        { op: "add_terms", direction: "nurse", terms: ["Clinic Nurse", "WARD NURSE"] },
-        { op: "set_priority", direction: "Carer", priority: "main" },
-        { op: "set_salary", amount: 2500, currency: "gbp", period: "month" },
-        { op: "add_items", field: "workModes", items: ["hybrid", "on the moon"] },
-      ]).map((c) => c.label)
-    ).toEqual([
-      "Also search “Clinic Nurse” for “Nurse”",
-      "Make “Carer” a main goal",
-      "Change the lowest pay from GBP 2,000 a month to GBP 2,500 a month",
-      "Add “hybrid” to ways of working",
-    ]);
+describe("nextChangeStep", () => {
+  it("changes the brief and the details together", async () => {
+    const step = await nextChangeStep({ plan, resume: null, turns: [said("Also clinics")] }, ai(change).llm);
+    expect(step).toEqual({ plan: { ...plan, brief: change.brief, directions: [{ ...plan.directions[0], terms: ["ward nurse", "clinic nurse"] }] } });
   });
 
-  it("drops edits that change nothing, point nowhere or aren't allowed", () => {
-    expect(
-      read([
-        { op: "add_terms", direction: "nurse", terms: ["Ward Nurse"] },
-        { op: "add_terms", direction: "plumber", terms: ["plumber"] },
-        { op: "add_direction", name: "Nurse", terms: ["nurse x"] },
-        { op: "remove_terms", direction: "carer", terms: ["carer"] },
-        { op: "add_items", field: "dreamMode", items: ["yes"] },
-        { op: "add_items", field: "constructor", items: ["yes"] },
-        { op: "delete_everything" },
-      ])
-    ).toEqual([]);
-    expect(readPlanChanges("nonsense", plan)).toEqual([]);
-  });
-});
-
-describe("applyPlanChanges", () => {
-  const changes = read([
-    { op: "add_direction", name: "Midwife", priority: "main", terms: ["midwife"] },
-    { op: "add_terms", direction: "nurse", terms: ["clinic nurse"] },
-    { op: "remove_items", field: "dealbreakers", items: ["no nights"] },
-    { op: "remove_direction", direction: "carer" },
-  ]);
-
-  it("applies only what was accepted", () => {
-    const next = applyPlanChanges(plan, changes, ["c1", "c3"]);
-    expect(next.directions.map((d) => d.id)).toEqual(["nurse", "carer", "midwife"]);
-    expect(next.directions[0].terms).toEqual(["ward nurse", "staff nurse"]);
-    expect(next.dealbreakers).toEqual([]);
-    expect(applyPlanChanges(plan, changes, [])).toEqual(plan);
+  it("may ask first, but three times at most", async () => {
+    const turns = [said("Something calmer")];
+    expect(await nextChangeStep({ plan, resume: null, turns }, ai(question("Fewer patients?")).llm)).toMatchObject({ question: { text: "Fewer patients?" } });
+    const more = [...turns, asked("A?"), asked("B?"), asked("C?")];
+    const { llm, prompts } = ai(change);
+    expect(await nextChangeStep({ plan, resume: null, turns: more }, llm)).toHaveProperty("plan");
+    expect(prompts[0]).not.toContain("ask one question");
+    await expect(nextChangeStep({ plan, resume: null, turns: more }, ai(question("D?")).llm)).rejects.toThrow(/read/);
   });
 
-  it("keeps edits the user made by hand after the proposal", () => {
-    const edited = sanitizePlan({
-      ...plan,
-      directions: [{ ...plan.directions[0], name: "Senior nurse", terms: ["charge nurse"] }],
-      dealbreakers: ["No nights", "No weekends"],
-    });
-    const next = applyPlanChanges(edited, changes, ["c1", "c2", "c3", "c4"]);
-    expect(next.directions[0]).toMatchObject({ name: "Senior nurse", terms: ["charge nurse", "clinic nurse"] });
-    expect(next.dealbreakers).toEqual(["No weekends"]);
+  it("suggests something when the AI repeats its question", async () => {
+    const { llm, prompts } = ai(question("fewer patients"), change);
+    expect(await nextChangeStep({ plan, resume: null, turns: [said("Calmer"), asked("Fewer patients?")] }, llm)).toHaveProperty("plan");
+    expect(prompts).toHaveLength(2);
   });
-});
 
-it("numbers the AI's changes itself and rejects an unreadable answer", async () => {
-  const input = { plan, resume: null, request: "Also clinics" };
-  const change = { id: "same", op: "add_terms", direction: "nurse", reason: "You asked" };
-  const answer = JSON.stringify({ changes: [{ ...change, terms: ["a"] }, { ...change, terms: ["b"] }] });
-  expect((await proposePlanChanges(input, async () => answer)).map((c) => c.id)).toEqual(["c1", "c2"]);
-  await expect(proposePlanChanges(input, async () => "no")).rejects.toThrow(/read/);
-  expect(await proposePlanChanges(input, async () => '{"changes":[]}')).toEqual([]);
+  it("says when nothing has to change, and rejects an unreadable answer", async () => {
+    const input = { plan, resume: null, turns: [said("")] };
+    expect(isResumeCheck(input.turns)).toBe(true);
+    expect(isResumeCheck([said("Also clinics")])).toBe(false);
+    expect(await nextChangeStep(input, ai({ ...change, edits: [], brief: "" }).llm)).toEqual({ unchanged: true });
+    await expect(nextChangeStep(input, async () => "no")).rejects.toThrow(/read/);
+  });
 });

@@ -1,6 +1,6 @@
 import { enabledDirections, type SearchPlan } from "./types";
 
-/** The kinds of work the user wants, as plain lines for a prompt: main goals first, with their own words. */
+/** The kinds of work the user wants, as plain lines for a prompt: main goals first, with their brief. */
 export function planWantedText(plan: SearchPlan): string {
   const dirs = enabledDirections(plan);
   const line = (d: (typeof dirs)[number]) => `- ${d.name} (search words: ${d.terms.join(", ")})`;
@@ -9,8 +9,7 @@ export function planWantedText(plan: SearchPlan): string {
   return [
     main.length ? `Main goals:\n${main.join("\n")}` : "",
     fine.length ? `Fine for now:\n${fine.join("\n")}` : "",
-    plan.ownWords ? `In their own words: "${plan.ownWords}"` : "",
-    plan.notes ? `Their notes: "${plan.notes}"` : "",
+    plan.brief ? `What they told us: "${plan.brief}"` : "",
   ]
     .filter(Boolean)
     .join("\n\n");

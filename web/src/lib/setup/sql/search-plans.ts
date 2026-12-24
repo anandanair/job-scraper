@@ -9,7 +9,6 @@ CREATE TABLE IF NOT EXISTS "public"."search_plans" (
     "status" text NOT NULL,
     "origin" text NOT NULL,
     "plan" jsonb NOT NULL,
-    "changes" jsonb DEFAULT '[]'::jsonb NOT NULL,
     "resume_fp" text,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
     "approved_at" timestamp with time zone,
@@ -21,7 +20,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_one_draft" ON "public"."search_p
 CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_version_key" ON "public"."search_plans" ("version");
 
 COMMENT ON TABLE "public"."search_plans" IS 'Search plans: what the user wants and how to look for it. One active row drives searching and scoring; superseded rows are the history.';
-COMMENT ON COLUMN "public"."search_plans"."changes" IS 'Edits proposed for the active plan, with reasons (draft rows only).';
 COMMENT ON COLUMN "public"."search_plans"."resume_fp" IS 'Fingerprint of the resume the plan was made with, to notice a changed resume.';
 
 ALTER TABLE "public"."search_plans" ENABLE ROW LEVEL SECURITY;

@@ -2,6 +2,7 @@ import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
 import { cleanCompanyName } from "@/lib/company-intel/validators";
 import type { CurationPlan, Resume } from "@/types";
 import { planFromSettings } from "@/lib/plan/from-settings";
+import { basicsFromPlan } from "@/lib/plan/interview/types";
 import { resumeFingerprint } from "@/lib/plan/resume-fp";
 import { DEMO_TIMEZONE, demoUuid, makeDemoClock, type DemoClock } from "./clock";
 import { buildCompanyProfileRow, DEMO_COMPANIES } from "./companies";
@@ -10,7 +11,9 @@ import {
   buildBaseResume,
   DEMO_DREAM_PROFILE,
   DEMO_PERSONA,
+  DEMO_CHANGE_REQUEST,
   DEMO_PLAN,
+  DEMO_PROPOSED_PLAN,
   DEMO_SCREENING_VAULT,
   DEMO_SEARCH_LOCATIONS,
   DEMO_SKILLS,
@@ -30,6 +33,7 @@ export const DEMO_SEED_TABLES = [
   "company_profiles",
   "automation_runs",
   "search_plans",
+  "plan_interviews",
 ] as const;
 
 export type DemoSeedTable = (typeof DEMO_SEED_TABLES)[number];
@@ -305,7 +309,7 @@ function automationRuns(clock: DemoClock): Row[] {
   ];
 }
 
-/** The plan in use, the one made from the old settings before it, and two changes to decide on. */
+/** The plan in use, the one made from the old settings before it, and a suggested change to decide on. */
 function planRows(clock: DemoClock, settings: Row, resume: Resume): Row[] {
   const resume_fp = resumeFingerprint(resume);
   return [
@@ -315,7 +319,6 @@ function planRows(clock: DemoClock, settings: Row, resume: Resume): Row[] {
       status: "superseded",
       origin: "upgrade",
       plan: planFromSettings(settings),
-      changes: [],
       resume_fp,
       created_at: clock.daysAgo(12),
       approved_at: clock.daysAgo(12),
@@ -326,7 +329,6 @@ function planRows(clock: DemoClock, settings: Row, resume: Resume): Row[] {
       status: "active",
       origin: "edit",
       plan: DEMO_PLAN,
-      changes: [],
       resume_fp,
       created_at: clock.daysAgo(8),
       approved_at: clock.daysAgo(8),
@@ -336,23 +338,7 @@ function planRows(clock: DemoClock, settings: Row, resume: Resume): Row[] {
       version: null,
       status: "draft",
       origin: "proposal",
-      plan: DEMO_PLAN,
-      changes: [
-        {
-          id: "c1",
-          op: "add_terms",
-          direction: "frontend-engineering",
-          terms: ["Frontend Platform Engineer"],
-          reason: "One of your best matches has this title, and none of your search words find it.",
-        },
-        {
-          id: "c2",
-          op: "remove_terms",
-          direction: "product-engineering",
-          terms: ["Software Engineer Dashboard"],
-          reason: "Employers rarely use these words together in a job title.",
-        },
-      ],
+      plan: DEMO_PROPOSED_PLAN,
       resume_fp: null,
       created_at: clock.daysAgo(1),
       approved_at: null,
@@ -473,5 +459,19 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
     company_profiles: companyProfiles,
     automation_runs: automationRuns(clock),
     search_plans: planRows(clock, appSettings, base as unknown as Resume),
+    plan_interviews: [
+      {
+        id: demoUuid("interview", 1),
+        kind: "change",
+        status: "open",
+        revision: 2,
+        basics: basicsFromPlan(DEMO_PLAN),
+        turns: [{ question: null, answer: { choices: [], text: DEMO_CHANGE_REQUEST, skipped: false } }],
+        recap: { brief: DEMO_PROPOSED_PLAN.brief, missing: [], clashes: [], companyMatters: false },
+        next_step: "any",
+        created_at: clock.daysAgo(1),
+        updated_at: clock.daysAgo(1),
+      },
+    ],
   };
 }

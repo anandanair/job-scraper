@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Briefcase,
   Flame,
+  Heart,
   Award,
   Layers,
   RefreshCw,
@@ -23,8 +24,10 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import LikeNotes from "@/components/jobs/LikeNotes";
 import LimitNotes from "@/components/jobs/LimitNotes";
 import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
+import { WANT_SUBSCORE_MAX } from "@/lib/scoring";
 import { CompanyProfile, Job, ScoreBreakdown } from "@/types";
 import {
   AppDialog,
@@ -42,21 +45,23 @@ interface CompanyIntelModalProps {
   isRescoring?: boolean;
 }
 
-/** The four parts of "what you want". Jobs scored before search plans had other parts and maximums. */
+/** The parts of "what you want", each shown against its maximum. Jobs scored before search plans had other parts and maximums. */
 function readWantParts(b: ScoreBreakdown | undefined) {
   if (!b) return [];
   const style = {
     work: { icon: Briefcase, text: "text-primary", bar: "bg-primary" },
+    likes: { icon: Heart, text: "text-success", bar: "bg-success" },
     level: { icon: Award, text: "text-purple", bar: "bg-purple" },
     setup: { icon: Layers, text: "text-info", bar: "bg-info" },
     company: { icon: Flame, text: "text-warning", bar: "bg-warning" },
   };
   if (b.want_direction_score !== undefined) {
     return [
-      { label: "Kind of work", value: b.want_direction_score, max: 40, ...style.work },
-      { label: "Level", value: b.want_level_score, max: 20, ...style.level },
-      { label: "Place, setup and pay", value: b.want_setup_score, max: 20, ...style.setup },
-      { label: "Company", value: b.want_company_score, max: 20, ...style.company },
+      { label: "Kind of work", value: b.want_direction_score, max: WANT_SUBSCORE_MAX.want_direction_score, ...style.work },
+      { label: "What you'd like", value: b.want_likes_score, max: WANT_SUBSCORE_MAX.want_likes_score, ...style.likes },
+      { label: "Level", value: b.want_level_score, max: WANT_SUBSCORE_MAX.want_level_score, ...style.level },
+      { label: "Place, setup and pay", value: b.want_setup_score, max: WANT_SUBSCORE_MAX.want_setup_score, ...style.setup },
+      { label: "Company", value: b.want_company_score, max: WANT_SUBSCORE_MAX.want_company_score, ...style.company },
     ];
   }
   if (b.dream_craft_score === undefined) return [];
@@ -147,7 +152,11 @@ export function CompanyIntelModal({
   const dossier = deepProfile?.dossier;
   const hiring = deepProfile?.hiring_snapshot;
 
-  const companyPoints = breakdown?.want_company_score ?? breakdown?.dream_culture_score;
+  // Out of 20, as the old dream mode scored it.
+  const companyPoints =
+    breakdown?.want_company_score !== undefined
+      ? (breakdown.want_company_score / WANT_SUBSCORE_MAX.want_company_score) * 20
+      : breakdown?.dream_culture_score;
   const wantParts = readWantParts(breakdown);
 
   const statusBadge = isLoadingDeep || isRefreshingDeep ? (
@@ -648,6 +657,7 @@ export function CompanyIntelModal({
               <p className="text-xs text-muted-foreground">10 points off, because this work is only “fine for now” in your plan.</p>
             )}
             <LimitNotes job={job} />
+            <LikeNotes job={job} />
 
             {breakdown?.culture_analysis && (
               <div

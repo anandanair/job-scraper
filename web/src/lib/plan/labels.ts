@@ -28,8 +28,9 @@ export const SOURCE_NAMES: Record<PlanSourceId, string> = {
 export const ORIGIN_LABELS: Record<PlanOrigin, string> = {
   upgrade: "Made from your old settings",
   setup: "Made during setup",
+  interview: "Made from an interview",
   edit: "Your edits",
-  proposal: "Suggested changes you accepted",
+  proposal: "A change you asked for",
   undo: "Brought back an earlier version",
 };
 

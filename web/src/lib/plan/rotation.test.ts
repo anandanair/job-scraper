@@ -94,5 +94,5 @@ it("keeps skipped listings remembered when a run searches other words of the sam
   const fp = createRunRecorder(settings(), ["linkedin"], null).settingsFp;
   expect(createRunRecorder({ ...settings(), planVersion: 2 }, ["linkedin"], null).settingsFp).toBe(fp);
   expect(createRunRecorder(settings({ allTerms: ["other"] }), ["linkedin"], null).settingsFp).not.toBe(fp);
-  expect(createRunRecorder(settings({ plan: { ...plan, notes: "No night shifts" } }), ["linkedin"], null).settingsFp).not.toBe(fp);
+  expect(createRunRecorder(settings({ plan: { ...plan, brief: "No night shifts" } }), ["linkedin"], null).settingsFp).not.toBe(fp);
 });

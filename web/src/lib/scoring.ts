@@ -1,5 +1,5 @@
 import type { DirectionPriority } from "@/lib/plan/types";
-import type { ScoreBreakdown } from "@/types";
+import type { JobLikeCheck, ScoreBreakdown } from "@/types";
 
 /**
  * Turns an AI evaluation into the stored scores, in code. Every job has two parts:
@@ -19,9 +19,10 @@ export const RESUME_SUBSCORE_MAX = {
 
 export const WANT_SUBSCORE_MAX = {
   want_direction_score: 40,
-  want_level_score: 20,
-  want_setup_score: 20,
-  want_company_score: 20,
+  want_level_score: 15,
+  want_setup_score: 15,
+  want_likes_score: 20,
+  want_company_score: 10,
 } as const;
 
 /** A headline of this or more is a good match. */
@@ -31,7 +32,9 @@ export const MIN_PART = 40;
 /** Taken off the "want" part for work that is only fine for now. */
 export const FINE_FOR_NOW_PENALTY = 10;
 /** Company points when nothing was looked up: neither for nor against. */
-export const NEUTRAL_COMPANY_SCORE = 14;
+export const NEUTRAL_COMPANY_SCORE = 7;
+/** What a like counts when nothing was said about it: neither for nor against. */
+const UNKNOWN_LIKE = 0.7;
 /** Most direction points for a job that fits none of the plan's directions. */
 export const NO_DIRECTION_MAX = 10;
 
@@ -58,6 +61,18 @@ function readSubscores<K extends string>(source: Record<string, unknown>, maxima
 }
 
 const sum = (scores: Record<string, number>): number => Object.values(scores).reduce((a, b) => a + b, 0);
+
+/** Points for the likes: an important one counts double. Neutral when there are none. */
+export function likesScore(likes: JobLikeCheck[]): number {
+  const worth = { yes: 1, unknown: UNKNOWN_LIKE, no: 0 };
+  let [points, total] = [0, 0];
+  for (const l of likes) {
+    const weight = l.weight === "important" ? 2 : 1;
+    points += weight * worth[l.status];
+    total += weight;
+  }
+  return clampScore(WANT_SUBSCORE_MAX.want_likes_score * (total ? points / total : UNKNOWN_LIKE));
+}
 
 const PERIODS_PER_YEAR: Record<string, number> = {
   year: 1,
@@ -146,6 +161,7 @@ export interface FinalizeScoresInput {
     /** Priority of the direction the job fits, or null when it fits none. */
     direction: DirectionPriority | null;
     breaksLimit: boolean;
+    likes: JobLikeCheck[];
     /** The company was looked up (dream mode); otherwise its points stay neutral. */
     companyChecked: boolean;
   } | null;
@@ -166,7 +182,11 @@ export function finalizeJobScores({ breakdown, want }: FinalizeScoresInput): Fin
   if (!want) return { resume_score: resumeScore, dream_score: null, total_score: resumeScore, subscores: resume };
 
   const parts = readSubscores(
-    want.companyChecked ? breakdown : { ...breakdown, want_company_score: NEUTRAL_COMPANY_SCORE },
+    {
+      ...breakdown,
+      want_likes_score: likesScore(want.likes),
+      ...(want.companyChecked ? {} : { want_company_score: NEUTRAL_COMPANY_SCORE }),
+    },
     WANT_SUBSCORE_MAX
   );
   if (!parts) return null;

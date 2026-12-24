@@ -50,15 +50,17 @@ describe("planFromSettings", () => {
     );
     expect(plan).toMatchObject({
       dreamMode: true,
-      ownWords: "Work with customers",
+      brief: "Work with customers\nOpen to relocating: Tokyo",
       seniority: ["senior"],
       salaryFloor: { amount: 8000, currency: "SGD", period: "month" },
       avoidSkills: ["PHP"],
-      favouriteSkills: ["React"],
       blockedCompanies: ["Acme"],
-      culture: ["Protected work-life balance", "Kind people"],
+      likes: [
+        { text: "React", about: "skill", weight: "nice", guessed: false },
+        { text: "Protected work-life balance", about: "company", weight: "nice", guessed: false },
+        { text: "Kind people", about: "company", weight: "nice", guessed: false },
+      ],
       companies: ["stripe"],
-      notes: "Open to relocating: Tokyo",
     });
   });
 
@@ -94,6 +96,14 @@ describe("sanitizePlan", () => {
     expect(sanitizePlan(JSON.parse(JSON.stringify(full)))).toEqual(full);
   });
 
+  it("converts a plan saved in the older format without losing anything", () => {
+    const plan = sanitizePlan({ ownWords: "Quiet work", notes: "Near a park", favouriteSkills: ["Pastry"], culture: ["Kind people"] });
+    expect(plan.brief).toBe("Quiet work\nNear a park");
+    expect(plan.likes.map((l) => [l.text, l.about, l.weight])).toEqual([["Pastry", "skill", "nice"], ["Kind people", "company", "nice"]]);
+    expect(plan).not.toHaveProperty("ownWords");
+    expect(sanitizePlan(plan)).toEqual(plan);
+  });
+
   it("splits OR into separate plain terms", () => {
     expect(cleanTerms(['"Site Manager" OR (Foreman)', "Builder | Mason", "builder"])).toEqual([
       "Site Manager",
@@ -123,6 +133,8 @@ describe("planToProfile", () => {
     avoidSkills: ["sushi"],
     blockedCompanies: ["Acme"],
     seniority: ["senior"],
+    brief: "You want to cook.",
+    likes: [{ text: "Pastry", about: "skill" }, { text: "Small team", about: "job" }, { text: "Kind people", about: "company" }],
   });
 
   it("orders main goals first and leaves out directions that are off", () => {
@@ -132,6 +144,9 @@ describe("planToProfile", () => {
       dealbreaker_tech_stack: ["sushi"],
       blacklisted_companies: ["Acme"],
       target_seniorities: ["senior"],
+      favorite_tech_stack: ["Pastry"], // RemoteOK filters on these, so only skills
+      culture_priorities: ["Kind people"],
+      search_intent: "You want to cook.",
     });
   });
 

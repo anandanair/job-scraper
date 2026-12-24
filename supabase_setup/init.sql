@@ -1501,7 +1501,6 @@ CREATE TABLE IF NOT EXISTS "public"."search_plans" (
     "status" text NOT NULL,
     "origin" text NOT NULL,
     "plan" jsonb NOT NULL,
-    "changes" jsonb DEFAULT '[]'::jsonb NOT NULL,
     "resume_fp" text,
     "created_at" timestamp with time zone DEFAULT now() NOT NULL,
     "approved_at" timestamp with time zone,
@@ -1513,7 +1512,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_one_draft" ON "public"."search_p
 CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_version_key" ON "public"."search_plans" ("version");
 
 COMMENT ON TABLE "public"."search_plans" IS 'Search plans: what the user wants and how to look for it. One active row drives searching and scoring; superseded rows are the history.';
-COMMENT ON COLUMN "public"."search_plans"."changes" IS 'Edits proposed for the active plan, with reasons (draft rows only).';
 COMMENT ON COLUMN "public"."search_plans"."resume_fp" IS 'Fingerprint of the resume the plan was made with, to notice a changed resume.';
 
 ALTER TABLE "public"."search_plans" ENABLE ROW LEVEL SECURITY;
@@ -1562,6 +1560,46 @@ REVOKE ALL ON FUNCTION "public"."activate_search_plan"("p_plan" jsonb, "p_origin
 GRANT EXECUTE ON FUNCTION "public"."activate_search_plan"("p_plan" jsonb, "p_origin" text, "p_resume_fp" text) TO service_role;
 
 -- ============================================================================
+-- Planning interview (mirrors migration 20261224_01_plan_interviews)
+-- ============================================================================
+-- 1. Interviews that make or change the search plan. Finished ones are kept: they hold the user's own words.
+CREATE TABLE IF NOT EXISTS "public"."plan_interviews" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "kind" text NOT NULL,
+    "status" text DEFAULT 'open' NOT NULL,
+    "revision" integer DEFAULT 1 NOT NULL,
+    "basics" jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "turns" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "recap" jsonb,
+    "next_step" text DEFAULT 'any' NOT NULL,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "plan_interviews_kind_check" CHECK ("kind" IN ('full', 'change')),
+    CONSTRAINT "plan_interviews_status_check" CHECK ("status" IN ('open', 'done', 'dropped'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "plan_interviews_one_open" ON "public"."plan_interviews" ("status") WHERE "status" = 'open';
+
+COMMENT ON TABLE "public"."plan_interviews" IS 'Interviews about the job someone wants: a whole plan (full) or something different in it (change). At most one is open.';
+COMMENT ON COLUMN "public"."plan_interviews"."revision" IS 'Grows with every change, so an outdated tab cannot overwrite a newer answer.';
+COMMENT ON COLUMN "public"."plan_interviews"."turns" IS 'Questions with their answers, and things the user said by themselves, in order.';
+COMMENT ON COLUMN "public"."plan_interviews"."recap" IS 'What the AI understood, waiting for the user to agree.';
+
+ALTER TABLE "public"."plan_interviews" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."plan_interviews" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."plan_interviews" TO "service_role";
+
+-- 2. A draft next to an active plan now holds the whole suggested plan. Early databases kept a list of edits there.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'search_plans' AND column_name = 'changes') THEN
+        DELETE FROM "public"."search_plans" WHERE "status" = 'draft' AND "changes" <> '[]'::jsonb;
+        ALTER TABLE "public"."search_plans" DROP COLUMN "changes";
+    END IF;
+END;
+$$;
+
+-- ============================================================================
 -- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
 -- ============================================================================
 -- This script already contains the cumulative DDL for all migrations up to this release,
@@ -1597,5 +1635,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261221_01_data_moved_to_local_marker'),
        ('20261221_02_scraper_cooldowns'),
        ('20261221_03_job_sightings'),
-       ('20261223_01_search_plans')
+       ('20261223_01_search_plans'),
+       ('20261224_01_plan_interviews')
 ON CONFLICT ("version") DO NOTHING;

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, Lightbulb, Loader2, RefreshCw, Star } from "lucide-react";
+import LikeNotes from "@/components/jobs/LikeNotes";
 import LimitNotes from "@/components/jobs/LimitNotes";
 import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
@@ -116,6 +117,7 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
       )}
 
       <LimitNotes job={job} className="mt-3" />
+      <LikeNotes job={job} className="mt-3" />
 
       {matched.length > 0 && (
         <div className="mt-4">

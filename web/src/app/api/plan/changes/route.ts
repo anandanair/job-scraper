@@ -1,31 +1,21 @@
 import { NextResponse } from "next/server";
 import { callLLM } from "@/lib/llm/gateway";
+import { changeAction } from "@/lib/plan/interview/service";
 import { planErrorResponse, readBody } from "@/lib/plan/route-error";
-import { proposeFor, resolveChanges } from "@/lib/plan/service";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 180;
 
-/** Asks the AI for changes. Body: { request? }; without one it looks at what changed in the resume. */
+/**
+ * One step of changing the approved plan. Body: { action, ... }
+ * ask { text } · resume (look at a changed resume) · answer { revision, answer } ·
+ * next { revision } (try again) · revise { text } · apply · discard
+ */
 export async function POST(req: Request) {
   try {
-    const { request } = await readBody(req);
-    const changes = await proposeFor(createSupabaseStaticClient(), typeof request === "string" ? request : "", (options) =>
-      callLLM(options, 1)
-    );
-    return NextResponse.json({ changes });
-  } catch (err) {
-    return planErrorResponse(err, "Couldn't suggest changes. Try again.");
-  }
-}
-
-/** Applies the accepted changes and drops the rest. Body: { accept: string[] } */
-export async function PATCH(req: Request) {
-  try {
-    const { accept } = await readBody(req);
-    if (!Array.isArray(accept)) return NextResponse.json({ error: "Choose which changes to accept." }, { status: 400 });
-    return NextResponse.json(await resolveChanges(createSupabaseStaticClient(), accept.map(String)));
+    const result = await changeAction(createSupabaseStaticClient(), await readBody(req), (options) => callLLM(options, 2));
+    return NextResponse.json(result);
   } catch (err) {
     return planErrorResponse(err, "Couldn't change your plan. Try again.");
   }

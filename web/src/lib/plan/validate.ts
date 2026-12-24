@@ -3,18 +3,21 @@ import {
   enabledDirections,
   isSingaporePlan,
   JOB_TYPES,
+  LIKE_TOPICS,
   PLAN_LIMITS,
   PLAN_SENIORITIES,
   PLAN_SOURCES,
   WORK_MODES,
+  type LikeTopic,
   type PlanDirection,
+  type PlanLike,
   type PlanLocation,
   type PlanSalaryFloor,
   type PlanSource,
   type SearchPlan,
 } from "./types";
 
-const record = (v: unknown): Record<string, unknown> =>
+export const record = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
@@ -24,7 +27,7 @@ export function cleanText(value: unknown, max: number = PLAN_LIMITS.text): strin
 }
 
 /** Free text that may keep its line breaks. */
-const cleanBlock = (value: unknown, max: number): string =>
+export const cleanBlock = (value: unknown, max: number): string =>
   typeof value === "string" ? value.replace(/\r\n/g, "\n").trim().slice(0, max) : "";
 
 /** Unique, non-empty lines, ignoring case. */
@@ -114,6 +117,33 @@ function sanitizeSalaryFloor(value: unknown): PlanSalaryFloor | null {
   return { amount: Math.round(amount), currency, period: s.period === "year" ? "year" : "month" };
 }
 
+function sanitizeLikes(value: unknown): PlanLike[] {
+  const out: PlanLike[] = [];
+  const seen = new Set<string>();
+  for (const item of list(value)) {
+    const l = record(item);
+    const text = cleanText(l.text);
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    out.push({
+      text,
+      about: LIKE_TOPICS.find((a) => a === l.about) ?? "job",
+      weight: l.weight === "important" ? "important" : "nice",
+      guessed: l.guessed === true,
+    });
+    if (out.length >= PLAN_LIMITS.likes) break;
+  }
+  return out;
+}
+
+/** Likes from the lists that plans and settings had before: skills, and what matters in a company. */
+export const likesFromLists = (skills: unknown, company: unknown): PlanLike[] =>
+  sanitizeLikes(
+    ([["skill", skills], ["company", company]] as [LikeTopic, unknown][]).flatMap(([about, items]) =>
+      cleanList(items).map((text) => ({ text, about }))
+    )
+  );
+
 function sanitizeSources(value: unknown): PlanSource[] {
   const given = list(value).map(record);
   return PLAN_SOURCES.flatMap((id) => {
@@ -125,10 +155,11 @@ function sanitizeSources(value: unknown): PlanSource[] {
 /** Turns anything (saved JSON, a form, an AI answer) into a well-formed plan. Never throws. */
 export function sanitizePlan(raw: unknown): SearchPlan {
   const p = record(raw);
+  // Plans saved before the brief had the user's own words, notes and two lists of likes.
+  const brief = p.brief ?? [p.ownWords, p.notes].filter(Boolean).join("\n");
   const plan: SearchPlan = {
     ...emptyPlan(),
-    ownWords: cleanBlock(p.ownWords, PLAN_LIMITS.ownWords),
-    notes: cleanBlock(p.notes, PLAN_LIMITS.notes),
+    brief: cleanBlock(brief, PLAN_LIMITS.brief),
     directions: sanitizeDirections(p.directions),
     locations: sanitizeLocations(p.locations),
     jobTypes: oneOf(JOB_TYPES, p.jobTypes),
@@ -139,8 +170,7 @@ export function sanitizePlan(raw: unknown): SearchPlan {
     dealbreakers: cleanList(p.dealbreakers, undefined, 200),
     avoidSkills: cleanList(p.avoidSkills),
     blockedCompanies: cleanList(p.blockedCompanies, 100),
-    favouriteSkills: cleanList(p.favouriteSkills),
-    culture: cleanList(p.culture),
+    likes: Array.isArray(p.likes) ? sanitizeLikes(p.likes) : likesFromLists(p.favouriteSkills, p.culture),
     dreamMode: p.dreamMode === true,
     sources: sanitizeSources(p.sources),
     companies: cleanList(p.companies, 100),

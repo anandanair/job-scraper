@@ -40,7 +40,7 @@ export function makeDemoClock(now: Date = new Date()): DemoClock {
 }
 
 /** Stable UUIDs for demo rows, so links between tables are fixed and readable in tests. */
-export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "cover" | "prep" | "question" | "answer" | "run" | "plan", n: number): string {
+export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "cover" | "prep" | "question" | "answer" | "run" | "plan" | "interview", n: number): string {
   const prefix: Record<typeof kind, string> = {
     settings: "1",
     resume: "2",
@@ -52,6 +52,7 @@ export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "c
     answer: "8",
     run: "9",
     plan: "a",
+    interview: "b",
   };
   return `de300000-0000-4000-8000-${prefix[kind]}${n.toString(16).padStart(11, "0")}`;
 }

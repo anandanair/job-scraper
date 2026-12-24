@@ -1,4 +1,4 @@
-import type { SearchPlan } from "@/lib/plan/types";
+import { NO_VISA_NEEDED, type SearchPlan } from "@/lib/plan/types";
 import type { JobLimitCheck } from "@/types";
 import { isBelowSalaryFloor } from "@/lib/scoring";
 
@@ -32,7 +32,7 @@ export function planLimits(plan: SearchPlan): PlanLimit[] {
       rule: `They work in: ${known}. Broken when the posting requires another language (not when it is only a plus).`,
     });
   }
-  if (plan.workAuthorization) {
+  if (plan.workAuthorization && plan.workAuthorization !== NO_VISA_NEEDED) {
     limits.push({
       kind: "authorization",
       label: `Fits your work permission: ${plan.workAuthorization}`,

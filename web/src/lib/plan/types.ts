@@ -19,6 +19,22 @@ export type PlanSourceId = (typeof PLAN_SOURCES)[number];
 
 export type DirectionPriority = "main" | "fine";
 
+export const LIKE_TOPICS = ["skill", "job", "company"] as const;
+export type LikeTopic = (typeof LIKE_TOPICS)[number];
+
+export const LIKE_WEIGHTS = ["important", "nice"] as const;
+export type LikeWeight = (typeof LIKE_WEIGHTS)[number];
+
+/** Something the user would like in a job. Every posting is checked for it when scoring. */
+export interface PlanLike {
+  text: string;
+  /** skill: used in the work. job: the work itself, the team or the terms. company: the employer. */
+  about: LikeTopic;
+  weight: LikeWeight;
+  /** Worked out from the resume, not said by the user. */
+  guessed: boolean;
+}
+
 /** One kind of work to look for, with the search words that find it. */
 export interface PlanDirection {
   id: string;
@@ -55,8 +71,8 @@ export interface PlanSource {
 
 export interface SearchPlan {
   schemaVersion: typeof PLAN_SCHEMA_VERSION;
-  ownWords: string;
-  notes: string;
+  /** What the user is looking for, in a few plain sentences. The details below follow it. */
+  brief: string;
   directions: PlanDirection[];
   /** A list so more can be added later; the app uses one for now. */
   locations: PlanLocation[];
@@ -69,8 +85,7 @@ export interface SearchPlan {
   /** Tools or skills to avoid: a job naming one in its title is skipped. */
   avoidSkills: string[];
   blockedCompanies: string[];
-  favouriteSkills: string[];
-  culture: string[];
+  likes: PlanLike[];
   /** Also research each company before scoring. */
   dreamMode: boolean;
   sources: PlanSource[];
@@ -78,14 +93,16 @@ export interface SearchPlan {
   companies: string[];
 }
 
-export type PlanOrigin = "upgrade" | "setup" | "edit" | "proposal" | "undo";
+export type PlanOrigin = "upgrade" | "setup" | "interview" | "edit" | "proposal" | "undo";
 
 export const PLAN_LIMITS = {
   directions: 6,
   termsPerDirection: 10,
   listItems: 20,
-  ownWords: 1000,
-  notes: 1000,
+  likes: 15,
+  brief: 2000,
+  /** What a user types to ask for something. */
+  request: 1000,
   text: 120,
   term: 80,
 } as const;
@@ -93,8 +110,7 @@ export const PLAN_LIMITS = {
 export function emptyPlan(): SearchPlan {
   return {
     schemaVersion: PLAN_SCHEMA_VERSION,
-    ownWords: "",
-    notes: "",
+    brief: "",
     directions: [],
     locations: [],
     jobTypes: [],
@@ -105,8 +121,7 @@ export function emptyPlan(): SearchPlan {
     dealbreakers: [],
     avoidSkills: [],
     blockedCompanies: [],
-    favouriteSkills: [],
-    culture: [],
+    likes: [],
     dreamMode: false,
     sources: [],
     companies: [],
@@ -115,6 +130,10 @@ export function emptyPlan(): SearchPlan {
 
 export const enabledDirections = (plan: SearchPlan): PlanDirection[] =>
   plan.directions.filter((d) => d.enabled && d.terms.length > 0);
+
+/** The answer to "Permission to work" that rules nothing out, so it isn't checked as a limit. */
+export const NO_VISA_NEEDED = "No visa needed";
+export const NEEDS_VISA = "Need a visa sponsor";
 
 export const isSingaporePlan = (plan: Pick<SearchPlan, "locations">): boolean =>
   Boolean(plan.locations[0]?.name.toLowerCase().includes("singapore"));

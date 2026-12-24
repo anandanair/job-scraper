@@ -10,13 +10,11 @@ export interface ActivePlan {
   approvedAt: string | null;
 }
 
+/** A plan that isn't approved: the first one, or the one suggested next to the active plan. */
 export interface PlanDraft {
   id: string;
   plan: SearchPlan;
   origin: PlanOrigin;
-  /** Proposed edits as stored; read them with readPlanChanges. */
-  changes: unknown;
-  resumeFp: string | null;
 }
 
 /**
@@ -37,12 +35,11 @@ interface PlanRow {
   status: string;
   origin: PlanOrigin;
   plan: unknown;
-  changes: unknown;
   resume_fp: string | null;
   approved_at: string | null;
 }
 
-const COLUMNS = "id, version, status, origin, plan, changes, resume_fp, approved_at";
+const COLUMNS = "id, version, status, origin, plan, resume_fp, approved_at";
 
 export const isMissingTable = (error: { code?: string } | null | undefined): boolean =>
   error?.code === "PGRST205" || error?.code === "42P01";
@@ -59,8 +56,6 @@ const toDraft = (row: PlanRow): PlanDraft => ({
   id: row.id,
   plan: sanitizePlan(row.plan),
   origin: row.origin,
-  changes: row.changes,
-  resumeFp: row.resume_fp,
 });
 
 export async function getPlanState(supabase: SupabaseClient): Promise<PlanState> {
@@ -95,16 +90,8 @@ export async function activatePlan(
 }
 
 /** Saves the one draft, replacing an earlier one. */
-export async function saveDraft(
-  supabase: SupabaseClient,
-  draft: { plan: SearchPlan; origin: PlanOrigin; changes?: unknown[]; resumeFp?: string | null }
-): Promise<void> {
-  const row = {
-    plan: draft.plan,
-    origin: draft.origin,
-    changes: draft.changes ?? [],
-    resume_fp: draft.resumeFp ?? null,
-  };
+export async function saveDraft(supabase: SupabaseClient, draft: { plan: SearchPlan; origin: PlanOrigin }): Promise<void> {
+  const row = { plan: draft.plan, origin: draft.origin };
   const { data, error } = await supabase.from("search_plans").update(row).eq("status", "draft").select("id");
   if (error) throw new Error(`Could not save the draft: ${error.message}`);
   if (data && data.length > 0) return;
