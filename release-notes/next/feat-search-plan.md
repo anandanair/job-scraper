@@ -31,3 +31,7 @@ summary: Tell Shortlisted what you want in your own words. It turns that into on
 - Runs on GitHub keep going with your old settings until you open the updated app. Then they wait for your approval too.
 - If you use Shortlisted on more than one computer with the same database, update all of them.
 - Jobs you already have keep their scores.
+
+### Fixed
+
+- When the AI service is busy, Shortlisted now tries again, and a failed resume upload no longer blames your PDF.

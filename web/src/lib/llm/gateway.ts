@@ -198,8 +198,10 @@ function formatProviderError(provider: LLMProvider, err: unknown, timeoutMs?: nu
     return timeoutErr;
   }
 
-  return new Error(
-    status ? `${label} API error (${status}): ${rawMessage}` : `${label} error: ${rawMessage}`
+  // Keep the status: isTransientLLMError needs it to retry 5xx errors.
+  return Object.assign(
+    new Error(status ? `${label} API error (${status}): ${rawMessage}` : `${label} error: ${rawMessage}`),
+    { status }
   );
 }
 
