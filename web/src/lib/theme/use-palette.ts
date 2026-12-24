@@ -2,12 +2,24 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 import { DEFAULT_PALETTE, PALETTE_STORAGE_KEY, isPaletteId, type PaletteId } from "./palettes";
+import { persistAppearance } from "./appearance-client";
 
 const CHANGE_EVENT = "shortlisted:palette-change";
 
 function readPalette(): PaletteId {
   const attr = document.documentElement.getAttribute("data-palette");
   return isPaletteId(attr) ? attr : DEFAULT_PALETTE;
+}
+
+/** Applies a palette to the DOM and mirrors it in localStorage without saving to the database. */
+export function applyPaletteLocally(next: PaletteId) {
+  document.documentElement.setAttribute("data-palette", next);
+  try {
+    localStorage.setItem(PALETTE_STORAGE_KEY, next);
+  } catch {
+    // Storage unavailable (private mode): the choice still applies for this visit.
+  }
+  window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
 function subscribe(onChange: () => void) {
@@ -26,18 +38,13 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** The active color theme, persisted per browser like the light/dark choice. */
+/** The active color theme, synced with the database and mirrored in localStorage. */
 export function usePalette() {
   const palette = useSyncExternalStore(subscribe, readPalette, () => DEFAULT_PALETTE);
 
   const setPalette = useCallback((next: PaletteId) => {
-    document.documentElement.setAttribute("data-palette", next);
-    try {
-      localStorage.setItem(PALETTE_STORAGE_KEY, next);
-    } catch {
-      // Storage unavailable (private mode): the choice still applies for this visit.
-    }
-    window.dispatchEvent(new Event(CHANGE_EVENT));
+    applyPaletteLocally(next);
+    void persistAppearance({ palette: next });
   }, []);
 
   return { palette, setPalette };

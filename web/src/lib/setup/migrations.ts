@@ -978,6 +978,18 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261224_01_plan_interviews')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261225_01_appearance_settings",
+    title: "Saved Appearance Theme",
+    description:
+      "Saves your color theme and light/dark mode in the database so they stay in sync across browsers, devices, and updates.",
+    sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_palette" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_mode" text DEFAULT NULL;
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261225_01_appearance_settings')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

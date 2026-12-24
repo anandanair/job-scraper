@@ -44,3 +44,4 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 ### Fixed
 
 - When the AI service is busy, Shortlisted now tries again, and a failed resume upload no longer blames your PDF.
+- Your color theme and light or dark mode are now saved and stay in sync across browsers, devices, and updates.

@@ -25,6 +25,8 @@ const PROTECTED_KEYS = [
   "last_scraped_at",
   "llm_api_key_set",
   "llm_api_key_hint",
+  "appearance_palette",
+  "appearance_mode",
 ] as const;
 
 export async function GET() {

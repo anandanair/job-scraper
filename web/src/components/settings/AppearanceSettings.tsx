@@ -1,9 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useTheme } from "next-themes";
 import { Check, Flame } from "lucide-react";
 import { THEME_OPTIONS, useHydrated } from "@/components/ThemeToggle";
+import { useAppTheme } from "@/lib/theme/appearance-client";
 import { PALETTES, type Palette } from "@/lib/theme/palettes";
 import { usePalette } from "@/lib/theme/use-palette";
 import { SettingsSectionHeader } from "./SettingsPrimitives";
@@ -45,11 +45,11 @@ function PaletteSwatch({ palette, mode }: { palette: Palette; mode: "light" | "d
 }
 
 /**
- * Settings → Appearance. Color theme and light/dark are per-browser preferences
- * (localStorage), so they apply instantly and are not part of the saved settings form.
+ * Settings → Appearance. Color theme and light/dark apply right away and save to
+ * the database so they stay in sync across browsers, devices, and updates.
  */
 export function AppearanceSettings() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useAppTheme();
   const { palette, setPalette } = usePalette();
   const hydrated = useHydrated();
 
@@ -57,7 +57,7 @@ export function AppearanceSettings() {
     <div className="space-y-5">
       <SettingsSectionHeader
         title="Appearance"
-        description="Choose a color theme and light or dark mode. Changes apply right away."
+        description="Choose a color theme and light or dark mode. Changes apply right away and stay in sync across your browsers and devices."
       />
       <section className="bg-card rounded-2xl shadow-xs border border-border p-5 space-y-4">
         <div>

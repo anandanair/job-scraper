@@ -674,6 +674,8 @@ export interface AppSettings {
   daily_apply_goal?: number;
   habit_state?: HabitState | null;
   screening_vault?: ScreeningVault | null;
+  appearance_palette?: string | null;
+  appearance_mode?: string | null;
   created_at?: string;
   updated_at?: string;
   /** Response-only (never stored): whether an API key is saved. The key itself is never sent to the browser. */

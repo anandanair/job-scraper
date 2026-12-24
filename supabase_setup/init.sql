@@ -825,6 +825,8 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
     "daily_apply_goal" integer NOT NULL DEFAULT 3,
     "habit_state" jsonb DEFAULT '{}'::jsonb,
     "screening_vault" jsonb DEFAULT '{}'::jsonb,
+    "appearance_palette" text DEFAULT NULL,
+    "appearance_mode" text DEFAULT NULL,
     "created_at" timestamp with time zone DEFAULT now(),
     "updated_at" timestamp with time zone DEFAULT now()
 );
@@ -863,6 +865,8 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_name" 
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "daily_apply_goal" integer NOT NULL DEFAULT 3;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "habit_state" jsonb DEFAULT '{}'::jsonb;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "screening_vault" jsonb DEFAULT '{}'::jsonb;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_palette" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_mode" text DEFAULT NULL;
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)

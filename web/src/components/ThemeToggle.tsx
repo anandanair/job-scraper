@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { useTheme } from "next-themes";
 import { Monitor, Moon, Sun } from "lucide-react";
+import { useAppTheme } from "@/lib/theme/appearance-client";
 
 export const THEME_OPTIONS = [
   { value: "light", label: "Light", icon: Sun },
@@ -24,7 +24,7 @@ export function useHydrated() {
  * "System" and color themes live in Settings → Appearance.
  */
 export default function ThemeToggle({ className = "" }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useAppTheme();
   const hydrated = useHydrated();
   const isDark = hydrated && resolvedTheme === "dark";
 

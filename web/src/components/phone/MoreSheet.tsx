@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTheme } from "next-themes";
+import { useAppTheme } from "@/lib/theme/appearance-client";
 import { BarChart3, ChevronRight, FileText, Settings, Sparkles, Target, type LucideIcon } from "lucide-react";
 import { AppDialog, AppDialogBody, AppDialogHeader } from "@/components/ui/app-dialog";
 import { THEME_OPTIONS, useHydrated } from "@/components/ThemeToggle";
@@ -16,7 +16,7 @@ const ROWS: { href: string; label: string; icon: LucideIcon }[] = [
 
 /** Phones: everything that isn't on the bottom bar. */
 export default function MoreSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme } = useAppTheme();
   const hydrated = useHydrated();
 
   return (

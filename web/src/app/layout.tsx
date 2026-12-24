@@ -18,8 +18,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { DemoProvider } from "@/components/demo/DemoProvider";
 import { DemoBanner } from "@/components/demo/DemoBanner";
 import { ThemeProvider } from "@/components/providers/ThemeProvider";
+import { AppearanceSync } from "@/components/providers/AppearanceSync";
 import { DesktopThemeReporter } from "@/components/desktop/DesktopThemeReporter";
-import { DEFAULT_PALETTE, PALETTE_INIT_SCRIPT } from "@/lib/theme/palettes";
+import { DEFAULT_PALETTE } from "@/lib/theme/palettes";
+import { appearanceInitScript } from "@/lib/theme/appearance";
+import { getSavedAppearance } from "@/lib/theme/appearance-server";
 import { STORAGE_MIGRATION_SCRIPT } from "@/lib/storage-migration";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { readEnvFiles } from "@/lib/env";
@@ -50,7 +53,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -60,6 +63,7 @@ export default function RootLayout({
   } catch {
     // Non-fatal
   }
+  const savedAppearance = await getSavedAppearance();
   const diskEnv = readEnvFiles();
   const runtimeConfig = {
     supabaseUrl:
@@ -77,12 +81,12 @@ export default function RootLayout({
   ).replace(/</g, "\\u003c")};`;
 
   return (
-    <html lang="en" data-palette={DEFAULT_PALETTE} suppressHydrationWarning>
+    <html lang="en" data-palette={savedAppearance.palette ?? DEFAULT_PALETTE} suppressHydrationWarning>
       <head>
         {/* Carries saved choices over from the JobTrack-era storage keys; must run first. */}
         <script dangerouslySetInnerHTML={{ __html: STORAGE_MIGRATION_SCRIPT }} />
-        {/* Applies the saved color theme before first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: PALETTE_INIT_SCRIPT }} />
+        {/* Applies the saved color theme (and syncs light/dark mode) before first paint. */}
+        <script dangerouslySetInnerHTML={{ __html: appearanceInitScript(savedAppearance) }} />
         {/* Exposes public Supabase Realtime config for prebuilt packaged runtimes. */}
         <script dangerouslySetInnerHTML={{ __html: runtimeConfigScript }} />
       </head>
@@ -90,6 +94,7 @@ export default function RootLayout({
         className={`${figtree.variable} ${geistMono.variable} antialiased flex flex-col h-dvh bg-background text-foreground overflow-hidden`} // h-dvh: the part of the screen a phone's browser bars leave free
       >
         <ThemeProvider>
+        <AppearanceSync initial={savedAppearance} />
         <DesktopThemeReporter />
         <ConfirmDialogProvider>
         <DemoProvider>
