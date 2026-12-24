@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffPlans, diffText } from "./diff";
+import { diffPlans, diffText, planChanges } from "./diff";
 import { applyPlanEdits } from "./edits";
 import { emptyPlan } from "./types";
 import { sanitizePlan } from "./validate";
@@ -102,4 +102,17 @@ it("shows the brief sentence by sentence", () => {
     ["same", "Pay matters."],
   ]);
   expect(diffText("", "New.")).toEqual([{ kind: "added", text: "New." }]);
+});
+
+it("tells which kinds of work stay, and what a value was before", () => {
+  const work = (name: string, terms: string[], priority: "main" | "fine" = "main") => ({ id: name, name, terms, priority, enabled: true, reason: "", remoteTags: [] });
+  const before = { ...emptyPlan(), directions: [work("Nursing", ["nurse"]), work("Care", ["carer"]), work("Admin", ["clerk"])], dreamMode: false };
+  const after = { ...before, directions: [work("Nursing", ["nurse"]), work("Care", ["carer", "care aide"], "fine")], dreamMode: true };
+  const changes = planChanges(before, after);
+  expect(changes.kept.map((d) => d.name)).toEqual(["Nursing"]);
+  expect(changes.directions).toMatchObject([
+    { kind: "changed", direction: { name: "Care", priority: "fine" }, was: { priority: "main" }, addedTerms: ["care aide"], removedTerms: [] },
+    { kind: "removed", direction: { name: "Admin" } },
+  ]);
+  expect(changes.facts).toEqual([{ section: "Job sites", label: "Dream mode", single: true, added: ["on"], removed: ["off"] }]);
 });

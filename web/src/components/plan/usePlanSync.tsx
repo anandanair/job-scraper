@@ -63,7 +63,7 @@ export function usePlanSync(): { check: (before: SearchPlan, edited: SearchPlan)
               <BriefDiff before={review.edited.brief} after={review.synced.brief} />
             </section>
           )}
-          {details.length > 0 && <DetailsDiff sections={details} />}
+          {details.length > 0 && <DetailsDiff before={review.edited} after={review.synced} />}
           {review.clashes.length > 0 && (
             <section className="rounded-xl bg-warning-soft/60 p-3 text-sm text-foreground-secondary">
               <h3 className="font-semibold text-warning-soft-foreground">Still doesn&apos;t match</h3>

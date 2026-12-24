@@ -78,6 +78,12 @@ export const said = (text: string): InterviewTurn => ({ question: null, answer: 
 export const ASK_MORE = "Please ask me more.";
 export const askAbout = (topic: string): string => `Please ask me about: ${topic}`;
 
+/** The question at this place is about a subject picked from the recap, so its answer leads back there. */
+export function isPickedTopic(turns: InterviewTurn[], at: number): boolean {
+  const before = turns[at - 1];
+  return Boolean(before && !before.question && before.answer?.text.startsWith(askAbout("")));
+}
+
 export function sanitizeTurns(raw: unknown): InterviewTurn[] {
   return (Array.isArray(raw) ? raw : []).map((item) => {
     const t = record(item);

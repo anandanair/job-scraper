@@ -8,7 +8,7 @@ import { CHANGED_ELSEWHERE, noteResumeSeen, PlanError, readResume, readSettings,
 import { activatePlan, deleteDraft, saveDraft } from "../store";
 import { emptyPlan, PLAN_LIMITS, type SearchPlan } from "../types";
 import { cleanBlock, planProblems } from "../validate";
-import { ASK_MORE, askAbout, canChangeAnswer, changeAnswer, said, sameAnswer, sanitizeAnswer, sanitizeBasics, withoutOpenQuestion } from "./engine";
+import { ASK_MORE, askAbout, canChangeAnswer, changeAnswer, isPickedTopic, said, sameAnswer, sanitizeAnswer, sanitizeBasics, withoutOpenQuestion } from "./engine";
 import { nextInterviewStep, type InterviewStep } from "./prompt";
 import { closeInterview, createInterview, getOpenInterview, updateInterview } from "./store";
 import { basicsFromPlan, interviewStage, type Interview, type InterviewKind, type InterviewTurn } from "./types";
@@ -162,10 +162,10 @@ export async function interviewAction(supabase: SupabaseClient, body: Record<str
   const go = async (changes: Parameters<typeof updateInterview>[2]) => advance(supabase, await save(supabase, interview, changes), llm);
   switch (body.action) {
     case "answer":
-      return go({ turns: answered(interview, body.answer), nextStep: "any" });
+      return go({ turns: answered(interview, body.answer), nextStep: isPickedTopic(interview.turns, interview.turns.length - 1) ? "recap" : "any" });
     case "change": {
       const turns = changedAnswer(interview, body.turn, body.answer);
-      return turns ? go({ turns, recap: null, nextStep: "any" }) : { interview };
+      return turns ? go({ turns, recap: null, nextStep: isPickedTopic(turns, turns.length - 1) ? "recap" : "any" }) : { interview };
     }
     case "finish":
       // An answer that was picked but not sent yet counts too.

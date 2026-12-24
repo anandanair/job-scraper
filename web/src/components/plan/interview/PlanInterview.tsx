@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { SettingsCard } from "@/components/settings/SettingsPrimitives";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { InterviewResult } from "@/lib/plan/interview/service";
-import { ASK_MORE, askAbout, canChangeAnswer, changeAnswer, said, withoutOpenQuestion } from "@/lib/plan/interview/engine";
+import { ASK_MORE, askAbout, canChangeAnswer, changeAnswer, isPickedTopic, said, withoutOpenQuestion } from "@/lib/plan/interview/engine";
 import { interviewStage, type Interview, type InterviewAnswer, type InterviewTurn, type PlanBasics } from "@/lib/plan/interview/types";
 import { PLAN_LIMITS } from "@/lib/plan/types";
 import { plainButton, primaryButton, quietButton } from "../buttons";
@@ -267,12 +267,14 @@ export function PlanInterview({
   );
 
   if (thinking) {
+    const summingUp = (busy === "answer" || busy === "change") && isPickedTopic(turns, edit.at ?? turns.length - 1);
+    const lines = summingUp ? THINKING.finish : busy === "basics" && stage !== "recap" ? THINKING.next : THINKING[busy];
     return frame({
       title: "Planning your search",
       description: `${SAVED} You can leave, and the AI goes on.`,
       body: talk(
         <div ref={top} tabIndex={-1} className={part}>
-          <Thinking key={busy} lines={(busy === "basics" && stage !== "recap" ? null : THINKING[busy]) ?? THINKING.next} />
+          <Thinking key={busy} lines={lines ?? THINKING.next} />
         </div>
       ),
       actions: leaveButton,

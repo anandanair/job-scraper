@@ -30,33 +30,29 @@ export function PlanChangeReview({
 }) {
   const id = useId();
   const [revision, setRevision] = useState<string | null>(null);
-  const sections = diffPlans(before, after);
+  const hasDetails = diffPlans(before, after).length > 0;
   const spinner = <Loader2 className="size-4 animate-spin" aria-hidden />;
 
   return (
-    <SettingsCard className="space-y-5 border-primary-border">
+    <SettingsCard className="space-y-7 border-primary-border">
       <div>
-        <h2 className="text-base font-bold tracking-tight text-foreground">Your plan, before and after</h2>
+        <h2 className="text-base font-bold tracking-tight text-foreground">Your new plan</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {request && <>You asked: “{request}”. </>}
-          Searches keep using your current plan until you apply this.
+          Green is new, crossed out goes away. Searches keep using your current plan until you apply this.
         </p>
       </div>
 
-      <section className="space-y-1.5">
+      <section className="space-y-2">
         <h3 className="text-sm font-semibold text-foreground">What you&apos;re looking for</h3>
-        <div className="rounded-xl bg-muted/50 p-4">
-          <BriefDiff before={before.brief} after={after.brief} />
-        </div>
+        <BriefDiff before={before.brief} after={after.brief} />
       </section>
 
-      <section className="space-y-2.5">
-        <h3 className="text-sm font-semibold text-foreground">What changes in your search</h3>
-        {sections.length > 0 ? <DetailsDiff sections={sections} /> : <p className="text-sm text-muted-foreground">Only the text above.</p>}
-      </section>
+      {hasDetails ? <DetailsDiff before={before} after={after} /> : <p className="text-sm text-muted-foreground">Only this text changes.</p>}
 
       {revision === null ? (
-        <div className="flex flex-wrap gap-2">
+        // Stays in view: the plan above it can be long.
+        <div className="sticky bottom-0 -mx-5 -mb-5 flex flex-wrap gap-2 rounded-b-2xl border-t border-border bg-card px-5 py-3">
           <button type="button" className={primaryButton} disabled={busy !== null} onClick={onApply}>
             {busy === "apply" ? spinner : <Check className="size-4" aria-hidden />} Apply
           </button>

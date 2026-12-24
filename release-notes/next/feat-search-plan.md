@@ -22,7 +22,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Limits that count — Set your lowest pay and your deal-breakers. A job that breaks one is never shown as a good match, and you see the line in the post that breaks it.
 
 <!-- icon: sparkles -->
-- Change your mind any time — Say what should be different and see your plan before and after. Nothing changes until you apply it, and you can go back to an earlier version.
+- Change your mind any time — Say what should be different and see your new plan, with everything that's new or goes away marked. Nothing changes until you apply it, and you can go back to an earlier version.
 
 <!-- icon: pen-line -->
 - Edits stay in step — Change the description or a detail yourself, and the AI updates the other to match. You see what it changed before you save.

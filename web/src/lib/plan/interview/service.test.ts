@@ -141,6 +141,12 @@ describe("planning interview", () => {
     const next = await interviewAction(supabase, { action: "more", revision: interview!.revision, topic: "Team size" }, ai(ask("How big?")));
     expect(next.interview?.turns).toMatchObject([{ answer: { text: "Please ask me about: Team size" } }, { question: { text: "How big?" } }]);
     expect(next.interview?.recap).toBeNull();
+    // One picked subject, one question: the answer leads back to the recap, whatever the AI would like.
+    const prompts: string[] = [];
+    const llm = async ({ prompt }: { prompt: string }) => (prompts.push(prompt), JSON.stringify({ ...recap("You want a small team."), type: "question", question: ask("More?").question }));
+    const back = await interviewAction(supabase, { action: "answer", revision: next.interview!.revision, answer: yes }, llm);
+    expect(back.interview).toMatchObject({ recap: { brief: "You want a small team." } });
+    expect(prompts).toHaveLength(1);
   });
 
   it("uses one AI call for someone who leaves while it's thinking and comes back", async () => {
