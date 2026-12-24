@@ -19,6 +19,9 @@ import { DataSettings } from "./DataSettings";
 import { DemoModeSettings } from "./DemoModeSettings";
 import { PhoneAccessSettings } from "./PhoneAccessSettings";
 import { SavedAnswersSettings } from "./SavedAnswersSettings";
+import PlanScreen from "@/components/plan/PlanScreen";
+import type { SearchOptionValues } from "@/components/plan/SearchOptions";
+import type { PlanView } from "@/lib/plan/service";
 import type { PlanUsage } from "@/lib/plan/usage";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -28,6 +31,7 @@ interface SettingsClientProps {
   initialTab?: string;
   /** What the search plan asks for, for the cost estimate. */
   planUsage: PlanUsage;
+  planView: PlanView;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -65,6 +69,7 @@ export default function SettingsClient({
   initialSettings,
   initialTab,
   planUsage,
+  planView,
 }: SettingsClientProps) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -238,6 +243,12 @@ export default function SettingsClient({
     setInitialSnapshot((prev) => ({ ...prev, screening_vault: saved }));
   };
 
+  // The plan tab's search options save on their own too.
+  const handleSearchOptionsSaved = (changes: Partial<SearchOptionValues>) => {
+    setSettings((prev) => ({ ...prev, ...changes }));
+    setInitialSnapshot((prev) => ({ ...prev, ...changes }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -283,7 +294,7 @@ export default function SettingsClient({
       <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage your saved answers, AI model, schedule and data.
+          Manage your search plan, saved answers, AI model, schedule and data.
         </p>
       </header>
 
@@ -300,6 +311,19 @@ export default function SettingsClient({
                 }`
           }
         >
+          {/* Stays mounted, so unsaved plan edits survive a look at another tab. */}
+          <div hidden={activeTab !== "plan"}>
+            <PlanScreen
+              embedded
+              initialView={planView}
+              searchOptions={{
+                linkedin_relevance_strictness: mergedSettings.linkedin_relevance_strictness || "balanced",
+                linkedin_sort_by: mergedSettings.linkedin_sort_by || "relevance",
+              }}
+              onSearchOptionsSaved={handleSearchOptionsSaved}
+            />
+          </div>
+
           {activeTab === "answers" && (
             <SavedAnswersSettings
               vault={settings.screening_vault || {}}
@@ -339,7 +363,7 @@ export default function SettingsClient({
       </div>
 
       {/* Conditional Floating Save Bar */}
-      {activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "phone" && activeTab !== "demo" && (
+      {activeTab !== "plan" && activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "phone" && activeTab !== "demo" && (
         <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}

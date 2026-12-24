@@ -13,7 +13,6 @@ import {
   Home,
   Settings,
   Sparkles,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -37,7 +36,6 @@ const NAV_ITEMS: NavLinkItem[] = [
   { href: "/", icon: Home, text: "Home" },
   { href: "/jobs", icon: Briefcase, text: "Jobs" },
   { href: "/jobs/applied", icon: CheckSquare, text: "Applied" },
-  { href: "/plan", icon: Target, text: "Plan" },
   { href: "/analytics", icon: BarChart3, text: "Analytics" },
   { href: "/resume-studio", icon: Sparkles, text: "Resume Studio" },
 ];

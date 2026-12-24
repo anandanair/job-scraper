@@ -63,6 +63,9 @@ export interface PlanView {
   saved: boolean;
 }
 
+/** For a page that has to open even though the plan couldn't be loaded. */
+export const unavailablePlanView = (): PlanView => ({ status: "error", plan: emptyPlan(), version: null, changes: [], resumeChanged: false, history: [], saved: false });
+
 export async function getPlanView(supabase: SupabaseClient): Promise<PlanView> {
   const state = await getPlanState(supabase);
   const empty = { plan: emptyPlan(), version: null, changes: [], resumeChanged: false, history: [], saved: false };

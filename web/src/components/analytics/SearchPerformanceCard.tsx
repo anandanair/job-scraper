@@ -55,7 +55,7 @@ export default function SearchPerformanceCard({ perf, plan }: { perf: SearchPerf
             <p className="mt-3 flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-2 text-xs text-warning-soft-foreground">
               <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               {weak === 1 ? "1 search hasn't" : `${weak} searches haven't`} found a good match yet. Try other search words in your plan.
-              <Link href="/plan" className="shrink-0 font-semibold underline underline-offset-2">
+              <Link href="/settings?tab=plan" className="shrink-0 font-semibold underline underline-offset-2">
                 Open plan
               </Link>
             </p>

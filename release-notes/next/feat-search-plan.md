@@ -7,7 +7,7 @@ summary: Tell Shortlisted what you want in your own words. It turns that into on
 ### What's New
 
 <!-- icon: target -->
-- One plan for your whole search — Write what you're looking for and the AI turns it into a plan: the kinds of work, the words to search for, the place, your limits and the job sites. Check it, change anything, and approve it. It's under Plan in the menu.
+- One plan for your whole search — Write what you're looking for and the AI turns it into a plan: the kinds of work, the words to search for, the place, your limits and the job sites. Check it, change anything, and approve it. It's in Settings, under Search plan.
 
 <!-- icon: list-checks -->
 - Main goals and "fine for now" — Look for the job you really want and the one you'd take meanwhile, side by side. Main goals get most of the searches.

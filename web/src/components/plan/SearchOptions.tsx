@@ -13,7 +13,13 @@ export interface SearchOptionValues {
 }
 
 /** How strictly results are filtered. These belong to the app, not the plan, and save right away. */
-export function SearchOptions({ initial }: { initial: SearchOptionValues }) {
+export function SearchOptions({
+  initial,
+  onSaved,
+}: {
+  initial: SearchOptionValues;
+  onSaved?: (changes: Partial<SearchOptionValues>) => void;
+}) {
   const [values, setValues] = useState(initial);
   const [saving, setSaving] = useState(false);
 
@@ -29,6 +35,7 @@ export function SearchOptions({ initial }: { initial: SearchOptionValues }) {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error);
+      onSaved?.(changes);
       toast.success("Saved");
     } catch (err) {
       setValues(before);

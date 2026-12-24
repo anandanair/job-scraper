@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, CheckCircle2, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import FindJobsButton from "@/components/phone/FindJobsButton";
-import { SettingsCard } from "@/components/settings/SettingsPrimitives";
+import { SettingsCard, SettingsSectionHeader } from "@/components/settings/SettingsPrimitives";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { PlanView } from "@/lib/plan/service";
@@ -27,11 +27,24 @@ const DESCRIPTIONS: Record<PlanView["status"], string> = {
   error: "Your plan couldn't be loaded.",
 };
 
-/** The search plan: a first review before searching starts, and afterwards the place to change it. */
-export default function PlanScreen({ initialView, searchOptions }: { initialView: PlanView; searchOptions: SearchOptionValues }) {
+interface PlanScreenProps {
+  initialView: PlanView;
+  searchOptions: SearchOptionValues;
+  onSearchOptionsSaved?: (changes: Partial<SearchOptionValues>) => void;
+  /** Shown as a Settings tab, which brings its own page title and scrolling. */
+  embedded?: boolean;
+}
+
+/**
+ * The search plan. It's a Settings tab; on its own page (/plan) it's only the first review that
+ * searching waits for.
+ */
+export default function PlanScreen({ initialView, searchOptions, onSearchOptionsSaved, embedded = false }: PlanScreenProps) {
   const router = useRouter();
   const confirm = useConfirm();
-  const scroller = useRef<HTMLDivElement>(null);
+  const top = useRef<HTMLDivElement>(null);
+  // Decided on arrival, so approving here doesn't move the page away from its own confirmation.
+  const [belongsInSettings] = useState(() => !embedded && initialView.status === "active");
   const [view, setView] = useState(initialView);
   const [plan, setPlan] = useState<SearchPlan>(initialView.plan);
   /** Grows when the plan is replaced as a whole, so the form's half-typed fields start over. */
@@ -43,6 +56,10 @@ export default function PlanScreen({ initialView, searchOptions }: { initialView
   const isDirty = !samePlan(plan, view.plan);
   const [problem] = planProblems(plan);
   const settleDraft = usePlanDraftSaving(plan, view.plan, reviewing && busy === null);
+
+  useEffect(() => {
+    if (belongsInSettings) router.replace("/settings?tab=plan");
+  }, [belongsInSettings, router]);
 
   const replacePlan = (next: SearchPlan) => {
     setPlan(next);
@@ -114,7 +131,7 @@ export default function PlanScreen({ initialView, searchOptions }: { initialView
       replacePlan(next.plan);
       if (reviewing) {
         setJustApproved(true);
-        scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+        top.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
         router.refresh(); // other pages were redirecting here until now
       } else {
         toast.success("Plan saved", { description: "The next search uses it." });
@@ -128,14 +145,22 @@ export default function PlanScreen({ initialView, searchOptions }: { initialView
 
   const showsPlan = view.status === "review" || view.status === "active";
 
-  return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col px-1 sm:px-3">
-      <header className="shrink-0 border-b border-border/70 pb-3.5 sm:pt-1">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">How I&apos;ll search for you</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{DESCRIPTIONS[view.status]}</p>
-      </header>
+  if (belongsInSettings) return null;
 
-      <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 ${showsPlan && !reviewing && isDirty ? "pb-24" : ""}`}>
+  return (
+    <div ref={top} className={embedded ? "space-y-4" : "mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col px-1 sm:px-3"}>
+      {embedded ? (
+        <SettingsSectionHeader title="Search plan" description={DESCRIPTIONS[view.status]} />
+      ) : (
+        <header className="shrink-0 border-b border-border/70 pb-3.5 sm:pt-1">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">How I&apos;ll search for you</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{DESCRIPTIONS[view.status]}</p>
+        </header>
+      )}
+
+      <div
+        className={`${embedded ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"} ${showsPlan && !reviewing && isDirty ? "pb-24" : ""}`}
+      >
         {!showsPlan ? (
           <SettingsCard className="mx-auto max-w-lg space-y-4 text-center">
             <p className="text-sm text-foreground-secondary">
@@ -188,14 +213,16 @@ export default function PlanScreen({ initialView, searchOptions }: { initialView
               <PlanEditor key={revision} plan={plan} onChange={setPlan} />
             </div>
 
-            <SearchOptions initial={searchOptions} />
+            <SearchOptions initial={searchOptions} onSaved={onSearchOptionsSaved} />
             <PlanHistory history={view.history} hasUnsavedEdits={isDirty} onChanged={reload} />
           </div>
         )}
       </div>
 
       {reviewing && (
-        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/70 py-3">
+        <footer
+          className={`flex shrink-0 flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border/70 py-3 ${embedded ? "sticky bottom-0 bg-background" : ""}`}
+        >
           {problem && <p className="mr-auto text-sm text-muted-foreground">{problem}</p>}
           <button
             type="button"

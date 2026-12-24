@@ -1,10 +1,7 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { getAppSettings } from "@/lib/supabase/queries";
 import SettingsClient from "@/components/settings/SettingsClient";
-import { PLAN_TABS } from "@/lib/settings-tabs";
-import { getPlanView } from "@/lib/plan/service";
-import { emptyPlan } from "@/lib/plan/types";
+import { getPlanView, unavailablePlanView } from "@/lib/plan/service";
 import { planUsage } from "@/lib/plan/usage";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
@@ -17,11 +14,13 @@ export default async function SettingsPage({
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const rawTab = (await searchParams)?.tab;
-  if (typeof rawTab === "string" && PLAN_TABS.includes(rawTab)) redirect("/plan");
-  const [initialSettings, plan] = await Promise.all([
+  const [initialSettings, planView] = await Promise.all([
     getAppSettings(),
-    // Only used for the cost estimate, so Settings opens without it too.
-    getPlanView(createSupabaseStaticClient()).then((v) => v.plan).catch(() => emptyPlan()),
+    // The rest of Settings opens without the plan too.
+    getPlanView(createSupabaseStaticClient()).catch((err) => {
+      console.error("[Plan] Couldn't load the plan for Settings:", err);
+      return unavailablePlanView();
+    }),
   ]);
   const initialTab = typeof rawTab === "string" ? rawTab : undefined;
 
@@ -31,7 +30,8 @@ export default async function SettingsPage({
         <SettingsClient
           initialSettings={redactAppSettings(initialSettings)}
           initialTab={initialTab}
-          planUsage={planUsage(plan)}
+          planUsage={planUsage(planView.plan)}
+          planView={planView}
         />
       </Suspense>
     </div>

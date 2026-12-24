@@ -7,7 +7,7 @@ import { AppDialog, AppDialogBody, AppDialogHeader } from "@/components/ui/app-d
 import { THEME_OPTIONS, useHydrated } from "@/components/ThemeToggle";
 
 const ROWS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/plan", label: "Search plan", icon: Target },
+  { href: "/settings?tab=plan", label: "Search plan", icon: Target },
   { href: "/resume-studio", label: "Resume", icon: FileText },
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/settings", label: "Settings", icon: Settings },
