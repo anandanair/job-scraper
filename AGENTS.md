@@ -50,7 +50,7 @@ Every AI assistant working in this repository MUST follow these three operationa
      - Database Migrations: [`web/scripts/migrate.ts`](web/scripts/migrate.ts) (`npm run migrate`)
      - Resume Parsing: [`web/scripts/parse-resume.ts`](web/scripts/parse-resume.ts) (`npm run parse-resume`)
 4. **Single Source of Truth for Configuration**:
-   - What the user wants and how to look for it (kinds of work, search words, place, limits, job sites, dream mode) lives in the approved **search plan** (`search_plans`, `web/src/lib/plan/`). Searching and scoring both read it; read it through `loadRunPlan` / `getPlanState`, never from the old `app_settings` columns (kept only to make a first plan from).
+   - What the user wants and how to look for it (kinds of work, search words, place, limits, likes, job sites, dream mode) lives in the approved **search plan** (`search_plans`, `web/src/lib/plan/`). Searching and scoring both read it; read it through `loadRunPlan` / `getPlanState`, never from the old `app_settings` columns (kept only to make a first plan from).
    - AI settings (provider, model, API keys, RPM limits, budget), daily limits, the schedule and the LinkedIn filter options are stored in the **`app_settings`** table.
    - Background runs wait until a plan is approved (`isPausedForPlan` in `web/src/lib/plan/gate.ts`): call it in any new worker that searches, scores or tailors.
    - The TypeScript scraper dynamically fetches these settings at startup via `loadScraperSettings(supabase)`.

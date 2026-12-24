@@ -2,6 +2,21 @@
 
 > Approved 2026-12-23. Decisions are in [job-finding-roadmap.md](job-finding-roadmap.md) (Phase 2).
 
+> **Changed 2026-12-24, after testing.** An interview replaces drafting from typed words, and whole before/after suggestions replace the list of edits. The section below wins where the rest of this document says something else.
+
+## The planning interview
+
+Testing showed three problems: suggested changes were hard to follow, the text the user typed never changed (so scoring read text that went against the plan), and "What you'd like" stayed empty.
+
+**Flow:** basics → AI interview → recap → plan → approve.
+
+- **Plan format:** `brief` replaces own words and notes. `likes` (text, about skill/job/company, important or nice, guessed or not) replaces favourite skills and culture. `sanitizePlan` converts plans saved in the old shape.
+- **Interview** (`lib/plan/interview/`): stored in `plan_interviews`, at most one open. An answer is saved before the AI is called, so a failure only needs another try. Every step names the revision it was made from, so a second tab can't overwrite a newer answer. Code forces the recap after 20 questions, on "Finish now" and when a question repeats.
+- **Making the plan** (`draft.ts`): code copies the basics and the brief in unchanged. A limit without a real answer behind it is dropped, and a like without one is marked as a guess. Without AI, a simple plan is made from the basics and the resume.
+- **Changes** (`propose.ts`, `edits.ts`): the AI makes checked edits and rewrites the brief with them, after at most 3 questions. The result is a whole draft next to the active plan. `search_plans.changes` is gone.
+- **Hand edits** (`sync.ts`): details changed → the brief follows; brief changed → the details follow; both → the user's edits are protected and what still clashes is named. No AI call when only search words, switches, sites or companies changed.
+- **Scoring:** kind of work 40, level 15, place/setup/pay 15, likes 20, company 10. A like counts 1 for yes, 0.7 when it isn't mentioned and 0 for no; important ones count double. A yes or no needs a quote that is really in the post, or in the company research. The weights are first guesses: `scripts/rescore-baseline.ts` reports how often each like was found.
+
 ## Context
 
 Today up to 5 job titles drive every search, and what the user wants lives in a separate dream profile that scoring mostly ignores outside dream mode. Only about 19% of scored jobs are good matches. Phase 2 replaces both with one saved **plan**: structured values, custom per user, drafted by AI from their words and resume, reviewed and editable by them. Searching and scoring both read it.
