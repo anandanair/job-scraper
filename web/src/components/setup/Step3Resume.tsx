@@ -13,8 +13,7 @@ import {
 } from "lucide-react";
 import { SetupResumeSummary, summarizeResumeForSetup } from "@/lib/setup/searchSuggestions";
 import { RESUME_REVIEW_PENDING_KEY } from "@/lib/setup/firstRun";
-import { ResumeEditCounts, countResumeEdits, describeResumeEdits } from "@/lib/setup/resumeEdits";
-import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useResumeUpload } from "@/components/resume/useResumeUpload";
 import type { Resume } from "@/types";
 import { ResumeOutline } from "./ResumeOutline";
 
@@ -36,45 +35,26 @@ interface Step3ResumeProps {
   onNext: () => void;
 }
 
-const MAX_BYTES = 10 * 1024 * 1024;
-
 const READING_MESSAGES = [
   "Reading your resume…",
   "Finding your jobs and skills…",
   "Almost done…",
 ];
 
-/** Turns parser / AI errors into something a non-technical person can act on. */
-function friendlyUploadError(message: string | undefined): string {
-  const m = (message || "").toLowerCase();
-  if (m.includes("readable text")) {
-    return "We couldn't find any text in this PDF. It may be a scanned image. Try a PDF exported from Word or Google Docs.";
-  }
-  if (m.includes("429") || m.includes("quota") || m.includes("rate limit") || m.includes("resource exhausted")) {
-    return "Your AI key hit its limit for now. Wait a minute and try again.";
-  }
-  if (m.includes("api key") || m.includes("401") || m.includes("403") || m.includes("unauthorized")) {
-    return "Your AI key was refused. Go back one step and check it.";
-  }
-  if (m.includes("pdf") || m.includes("10 mb") || m.includes("choose a")) {
-    return message as string;
-  }
-  return "We couldn't read this resume. Try another PDF. One exported from Word or Google Docs works best.";
-}
-
 export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [summary, setSummary] = useState<SetupResumeSummary | null>(null);
-  // Edits on the resume already saved (Resume Studio); a re-upload would wipe them.
-  const [savedEdits, setSavedEdits] = useState<ResumeEditCounts | null>(null);
   // The full resume as read, for the section outline.
   const [readResume, setReadResume] = useState<Resume | null>(null);
-  const confirm = useConfirm();
   const [isLoadingExisting, setIsLoadingExisting] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
   const [readingIdx, setReadingIdx] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string | null>(null);
+  const { upload, dialog, fileName, error, isUploading } = useResumeUpload({
+    keyHint: "Go back one step and check it.",
+    onSaved: (resume, profile) => {
+      setSummary(profile);
+      setReadResume(resume);
+    },
+  });
   const [isDragging, setIsDragging] = useState(false);
 
   // Coming back to this step: show the resume that's already saved.
@@ -87,7 +67,6 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
         const s = summarizeResumeForSetup(resume);
         if (s.name || s.experienceCount > 0) {
           setSummary(s);
-          setSavedEdits(countResumeEdits(resume));
           setReadResume(resume as Resume);
         }
       })
@@ -105,62 +84,17 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
     return () => clearInterval(t);
   }, [isUploading]);
 
-  const uploadFile = async (file: File) => {
-    setError(null);
-    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-      setError("That isn't a PDF. Save your resume as a PDF and try again.");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError("That file is over 10 MB. Try a smaller PDF.");
-      return;
-    }
-
-    if (savedEdits) {
-      const edits = describeResumeEdits(savedEdits);
-      const ok = await confirm({
-        title: "Replace your saved resume?",
-        description: edits
-          ? `This replaces your saved resume and its edits (${edits}). This can't be undone.`
-          : "This replaces your saved resume with the new file.",
-        tone: "warning",
-        confirmLabel: "Replace",
-        cancelLabel: "Keep my resume",
-      });
-      if (!ok) return;
-    }
-
-    setFileName(file.name);
-    setIsUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/setup/upload-resume", { method: "POST", body: formData });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error);
-      setSummary(data.profile || null);
-      setSavedEdits(null);
-      // Load the full saved resume for the outline.
-      const saved = await fetch("/api/base-resume").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      setReadResume(saved && typeof saved === "object" ? (saved as Resume) : null);
-    } catch (err: any) {
-      setError(friendlyUploadError(err?.message));
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
   const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (file) void uploadFile(file);
+    if (file) void upload(file);
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const file = e.dataTransfer.files?.[0];
-    if (file && !isUploading) void uploadFile(file);
+    if (file && !isUploading) void upload(file);
   };
 
   const finish = (askedForReview: boolean) => {
@@ -200,6 +134,7 @@ export function Step3Resume({ onBack, onNext }: Step3ResumeProps) {
       }
     >
       <input ref={inputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleFileInput} />
+      {dialog}
 
       {isLoadingExisting ? (
         <div className="flex h-72 items-center justify-center rounded-3xl border border-border/70 bg-muted/40">
