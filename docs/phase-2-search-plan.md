@@ -2,6 +2,8 @@
 
 > Approved 2026-12-23. Decisions are in [job-finding-roadmap.md](job-finding-roadmap.md) (Phase 2).
 
+> **Part two, 2026-12-25:** [phase-2-job-queue.md](phase-2-job-queue.md) wins wherever this document describes searching, choosing jobs or scoring.
+
 > **Changed 2026-12-24, after testing.** An interview replaces drafting from typed words, and whole before/after suggestions replace the list of edits. The section below wins where the rest of this document says something else.
 
 ## The planning interview

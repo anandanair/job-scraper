@@ -96,6 +96,7 @@ Replace the 5 fixed titles with a plan built from the resume and what the user s
 - [x] Plan versions saved, with suggested changes shown before and after, change history and undo
 - [x] Existing users review a pre-filled draft before daily runs continue
 - [x] One-off script: re-score about 100 baseline jobs with the new score
+- [ ] Find, sort, read, show: a job queue filled and read through the day, a fast AI that scores every post, daily goals per site, a Maybe tab, and explanations only when a job is opened (design agreed 2026-12-25: [phase-2-job-queue.md](phase-2-job-queue.md))
 
 **Done when:** every run comes from a plan version, and Phase 1 totals are recorded per direction and per search word.
 
@@ -116,6 +117,8 @@ Replace the 5 fixed titles with a plan built from the resume and what the user s
 13. After updating, a review screen blocks the app and daily runs pause until the plan is approved. A paused run says why. GitHub runs get new code without the user updating, so they keep running on the converted settings until the user opens the updated app. The draft is pre-filled from current titles, settings and resume; if the AI draft fails, current titles and settings alone fill it.
 14. Old jobs keep their old scores. A one-off script re-scores about 100 baseline jobs so the good-match rate can be compared.
 15. Phase 2 ships as one release, after Phase 0.
+
+**Changed 2026-12-25:** [phase-2-job-queue.md](phase-2-job-queue.md) replaces how jobs are chosen, read and scored. It brings forward Phase 5's cheap check and per-run budget, and replaces the Phase 1 spot check and remembered skips. Decisions 8 (searches per run), 10 (dream mode) and 11 (quoted limits) change with it.
 
 Phase 2 is built on `feat/search-plan` in its own worktree with its own data folder (`SHORTLISTED_DATA_DIR`), so daily baseline runs on `main` stay untouched. It does not merge until the baseline is written down and Phase 0 has landed.
 
