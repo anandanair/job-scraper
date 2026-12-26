@@ -33,7 +33,7 @@ function check(error: { message: string } | null, doing: string): void {
 }
 
 /** Every row of a query, however many there are. The query must be in a fixed order. */
-async function readAll<T>(
+export async function readAll<T>(
   page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
   doing: string
 ): Promise<T[]> {

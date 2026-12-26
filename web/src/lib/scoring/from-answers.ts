@@ -22,7 +22,7 @@ export type Verdict = "good" | "maybe" | "no";
 
 export interface JobScore {
   verdict: Verdict;
-  /** Why it is a maybe. Null for the others. */
+  /** Why it is only a maybe, or left out. Null for a good match. */
   reason: string | null;
   resume_score: number;
   dream_score: number;
@@ -163,7 +163,7 @@ export function scoreFromAnswers(
   const cutOff = CUT_OFFS[sorter];
   const verdict: Verdict = total < cutOff.maybe ? "no" : total < cutOff.good || broken ? "maybe" : "good";
   const reason =
-    verdict !== "maybe"
+    verdict === "good"
       ? null
       : broken
         ? broken.kind === "salary"

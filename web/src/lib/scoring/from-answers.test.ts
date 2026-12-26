@@ -38,7 +38,7 @@ describe("the score from the sorter's answers", () => {
     for (const parts of [RESUME_SUBSCORE_MAX, SORTER_WANT_MAX]) expect(Object.values(parts).reduce((a, b) => a + b, 0)).toBe(100);
     expect(score(answers(1))).toMatchObject({ resume_score: 100, dream_score: 100, total_score: 100, verdict: "good", reason: null });
     const nothing = answers(0, { setup: pick("remote"), like_1: pick("no"), like_2: pick("no") });
-    expect(score(nothing)).toMatchObject({ resume_score: 0, dream_score: 0, total_score: 0, verdict: "no", reason: null });
+    expect(score(nothing)).toMatchObject({ resume_score: 0, dream_score: 0, total_score: 0, verdict: "no", reason: expect.any(String) });
   });
 
   it("gives the result that was checked on the user's marks", () => {
@@ -68,7 +68,7 @@ describe("the score from the sorter's answers", () => {
     const pay = (max: number) => ({ salary_max: max, salary_currency: "GBP", salary_period: "month" });
     expect(score(answers(1), pay(2000))).toMatchObject({ verdict: "maybe", reason: "Pays less than you want" });
     expect(score(answers(1), pay(4000))).toMatchObject({ verdict: "good" });
-    expect(score(answers(0, { limit_L1: pick("breaks") }))).toMatchObject({ verdict: "no", reason: null });
+    expect(score(answers(0, { limit_L1: pick("breaks") }))).toMatchObject({ verdict: "no", reason: "May break: Night shifts" });
     const unclear = score(answers(1, { limit_L1: pick("unclear") }));
     expect(unclear).toMatchObject({ verdict: "good", score_breakdown: { limits: [{ limit: "Night shifts", status: "unclear", quote: null }] } });
   });

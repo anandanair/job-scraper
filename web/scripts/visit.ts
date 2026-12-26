@@ -36,7 +36,7 @@ async function report(ctx: TelemetryContext, summary: VisitSummary): Promise<voi
   const { found, checked, good, maybe, failed } = progress;
   console.log("[Visit] Done:", JSON.stringify(details, null, 2));
   ctx.setMetrics({
-    visit: { found, checked, good, maybe, failed, problems: summary.problems },
+    visit: { found, checked, good, maybe, failed, problems: summary.problems, sorterProblem: summary.sorterProblem },
     progress: firstRun ? firstRunProgress(progress, true, summary.sorterProblem) : stepProgress(progress),
   });
   ctx.setSummary([countsLine(progress), ...summary.problems].join(" "));

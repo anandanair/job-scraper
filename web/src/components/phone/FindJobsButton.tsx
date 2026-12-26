@@ -5,10 +5,11 @@ import { Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useLiveActivity } from "@/components/activity/LiveActivity";
 
-/** Phones: start a job search with the saved settings and follow it live. */
-export default function FindJobsButton({ className = "", quiet = false }: { className?: string; quiet?: boolean }) {
+/** Looks for jobs now and shows it live. `size="sm"` is for the computer. */
+export default function FindJobsButton({ className = "", quiet = false, size = "lg" }: { className?: string; quiet?: boolean; size?: "sm" | "lg" }) {
   const { activity, searching, setOpen } = useLiveActivity();
   const [starting, setStarting] = useState(false);
+  const icon = size === "sm" ? "size-3.5" : "size-5";
   const running = searching || Boolean(activity?.active);
 
   const start = async () => {
@@ -33,11 +34,11 @@ export default function FindJobsButton({ className = "", quiet = false }: { clas
       type="button"
       onClick={() => void start()}
       disabled={starting}
-      className={`inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-base font-semibold disabled:opacity-60 ${
-        quiet ? "border border-border bg-card text-foreground active:bg-muted" : "bg-primary text-primary-foreground active:bg-primary/90"
+      className={`inline-flex items-center justify-center rounded-full font-semibold disabled:opacity-60 cursor-pointer ${size === "sm" ? "h-8 shrink-0 gap-1.5 px-3.5 text-xs" : "h-12 gap-2 px-6 text-base"} ${
+        quiet ? "border border-border bg-card text-foreground hover:bg-surface-raised active:bg-muted" : "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/90"
       } ${className}`}
     >
-      {starting || running ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Search className="size-5" aria-hidden />}
+      {starting || running ? <Loader2 className={`${icon} animate-spin`} aria-hidden /> : <Search className={icon} aria-hidden />}
       {running ? "See progress" : "Find new jobs"}
     </button>
   );

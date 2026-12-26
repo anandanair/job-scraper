@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { markJobApplied, recordApply, saveScreeningVault, tailorResume, withTailoredResume } from "@/lib/apply/actions";
 import { emitHabitChanged } from "@/lib/habit-events";
 import {
@@ -10,7 +9,6 @@ import {
   Loader2,
   Rocket,
   Zap,
-  Sparkles,
   Target,
   ArrowRight,
   CheckCircle2,
@@ -48,6 +46,7 @@ import { useTriageActions } from "./useTriageActions";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
 import { homeCard } from "@/components/shared/surfaces";
+import FindJobsButton from "@/components/phone/FindJobsButton";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
@@ -593,13 +592,7 @@ export function DailyApplyHub({
                     Sort new matches ({triageJobs.length})
                   </button>
                 )}
-                <Link
-                  href="/settings?tab=cloud"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  <Sparkles className="size-4" />
-                  Find new jobs
-                </Link>
+                <FindJobsButton size="sm" className="h-10 px-5 text-sm" />
               </>
             )}
           </div>

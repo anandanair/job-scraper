@@ -46,11 +46,10 @@ export function legacyPerRunBatch(daily: number): number {
   return Math.max(1, Math.ceil(daily / LEGACY_RUNS_PER_DAY));
 }
 
-/** UTC ISO time of the most recent local midnight in `timezone`. */
-export function startOfTodayIso(timezone: string | null | undefined, now: Date = new Date()): string {
-  const tz = normalizeTimezone(timezone || "UTC");
+/** The date and time on the wall in `timezone`, and how far that is from UTC. */
+function wallClock(timeZone: string, at: number): { midnight: number; offset: number } {
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
+    timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -58,15 +57,19 @@ export function startOfTodayIso(timezone: string | null | undefined, now: Date =
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(now);
+  }).formatToParts(at);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  const y = get("year");
-  const m = get("month");
-  const d = get("day");
-  // Offset of the zone right now (local wall clock minus UTC), in ms.
-  const localAsUtc = Date.UTC(y, m - 1, d, get("hour"), get("minute"), get("second"));
-  const offsetMs = localAsUtc - Math.floor(now.getTime() / 1000) * 1000;
-  return new Date(Date.UTC(y, m - 1, d) - offsetMs).toISOString();
+  const midnight = Date.UTC(get("year"), get("month") - 1, get("day"));
+  const wall = midnight + ((get("hour") * 60 + get("minute")) * 60 + get("second")) * 1000;
+  return { midnight, offset: wall - Math.floor(at / 1000) * 1000 };
+}
+
+/** UTC ISO time of the most recent local midnight in `timezone`. */
+export function startOfTodayIso(timezone: string | null | undefined, now: Date = new Date()): string {
+  const tz = normalizeTimezone(timezone || "UTC");
+  const { midnight, offset } = wallClock(tz, now.getTime());
+  // The clocks may have changed since midnight, so the offset at midnight is the one that counts.
+  return new Date(midnight - wallClock(tz, midnight - offset).offset).toISOString();
 }
 
 /** Skipped jobs a day may spot-check: a quarter of the scoring limit, so new jobs keep the rest. */

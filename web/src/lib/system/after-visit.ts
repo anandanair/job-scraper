@@ -35,9 +35,8 @@ export async function tailoringDue(supabase: SupabaseClient, now: Date = new Dat
   return !data.some(({ status, metrics }) => status === "failed" || Number((metrics as { failed_count?: number } | null)?.failed_count) > 0);
 }
 
-/** Whether the last stored visit already told the user about exactly these problems today. */
+/** Whether the history needs nothing new: the last visit in it had the same problems, or none as well. */
 export async function alreadyReported(supabase: SupabaseClient, problems: string[], timezone: string | null | undefined, now: Date = new Date()): Promise<boolean> {
-  if (problems.length === 0) return true;
   const { data, error } = await supabase
     .from("automation_runs")
     .select("metrics")
@@ -48,5 +47,5 @@ export async function alreadyReported(supabase: SupabaseClient, problems: string
     .limit(1);
   if (error) return false;
   const told = (data[0]?.metrics as { visit?: { problems?: string[] } } | null)?.visit?.problems ?? [];
-  return problems.every((problem) => told.includes(problem));
+  return problems.length === told.length && problems.every((problem) => told.includes(problem));
 }

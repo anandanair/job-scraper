@@ -40,6 +40,8 @@ describe("startOfTodayIso", () => {
     // 2026-12-18 03:00 UTC is 22:00 on Dec 17 in New York (UTC-5) -> midnight 2026-12-17T05:00Z
     expect(startOfTodayIso("America/New_York", new Date("2026-12-18T03:00:00Z"))).toBe("2026-12-17T05:00:00.000Z");
     expect(startOfTodayIso("UTC", new Date("2026-12-18T23:59:59Z"))).toBe("2026-12-18T00:00:00.000Z");
+    // The clocks changed at night: midnight was still in summer time.
+    expect(startOfTodayIso("Europe/London", new Date("2026-10-25T12:00:00Z"))).toBe("2026-10-24T23:00:00.000Z");
   });
 });
 

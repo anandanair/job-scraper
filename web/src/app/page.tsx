@@ -14,6 +14,7 @@ import { describeJourney } from "@/components/jobs/tracker/journey-text";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import TodayList from "@/components/phone/home/TodayList";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
+import StatusLine from "@/components/queue/StatusLine";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,10 @@ export default async function Home() {
       <FirstRunBanner />
       <ResumeReviewCard />
 
+      <HideDuringFirstRun>
+        <StatusLine className="mb-3 shrink-0 px-1.5 md:mb-2" />
+      </HideDuringFirstRun>
+
       {isScrapeStale && (
         <HideDuringFirstRun>
           <div className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-full border border-warning-border/70 bg-warning-soft/60 py-1.5 pl-4 pr-1.5 text-xs text-warning-soft-foreground max-md:hidden">
@@ -90,12 +95,7 @@ export default async function Home() {
                 ? "Your job list hasn't been updated in over a day."
                 : "No job search has run yet."}
             </span>
-            <Link
-              href="/settings?tab=cloud"
-              className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-3 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
-            >
-              Find new jobs
-            </Link>
+            <FindJobsButton quiet size="sm" />
           </div>
           <div className="mx-1.5 mb-3 flex flex-col gap-3 rounded-2xl border border-warning-border/70 bg-warning-soft/60 p-4 md:hidden">
             <p className="text-sm text-warning-soft-foreground">

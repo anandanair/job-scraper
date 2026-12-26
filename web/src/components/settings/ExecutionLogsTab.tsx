@@ -12,11 +12,13 @@ import {
   ChevronDown,
   Square,
   Radio,
+  CalendarDays,
 } from "lucide-react";
 import { AutomationRun, AutomationWorkflowId } from "@/types";
 import { subscribeToTable } from "@/lib/realtime/subscribe";
 import { useSearchParams } from "next/navigation";
 import { RunReportPanel, RunTarget } from "@/components/activity/RunReportPanel";
+import DayReport from "@/components/queue/DayReport";
 import { RunHistoryRow } from "./RunHistoryRow";
 import { toast } from "sonner";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
@@ -35,7 +37,7 @@ const WORKFLOW_FILTERS: { id: string; label: string; workflowId?: AutomationWork
   { id: "all", label: "All tasks" },
   { id: "first_run", label: "First search", workflowId: "first_run" },
   { id: "visit", label: "Find jobs", workflowId: "visit" },
-  { id: "scrape_jobs", label: "Daily search", workflowId: "scrape_jobs" },
+  { id: "scrape_jobs", label: "Older searches", workflowId: "scrape_jobs" },
   { id: "score_jobs", label: "Score jobs", workflowId: "score_jobs" },
   { id: "customize_resumes", label: "Tailor resumes", workflowId: "customize_resumes" },
   { id: "job_manager", label: "Cleanup", workflowId: "job_manager" },
@@ -53,6 +55,7 @@ type RealtimeConnectionStatus = "connecting" | "live" | "paused" | "offline";
 
 export function ExecutionLogsTab() {
   const { isDemo } = useDemoMode();
+  const [showDay, setShowDay] = useState(false);
   const [allRuns, setAllRuns] = useState<AutomationRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedWorkflow, setSelectedWorkflow] = useState("all");
@@ -248,6 +251,15 @@ export function ExecutionLogsTab() {
 
             <button
               type="button"
+              onClick={() => setShowDay(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground-secondary hover:bg-muted hover:text-foreground transition-colors cursor-pointer"
+            >
+              <CalendarDays className="size-3.5" />
+              <span>Report by day</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setRealtimeEnabled((prev) => !prev)}
               title={
                 realtimeEnabled
@@ -407,7 +419,7 @@ export function ExecutionLogsTab() {
             <Terminal className="mx-auto mb-2 size-7 text-subtle-foreground opacity-60" />
             <p className="text-sm font-semibold text-foreground-secondary">No runs recorded yet</p>
             <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-              Runs appear here whenever scraping, scoring, resume tailoring, or cleanup finishes.
+              Runs appear here after Shortlisted looked for jobs, tailored resumes or checked older jobs.
             </p>
           </SettingsCard>
         ) : (
@@ -417,6 +429,7 @@ export function ExecutionLogsTab() {
         )}
       </div>
 
+      <DayReport open={showDay} onClose={() => setShowDay(false)} />
       <RunReportPanel target={reportTarget} onClose={() => setReportTarget(null)} />
     </div>
   );

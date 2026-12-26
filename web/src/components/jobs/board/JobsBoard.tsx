@@ -20,6 +20,7 @@ import JobRow from "./JobRow";
 import { useMoveJob } from "@/components/jobs/useMoveJob";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import FindJobsButton from "@/components/phone/FindJobsButton";
+import StatusLine from "@/components/queue/StatusLine";
 import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
 
 import { AppSelect } from "@/components/ui/app-select";
@@ -351,6 +352,8 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
             </button>
           </div>
         </div>
+
+        <StatusLine className="px-1.5 md:px-0" />
 
         <nav className="flex gap-1 overflow-x-auto rounded-full border border-border/70 bg-muted/70 p-1 sm:inline-flex" aria-label="Job lists">
           {TABS.map((t) => {

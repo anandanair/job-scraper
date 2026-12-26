@@ -74,5 +74,7 @@ describe("a visit that did nothing", () => {
     await told(["No key."]);
     expect(await alreadyReported(supabase, ["No key."], "UTC", now)).toBe(true);
     expect(await alreadyReported(supabase, ["No key.", "Blocked."], "UTC", now)).toBe(false);
+    // It works again: that is news, and the status line reads it.
+    expect(await alreadyReported(supabase, [], "UTC", now)).toBe(false);
   });
 });
