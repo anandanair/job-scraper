@@ -44,7 +44,7 @@ All work is committed on `feat/search-plan`. It is not merged, and **the branch 
 
 In the worktree app (`npm run dev` in `web/`). The database is up to date.
 
-- [ ] Settings → Finding Jobs: open the GitHub dialog and read it, without connecting
+- [ ] Settings → Finding Jobs: "On GitHub" says it needs your data in the cloud. The connect dialog only opens with a Supabase database, so this one can't show it
 - [ ] Settings → Demo mode: turn it on, then look at Home (status line and its report), the three Jobs tabs, Analytics and the run history. If the demo was open before, press "Reset sample data" first
 - [ ] Your own run history: open a run from before 2026-12-26. It shows its summary and log
 - [ ] Find new jobs once
