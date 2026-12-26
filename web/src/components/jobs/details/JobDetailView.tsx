@@ -473,7 +473,7 @@ export default function JobDetailView({
         disabled={isUpdatingInterest}
         aria-pressed={job.is_interested === true}
         className={segmentItem(job.is_interested === true)}
-        title="Keep this job near the top"
+        title="Interested: move this job there and write its resume"
       >
         <ThumbsUp className={`size-3.5 ${job.is_interested === true ? "fill-primary text-primary" : ""}`} />
         <span className={isPane ? "sr-only" : "max-sm:sr-only"}>Interested</span>
