@@ -380,6 +380,93 @@ export async function fetchAshbyCompanyJobs(
   }
 }
 
+export interface CompanyPageJob {
+  job_id: string;
+  title: string;
+  company: string;
+  location: string | null;
+  url: string;
+  posted_at: string | null;
+}
+
+type CompanyPageSite = "greenhouse" | "lever" | "ashby";
+
+const COMPANY_PAGE_SITES: {
+  id: CompanyPageSite;
+  prefix: string;
+  url: (slug: string) => string;
+  read: (body: any, slug: string) => (Omit<CompanyPageJob, "job_id" | "company" | "title"> & { id: string | number; title?: string })[];
+}[] = [
+  {
+    id: "greenhouse",
+    prefix: "gh",
+    url: (slug) => `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs`,
+    read: (body, slug) =>
+      ((body?.jobs ?? []) as (GreenhouseJobItem & { first_published?: string })[]).map((j) => ({
+        id: j.id,
+        title: j.title,
+        location: j.location?.name?.trim() || null,
+        url: j.absolute_url || `https://boards.greenhouse.io/${slug}/jobs/${j.id}`,
+        posted_at: j.first_published || j.updated_at || null,
+      })),
+  },
+  {
+    id: "lever",
+    prefix: "lever",
+    url: (slug) => `https://api.lever.co/v0/postings/${slug}?mode=json`,
+    read: (body, slug) =>
+      (Array.isArray(body) ? (body as LeverJobItem[]) : []).map((j) => ({
+        id: j.id,
+        title: j.text,
+        location: j.categories?.location?.trim() || null,
+        url: j.hostedUrl || j.applyUrl || `https://jobs.lever.co/${slug}/${j.id}`,
+        posted_at: j.createdAt ? new Date(j.createdAt).toISOString() : null,
+      })),
+  },
+  {
+    id: "ashby",
+    prefix: "ashby",
+    url: (slug) => `https://api.ashbyhq.com/posting-api/job-board/${slug}`,
+    read: (body, slug) =>
+      ((body?.jobs ?? []) as AshbyJobItem[]).map((j) => ({
+        id: j.id,
+        title: j.title,
+        location: j.location?.trim() || (j.isRemote ? "Remote" : null),
+        url: j.jobUrl || `https://jobs.ashbyhq.com/${slug}/${j.id}`,
+        posted_at: j.publishedAt || null,
+      })),
+  },
+];
+
+/**
+ * Every job on a company's page, without the text: big companies list hundreds of jobs. Looks on
+ * Greenhouse, Lever and Ashby in turn. `jobs` is empty when the company has none; null means no
+ * site has the company, or none could be read.
+ */
+export async function listCompanyJobs(companySlug: string): Promise<{ site: CompanyPageSite; jobs: CompanyPageJob[] } | null> {
+  const slug = companySlug.trim().toLowerCase();
+  let empty: CompanyPageSite | null = null;
+  for (const site of COMPANY_PAGE_SITES) {
+    try {
+      const res = await fetch(site.url(encodeURIComponent(slug)), {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) continue;
+      const jobs = site.read(await res.json(), slug).flatMap(({ id, title, ...job }) =>
+        title?.trim()
+          ? [{ ...job, job_id: `${site.prefix}_${slug}_${id}`, title: title.trim(), company: slug.charAt(0).toUpperCase() + slug.slice(1) }]
+          : []
+      );
+      if (jobs.length > 0) return { site: site.id, jobs };
+      empty ??= site.id;
+    } catch (err) {
+      console.warn(`[Company pages] Couldn't read '${slug}' on ${site.id}:`, (err as Error).message);
+    }
+  }
+  return empty ? { site: empty, jobs: [] } : null;
+}
+
 /**
  * Dispatches company ATS searches across Greenhouse, Lever, and Ashby.
  */

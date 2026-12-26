@@ -5,7 +5,6 @@ import {
   LinkedInConfig,
   LinkedInFunnelMetrics,
   LinkedInFunnelResult,
-  LinkedInBlockInfo,
   FunnelHooks,
 } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
@@ -16,15 +15,8 @@ import { triageLinkedInCandidates } from "./linkedin-triage";
 import type { QueryCandidateBatch } from "./title-relevance";
 import type { DreamJobProfile, Resume } from "@/types";
 import type { SearchPlan } from "../plan/types";
-import { ImpersonationUnavailableError, IMPIT_FIX_HINT } from "../impit-client";
-import {
-  LinkedInRunGuard,
-  acceptLanguageFor,
-  blockReasonFor,
-  describeLinkedInBlock,
-  guardedLinkedInFetch,
-} from "./linkedin-transport";
-import { currentEnvironment, getCooldown, recordBlock, recordClean } from "./cooldowns";
+import { LinkedInRunGuard, acceptLanguageFor, guardedLinkedInFetch } from "./linkedin-transport";
+import { withLinkedInPause } from "./linkedin-pause";
 import { linkedInJobUrl, recordTriage, recordWinners } from "../sightings/funnel-record";
 
 function sleep(ms: number) {
@@ -39,6 +31,13 @@ function randomBetween(min: number, max: number): number {
 function paceSeconds(guard: LinkedInRunGuard, normal: [number, number], slowed: [number, number]): number {
   const [min, max] = guard.slowed ? slowed : normal;
   return randomBetween(min, max);
+}
+
+export async function pauseBetweenSearches(guard: LinkedInRunGuard, config: LinkedInConfig): Promise<void> {
+  const cushion = guard.slowed ? 10 : 0;
+  const seconds = randomBetween(config.searchQueryMinDelay + cushion, config.searchQueryMaxDelay + cushion);
+  console.log(`[LinkedIn] Waiting ${seconds.toFixed(2)}s before the next search...`);
+  await sleep(seconds * 1000);
 }
 
 function timeoutMs(config?: LinkedInConfig): number {
@@ -61,6 +60,8 @@ export interface FetchLinkedInPhase1Options {
   guard?: LinkedInRunGuard;
   /** Called when the search ended early because a request failed. */
   onFailed?: () => void;
+  /** Gets each page's jobs as they come. The search goes on while it returns true. */
+  onPage?: (jobs: CandidateJob[]) => Promise<boolean>;
 }
 
 /** Search pages a whole run may read at worst: five searches of six pages (ten cards a page). */
@@ -148,6 +149,7 @@ export async function fetchLinkedInJobIds(
 
     console.log(`[LinkedIn] Found ${jobElements.length} potential job elements on this page.`);
     let jobsFoundThisIteration = 0;
+    const firstOfPage = candidateJobs.length;
 
     for (const el of jobElements) {
       const $el = $(el);
@@ -183,6 +185,11 @@ export async function fetchLinkedInJobIds(
     console.log(`[LinkedIn] Added ${jobsFoundThisIteration} unique job IDs from this page.`);
     if (jobsFoundThisIteration === 0 && jobElements.length > 0) {
       console.log("[LinkedIn] Found elements but no new job IDs extracted. End of relevant results.");
+      break;
+    }
+
+    if (adaptiveOptions?.onPage && !(await adaptiveOptions.onPage(candidateJobs.slice(firstOfPage)))) {
+      console.log(`[LinkedIn] Nothing new on the page at start=${start}. Stopping this search.`);
       break;
     }
 
@@ -389,11 +396,6 @@ export interface LinkedInGlobalFunnelOptions {
   hooks?: FunnelHooks;
 }
 
-/** GitHub runs log in UTC, so name the zone there; local runs use the computer's own time. */
-function messageTimeZone(): string | undefined {
-  return currentEnvironment() === "github" ? "UTC" : undefined;
-}
-
 /**
  * Smart Global LinkedIn Funnel:
  * 0. Skips LinkedIn entirely while an earlier rate limit / block pause is in force.
@@ -450,64 +452,14 @@ export async function runLinkedInGlobalFunnel(
     return { jobs: [], metrics: emptyMetrics };
   }
 
-  const announce = (blocked: LinkedInBlockInfo) => {
-    hooks?.onProgress?.({ kind: "blocked", reason: blocked.reason, until: blocked.until, message: blocked.message });
-    return blocked;
-  };
-
-  // 0. An earlier run hit a block: don't touch LinkedIn until the pause ends.
-  const paused = await getCooldown(supabase, "linkedin");
-  if (paused) {
-    const reason = blockReasonFor(paused.state);
-    const blocked = announce({
-      reason,
-      until: paused.until.toISOString(),
-      message: describeLinkedInBlock(reason, paused.until, { pausedBefore: true, timeZone: messageTimeZone() }),
-      pausedBefore: true,
-    });
-    console.log(`[LinkedIn] Skipping LinkedIn: paused until ${paused.until.toISOString()} after an earlier ${paused.state}.`);
-    return { jobs: [], metrics: emptyMetrics, blocked };
-  }
-
-  // Patient: throttles are waited out (1, 2, 4 min, then 10-min breaks, up to 45 min a run).
-  const guard = new LinkedInRunGuard({
-    onCooldown: (seconds, attempt) => hooks?.onProgress?.({ kind: "cooling_down", seconds, attempt }),
-  });
   const detailedNewJobs: ScrapedJob[] = [];
-  let metrics: LinkedInFunnelMetrics = emptyMetrics;
+  const { value, blocked } = await withLinkedInPause(supabase, hooks?.onProgress, runFunnelSteps);
+  const metrics = value ?? emptyMetrics;
+  return blocked
+    ? { jobs: detailedNewJobs, metrics, blocked }
+    : { jobs: detailedNewJobs, metrics, searchedTerms: [...searched] };
 
-  try {
-    metrics = await runFunnelSteps();
-  } catch (err) {
-    if (!(err instanceof ImpersonationUnavailableError)) throw err;
-    console.warn(`[LinkedIn] Skipping LinkedIn: browser impersonation (impit) could not load (${err.reason}). ${IMPIT_FIX_HINT}`);
-    const blocked = announce({
-      reason: "no_impersonation",
-      until: null,
-      message: describeLinkedInBlock("no_impersonation", null),
-      pausedBefore: false,
-    });
-    return { jobs: detailedNewJobs, metrics, blocked };
-  }
-
-  if (guard.stopped) {
-    const { state, status, retryAfterMs } = guard.stopped;
-    const until = await recordBlock(supabase, "linkedin", state, status, retryAfterMs);
-    const reason = blockReasonFor(state);
-    const blocked = announce({
-      reason,
-      until: until.toISOString(),
-      message: describeLinkedInBlock(reason, until, { timeZone: messageTimeZone() }),
-      pausedBefore: false,
-    });
-    console.warn(`[LinkedIn] ${blocked.message}`);
-    return { jobs: detailedNewJobs, metrics, blocked };
-  }
-
-  await recordClean(supabase, "linkedin");
-  return { jobs: detailedNewJobs, metrics, searchedTerms: [...searched] };
-
-  async function runFunnelSteps(): Promise<LinkedInFunnelMetrics> {
+  async function runFunnelSteps(guard: LinkedInRunGuard): Promise<LinkedInFunnelMetrics> {
     const { existingIds, companyTitleKeys, companyTitleToJobId } = await getExistingJobsCache(supabase);
     const targetBuffer = Math.max(10, Math.ceil((remainingQuota * 2) / queries.length));
     const adaptiveMaxStart = maxStartFor(queries.length, config.maxStart);
@@ -539,12 +491,7 @@ export async function runLinkedInGlobalFunnel(
       batches.push({ query, queryIndex: i, candidates });
       perQueryYield[query] = { raw: candidates.length, selected: 0 };
 
-      if (i < queries.length - 1 && !guard.stopped) {
-        const cushion = guard.slowed ? 10 : 0;
-        const queryDelay = randomBetween(config.searchQueryMinDelay + cushion, config.searchQueryMaxDelay + cushion);
-        console.log(`[LinkedIn] Waiting ${queryDelay.toFixed(2)}s before next Phase 1 query...`);
-        await sleep(queryDelay * 1000);
-      }
+      if (i < queries.length - 1 && !guard.stopped) await pauseBetweenSearches(guard, config);
     }
 
     const totalCandidates = batches.reduce((sum, b) => sum + b.candidates.length, 0);

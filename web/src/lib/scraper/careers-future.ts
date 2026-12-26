@@ -19,11 +19,14 @@ interface CFCompany {
   name?: string;
 }
 
-interface CFSearchResultItem {
+export interface CFSearchResultItem {
   uuid?: string;
   title?: string;
   hiringCompany?: CFCompany;
   postedCompany?: CFCompany;
+  metadata?: {
+    newPostingDate?: string;
+  };
 }
 
 interface CFSearchResponse {
@@ -55,7 +58,7 @@ interface CFJobDetailResponse {
   };
 }
 
-function getCompanyName(item: { hiringCompany?: CFCompany; postedCompany?: CFCompany }): string | null {
+export function getCompanyName(item: { hiringCompany?: CFCompany; postedCompany?: CFCompany }): string | null {
   if (item.hiringCompany?.name && item.hiringCompany.name.trim()) {
     return item.hiringCompany.name.trim();
   }
@@ -99,16 +102,33 @@ async function fetchSkillSuggestions(jobTitle: string, timeoutMs: number = 30000
   }
 }
 
-/**
- * 2. Search for jobs and handle pagination.
- */
+/** 2. Every job for a search word, however many pages that is. */
 export async function fetchCareersFutureJobs(
   searchQuery: string,
   config: CareersFutureConfig
 ): Promise<CFSearchResultItem[]> {
+  const allItems: CFSearchResultItem[] = [];
+  await searchCareersFuture(searchQuery, config, async (page) => {
+    allItems.push(...page);
+    return true;
+  });
+  console.log(`[CareersFuture] Completed search for '${searchQuery}'. Total candidate items: ${allItems.length}`);
+  return allItems;
+}
+
+/**
+ * Reads the results page by page (100 jobs each, newest first) and hands each page to `onPage`,
+ * which says whether to go on. Returns false when a page couldn't be read. Errors from `onPage`
+ * itself are passed on.
+ */
+export async function searchCareersFuture(
+  searchQuery: string,
+  config: CareersFutureConfig,
+  onPage: (items: CFSearchResultItem[]) => Promise<boolean>,
+  maxPages = Infinity
+): Promise<boolean> {
   const skillUuids = await fetchSkillSuggestions(searchQuery, config.requestTimeoutSeconds * 1000);
 
-  const allItems: CFSearchResultItem[] = [];
   let currentSearchUrl: string | null = `${CF_SEARCH_BASE_URL}?limit=100&page=0`;
   let totalApiCalls = 0;
 
@@ -122,9 +142,10 @@ export async function fetchCareersFutureJobs(
     skillUuids,
   };
 
-  try {
-    while (currentSearchUrl) {
-      totalApiCalls++;
+  while (currentSearchUrl && totalApiCalls < maxPages) {
+    totalApiCalls++;
+    let data: CFSearchResponse;
+    try {
       console.log(`[CareersFuture] API Call ${totalApiCalls}: POST ${currentSearchUrl}`);
 
       const res = await fetch(currentSearchUrl, {
@@ -139,29 +160,26 @@ export async function fetchCareersFutureJobs(
 
       if (!res.ok) {
         console.error(`[CareersFuture] Search returned status ${res.status} on page ${totalApiCalls}`);
-        break;
+        return false;
       }
-
-      const data = (await res.json()) as CFSearchResponse;
-      const pageResults = data.results || [];
-      allItems.push(...pageResults);
-
-      console.log(`[CareersFuture] Page ${totalApiCalls} returned ${pageResults.length} items (Total: ${allItems.length}).`);
-
-      if (totalApiCalls === 1 && typeof data.total === "number") {
-        console.log(`[CareersFuture] API reports total potential matching jobs: ${data.total}`);
-      }
-
-      // Check next page link
-      const nextHref = data._links?.next?.href;
-      currentSearchUrl = nextHref && nextHref.startsWith("http") ? nextHref : null;
+      data = (await res.json()) as CFSearchResponse;
+    } catch (err) {
+      console.error("[CareersFuture] Exception during job search pagination:", err);
+      return false;
     }
-  } catch (err) {
-    console.error("[CareersFuture] Exception during job search pagination:", err);
-  }
 
-  console.log(`[CareersFuture] Completed search for '${searchQuery}'. Total candidate items: ${allItems.length}`);
-  return allItems;
+    const pageResults = data.results || [];
+    console.log(`[CareersFuture] Page ${totalApiCalls} returned ${pageResults.length} items.`);
+    if (totalApiCalls === 1 && typeof data.total === "number") {
+      console.log(`[CareersFuture] API reports total potential matching jobs: ${data.total}`);
+    }
+    if (!(await onPage(pageResults))) break;
+
+    // Check next page link
+    const nextHref = data._links?.next?.href;
+    currentSearchUrl = nextHref && nextHref.startsWith("http") ? nextHref : null;
+  }
+  return true;
 }
 
 /**
