@@ -8,7 +8,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16%20(React%2019)-black?style=flat-square&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 
-**Shortlisted finds jobs for you every day, scores each one against your resume, tailors your resume and cover letter for the best matches, and keeps track of every application.**
+**Shortlisted finds jobs for you through the day, scores each one against your resume, tailors your resume and cover letter for the best matches, and keeps track of every application.**
 It runs on your own computer as a desktop app for Windows and Mac. You bring your own AI key (Gemini has a free tier), and your data stays with you.
 
 *Formerly **JobTrack** (`anandanair/job-scraper`). Existing installs keep working and move over by themselves.*
@@ -21,7 +21,7 @@ It runs on your own computer as a desktop app for Windows and Mac. You bring you
 
 <br />
 
-<img src="docs/images/demo.gif" alt="A tour of Shortlisted: Daily Apply, Top Matches, Company Intel, a tailored resume, the application tracker and analytics" width="900" />
+<img src="docs/images/demo.gif" alt="A tour of Shortlisted: Daily Apply, matches, Company Intel, a tailored resume, the application tracker and analytics" width="900" />
 
 <sub>All screenshots show demo mode: a made-up person and fictional companies.</sub>
 
@@ -33,9 +33,9 @@ It runs on your own computer as a desktop app for Windows and Mac. You bring you
 
 ## ✨ Why Shortlisted?
 
-- **It does the searching for you.** Shortlisted checks LinkedIn, company career pages (Greenhouse, Lever, Ashby), RemoteOK and Singapore's CareersFuture on a schedule, for any job title and any country.
+- **It does the searching for you.** Shortlisted checks LinkedIn, company career pages (Greenhouse, Lever, Ashby), RemoteOK and Singapore's CareersFuture every hour, for any job title and any country.
 - **It tells you what's worth your time.** Every job gets a match score against your resume, with the skills you have, the ones you're missing and anything to watch out for.
-- **Every application gets its own resume.** For your best matches it writes a tailored resume that keeps your real history, plus a cover letter, screening answers and interview prep.
+- **Every application gets its own resume.** For the jobs you like it writes a tailored resume that keeps your real history, plus a cover letter, screening answers and interview prep.
 - **One calm daily routine.** Pick today's jobs, apply step by step with everything ready to copy, and build a streak.
 - **Your data stays yours.** Everything is kept on your computer by default. No account to sign up for, and the AI runs with your own key: Gemini, OpenAI, Anthropic, Fireworks, or a local model through Ollama.
 
@@ -83,7 +83,7 @@ This installs Shortlisted into `~/Shortlisted`, adds a shortcut and opens `http:
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanandanair%2Fshortlisted&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY)
 
-Runs the app on Vercel, keeps your data in a free [Supabase](https://supabase.com) project and runs the daily searches with GitHub Actions on your fork.
+Runs the app on Vercel, keeps your data in a free [Supabase](https://supabase.com) project and looks for jobs every hour with GitHub Actions on your fork.
 
 ### Using more than one computer?
 
@@ -118,12 +118,12 @@ Apply step by step. Your tailored resume, contact details, screening answers and
 </details>
 
 <details open>
-<summary><strong>Top Matches: scores, skill gaps and next steps</strong></summary>
+<summary><strong>Matches: scores, skill gaps and next steps</strong></summary>
 <br />
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/top-matches-dark.png" />
-    <img src="docs/images/top-matches-light.png" alt="Top Matches with match score, matching and missing skills, and steps to apply" width="900" />
+    <img src="docs/images/top-matches-light.png" alt="A match with match score, matching and missing skills, and steps to apply" width="900" />
   </picture>
 </p>
 See how well each job fits, which skills you have and which you're missing, and what's left to do before you apply.
@@ -185,10 +185,11 @@ Your streak, weekly goal, a year of activity and how your applications are going
 - **Sources:** LinkedIn, company career pages on **Greenhouse**, **Lever** and **Ashby**, **RemoteOK**, and Singapore's **CareersFuture** (used only when you target Singapore).
 - **Any job, any country:** search for any job title in the places you choose, including remote.
 - **Add any job by link:** paste a job URL and Shortlisted reads the posting for you.
-- **Gentle on job sites:** at most 30 new jobs per source each day, so your searches don't get blocked.
+- **Your own search plan:** the AI asks what you want next and makes one plan that every search and score follows.
+- **Gentle on job sites:** a little every hour, with a daily limit per site that drops when a site asks to slow down.
 
 ### Scoring and research
-- **One score, two halves:** can you get the job, and is it what you want? Jobs that break one of your limits, like your lowest pay, never count as good matches. Turn on **dream mode** to look up each company first.
+- **One score, two halves:** can you get the job, and is it what you want? Jobs that break one of your limits, like your lowest pay, never count as good matches. Close ones wait in a **Maybe** tab with the reason.
 - **Skill gaps and red flags:** see what you have, what you're missing and what to watch out for in every job.
 - **Company Intel:** ratings, company facts, recent news and discussions, and an AI summary of the company's culture and risks.
 
@@ -201,7 +202,7 @@ Your streak, weekly goal, a year of activity and how your applications are going
 - **Application tracker:** statuses, interview steps, contacts, notes and follow-up reminders.
 
 ### Running in the background
-- **Runs on a schedule:** the desktop app checks for new jobs from the system tray (with **Launch at Login**). Other installs use Windows Task Scheduler, a macOS LaunchAgent or cron. You can also run searches with GitHub Actions in the cloud.
+- **Looks every hour:** the desktop app checks for new jobs from the system tray (with **Launch at Login**). Other installs use Windows Task Scheduler, a macOS LaunchAgent or cron. You can also run searches with GitHub Actions in the cloud.
 - **One-click updates:** Shortlisted tells you when a new version is out and updates itself, keeping your data and settings.
 - **Backups:** download a backup of your data and restore it in **Settings → Data**.
 - **Themes:** light, dark or system, plus five color themes.

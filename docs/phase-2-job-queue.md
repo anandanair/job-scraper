@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
-> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 5.** The app finds jobs through visits, and every screen shows them. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read [phase-2-handoff.md](phase-2-handoff.md) first, then this file, and start at [Build steps](#build-steps), step 6.
+> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 6.** The app and GitHub find jobs through visits, every screen shows them, and the old search is gone. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
+> **To resume:** read [phase-2-handoff.md](phase-2-handoff.md) first, then this file, and start at [Build steps](#build-steps), step 7.
 
 ## In short
 
@@ -234,7 +234,7 @@ Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tab
 - `job_queue` keeps the search word and kind of work, which learning needs.
 - Maybe jobs are real job rows with `jobs.job_state = 'maybe'`, `maybe_reason` and `moved_to_list_at`. This replaced the planned `match_tier` column: every list and count already asks for `job_state = 'new'`, so Maybe jobs stay out of them, also in older versions on the same database.
 - `app_settings`: which sorter, the sorter key (hidden like the main key; empty means reuse the Gemini key), and the daily goals.
-- `job_sightings` stays as the history behind the report.
+- `job_sightings` is no longer written or read. It stays for older versions on the same database.
 - `automation_runs` keeps only 100 rows, about 4 days of hourly visits. A visit that did nothing isn't stored, and the report is shown per day.
 - `schedule_hour` and `schedule_minute` stay in the database for older installs but are no longer used.
 
@@ -315,7 +315,6 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *The first search takes 2 search words and 5 posts per site. The visit after it leaves LinkedIn alone when other sites are on, because a second round straight away could halve the next day's limit.*
 - *The run history has "Looked for jobs": new, checked, good and maybe, and what each site gave. An hourly visit that did nothing isn't stored, unless it has a problem the last visit of that day didn't report.*
 - *Real run on a copy of the user's data through the hourly script: 21 jobs checked in under 4 minutes, 0 good and 1 maybe, because the most promising ones had been read earlier. LinkedIn said "slow down" on the first post, so the visit read one and stopped. Two attempts to start another visit meanwhile were refused.*
-- *Still old: GitHub does its daily search (step 6).*
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 
@@ -327,7 +326,7 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *The user's test on 2026-12-26: a visit with 4 words found 109 jobs and read none, because LinkedIn slowed us down on the fourth word. Visits the user asks for now search 2 words, and a visit that stops early says why. The time left is worked out from the pauses (`eta.ts`).*
 - *After "Interested", the job page shows that the resume is being written, that it didn't work, or that today's limit is reached (`resume-status` route, kept in memory).*
 - *Phone: the link now passes on Next's live updates while developing. Without them no page could be clicked. A phone that lands on setup is told to finish it on the computer.*
-- *"Schedule & Limits" is now "Finding Jobs". The time picker, jobs scored a day and limits per site are gone from the screen. GitHub keeps using the saved numbers until step 6.*
+- *"Schedule & Limits" is now "Finding Jobs". The time picker, jobs scored a day and limits per site are gone from the screen.*
 - *The cost estimate counts explanations (8 a day), resumes, and sorting only when the main AI does it.*
 - *The Google key for sorting has its own card under AI Model. People without one see a card on Home once: add a free key, or keep the main AI.*
 - *Setup asks for the Google key, tests it at once and saves it, then asks for the main AI. That key also works for Gemini as the main AI, in setup and in Settings, and is never used for another service. After "Sort with my main AI instead", choosing Gemini still uses Google's free sorter, because the key is the same.*
@@ -337,6 +336,14 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 **5b. Learning.** Moved to [Phase 6](job-finding-roadmap.md) on 2026-12-26 (decision 22): counting marks, suggestions, and the first 10 jobs for new users.
 
 **6. Move over and clean up.** GitHub workflows run one visit an hour. Remove the old path. Update the demo data, `memory/context.md` and release notes.
+
+*Built 2026-12-26.*
+- *The workflow files are unchanged. A fork's daily sync isn't allowed to change them, so a new version would stop the updates of every fork. Their commands do something else now: `check-schedule` decides whether to look, `get-scrape-matrix` starts one of the four jobs, and that job makes the visit for every site. `npm run score` does nothing.*
+- *GitHub skips the hour when Settings says this computer or "only when I ask", when the plan isn't approved, or when another visit is running. "Run workflow" on GitHub's page always runs.*
+- *About 7,300 lines of old code are gone, with "How we searched" and "Check this job". Old runs still open with their summary and log. The database columns and functions stay for older versions.*
+- *"How your searches did" in Analytics counts from `job_queue`. The new search never filled `job_sightings`, so the card would have been empty after 30 days.*
+- *The demo has 12 Maybe jobs, two weeks of queue rows, and visits that agree with the daily reports. "Add anyway" stays off there.*
+- *Checked on a copy of the user's database, without LinkedIn: `check-schedule` said yes, one visit found 164 new jobs and checked 10 (3 good, 5 maybe), and with "this computer" chosen the hour was skipped. A real run on GitHub can only be checked after the merge.*
 
 **7. Real use.** Run it for 3 days and check: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, and requests used. Also look through the jobs in "no" for good ones, and try plans of made-up people in other kinds of work, such as a nurse and an accountant.
 
@@ -360,5 +367,5 @@ The user tests the screens by hand. Automated checks stop at typecheck, lint, te
 
 ## Before merging
 
-- Phase 2 still waits for the baseline (around 2027-01-04) and Phase 0. Steps 2 and 6 already cover Phase 0's non-tech filter item.
+- Phase 2 still waits for the baseline (around 2027-01-04) and Phase 0. Step 6 already did Phase 0's non-tech filter item.
 - **Check the baseline figure.** The roadmap says 19% of jobs scored 50 or more. In the backup from 2026-12-21, 73% of 732 scored jobs were 50 or more, and 19% were 70 or more.

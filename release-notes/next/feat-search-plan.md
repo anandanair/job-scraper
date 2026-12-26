@@ -60,6 +60,9 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - A cost estimate that fits — It counts what your main AI does now: explaining jobs you open, writing resumes, and sorting if you let it.
 - Time left while it looks for jobs — You see about how long a search still takes, and why it stopped early if a job site slowed it down.
 - Clearer run history — Each look for jobs shows what was new, checked and good on every site.
+- GitHub looks every hour too — If your searches run on GitHub, it now does the same small visit every hour, and follows your plan and daily goals. You don't need to change anything there.
+- Search results you can compare — "How your searches did" in Analytics shows how many jobs each search found, how many were checked and how many were good.
+- A fuller demo — The demo now has Maybe jobs, a daily report and a run history.
 - Works for any kind of job — Title filters and scoring no longer assume you work in software.
 
 ### Before you update
@@ -70,6 +73,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - If you use Shortlisted on more than one computer with the same database, update all of them.
 - Jobs you already have keep their scores.
 - The daily search time and the limit on scored jobs are gone from Settings. Daily goals replace them.
+- "How we searched" and "Check this job" are gone from the run history. The daily report shows what was left out and why, and lets you add any job. Older runs still open with their summary and log.
 
 ### Fixed
 
