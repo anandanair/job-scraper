@@ -9,11 +9,12 @@ import { remainingToday, resolveDailyLimits, spotCheckLimit } from "@/lib/daily-
 import {
   buildScoreUpdate,
   evaluateScoreableJob,
-  loadBaseResumeText,
+  loadBaseResume,
   loadScoringSettings,
   probeScoringColumns,
   type ScoringSettings,
 } from "@/lib/scoring/score-one";
+import { GOOD_MATCH } from "@/lib/scoring";
 import { scoredToday, spotChecksToday } from "@/lib/scoring/daily-usage";
 import type { SightingRecorder, SightingEntry } from "./recorder";
 import {
@@ -69,16 +70,20 @@ export async function prepareChecks(
   opts: { linkedinConfig?: LinkedInConfig; scoring?: ScoringSettings; quick?: boolean } = {}
 ): Promise<SpotCheckDeps> {
   const scoring = opts.scoring ?? (await loadScoringSettings(supabase));
-  const baseResumeText = await loadBaseResumeText(supabase);
+  const resume = await loadBaseResume(supabase);
   const columns = await probeScoringColumns(supabase);
-  const evalCtx = { ...scoring, supabase, baseResumeText, companyIntelMemo: new Map() };
+  const evalCtx = { ...scoring, resume };
 
   return {
     // A single check the user is waiting on skips the long pause between LinkedIn pages.
     readPosting: postingReader(
       opts.quick ? { ...(opts.linkedinConfig ?? ({} as LinkedInConfig)), detailFetchMinDelay: 1, detailFetchMaxDelay: 3 } : opts.linkedinConfig
     ),
-    evaluate: (job) => evaluateScoreableJob(evalCtx, job),
+    evaluate: async (job) => {
+      const result = await evaluateScoreableJob(evalCtx, job);
+      // Reports count a check as good from GOOD_MATCH on, so anything less stays below it.
+      return result.verdict === "good" ? result : { ...result, total_score: Math.min(result.total_score, GOOD_MATCH - 1) };
+    },
     recordCheck: async (entry, score) => {
       await supabase
         .from("job_sightings")

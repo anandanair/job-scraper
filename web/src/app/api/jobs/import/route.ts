@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from "@/utils/supabase/server";
 import {
   buildScoreUpdate,
   evaluateScoreableJob,
-  loadBaseResumeText,
+  loadBaseResume,
   loadScoringSettings,
   probeScoringColumns,
 } from "@/lib/scoring/score-one";
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     try {
       const scoring = await loadScoringSettings(supabase);
       const evalResult = await evaluateScoreableJob(
-        { ...scoring, supabase, baseResumeText: await loadBaseResumeText(supabase), companyIntelMemo: new Map() },
+        { ...scoring, resume: await loadBaseResume(supabase) },
         {
           job_id: jobId,
           job_title: finalTitle,
@@ -92,17 +92,16 @@ export async function POST(request: Request) {
         }
       );
 
-      if (evalResult) {
-        const { data: updatedJob } = await supabase
-          .from("jobs")
-          .update(buildScoreUpdate(evalResult, await probeScoringColumns(supabase)))
-          .eq("job_id", jobId)
-          .select()
-          .single();
+      // Whatever the score, it stays on the list: the user chose this job.
+      const { data: updatedJob } = await supabase
+        .from("jobs")
+        .update(buildScoreUpdate(evalResult, await probeScoringColumns(supabase)))
+        .eq("job_id", jobId)
+        .select()
+        .single();
 
-        if (updatedJob) {
-          returnJob = updatedJob;
-        }
+      if (updatedJob) {
+        returnJob = updatedJob;
       }
     } catch (scoreErr) {
       console.warn("[ImportJob] Scoring failed after import:", scoreErr);

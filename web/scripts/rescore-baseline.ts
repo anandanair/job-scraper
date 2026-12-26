@@ -6,7 +6,7 @@ import { MIN_PART } from "../src/lib/scoring";
 import { compareScores, countLikes, evenSample, type ScorePair } from "../src/lib/scoring/compare";
 import {
   evaluateScoreableJob,
-  loadBaseResumeText,
+  loadBaseResume,
   loadScoringSettings,
   SCORE_JOB_COLUMNS,
   type ScoreableJob,
@@ -21,7 +21,6 @@ import { createSupabaseStaticClient } from "../src/utils/supabase/server";
  *                                       [--out result.json] [--dry-run]
  *
  * Needs an approved plan and a database with the baseline jobs, such as a restored backup.
- * Company research is left out even in dream mode, because looking a company up saves it.
  */
 const PAGE = 500;
 const MAX_FAILURES_IN_A_ROW = 5;
@@ -76,11 +75,8 @@ async function main() {
   if (process.argv.includes("--dry-run") || sample.length === 0) return;
 
   const context = {
-    supabase,
-    baseResumeText: await loadBaseResumeText(supabase),
-    plan: { ...settings.plan, dreamMode: false },
-    planVersion: settings.planVersion,
-    companyIntelMemo: new Map(),
+    ...settings,
+    resume: await loadBaseResume(supabase),
   };
   const pairs: (ScorePair & { job_id: string; job_title: string; canGetIt: number; whatYouWant: number | null; likes: JobLikeCheck[] })[] = [];
   let failed = 0;

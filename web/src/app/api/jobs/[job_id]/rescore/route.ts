@@ -6,8 +6,9 @@ import {
   getCustomizedResumeById,
   getUserProfileByEmail,
 } from "@/lib/supabase/queries";
-import { formatResumeToText } from "@/lib/llm";
 import { evaluateScoreableJob, loadScoringSettings } from "@/lib/scoring/score-one";
+import { friendlyAiError } from "@/lib/scoring/ai-error";
+import { SorterError } from "@/lib/sorter";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
 
 export async function POST(
@@ -63,25 +64,7 @@ export async function POST(
     }
 
     const supabase = createSupabaseStaticClient();
-    const companyIntelMemo = new Map();
-    const evalResult = await evaluateScoreableJob(
-      {
-        ...(await loadScoringSettings(supabase)),
-        supabase,
-        baseResumeText: formatResumeToText(resumeData),
-        // Someone asked for this score by hand, so look the company up again too.
-        refreshCompanyIntel: true,
-        companyIntelMemo,
-      },
-      job
-    );
-
-    if (!evalResult) {
-      return NextResponse.json(
-        { error: "AI failed to evaluate a score for this job" },
-        { status: 502 }
-      );
-    }
+    const evalResult = await evaluateScoreableJob({ ...(await loadScoringSettings(supabase)), resume: resumeData }, job);
 
     // Update job in Supabase
     await updateJobById(job_id, {
@@ -111,13 +94,13 @@ export async function POST(
         dream_score: evalResult.dream_score,
         total_score: evalResult.total_score,
         score_breakdown: evalResult.score_breakdown,
-        company_intel: [...companyIntelMemo.values()][0] ?? null,
         resume_score_stage: stage,
       },
       { status: 200 }
     );
   } catch (error: any) {
     console.error("Error rescoring job:", error);
+    if (error instanceof SorterError) return NextResponse.json({ error: friendlyAiError(error) }, { status: 502 });
     return NextResponse.json(
       { error: "Failed to rescore job", details: error.message },
       { status: 500 }

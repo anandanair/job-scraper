@@ -1,7 +1,3 @@
-import { finalizeJobScores } from "@/lib/scoring";
-import { checkLikes } from "@/lib/scoring/likes";
-import { checkLimits } from "@/lib/scoring/limits";
-import { buildFitPrompt, canJudgeWant, companyBlock, numberedDirections, postingText, type JobForScoring } from "@/lib/scoring/prompt";
 import {
   Resume,
   CurationPlan,
@@ -298,111 +294,6 @@ function scrubCompanyName(text: string, company?: string): string {
   if (cleanCompany.length < 2) return text;
   const escaped = cleanCompany.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return text.replace(new RegExp(escaped, "gi"), "the organization");
-}
-
-/**
- * Scores a job on both parts: the resume against the requirements ("can you get it") and, with a
- * plan, the job against what the user wants. Without a plan only the first part is scored.
- * Returns null when the AI gave no usable result.
- */
-export async function evaluateJobFit(
-  resumeText: string,
-  job: JobForScoring,
-  plan?: SearchPlan | null,
-  companyIntel?: CompanyProfile | null,
-  planVersion?: number | null
-): Promise<JobEvaluationResult | null> {
-  const wanted = canJudgeWant(plan) ? plan : null;
-  const company = wanted?.dreamMode ? companyIntel ?? null : null;
-  const prompt = buildFitPrompt(resumeText, job, wanted, company);
-
-  try {
-    const raw = await callLLM({ prompt, temperature: 0.2, jsonMode: true });
-    const parsed = extractJsonFromText(raw);
-    const sb = (parsed?.score_breakdown ?? parsed) as Record<string, unknown> | null;
-    if (!sb || typeof sb !== "object") {
-      throw new Error("LLM returned no parseable JSON evaluation.");
-    }
-
-    const ref = typeof sb.direction === "string" ? sb.direction.trim().toUpperCase() : "";
-    const direction = wanted ? numberedDirections(wanted).find((d) => d.ref === ref)?.direction ?? null : null;
-    const limits = wanted ? checkLimits(wanted, sb.limits, postingText(job), job) : [];
-    const likes = wanted ? checkLikes(wanted, sb.likes, postingText(job), company ? companyBlock(company) : "") : [];
-    const finalized = finalizeJobScores({
-      breakdown: sb,
-      want: wanted
-        ? {
-            direction: direction?.priority ?? null,
-            breaksLimit: limits.some((l) => l.status === "broken"),
-            likes,
-            companyChecked: Boolean(company),
-          }
-        : null,
-    });
-    if (!finalized) throw new Error("LLM left out part of the scoring rubric.");
-
-    const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
-    const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
-    const breakdown: ScoreBreakdown = {
-      ...finalized.subscores,
-      ...(wanted
-        ? {
-            direction: direction?.id ?? null,
-            direction_name: direction?.name ?? null,
-            direction_priority: direction?.priority ?? null,
-            want_summary: text(sb.want_summary),
-            limits,
-            likes,
-            plan_version: planVersion ?? null,
-          }
-        : {}),
-      culture_analysis: company ? text(sb.culture_analysis) : undefined,
-      matched_skills: strings(sb.matched_skills),
-      skill_gaps: strings(sb.skill_gaps),
-      key_strengths: strings(sb.key_strengths),
-      red_flags: strings(sb.red_flags),
-      actionable_advice: text(sb.actionable_advice),
-    };
-
-    if (company) {
-      const news = company.pulse_data?.news?.length || 0;
-      const threads = company.pulse_data?.hn_stories?.length || 0;
-      breakdown.company_intel = {
-        company_name: company.company_name,
-        domain: company.domain,
-        ticker: company.ticker,
-        industry: company.industry,
-        headquarters: company.headquarters,
-        glassdoor_rating: company.glassdoor_rating,
-        glassdoor_reviews_count: company.glassdoor_reviews_count,
-        summary: company.culture_summary,
-        source_snippets: company.source_snippets,
-        risk_signals: company.pulse_data?.risk_signals || [],
-        pulse_summary: news + threads > 0 ? `${news} recent news, ${threads} HN threads` : null,
-        is_cached: company.is_cached,
-        retrieved_at: company.updated_at || new Date().toISOString(),
-      };
-    }
-
-    return {
-      resume_score: finalized.resume_score,
-      dream_score: finalized.dream_score,
-      total_score: finalized.total_score,
-      score_breakdown: breakdown,
-    };
-  } catch (err) {
-    console.error("Error evaluating job fit with LLM:", err);
-    return null;
-  }
-}
-
-/**
- * "Can you get it" alone, for a tailored resume (0-100). What the user wants hasn't changed, so
- * the stored score for that part is kept (see headlineAfterTailoring).
- */
-export async function scoreJobWithResume(resumeText: string, job: JobForScoring): Promise<number | null> {
-  const result = await evaluateJobFit(resumeText, job);
-  return result ? result.resume_score : null;
 }
 
 /**
@@ -937,7 +828,7 @@ Return strictly valid JSON containing ONLY the repaired key(s) (${Object.keys(pa
  * Multi-Stage Orchestrator for Resume Customization.
  * Coordinates Stage 1 (Grounded Strategist), Stage 2 (Decoupled Copywriter),
  * Stage 2.5a (Structural Healing), Stage 2.5b (Grounding Audit), and conditional Repair/Fallback.
- * Callers immediately execute Stage 3 (ATS Rescore via scoreJobWithResume).
+ * Callers immediately execute Stage 3 (scoring again with the sorter, see scoring/score-one.ts).
  * Maintains 100% backward-compatible signature.
  */
 export async function customizeResumeWithLLM(

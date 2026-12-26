@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   Job,
   Resume,
@@ -540,8 +541,10 @@ export async function getJobById(job_id: string): Promise<Job | null> {
 export async function updateJobById(
   job_id: string,
   updates: Partial<Omit<Job, "job_id">>,
+  /** Needed outside a request, where the usual client can't read cookies. */
+  client?: SupabaseClient,
 ): Promise<Job | null> {
-  const supabase = await createSupabaseServerClient();
+  const supabase = client ?? (await createSupabaseServerClient());
   const { data, error } = await supabase
     .from("jobs")
     .update(updates)

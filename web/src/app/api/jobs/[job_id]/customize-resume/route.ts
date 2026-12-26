@@ -1,18 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidateTag, revalidatePath } from "next/cache";
-import {
-  getJobById,
-  updateJobById,
-  getUserProfileByEmail,
-  getActiveResumeStyle,
-} from "@/lib/supabase/queries";
-import { headlineAfterTailoring } from "@/lib/scoring";
+import { tailorJob, TailorError } from "@/lib/tailoring/tailor-job";
 import { createSupabaseStaticClient } from "@/utils/supabase/server";
-import {
-  customizeResumeWithLLM,
-  formatResumeToText,
-  scoreJobWithResume,
-} from "@/lib/llm";
 import type { TailoringPreferences } from "@/types";
 
 export async function POST(
@@ -54,158 +43,10 @@ export async function POST(
           }
         : undefined;
 
-    // 1. Fetch job
-    const job = await getJobById(job_id);
-    if (!job) {
-      return NextResponse.json({ error: "Job not found" }, { status: 404 });
-    }
+    const result = await tailorJob(createSupabaseStaticClient(), job_id, { preferences: prefsOverride, regenerate: body.regenerate });
+    if (!result) throw new TailorError("This job doesn't need a resume any more.", 409);
+    const { job, resume, resumeId } = result;
 
-    // Exclude job if marked as Not Interested
-    if (job.is_interested === false) {
-      return NextResponse.json(
-        {
-          error:
-            "Cannot customize resume: this job is marked as Not Interested (is_interested is FALSE).",
-        },
-        { status: 400 },
-      );
-    }
-
-    // 2. Fetch baseline master profile
-    const baseResume = await getUserProfileByEmail();
-    if (!baseResume) {
-      return NextResponse.json(
-        {
-          error:
-            "No base resume profile found. Please upload/create one in Resume Studio.",
-        },
-        { status: 400 },
-      );
-    }
-
-    // 3. Tailor resume content using Multi-Stage Agentic Pipeline (Strategist + Copywriter + Healer)
-    console.log(
-      `[API /customize-resume] ${body.regenerate ? "Regenerating" : "Tailoring"} resume for job ${job_id} ("${job.job_title}")...`,
-    );
-    const customizedData = await customizeResumeWithLLM(
-      baseResume,
-      {
-        job_title: job.job_title,
-        company: job.company,
-        level: job.level,
-        description: job.description,
-      },
-      prefsOverride,
-    );
-
-    // 4. Fetch active saved resume style for theme snapshotting
-    const activeStyle = await getActiveResumeStyle();
-    const supabase = createSupabaseStaticClient();
-
-    // 5. Save Customized Resume into Supabase table (update in-place on regenerate if existing)
-    let customizedResumeId =
-      body.regenerate && job.customized_resume_id
-        ? job.customized_resume_id
-        : crypto.randomUUID();
-    let resumeStreamingUrl = `/api/customized_resumes/${customizedResumeId}/pdf`;
-    let savedRecord: any = null;
-
-    if (body.regenerate && job.customized_resume_id) {
-      const { data: updatedRow, error: updateError } = await supabase
-        .from("customized_resumes")
-        .update({
-          ...customizedData,
-          resume_link: resumeStreamingUrl,
-        })
-        .eq("id", customizedResumeId)
-        .select("*")
-        .maybeSingle();
-
-      if (updateError) {
-        console.error("Customized resume update error:", updateError);
-        return NextResponse.json(
-          {
-            error: "Failed to regenerate customized resume",
-            details: updateError.message,
-          },
-          { status: 500 },
-        );
-      }
-
-      if (updatedRow) {
-        savedRecord = updatedRow;
-      } else {
-        // Fallback if linked row was deleted
-        customizedResumeId = crypto.randomUUID();
-        resumeStreamingUrl = `/api/customized_resumes/${customizedResumeId}/pdf`;
-      }
-    }
-
-    if (!savedRecord) {
-      const dataToInsert = {
-        id: customizedResumeId,
-        ...customizedData,
-        resume_link: resumeStreamingUrl,
-        theme_config: activeStyle,
-      };
-
-      const { data: insertedRow, error: insertError } = await supabase
-        .from("customized_resumes")
-        .insert(dataToInsert)
-        .select("*")
-        .single();
-
-      if (insertError) {
-        console.error("Customized resume insert error:", insertError);
-        return NextResponse.json(
-          {
-            error: "Failed to save customized resume to database",
-            details: insertError?.message,
-          },
-          { status: 500 },
-        );
-      }
-      savedRecord = insertedRow;
-    }
-
-    // 6. Stage 3: Re-score the job with the newly customized resume immediately (The Evaluator)
-    console.log(
-      `[API /customize-resume] Stage 3: Evaluating customized resume against job ${job_id}...`,
-    );
-    let newScore: number | null = null;
-    try {
-      const resumeText = formatResumeToText(customizedData);
-      newScore = await scoreJobWithResume(resumeText, {
-        job_id: job.job_id,
-        job_title: job.job_title,
-        company: job.company,
-        level: job.level,
-        description: job.description,
-      });
-      console.log(
-        `[API /customize-resume] Custom resume rescore for ${job_id}: ${newScore}/100`,
-      );
-    } catch (evalErr: any) {
-      console.warn(
-        `[API /customize-resume] Notice: Rescoring with customized resume failed, keeping prior score:`,
-        evalErr.message,
-      );
-    }
-
-    // 7. Update Job Record with custom resume ID and new score
-    const jobUpdates: Record<string, any> = {
-      customized_resume_id: customizedResumeId,
-    };
-    if (newScore !== null) {
-      jobUpdates.resume_score = newScore;
-      jobUpdates.resume_score_stage = "custom";
-      // What the user wants hasn't changed, so the stored score for that part still counts.
-      jobUpdates.total_score = headlineAfterTailoring(newScore, job);
-    }
-
-    await updateJobById(job_id, jobUpdates);
-
-    // 8. Revalidate tags and paths
     try {
       revalidateTag("dashboard-stats", "default");
       revalidatePath("/");
@@ -214,25 +55,21 @@ export async function POST(
       console.warn("Revalidate error:", e);
     }
 
-    return NextResponse.json(
-      {
-        success: true,
-        job_id,
-        customized_resume_id: customizedResumeId,
-        resume_link: resumeStreamingUrl,
-        resume_score: newScore ?? job.resume_score,
-        resume_score_stage:
-          newScore !== null ? "custom" : job.resume_score_stage,
-        // Return the full scoring state so clients never overwrite fields they did not get.
-        // Tailoring re-scores "can you get it" only.
-        dream_score: job.dream_score ?? null,
-        total_score: jobUpdates.total_score ?? job.total_score ?? null,
-        score_breakdown: job.score_breakdown ?? null,
-        customized_resume: savedRecord,
-      },
-      { status: 200 },
-    );
+    // The full scoring state, so screens never overwrite fields they did not get.
+    return NextResponse.json({
+      success: true,
+      job_id,
+      customized_resume_id: resumeId,
+      resume_link: `/api/customized_resumes/${resumeId}/pdf`,
+      resume_score: job.resume_score,
+      resume_score_stage: job.resume_score_stage,
+      dream_score: job.dream_score ?? null,
+      total_score: job.total_score ?? null,
+      score_breakdown: job.score_breakdown ?? null,
+      customized_resume: resume,
+    });
   } catch (error: any) {
+    if (error instanceof TailorError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("Error customizing resume:", error);
     return NextResponse.json(
       { error: "Failed to customize resume", details: error.message },

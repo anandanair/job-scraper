@@ -46,7 +46,7 @@ import {
   MAX_CONSECUTIVE_FAILURES,
   ScoreableJob,
   ScoringContext,
-  loadBaseResumeText,
+  loadBaseResume,
   loadScoringSettings,
   probeScoringColumns,
   scoreAndSaveJob,
@@ -147,8 +147,7 @@ async function runFirstRun(ctx: TelemetryContext) {
       ...scoringSettings,
       ...columns,
       supabase,
-      baseResumeText: await loadBaseResumeText(supabase),
-      companyIntelMemo: new Map<string, any>(),
+      resume: await loadBaseResume(supabase),
     };
     if (scoreBudget === 0) {
       progress.scoringError = "Today's scoring limit is reached. New jobs will be scored tomorrow.";

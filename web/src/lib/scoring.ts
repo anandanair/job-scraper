@@ -1,4 +1,3 @@
-import type { DirectionPriority } from "@/lib/plan/types";
 import type { JobLikeCheck, ScoreBreakdown } from "@/types";
 
 /**
@@ -42,13 +41,8 @@ export const GOOD_MATCH = 50;
 export const MIN_PART = 40;
 /** Taken off the "want" part for work that is only fine for now. */
 export const FINE_FOR_NOW_PENALTY = 10;
-/** Company points when nothing was looked up: neither for nor against. */
-export const NEUTRAL_COMPANY_SCORE = 7;
 /** What a like counts when nothing was said about it: neither for nor against. */
 const UNKNOWN_LIKE = 0.7;
-/** Most direction points for a job that fits none of the plan's directions. */
-export const NO_DIRECTION_MAX = 10;
-
 /** Returns a finite number or null (so 0 stays 0 and garbage becomes null). */
 export function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -59,19 +53,6 @@ export function toFiniteNumber(value: unknown): number | null {
 export function clampScore(value: number, max = 100): number {
   return Math.max(0, Math.min(max, Math.round(value)));
 }
-
-/** Clamped sub-scores, or null when any is missing: an incomplete rubric can't be trusted. */
-function readSubscores<K extends string>(source: Record<string, unknown>, maxima: Record<K, number>): Record<K, number> | null {
-  const out = {} as Record<K, number>;
-  for (const key of Object.keys(maxima) as K[]) {
-    const n = toFiniteNumber(source[key]);
-    if (n === null) return null;
-    out[key] = clampScore(n, maxima[key]);
-  }
-  return out;
-}
-
-const sum = (scores: Record<string, number>): number => Object.values(scores).reduce((a, b) => a + b, 0);
 
 /** How well the likes are met, 0 to 1: an important one counts double. Neutral when there are none. */
 export function likeShare(likes: JobLikeCheck[]): number {
@@ -84,8 +65,6 @@ export function likeShare(likes: JobLikeCheck[]): number {
   }
   return total ? points / total : UNKNOWN_LIKE;
 }
-
-export const likesScore = (likes: JobLikeCheck[]): number => clampScore(WANT_SUBSCORE_MAX.want_likes_score * likeShare(likes));
 
 const PERIODS_PER_YEAR: Record<string, number> = {
   year: 1,
@@ -160,55 +139,10 @@ export interface ScoredJob {
  * the rule they were scored with.
  */
 export function headlineAfterTailoring(newResumeScore: number, job: ScoredJob): number {
+  // The sorter's scores aren't held down: a job that may break a limit is on the list because the user put it there.
+  if (job.score_breakdown?.scored_by === "sorter") return clampScore((newResumeScore + (job.dream_score ?? newResumeScore)) / 2);
   const limits = job.score_breakdown?.limits;
   if (limits) return computeHeadline(newResumeScore, job.dream_score, limits.some((l) => l.status === "broken"));
   const wasBlended = job.dream_score != null && job.total_score != null && job.total_score !== job.resume_score;
   return clampScore(wasBlended ? newResumeScore * 0.5 + job.dream_score! * 0.5 : newResumeScore);
-}
-
-export interface FinalizeScoresInput {
-  /** `score_breakdown` from the AI's JSON (untrusted). */
-  breakdown: Record<string, unknown>;
-  /** Null when the job was only scored against the resume. */
-  want: {
-    /** Priority of the direction the job fits, or null when it fits none. */
-    direction: DirectionPriority | null;
-    breaksLimit: boolean;
-    likes: JobLikeCheck[];
-    /** The company was looked up (dream mode); otherwise its points stay neutral. */
-    companyChecked: boolean;
-  } | null;
-}
-
-export interface FinalizedScores {
-  resume_score: number;
-  dream_score: number | null;
-  total_score: number;
-  subscores: Record<string, number>;
-}
-
-/** The stored scores, or null when the AI left out part of the rubric (the job is then retried). */
-export function finalizeJobScores({ breakdown, want }: FinalizeScoresInput): FinalizedScores | null {
-  const resume = readSubscores(breakdown, RESUME_SUBSCORE_MAX);
-  if (!resume) return null;
-  const resumeScore = clampScore(sum(resume));
-  if (!want) return { resume_score: resumeScore, dream_score: null, total_score: resumeScore, subscores: resume };
-
-  const parts = readSubscores(
-    {
-      ...breakdown,
-      want_likes_score: likesScore(want.likes),
-      ...(want.companyChecked ? {} : { want_company_score: NEUTRAL_COMPANY_SCORE }),
-    },
-    WANT_SUBSCORE_MAX
-  );
-  if (!parts) return null;
-  if (!want.direction) parts.want_direction_score = Math.min(parts.want_direction_score, NO_DIRECTION_MAX);
-  const wantScore = clampScore(sum(parts) - (want.direction === "fine" ? FINE_FOR_NOW_PENALTY : 0));
-  return {
-    resume_score: resumeScore,
-    dream_score: wantScore,
-    total_score: computeHeadline(resumeScore, wantScore, want.breaksLimit),
-    subscores: { ...resume, ...parts },
-  };
 }

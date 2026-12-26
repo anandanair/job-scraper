@@ -12,7 +12,7 @@ import {
   MAX_SCORE_ATTEMPTS,
   SCORE_JOB_COLUMNS,
   ScoringContext,
-  loadBaseResumeText,
+  loadBaseResume,
   loadScoringSettings,
   scoreAndSaveJob,
 } from "../src/lib/scoring/score-one";
@@ -99,7 +99,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
   );
 
   // 2. Fetch base resume
-  const baseResumeText = await loadBaseResumeText(supabase);
+  const resume = await loadBaseResume(supabase);
 
   // 3. Fetch jobs to score
   const buildQuery = (withAttemptTracking: boolean) => {
@@ -159,12 +159,10 @@ async function runJobScorer(ctx?: TelemetryContext) {
   const scoringCtx: ScoringContext = {
     ...scoringSettings,
     supabase,
-    baseResumeText,
+    resume,
     hasScoredAtColumn,
     attemptTracking,
     dryRun: cli.dryRun,
-    refreshCompanyIntel: Boolean(cli.force || cli.rescore),
-    companyIntelMemo: new Map<string, any>(),
   };
 
   // Live progress for the Live activity panel
