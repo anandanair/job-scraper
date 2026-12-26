@@ -86,6 +86,9 @@ BEGIN
               AND btrim(r."company") <> ''
               AND q."found_at" > now() - make_interval(days => p_repeat_days)
               AND q."status" NOT IN ('not_opened', 'closed', 'failed')
+              -- A company's own page lists one job per place, so another place is another job.
+              AND (p_source NOT IN ('greenhouse', 'lever', 'ashby') OR q."source" <> p_source
+                   OR lower(btrim(COALESCE(q."location", ''))) = lower(btrim(COALESCE(r."location", ''))))
         ) THEN
             v_repeats := array_append(v_repeats, r."listing_id");
             CONTINUE;

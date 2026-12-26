@@ -50,6 +50,14 @@ describe("adding jobs", () => {
     expect((await addListings(supabase, "careers_future", [repost])).repeats).toEqual(["9"]);
   });
 
+  it("queues a company's openings in different places, but not twice in one place", async () => {
+    const [dublin, singapore, again] = [listing("1", { location: "Dublin" }), listing("2", { location: "Singapore" }), listing("3", { location: "singapore " })].map(
+      (job) => ({ ...job, title: "Office Cook" })
+    );
+    expect(await addListings(supabase, "greenhouse", [dublin, singapore, again])).toEqual({ added: ["1", "2"], seen: [], repeats: ["3"] });
+    expect((await addListings(supabase, "linkedin", [singapore])).repeats).toEqual(["2"]);
+  });
+
   it("queues a repost when the first one closed or is old, and jobs without a company", async () => {
     await added("1", { title: "Ward Nurse" });
     await db.exec("UPDATE job_queue SET status = 'closed'");
