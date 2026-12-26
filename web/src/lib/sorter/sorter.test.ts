@@ -186,6 +186,16 @@ describe("the main AI version", () => {
     expect(clock.sleep.mock.calls).toEqual([[8000]]);
   });
 
+  it("asks about fewer jobs at once when the model runs out of room", async () => {
+    const call = vi.fn(async (o: CallLLMOptions) => {
+      if (o.prompt.includes("=== JOB 3 ===")) throw new Error('Fireworks AI error: model "m" returned empty content (finish_reason=length).');
+      return mainAnswers(o);
+    });
+    const result = await main(call).checkPosts("PERSON", posts(5), questions);
+    expect(result.done.size).toBe(5);
+    expect(call.mock.calls[0][0].maxTokens).toBeGreaterThan(8192);
+  });
+
   it("leaves out only the job with a wrong answer", async () => {
     const call = async (o: CallLLMOptions) => {
       const parsed = JSON.parse(await mainAnswers(o));

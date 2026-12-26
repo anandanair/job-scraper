@@ -4,6 +4,8 @@ import { SorterError, type SorterErrorKind } from "./types";
 const HOUR = 3_600_000;
 const BLOCKED = /"code"\s*:\s*"(safety|prohibited_content|blocklist|image_safety|content_blocked)"|blocked due to safety/i;
 const BAD_KEY = /api[ _]key|API_KEY_INVALID|unauthenticated|permission[ _]denied/i;
+/** The model ran out of room for its answer. Fewer jobs at once may still work. */
+const CUT_OFF = /returned empty (content|text|output)/i;
 const PER_DAY = /per[ _-]?day|daily/i;
 const PER_MINUTE = /per[ _-]?minute/i;
 
@@ -45,6 +47,6 @@ export function readProviderError(err: unknown, { google, now = new Date() }: { 
   if (status === 401 || status === 403 || (status === 400 && BAD_KEY.test(text)) || /API key (not configured|is required)/i.test(text)) {
     return problem("bad_key");
   }
-  if (status === 400 || status === 422) return problem("bad_answer"); // this request is the problem
+  if (status === 400 || status === 422 || (status === undefined && CUT_OFF.test(text))) return problem("bad_answer"); // this request is the problem
   return problem("unavailable", { retry: isTransientLLMError(err) });
 }

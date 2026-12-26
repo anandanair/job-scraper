@@ -248,7 +248,8 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 *Built 2026-12-26 in `web/src/lib/sorter/`.*
 - *Google version, on the same 40 marked jobs with "no pre-sales" in the plan and all questions asked: 0 of 9 good jobs in "no", 15 of 18 "no" jobs kept away. These are the jobs the idea came from, so the check on new jobs in step 4 still counts.*
 - *Six extra words in one answer option were enough to push a good job into "no". The tested wording is back.*
-- ***Still open:** the main AI version sorted 5 real titles, but has not answered about posts yet. Gemini timed out or was overloaded (503) on every try. Check it before step 4.*
+- *With the user's own plan after asking for "no pre-sales or sales engineering jobs", on the same jobs and cut-offs: Google 0 of 9 good jobs in "no" and 13 of 18 "no" jobs kept away; the main AI version (DeepSeek V4.1 Flash on Fireworks) 0 of 9 and 12 of 18. That plan doesn't list general helpdesk or pure developer work as not wanted; the run with 15 of 18 did.*
+- *The main AI version needs room for thinking on top of its answer. Without it, DeepSeek returned nothing. With Gemini 4 Hydrogen on the free plan, posts timed out or Gemini was overloaded (503).*
 
 **2. Queue.** Migration, queue functions (add, claim, finish, expire), and the search half of each site writing to the queue.
 
