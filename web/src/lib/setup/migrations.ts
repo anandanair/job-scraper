@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_QUEUE_SQL } from "./sql/job-queue";
+import { QUEUE_VISITS_SQL } from "./sql/queue-visits";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
 import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
 import { SEARCH_PLANS_SQL } from "./sql/search-plans";
@@ -1011,6 +1012,17 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261226_02_job_queue')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_03_queue_visits",
+    title: "Job Queue Visits",
+    description:
+      "Adds what the hourly visits need: whether a job is in a place you can work, the answers behind its result, and a daily LinkedIn limit that adjusts itself.",
+    sql: `${QUEUE_VISITS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_03_queue_visits')
 ON CONFLICT DO NOTHING;`,
   },
 ];

@@ -1,0 +1,106 @@
+import type { PGlite } from "@electric-sql/pglite";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
+import { pickNext, type Candidate } from "./next";
+import { amountDue, dailyGoals, LINKEDIN_POSTS } from "./pace";
+import { openTestDb } from "./test-db";
+
+describe("the pace", () => {
+  /** Posts opened at each hour of a day on which the computer is on at `hours`. */
+  const day = (hours: number[], hurry = false) => {
+    let done = 0;
+    return hours.map((hour) => {
+      const now = amountDue({ perDay: 40, done, ...LINKEDIN_POSTS, hour, hurry });
+      done += now;
+      return now;
+    });
+  };
+  const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
+
+  it("spreads the work over the day when the computer is always on", () => {
+    const posts = day(Array.from({ length: 24 }, (_, h) => h));
+    expect(Math.max(...posts)).toBe(5);
+    expect(sum(posts)).toBe(40);
+    expect(posts.filter(Boolean)).toHaveLength(8);
+    expect(sum(posts.slice(0, 8))).toBeLessThanOrEqual(25);
+  });
+
+  it("does more per visit when the computer was off, and never more than the day's limit", () => {
+    expect(day([19, 20, 21, 22, 23])).toEqual([10, 10, 10, 10, 0]);
+    expect(day([0, 0, 0, 0, 0, 0], true)).toEqual([10, 10, 10, 10, 0, 0]);
+  });
+
+  it("shares the daily goal between the sites", () => {
+    expect([...dailyGoals(["linkedin"]).values()]).toEqual([30]);
+    expect([...dailyGoals(["linkedin", "careers_future", "remote_ok", "ats"]).values()]).toEqual([8, 8, 7, 7]);
+  });
+});
+
+describe("which job is next", () => {
+  let n = 0;
+  const job = (title_score: number | null, more: Partial<Candidate> = {}): Candidate => ({
+    id: `job-${++n}`, title_score, direction: "ward", place_fit: 1, posted_at: "2026-12-20T00:00:00Z", found_at: "2026-12-20T00:00:00Z", ...more,
+  });
+  const base = { reads: new Map<string | null, number>(), priorities: new Map([["ward", "main"], ["clinic", "fine"]] as const), goalReached: false, random: () => 0.99 };
+
+  it("is the best title, and the newer one when titles are about equal", () => {
+    const newer = job(0.88, { posted_at: "2026-12-26T00:00:00Z" });
+    expect(pickNext([job(0.5), job(0.89), newer], base)?.job).toBe(newer);
+    expect(pickNext([], base)).toBeNull();
+  });
+
+  it("shares turns 3 to 1 between a main goal and one that's fine for now", () => {
+    const left = [...Array.from({ length: 20 }, () => job(0.6)), ...Array.from({ length: 20 }, () => job(0.95, { direction: "clinic" }))];
+    const reads = new Map<string | null, number>();
+    for (let i = 0; i < 16; i++) {
+      const { job: next } = pickNext(left, { ...base, reads })!;
+      left.splice(left.indexOf(next), 1);
+      reads.set(next.direction, (reads.get(next.direction) ?? 0) + 1);
+    }
+    expect(Object.fromEntries(reads)).toEqual({ ward: 12, clinic: 4 });
+  });
+
+  it("gives no turn to a weak title", () => {
+    const strong = job(0.9, { direction: "clinic" });
+    expect(pickNext([job(0.2), strong], { ...base, reads: new Map([["clinic", 30]]) })?.job).toBe(strong);
+  });
+
+  it("is a low title once in a while, marked as such", () => {
+    const low = job(0.1);
+    expect(pickNext([job(0.9), low], { ...base, random: () => 0.05 })).toEqual({ job: low, randomPick: true });
+  });
+
+  it("is only a strong title after the goal", () => {
+    const strong = job(0.8);
+    expect(pickNext([job(0.6), strong], { ...base, goalReached: true, random: () => 0 })).toEqual({ job: strong, randomPick: false });
+    expect(pickNext([job(0.6)], { ...base, goalReached: true })).toBeNull();
+  });
+
+  it("is never in the wrong place, and in an unclear one only after the others", () => {
+    const [wrong, unclear, weak] = [job(0.99, { place_fit: 0.1 }), job(0.9, { place_fit: 0.5 }), job(0.2)];
+    expect(pickNext([wrong, unclear, weak], base)?.job).toBe(weak);
+    expect(pickNext([wrong, unclear], base)?.job).toBe(unclear);
+    for (const random of [0, 0.05, 0.99]) expect(pickNext([wrong], { ...base, random: () => random })).toBeNull();
+  });
+});
+
+describe("LinkedIn's daily limit", () => {
+  let db: PGlite;
+  let supabase: SupabaseClient;
+  beforeAll(async () => void ({ db, supabase } = await openTestDb()), 60_000);
+  afterAll(() => db.close());
+
+  it("halves the day after LinkedIn pushed back, then grows again", async () => {
+    expect(await linkedInLimitFor(supabase, "2026-12-01")).toBe(40);
+    await noteLinkedInPushBack(supabase);
+    expect(await linkedInLimitFor(supabase, "2026-12-01")).toBe(40);
+    expect(await linkedInLimitFor(supabase, "2026-12-02")).toBe(20);
+    await noteLinkedInPushBack(supabase);
+    expect(await linkedInLimitFor(supabase, "2026-12-05")).toBe(10);
+    await noteLinkedInPushBack(supabase);
+    const next = [];
+    for (const day of [6, 7, 8, 9, 10]) next.push(await linkedInLimitFor(supabase, `2026-12-${String(day).padStart(2, "0")}`));
+    expect(next).toEqual([10, 20, 30, 40, 40]);
+  });
+});

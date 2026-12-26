@@ -1,4 +1,5 @@
 import type { ScrapedJob } from "@/lib/scraper/types";
+import type { SorterAnswers } from "@/lib/sorter/types";
 
 /** The job queue: every job a site showed, until it is read and compared with the plan. */
 
@@ -46,6 +47,8 @@ export interface QueueRow {
   direction: string | null;
   title_score: number | null;
   title_plan_version: number | null;
+  /** How likely the person can take a job in this place. Null until it is sorted. */
+  place_fit: number | null;
   status: QueueStatus;
   score: number | null;
   reason: string | null;
@@ -57,6 +60,8 @@ export interface QueueRow {
   tries: number;
   next_try_at: string | null;
   post: ScrapedJob | null;
+  answers: SorterAnswers | null;
+  random_pick: boolean;
 }
 
 /** A job this visit is reading. Without a post, its page still has to be opened. */
@@ -68,4 +73,11 @@ export interface JobOutcome {
   reason?: string | null;
   sorter?: string | null;
   planVersion?: number | null;
+  answers?: SorterAnswers | null;
 }
+
+/** A waiting job, without its text. */
+export type WaitingJob = Pick<
+  QueueRow,
+  "id" | "source" | "listing_id" | "title" | "company" | "location" | "direction" | "title_score" | "title_plan_version" | "place_fit" | "posted_at" | "found_at"
+> & { hasText: boolean };

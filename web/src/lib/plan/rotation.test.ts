@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRunRecorder } from "@/lib/sightings/run";
 import { maxStartFor } from "@/lib/scraper/linkedin";
 import { DEFAULT_LINKEDIN_CONFIG } from "@/lib/scraper/supabase-utils";
-import { lookbackFor, pickTerms, SEARCHES_PER_RUN, type TermRuns } from "./rotation";
+import { lookbackFor, pickTerms, SEARCHES_PER_RUN, type TermRuns, wordsDueToday } from "./rotation";
 import { planTerms, planToProfile } from "./to-profile";
 import { sanitizePlan } from "./validate";
 
@@ -95,4 +95,23 @@ it("keeps skipped listings remembered when a run searches other words of the sam
   expect(createRunRecorder({ ...settings(), planVersion: 2 }, ["linkedin"], null).settingsFp).toBe(fp);
   expect(createRunRecorder(settings({ allTerms: ["other"] }), ["linkedin"], null).settingsFp).not.toBe(fp);
   expect(createRunRecorder(settings({ plan: { ...plan, brief: "No night shifts" } }), ["linkedin"], null).settingsFp).not.toBe(fp);
+});
+
+describe("wordsDueToday", () => {
+  const midnight = Date.parse("2026-12-27T00:00:00Z");
+  const yesterday = midnight - 5 * 3_600_000;
+
+  it("keeps the day's choice the same between visits", () => {
+    const runs: TermRuns = new Map(planTerms(plan).map((t, i) => [t.toLowerCase(), yesterday - i * 3_600_000]));
+    const today = pickTerms(plan, runs, 3);
+    const ran: string[] = [];
+    for (let visit = 1; visit <= 3; visit++) {
+      const { due, ran: count } = wordsDueToday(plan, runs, midnight, 3);
+      expect(count).toBe(ran.length);
+      ran.push(due[0]);
+      runs.set(due[0].toLowerCase(), midnight + visit * 3_600_000);
+    }
+    expect([...ran].sort()).toEqual([...today].sort());
+    expect(wordsDueToday(plan, runs, midnight, 3).due).toEqual([]);
+  });
 });

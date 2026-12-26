@@ -83,3 +83,14 @@ export function lookbackFor(base: string, lastRunAt: number | undefined, now: nu
   const needed = since <= 86_400 + LOOKBACK_MARGIN_HOURS * 3_600 ? baseSeconds : Math.min(maxSeconds, since);
   return `r${Math.max(baseSeconds, needed)}`;
 }
+
+/**
+ * The day's search words for one site that haven't run yet since `dayStart`. The day's choice stays
+ * the same between visits: words that ran today keep their place in it, as if they still waited.
+ */
+export function wordsDueToday(plan: SearchPlan, lastRuns: TermRuns, dayStart: number, budget = SEARCHES_PER_RUN): { due: string[]; ran: number } {
+  const ranToday = new Set([...lastRuns].filter(([, at]) => at >= dayStart).map(([word]) => word));
+  const asAtMidnight = new Map([...lastRuns].map(([word, at]) => [word, at >= dayStart ? -1 : at] as const));
+  const due = pickTerms(plan, asAtMidnight, budget).filter((word) => !ranToday.has(word.toLowerCase()));
+  return { due: due.slice(0, Math.max(0, budget - ranToday.size)), ran: ranToday.size };
+}

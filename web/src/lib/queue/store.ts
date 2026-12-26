@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startOfTodayIso } from "@/lib/daily-limits";
 import type { ScrapedJob } from "@/lib/scraper/types";
-import type { AddResult, ClaimedJob, JobOutcome, Listing, QueueRow, QueueSource } from "./types";
+import type { AddResult, ClaimedJob, JobOutcome, Listing, QueueRow, QueueSource, WaitingJob } from "./types";
 
 /**
  * Everything that reads or writes `job_queue`. Errors are thrown: a visit that can't use the queue
@@ -23,11 +23,28 @@ export const MAX_TRIES = 3;
 const RETRY_HOURS = 20;
 
 const TABLE = "job_queue";
+/** Rows per database call; Supabase returns 1,000 at most. */
+const PAGE = 500;
 
 const ago = (ms: number, now: Date) => new Date(now.getTime() - ms).toISOString();
 
 function check(error: { message: string } | null, doing: string): void {
   if (error) throw new Error(`Job queue: couldn't ${doing} (${error.message}).`);
+}
+
+/** Every row of a query, however many there are. The query must be in a fixed order. */
+async function readAll<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+  doing: string
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1);
+    check(error, doing);
+    const got = (data ?? []) as T[];
+    rows.push(...got);
+    if (got.length < PAGE) return rows;
+  }
 }
 
 /** Adds one page of listings from one site. */
@@ -58,13 +75,14 @@ export async function addListings(supabase: SupabaseClient, source: QueueSource,
  */
 export async function claimJob(
   supabase: SupabaseClient,
-  job: Pick<QueueRow, "id" | "post">,
-  now: Date = new Date()
+  job: { id: string; hasText: boolean },
+  now: Date = new Date(),
+  randomPick = false
 ): Promise<ClaimedJob | null> {
   const at = now.toISOString();
   const { data, error } = await supabase
     .from(TABLE)
-    .update({ status: "reading", claim_id: randomUUID(), claimed_at: at, ...(job.post ? {} : { read_at: at }) })
+    .update({ status: "reading", claim_id: randomUUID(), claimed_at: at, ...(randomPick ? { random_pick: true } : {}), ...(job.hasText ? {} : { read_at: at }) })
     .eq("id", job.id)
     .eq("status", "waiting")
     .or(`next_try_at.is.null,next_try_at.lte.${at}`)
@@ -100,6 +118,7 @@ export const finishJob = (supabase: SupabaseClient, job: ClaimedJob, outcome: Jo
       reason: outcome.reason ?? null,
       sorter: outcome.sorter ?? null,
       plan_version: outcome.planVersion ?? null,
+      answers: outcome.answers ?? null,
       claim_id: null,
     },
     "save a result"
@@ -127,21 +146,93 @@ export function failJob(supabase: SupabaseClient, job: ClaimedJob, reason: strin
   );
 }
 
-/** Pages opened on a site today, in the user's time zone, by every computer on this database. */
-export async function countOpenedToday(
+/** The jobs of these sources that can be read now. */
+export async function listWaiting(supabase: SupabaseClient, sources: QueueSource[], now: Date = new Date()): Promise<WaitingJob[]> {
+  const waiting = (columns: string) =>
+    supabase
+      .from(TABLE)
+      .select(columns)
+      .in("source", sources)
+      .eq("status", "waiting")
+      .or(`next_try_at.is.null,next_try_at.lte.${now.toISOString()}`)
+      .order("id");
+  const [jobs, withText] = await Promise.all([
+    readAll<Omit<WaitingJob, "hasText">>(
+      (from, to) =>
+        waiting("id, source, listing_id, title, company, location, direction, title_score, title_plan_version, place_fit, posted_at, found_at").range(from, to),
+      "list waiting jobs"
+    ),
+    readAll<{ id: string }>((from, to) => waiting("id").not("post", "is", null).range(from, to), "list waiting jobs"),
+  ]);
+  const texts = new Set(withText.map((job) => job.id));
+  return jobs.map((job) => ({ ...job, hasText: texts.has(job.id) }));
+}
+
+/** Saves how promising these titles are and how their places fit. A null title couldn't be judged. */
+export async function saveOrder(
   supabase: SupabaseClient,
-  source: QueueSource,
+  jobs: { job: WaitingJob; title: number | null; place: number }[],
+  planVersion: number
+): Promise<void> {
+  for (let i = 0; i < jobs.length; i += PAGE) {
+    const { error } = await supabase.from(TABLE).upsert(
+      jobs.slice(i, i + PAGE).map(({ job, title, place }) => ({
+        id: job.id,
+        // Needed by the insert half of an upsert, although the rows exist.
+        source: job.source,
+        listing_id: job.listing_id,
+        title: job.title,
+        title_score: title,
+        place_fit: place,
+        title_plan_version: planVersion,
+      })),
+      { onConflict: "id" }
+    );
+    check(error, "save the reading order");
+  }
+}
+
+/** Jobs that were a maybe or a no under an older plan wait again. Their text is here, so no page is opened. */
+export async function recheckOldResults(supabase: SupabaseClient, planVersion: number): Promise<void> {
+  const { error } = await supabase
+    .from(TABLE)
+    .update({ status: "waiting" })
+    .in("status", ["maybe", "no"])
+    .not("post", "is", null)
+    .neq("plan_version", planVersion);
+  check(error, "put jobs back after a plan change");
+}
+
+export interface DayCount {
+  /** Pages opened. */
+  opened: number;
+  /** Jobs taken by a visit, whether a page was opened or not. */
+  taken: number;
+  good: number;
+  /** Jobs taken for each kind of work. */
+  byDirection: Map<string | null, number>;
+}
+
+/** What was done today on a site, in the user's time zone, by every computer on this database. */
+export async function countToday(
+  supabase: SupabaseClient,
+  sources: QueueSource[],
   timezone: string | null | undefined,
   now: Date = new Date()
-): Promise<number> {
-  const { count, error } = await supabase
-    .from(TABLE)
-    .select("id", { count: "exact", head: true })
-    .eq("source", source)
-    .gte("read_at", startOfTodayIso(timezone, now));
-  check(error, "count today's pages");
-  if (typeof count !== "number") throw new Error("Job queue: couldn't count today's pages.");
-  return count;
+): Promise<DayCount> {
+  const midnight = startOfTodayIso(timezone, now);
+  const rows = await readAll<Pick<QueueRow, "status" | "direction" | "read_at">>(
+    (from, to) => supabase.from(TABLE).select("status, direction, read_at").in("source", sources).gte("claimed_at", midnight).order("id").range(from, to),
+    "count today's jobs"
+  );
+  const byDirection = new Map<string | null, number>();
+  for (const { direction } of rows) byDirection.set(direction, (byDirection.get(direction) ?? 0) + 1);
+  return {
+    opened: rows.filter((r) => r.read_at && Date.parse(r.read_at) >= Date.parse(midnight)).length,
+    taken: rows.length,
+    good: rows.filter((r) => r.status === "good").length,
+    byDirection,
+  };
 }
 
 /** Frees jobs of a crashed visit, and removes what is too old. Safe to run at any time. */

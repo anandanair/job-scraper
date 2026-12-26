@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ScrapedJob } from "@/lib/scraper/types";
-import { addListings, claimJob, countOpenedToday, failJob, finishJob, MAX_TRIES, releaseJob, savePost, tidyQueue } from "./store";
+import { addListings, claimJob, countToday, failJob, finishJob, listWaiting, MAX_TRIES, recheckOldResults, releaseJob, saveOrder, savePost, tidyQueue } from "./store";
 import { openTestDb } from "./test-db";
 import type { Listing, QueueRow } from "./types";
 
@@ -32,7 +32,8 @@ const added = async (id = "1", more: Partial<Listing> = {}) => {
   await addListings(supabase, "linkedin", [listing(id, more)]);
   return row(id);
 };
-const claimed = async (id = "1", now?: Date) => (await claimJob(supabase, await added(id), now))!;
+const claim = (job: QueueRow, now?: Date) => claimJob(supabase, { id: job.id, hasText: Boolean(job.post) }, now);
+const claimed = async (id = "1", now?: Date) => (await claim(await added(id), now))!;
 
 describe("adding jobs", () => {
   it("keeps one row for a job found by two searches", async () => {
@@ -72,7 +73,7 @@ describe("adding jobs", () => {
 describe("reading a job", () => {
   it("goes to only one of two visits", async () => {
     const job = await added();
-    const claims = await Promise.all([claimJob(supabase, job), claimJob(supabase, job)]);
+    const claims = await Promise.all([claim(job), claim(job)]);
     expect(claims.filter(Boolean)).toHaveLength(1);
   });
 
@@ -80,7 +81,7 @@ describe("reading a job", () => {
     const first = await claimed();
     await db.exec("UPDATE job_queue SET claimed_at = now() - interval '3 hours'");
     await tidyQueue(supabase);
-    const second = (await claimJob(supabase, await row("1")))!;
+    const second = (await claim(await row("1")))!;
     expect(await finishJob(supabase, first, { status: "no" })).toBe(false);
     expect(await savePost(supabase, first, post)).toBe(false);
     expect(await finishJob(supabase, second, { status: "good", score: 82, sorter: "google", planVersion: 7 })).toBe(true);
@@ -91,7 +92,7 @@ describe("reading a job", () => {
     const job = await claimed("1", new Date("2026-12-26T10:00:00Z"));
     await savePost(supabase, job, post);
     expect(await releaseJob(supabase, job)).toBe(true);
-    const again = await claimJob(supabase, await row("1"), new Date("2026-12-27T10:00:00Z"));
+    const again = await claim(await row("1"), new Date("2026-12-27T10:00:00Z"));
     expect(again).toMatchObject({ post, tries: 0, status: "reading" });
     expect(new Date(again!.read_at!).toISOString()).toBe("2026-12-26T10:00:00.000Z");
   });
@@ -100,9 +101,9 @@ describe("reading a job", () => {
     let now = new Date("2026-12-26T10:00:00Z");
     await added();
     for (let i = 1; i <= MAX_TRIES; i++) {
-      const job = (await claimJob(supabase, await row("1"), now))!;
+      const job = (await claim(await row("1"), now))!;
       await failJob(supabase, job, "Couldn't read the page", now);
-      expect(await claimJob(supabase, await row("1"), new Date(now.getTime() + 3_600_000))).toBeNull();
+      expect(await claim(await row("1"), new Date(now.getTime() + 3_600_000))).toBeNull();
       now = new Date(now.getTime() + 86_400_000);
     }
     expect(await row("1")).toMatchObject({ status: "failed", tries: MAX_TRIES, reason: "Couldn't read the page" });
@@ -114,11 +115,11 @@ it("counts today's opened pages in the user's time zone", async () => {
   await claimed("1", new Date("2026-12-25T15:59:00Z"));
   await claimed("2", new Date("2026-12-25T16:01:00Z"));
   const withText = await added("3", { post });
-  await claimJob(supabase, withText, new Date("2026-12-26T01:00:00Z"));
+  await claim(withText, new Date("2026-12-26T01:00:00Z"));
   const now = new Date("2026-12-26T02:00:00Z");
-  expect(await countOpenedToday(supabase, "linkedin", "Asia/Singapore", now)).toBe(1);
-  expect(await countOpenedToday(supabase, "linkedin", "UTC", now)).toBe(0);
-  expect(await countOpenedToday(supabase, "careers_future", "Asia/Singapore", now)).toBe(0);
+  expect(await countToday(supabase, ["linkedin"], "Asia/Singapore", now)).toMatchObject({ opened: 1 });
+  expect(await countToday(supabase, ["linkedin"], "UTC", now)).toMatchObject({ opened: 0 });
+  expect(await countToday(supabase, ["careers_future"], "Asia/Singapore", now)).toMatchObject({ opened: 0 });
 });
 
 it("tidies only what is too old", async () => {
@@ -141,4 +142,28 @@ it("tidies only what is too old", async () => {
   expect(rows.map((r) => r.id).sort()).toEqual(
     ["busy reading", "crashed waiting", "fresh waiting +text", "read good +text", "read-long-ago no", "still-listed not_opened", "waited not_opened"].sort()
   );
+});
+
+describe("the reading order", () => {
+  const listed = async () => (await listWaiting(supabase, ["linkedin"])).sort((a, b) => a.listing_id.localeCompare(b.listing_id));
+
+  it("is saved for many jobs at once, without touching anything else", async () => {
+    await addListings(supabase, "linkedin", Array.from({ length: 1100 }, (_, i) => listing(String(1000 + i), i === 0 ? { post } : {})));
+    const jobs = await listed();
+    expect(jobs).toHaveLength(1100);
+    expect(jobs.filter((j) => j.hasText).map((j) => j.listing_id)).toEqual(["1000"]);
+    await saveOrder(supabase, jobs.map((job, i) => ({ job, title: i ? 0.8 : null, place: 1 })), 3);
+    expect(await row("1000")).toMatchObject({ title_score: null, place_fit: 1, title_plan_version: 3, status: "waiting", post, url: "https://example.com/1000" });
+    expect((await row("2099")).title_score).toBeCloseTo(0.8);
+  });
+
+  it("holds jobs that were a maybe or a no under an older plan, but not good ones", async () => {
+    for (const [id, status, planVersion] of [["1", "no", 1], ["2", "maybe", 1], ["3", "good", 1], ["4", "no", 2]] as const) {
+      const job = await claimed(id);
+      await savePost(supabase, job, post);
+      await finishJob(supabase, job, { status, planVersion });
+    }
+    await recheckOldResults(supabase, 2);
+    expect((await listed()).map((j) => [j.listing_id, j.hasText])).toEqual([["1", true], ["2", true]]);
+  });
 });
