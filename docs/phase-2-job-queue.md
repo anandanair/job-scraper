@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
-> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **No app code written yet.** Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read this file, then start at [Build steps](#build-steps), step 0b.
+> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0, 0b, 1 and 2** (nothing uses the queue yet). Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
+> **To resume:** read this file, then start at [Build steps](#build-steps), step 3.
 
 ## In short
 
@@ -120,7 +120,7 @@ This is at most about 24 search pages and 40 posts a day on LinkedIn, spread ove
 
 ### Certain no's (free, before any AI)
 
-Only a blocked company, a skill to avoid in the title, or a level the user clearly doesn't want (such as an internship). Everything else is queued.
+Only a blocked company, a skill to avoid in the title, or an internship when the plan doesn't include internships. Everything else is queued, also titles such as "VP" and "Director": the user marked a "VP, System Analyst" job as maybe.
 
 ### The sorter's questions
 
@@ -193,7 +193,7 @@ Google advises sending only what the questions need, because extra text can lowe
 
 ## Data
 
-One migration, added to `ALL_MIGRATIONS`, `init.sql` and `MOVE_TABLES`.
+Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tables to `MOVE_TABLES`.
 
 **New table `job_queue`:** source, listing id (unique together), title, company, location, link, posted and found dates, search words, kind of work, title score, status, final score, reason, tries, next try, read date, plan version, which sorter.
 
@@ -253,9 +253,21 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **2. Queue.** Migration, queue functions (add, claim, finish, expire), and the search half of each site writing to the queue.
 
+*Built 2026-12-26 in `web/src/lib/queue/` (migration `20261226_02_job_queue`). Nothing uses it until step 3.*
+- *A job that fails is tried again after about a day, 3 times at most.*
+- *A job with the same company and title as one found in the last 14 days is a repeat and isn't queued. On a company's own page another place is another job: Stripe lists "Technical Solutions Engineer" in Singapore and in the US, and the first version of the rule kept only one.*
+- *Company pages are stored without the text, because they can be huge (Stripe: 721 jobs, 5.5 MB). The text is fetched when a job is read. RemoteOK sends its text with the list, so it is stored at once.*
+- *How far a search looks: LinkedIn 3 pages, MyCareersFuture the 200 newest, RemoteOK the newest jobs and up to 8 of the plan's tags (30 days back at most). LinkedIn and MyCareersFuture stop at a page with nothing new.*
+- *Checked on the real sites with the user's plan: LinkedIn 30 jobs from one search word, MyCareersFuture 20 from two, RemoteOK 169. A second run added nothing.*
+
 **3. Visits.** The hourly visit, reading order, goals, LinkedIn safety limit, "Find jobs now", and the first run after setup.
 
+- *Company pages and RemoteOK list jobs from all over the world (most RemoteOK jobs are "US Only"), and the title question doesn't mention the place. Jobs in another country must wait behind the others.*
+- *RemoteOK's tags are loose: "support" also gives "Senior UX Researcher". The title order has to deal with that.*
+
 **4. Scores and explanations.** Sorter answers into `scoring.ts`, tiers, explanation on opening, tailoring on interest, the company research button, and rescoring, importing and tailoring using the same sorter. **Before this goes live**, the user marks about 20 new jobs with the cut-offs fixed beforehand. The two rules from step 0 must both pass.
+
+- *No question asks whether the job is in a place the person wants, so a job abroad could count as good. The check has to cover this.*
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 
