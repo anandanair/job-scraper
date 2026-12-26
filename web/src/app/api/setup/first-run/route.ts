@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 import { deriveFirstRunStatus, FirstRunJob, FirstRunRun } from "@/lib/setup/firstRun";
-import { resolveDailyLimits } from "@/lib/daily-limits";
 
 /** Newest jobs shown in the live feed. */
 const FEED_SIZE = 20;
@@ -25,7 +24,7 @@ export async function GET(req: Request) {
   const since = new Date(sinceMs).toISOString();
   try {
     const supabase = createSupabaseStaticClient();
-    const [runsRes, foundRes, scoredRes, maybeRes, settingsRes, jobsRes] = await Promise.all([
+    const [runsRes, foundRes, scoredRes, maybeRes, jobsRes] = await Promise.all([
       supabase
         .from("automation_runs")
         .select("workflow_id, status, error_message, summary, errors_list, metrics, started_at")
@@ -40,12 +39,6 @@ export async function GET(req: Request) {
         .gte("scraped_at", since)
         .not("resume_score", "is", null),
       supabase.from("jobs").select("job_id", { count: "exact", head: true }).eq("job_state", "maybe").gte("scraped_at", since),
-      supabase
-        .from("app_settings")
-        .select("jobs_to_score_per_run, max_jobs_per_search")
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
       supabase
         .from("jobs")
         .select("job_id, job_title, company, provider, total_score")
@@ -64,7 +57,6 @@ export async function GET(req: Request) {
       found: foundRes.count ?? 0,
       scored: scoredRes.count ?? 0,
       maybe: maybeRes.count ?? 0,
-      scoreLimit: resolveDailyLimits(settingsRes.data as Parameters<typeof resolveDailyLimits>[0]).jobs,
       jobs: (jobsRes.data || []) as FirstRunJob[],
     });
 

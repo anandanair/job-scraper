@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createRunRecorder } from "@/lib/sightings/run";
-import { maxStartFor } from "@/lib/scraper/linkedin";
-import { DEFAULT_LINKEDIN_CONFIG } from "@/lib/scraper/supabase-utils";
 import { lookbackFor, pickTerms, SEARCHES_PER_RUN, type TermRuns, wordsDueToday } from "./rotation";
-import { planTerms, planToProfile } from "./to-profile";
+import { planTerms } from "./to-profile";
 import { sanitizePlan } from "./validate";
 
 const words = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`);
@@ -73,28 +70,6 @@ describe("lookbackFor", () => {
     expect(lookbackFor("r2592000", undefined, now)).toBe("r2592000");
     expect(lookbackFor("", undefined, now)).toBe("");
   });
-});
-
-it("keeps LinkedIn's requests per run near five searches' worst case", () => {
-  const pages = (n: number) => Math.floor(maxStartFor(n, 25) / 10) + 1;
-  expect(pages(5) * 5).toBe(30);
-  for (let n = 6; n <= SEARCHES_PER_RUN; n++) expect(pages(n) * n).toBeLessThanOrEqual(30);
-});
-
-it("keeps skipped listings remembered when a run searches other words of the same plan", () => {
-  const settings = (over = {}) => ({
-    plan,
-    planVersion: 1,
-    allTerms: planTerms(plan),
-    dreamJobProfile: planToProfile(plan),
-    targetAtsCompanies: [],
-    linkedinConfig: DEFAULT_LINKEDIN_CONFIG,
-    ...over,
-  });
-  const fp = createRunRecorder(settings(), ["linkedin"], null).settingsFp;
-  expect(createRunRecorder({ ...settings(), planVersion: 2 }, ["linkedin"], null).settingsFp).toBe(fp);
-  expect(createRunRecorder(settings({ allTerms: ["other"] }), ["linkedin"], null).settingsFp).not.toBe(fp);
-  expect(createRunRecorder(settings({ plan: { ...plan, brief: "No night shifts" } }), ["linkedin"], null).settingsFp).not.toBe(fp);
 });
 
 describe("wordsDueToday", () => {

@@ -3,18 +3,14 @@ import {
   CurationPlan,
   CoverLetterTone,
   ScoreBreakdown,
-  DreamJobProfile,
   OutreachVariants,
   JobInterviewPrep,
   TechnicalQuestionItem,
   BehavioralStarAnswer,
   CompanyProfile,
-  LinkedInRelevanceStrictness,
   TailoringPreferences,
   ScreeningVault,
 } from "@/types";
-import { planWantedText } from "./plan/prompt";
-import type { SearchPlan } from "./plan/types";
 import {
   callLLM,
   callLLMWithResult,
@@ -1516,149 +1512,6 @@ Output strictly valid JSON only.`;
     console.error("Error generating interview prep with LLM:", err);
     throw new Error("Failed to generate interview prep guide");
   }
-}
-
-export interface LinkedInTriageCandidateInput {
-  job_id: string;
-  job_title: string | null;
-  company: string | null;
-  location: string | null;
-  matchedQueries: string[];
-}
-
-/**
- * Performs lightweight batch LLM title triage across Phase 1 candidate cards,
- * returning ordered job_ids to keep before committing to slow Phase 2 detail scrapes.
- */
-export async function triageLinkedInCandidatesWithLLM(
-  candidates: LinkedInTriageCandidateInput[],
-  options: {
-    queries: string[];
-    plan?: SearchPlan | null;
-    baseResume?: Resume | null;
-    dreamJobProfile?: DreamJobProfile | null;
-    strictness?: LinkedInRelevanceStrictness;
-  }
-): Promise<string[]> {
-  if (candidates.length === 0) return [];
-
-  const strictness = options.strictness || "balanced";
-  const strictnessGuidance =
-    strictness === "strict"
-      ? "STRICT mode: Keep only direct, high-precision role, domain, and seniority matches. Drop adjacent or ambiguous titles."
-      : strictness === "broad"
-        ? "BROAD mode: Keep direct matches plus plausible adjacent/transferable roles unless clearly unrelated."
-        : "BALANCED mode: Keep direct matches and strong adjacent roles matching the candidate's domain/level; drop titles that only share a common word and clear mismatches in field or level.";
-
-  const resumeSection = options.baseResume
-    ? [
-        `Recent Roles: ${(options.baseResume.experience || [])
-          .slice(0, 4)
-          .map((e) => `${e.job_title} @ ${e.company}`)
-          .join("; ") || "N/A"}`,
-        `Key Skills: ${(options.baseResume.skills || []).slice(0, 22).join(", ") || "N/A"}`,
-        options.baseResume.summary
-          ? `Summary: ${options.baseResume.summary.slice(0, 320)}`
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : "No parsed master resume available (rely strictly on search queries & profile guardrails).";
-
-  const profileParts: string[] = [];
-  if (options.dreamJobProfile?.target_seniorities?.length) {
-    profileParts.push(`Level: ${options.dreamJobProfile.target_seniorities.join(", ")}`);
-  }
-  if (options.dreamJobProfile?.favorite_tech_stack?.length) {
-    profileParts.push(`Favourite skills: ${options.dreamJobProfile.favorite_tech_stack.join(", ")}`);
-  }
-  if (options.plan?.avoidWork.length) {
-    profileParts.push(`Kinds of work they don't want: ${options.plan.avoidWork.join(", ")}`);
-  }
-  if (options.dreamJobProfile?.dealbreaker_tech_stack?.length) {
-    profileParts.push(`Skills to avoid: ${options.dreamJobProfile.dealbreaker_tech_stack.join(", ")}`);
-  }
-  if (options.plan?.dealbreakers.length) {
-    profileParts.push(`Deal-breakers: ${options.plan.dealbreakers.join("; ")}`);
-  }
-  const profileSection = profileParts.length > 0 ? profileParts.join("\n") : "None given.";
-  const wantedSection = options.plan ? planWantedText(options.plan) : options.queries.map((q, i) => `${i + 1}. ${q}`).join("\n");
-
-  const candidateLines = candidates
-    .map(
-      (c) =>
-        `${c.job_id} | "${(c.job_title || "Unknown").replace(/"/g, "'")}" @ "${(c.company || "Unknown").replace(/"/g, "'")}" | queries=[${c.matchedQueries.join(", ")}]`
-    )
-    .join("\n");
-
-  const validIds = new Set(candidates.map((c) => String(c.job_id)));
-
-  const prompt = `You are a precision job-search triage filter. Decide which job cards below are worth scraping full descriptions for.
-
---- WORK THE USER IS LOOKING FOR ---
-${wantedSection}
-
---- CANDIDATE RESUME DIGEST ---
-${resumeSection}
-
---- LIMITS ---
-${profileSection}
-
---- STRICTNESS MODE ---
-${strictnessGuidance}
-
---- RULES ---
-1. Do not miss good jobs: keep direct matches and closely related roles that the same person could do, including different names for the same work (the user may be in any occupation, in any country).
-2. What the user is looking for decides which kinds of work are acceptable, even when it is a change from their past jobs. Use the resume to drop titles that clearly need a different profession, licence or specialism.
-3. Drop titles that clearly are a kind of work they don't want, and titles from another kind of work that match only on a common word or on company text.
-4. Drop levels far from the user's (for example internships, or director and above) unless the user asked for them. Titles don't always state a level: when it's unclear, keep the job.
-5. Output ONLY the exact job_id strings to keep (no sorting needed).
-
---- CANDIDATES (${candidates.length}) ---
-${candidateLines}
-
-Return strictly valid JSON with only this field:
-{
-  "keep": ["<job_id>", ...]
-}`;
-
-  const raw = await callLLM({
-    prompt,
-    temperature: 0.1,
-    maxTokens: 16384,
-    reasoningEffort: "low",
-    jsonMode: true,
-    jsonSchema: {
-      type: "object",
-      properties: {
-        keep: {
-          type: "array",
-          items: { type: "string" },
-        },
-      },
-      required: ["keep"],
-      additionalProperties: false,
-    },
-    timeoutMs: 60000,
-  });
-
-  const parsed = extractJsonFromText(raw);
-  const rawKeep = parsed?.keep;
-  if (!Array.isArray(rawKeep)) {
-    throw new Error("LLM triage response missing 'keep' array.");
-  }
-
-  const keepIds: string[] = [];
-  const seen = new Set<string>();
-  for (const id of rawKeep) {
-    const normalized = String(id).trim();
-    if (validIds.has(normalized) && !seen.has(normalized)) {
-      seen.add(normalized);
-      keepIds.push(normalized);
-    }
-  }
-
-  return keepIds;
 }
 
 /**

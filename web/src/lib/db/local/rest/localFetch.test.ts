@@ -5,7 +5,6 @@ import { runPendingMigrations } from "@/lib/setup/runMigrations";
 import { getFullInitSql } from "@/lib/setup/schema";
 import { bootstrapLocalDatabase } from "../bootstrap";
 import { createLocalFetch } from "./localFetch";
-import { SightingRecorder } from "@/lib/sightings/recorder";
 
 /**
  * Contract tests: the real supabase-js query builder, through the local fetch translator,
@@ -297,34 +296,19 @@ describe("rpc", () => {
   });
 });
 
-describe("job_sightings (search funnel)", () => {
-  const runId = "22222222-2222-4222-8222-222222222222";
+describe("job_sightings", () => {
+  const listing = (listing_id: string, stage: string, settings_fp: string) => ({ listing_id, source: "linkedin", query: "frontend engineer", stage, settings_fp });
+  const upsert = (rows: object[], ignoreDuplicates: boolean) =>
+    supabase.from("job_sightings").upsert(rows, { onConflict: "listing_id,source,query", ignoreDuplicates });
 
-  it("writes sightings with a composite on_conflict upsert and reads the run funnel", async () => {
-    const recorder = new SightingRecorder("fp1");
-    recorder.saved({ listingId: "j1", source: "linkedin", query: "frontend engineer", title: "Frontend Engineer" });
-    recorder.skip({ listingId: "s1", source: "linkedin", query: "frontend engineer", title: "Intern" }, "seniority");
-    expect(await recorder.flush(supabase, runId)).toEqual({ inserted: 2, updated: 0 });
+  it("upserts on three columns, and reads the search results", async () => {
+    expect((await upsert([listing("j1", "saved", "a"), listing("s1", "skipped", "a")], true)).error).toBeNull();
+    expect((await upsert([listing("j1", "saved", "b")], true)).error).toBeNull(); // kept as it was
+    expect((await upsert([listing("s1", "skipped", "b")], false)).error).toBeNull(); // replaced
 
-    // Same run again: repeats are ignored, nothing duplicated.
-    const again = new SightingRecorder("fp1");
-    again.saved({ listingId: "j1", source: "linkedin", query: "frontend engineer" });
-    expect(await again.flush(supabase, runId)).toEqual({ inserted: 0, updated: 0 });
+    const { data: rows } = await supabase.from("job_sightings").select("listing_id, settings_fp").order("listing_id");
+    expect(rows).toEqual([{ listing_id: "j1", settings_fp: "a" }, { listing_id: "s1", settings_fp: "b" }]);
 
-    // New settings: the old skip is judged again and updated in place.
-    const rejudged = new SightingRecorder("fp2");
-    rejudged.skip({ listingId: "s1", source: "linkedin", query: "frontend engineer" }, "low_title_match");
-    expect(await rejudged.flush(supabase, runId)).toEqual({ inserted: 0, updated: 1 });
-
-    const { data: rows } = await supabase.from("job_sightings").select("listing_id, skip_reason, settings_fp").order("listing_id");
-    expect(rows).toEqual([
-      { listing_id: "j1", skip_reason: null, settings_fp: "fp1" },
-      { listing_id: "s1", skip_reason: "low_title_match", settings_fp: "fp2" },
-    ]);
-
-    const funnel = await supabase.rpc("get_run_funnel", { p_run_id: runId });
-    expect(funnel.error).toBeNull();
-    expect(funnel.data.sources[0]).toMatchObject({ source: "linkedin", seen: 2, saved: 1, skipped: 1, good: 1 });
     const perf = await supabase.rpc("get_search_performance", { p_days: 30 });
     expect(perf.error).toBeNull();
     expect(perf.data.searches[0]).toMatchObject({ query: "frontend engineer", seen: 2, good: 1 });

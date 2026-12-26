@@ -4,11 +4,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BrowserHttpClient } from "@/lib/impit-client";
 import { loadTermRuns } from "@/lib/plan/term-runs";
 import { sanitizePlan } from "@/lib/plan/validate";
-import { runLinkedInGlobalFunnel } from "@/lib/scraper/linkedin";
 import { withLinkedInPause } from "@/lib/scraper/linkedin-pause";
 import { setLinkedInClientForTests } from "@/lib/scraper/linkedin-transport";
 import { DEFAULT_CAREERS_FUTURE_CONFIG, DEFAULT_LINKEDIN_CONFIG, getExistingJobsCache } from "@/lib/scraper/supabase-utils";
-import { SightingRecorder } from "@/lib/sightings/recorder";
 import { certainNo } from "./certain-no";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists } from "./find";
 import { openTestDb } from "./test-db";
@@ -53,12 +51,12 @@ const rows = async () =>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 describe("certain no's", () => {
-  const no = (title: string, company: string | null = "City Hospital") => certainNo(plan, { title, company })?.reason ?? null;
+  const no = (title: string, company: string | null = "City Hospital") => certainNo(plan, { title, company });
 
   it("are only what the user ruled out", () => {
     expect(no("Nurse", "ACME Healthcare")).toBe("blocked_company");
-    expect(no("Java Developer")).toBe("dealbreaker");
-    expect(no("Nursing Internship")).toBe("seniority");
+    expect(no("Java Developer")).toBe("avoided_skill");
+    expect(no("Nursing Internship")).toBe("internship");
   });
 
   it("never include a title that is only unclear", () => {
@@ -98,9 +96,9 @@ describe("LinkedIn", () => {
     } as unknown as BrowserHttpClient);
     return calls;
   }
-  const find = (words: string[], recorder?: SightingRecorder) =>
+  const find = (words: string[]) =>
     withLinkedInPause(supabase, undefined, (guard) =>
-      findLinkedIn({ supabase, plan, recorder }, words, { config: DEFAULT_LINKEDIN_CONFIG, lookbacks: {}, guard })
+      findLinkedIn({ supabase, plan }, words, { config: DEFAULT_LINKEDIN_CONFIG, lookbacks: {}, guard })
     );
 
   it("reads up to 3 pages a word, and stops at a page with nothing new", async () => {
@@ -113,7 +111,7 @@ describe("LinkedIn", () => {
     expect([...(await loadTermRuns(supabase, "linkedin"))!.keys()].sort()).toEqual(["staff nurse", "ward nurse"]);
   });
 
-  it("keeps what it found when LinkedIn blocks it, and pauses for the old search too", async () => {
+  it("keeps what it found when LinkedIn blocks it, and pauses the next search", async () => {
     const calls = linkedIn((_, start) => (start === 0 ? page(1000) : 999));
     const { value, blocked } = await find(["ward nurse", "staff nurse"]);
     expect(blocked).toMatchObject({ reason: "blocked", pausedBefore: false });
@@ -123,20 +121,12 @@ describe("LinkedIn", () => {
 
     calls.length = 0;
     expect((await find(["ward nurse"])).blocked?.pausedBefore).toBe(true);
-    const old = await runLinkedInGlobalFunnel({
-      queries: ["ward nurse"], location: "Singapore", supabase, config: DEFAULT_LINKEDIN_CONFIG, dailyCap: 5, remainingQuota: 5, useLlmTriage: false,
-    });
-    expect(old.blocked?.pausedBefore).toBe(true);
-    expect(old.searchedTerms).toBeUndefined();
     expect(calls).toEqual([]);
   });
 
-  it("pauses the same way when the old search is blocked, and a clean run resets it", async () => {
+  it("counts a block, and a clean search after the pause resets it", async () => {
     linkedIn(() => 999);
-    const old = await runLinkedInGlobalFunnel({
-      queries: ["ward nurse"], location: "Singapore", supabase, config: DEFAULT_LINKEDIN_CONFIG, dailyCap: 5, remainingQuota: 5, useLlmTriage: false,
-    });
-    expect(old.blocked).toMatchObject({ reason: "blocked", pausedBefore: false });
+    expect((await find(["ward nurse"])).blocked).toMatchObject({ reason: "blocked", pausedBefore: false });
     const strikes = async () => (await db.query<{ strikes: number }>("SELECT strikes FROM scraper_cooldowns")).rows[0].strikes;
     expect(await strikes()).toBe(1);
     await db.exec("UPDATE scraper_cooldowns SET cooldown_until = now() - interval '1 minute'");
@@ -151,14 +141,13 @@ describe("LinkedIn", () => {
     expect(value).toMatchObject({ finished: ["staff nurse"], unfinished: ["ward nurse"] });
   });
 
-  it("leaves out saved jobs and certain no's, and tells the report", async () => {
+  it("leaves out saved jobs and certain no's", async () => {
     await db.exec("INSERT INTO jobs (job_id, company, job_title) VALUES ('1000', 'City Hospital', 'Nurse 1000')");
     await getExistingJobsCache(supabase, 1000, true);
     linkedIn((_, start) => (start === 0 ? card("1000") + card("1001").replace("City Hospital", "Acme") + card("1002") : ""));
-    const recorder = new SightingRecorder("fp");
-    const { value } = await find(["ward nurse"], recorder);
+    const { value } = await find(["ward nurse"]);
     expect(value).toMatchObject({ alreadySaved: 1, certainNo: 1, added: 1 });
-    expect(recorder.all().map((e) => [e.listingId, e.stage, e.skipReason])).toEqual([["1000", "known", null], ["1001", "skipped", "blocked_company"]]);
+    expect((await rows()).map((r) => r.listing_id)).toEqual(["1002"]);
   });
 });
 

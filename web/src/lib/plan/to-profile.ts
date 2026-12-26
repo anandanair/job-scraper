@@ -1,5 +1,4 @@
-import type { DreamJobProfile } from "@/types";
-import { enabledDirections, type LikeTopic, type SearchPlan } from "./types";
+import { enabledDirections, type SearchPlan } from "./types";
 
 /** Every search word of the switched-on directions: main goals first, no repeats. */
 export function planTerms(plan: SearchPlan): string[] {
@@ -18,24 +17,4 @@ export function termDirections(plan: SearchPlan): Map<string, string> {
     for (const t of d.terms) if (!map.has(t.toLowerCase())) map.set(t.toLowerCase(), d.id);
   }
   return map;
-}
-
-const likesAbout = (plan: SearchPlan, about: LikeTopic): string[] => plan.likes.filter((l) => l.about === about).map((l) => l.text);
-
-/** The plan in the shape the title filters already read. */
-export function planToProfile(plan: SearchPlan): DreamJobProfile {
-  return {
-    target_titles: planTerms(plan),
-    target_seniorities: [...plan.seniority],
-    workplace_models: [...(plan.locations[0]?.workModes ?? [])],
-    salary_floor_min: plan.salaryFloor?.amount ?? null,
-    salary_floor_currency: plan.salaryFloor?.currency,
-    salary_floor_period: plan.salaryFloor?.period,
-    favorite_tech_stack: likesAbout(plan, "skill"),
-    dealbreaker_tech_stack: [...plan.avoidSkills],
-    culture_priorities: likesAbout(plan, "company"),
-    blacklisted_companies: [...plan.blockedCompanies],
-    target_ats_companies: [...plan.companies],
-    search_intent: plan.brief,
-  };
 }

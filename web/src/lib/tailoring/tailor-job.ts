@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { remainingToday, resolveDailyLimits, startOfTodayIso } from "@/lib/daily-limits";
+import { dailyResumes, remainingToday, startOfTodayIso } from "@/lib/daily-limits";
 import { customizeResumeWithLLM } from "@/lib/llm";
 import { headlineAfterTailoring } from "@/lib/scoring";
 import { loadBaseResume, loadScoringSettings, scoreTailoredResume } from "@/lib/scoring/score-one";
@@ -108,7 +108,7 @@ export async function resumesLeftToday(supabase: SupabaseClient): Promise<{ left
     .limit(1)
     .maybeSingle();
   if (settings.error) throw new Error(settings.error.message);
-  const perDay = resolveDailyLimits(settings.data).resumes;
+  const perDay = dailyResumes(settings.data);
   const { count, error } = await supabase
     .from("customized_resumes")
     .select("id", { count: "exact", head: true })

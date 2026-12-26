@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { openTestDb } from "@/lib/queue/test-db";
 import { applyPassReasonRules, DatabaseUpdateNeededError, saveWithPassReason } from "./pass-reason";
 
 describe("applyPassReasonRules", () => {
@@ -39,3 +40,22 @@ describe("saveWithPassReason before the database update", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 });
+
+it("saves on a real database before and after its update", async () => {
+  const { db, supabase } = await openTestDb();
+  try {
+    const save = (updates: Record<string, unknown>) =>
+      saveWithPassReason(updates, async (u) => {
+        const { data, error } = await supabase.from("jobs").update(u).eq("job_id", "a").select().single();
+        if (error) throw new Error(error.message);
+        return data;
+      });
+    await db.exec("INSERT INTO jobs (job_id, company, job_title) VALUES ('a', 'Acme', 'Nurse')");
+    expect(await save({ pass_reason: "salary" })).toMatchObject({ pass_reason: "salary" });
+    await db.exec("ALTER TABLE jobs DROP COLUMN pass_reason");
+    expect(await save({ is_interested: true, pass_reason: null })).toMatchObject({ is_interested: true });
+    await expect(save({ pass_reason: "salary" })).rejects.toThrow(/database update/);
+  } finally {
+    await db.close();
+  }
+}, 60_000);

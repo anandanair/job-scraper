@@ -1,15 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-const ai = vi.hoisted(() => ({ prompts: [] as string[] }));
-vi.mock("@/lib/llm/gateway", async (original) => ({
-  ...(await original<typeof import("@/lib/llm/gateway")>()),
-  callLLM: async ({ prompt }: { prompt: string }) => {
-    ai.prompts.push(prompt);
-    return JSON.stringify({ keep: ["1"] });
-  },
-}));
-
-import { triageLinkedInCandidatesWithLLM } from "@/lib/llm";
 import { sanitizePlan } from "@/lib/plan/validate";
 import { checkLikes } from "./likes";
 import { checkLimits, planLimits, quoteInPosting } from "./limits";
@@ -39,11 +29,8 @@ const job = {
   description: "You will work **rotating night shifts**, including weekends.\n\nMust speak Malay.",
 };
 
-it("tells the explanation and the title check which work they don't want", async () => {
-  const avoiding = { ...plan, avoidWork: ["Agency shifts"] };
-  const card = { job_id: "1", job_title: "Nurse", company: "Agency", location: null, matchedQueries: [] };
-  expect(await triageLinkedInCandidatesWithLLM([card], { queries: [], plan: avoiding })).toEqual(["1"]);
-  for (const text of [ai.prompts[0], wantBlock(avoiding)]) expect(text).toMatch(/work they don't want: Agency shifts/i);
+it("tells the explanation which work they don't want", () => {
+  expect(wantBlock({ ...plan, avoidWork: ["Agency shifts"] })).toMatch(/work they don't want: Agency shifts/i);
 });
 
 it("believes a like only with a line from the posting, or from the company research", () => {

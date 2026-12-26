@@ -20,14 +20,10 @@ const esbuild = require("esbuild");
 
 const WORKERS = [
   "visit.ts",
-  "scrape-jobs.ts",
-  "score-jobs.ts",
-  "first-run.ts",
   "customize-resumes.ts",
   "job-manager.ts",
   "migrate.ts",
   "parse-resume.ts",
-  "check-schedule.ts",
   "run-scheduled-pipeline.ts",
   "db-host.ts",
 ];

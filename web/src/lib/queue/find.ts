@@ -3,14 +3,12 @@ import { markTermsRun } from "@/lib/plan/term-runs";
 import { termDirections } from "@/lib/plan/to-profile";
 import { enabledDirections, type SearchPlan } from "@/lib/plan/types";
 import { listCompanyJobs } from "@/lib/scraper/ats-boards";
-import { getCompanyName, searchCareersFuture } from "@/lib/scraper/careers-future";
-import { fetchLinkedInJobIds, pauseBetweenSearches } from "@/lib/scraper/linkedin";
+import { careersFutureJobUrl, getCompanyName, searchCareersFuture } from "@/lib/scraper/careers-future";
+import { fetchLinkedInJobIds, linkedInJobUrl, pauseBetweenSearches } from "@/lib/scraper/linkedin";
 import type { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
 import { fetchRemoteOkList } from "@/lib/scraper/remote-feeds";
 import { findDuplicateJobId, getExistingJobsCache } from "@/lib/scraper/supabase-utils";
 import type { CareersFutureConfig, LinkedInConfig, ScrapedJob } from "@/lib/scraper/types";
-import { careersFutureJobUrl, linkedInJobUrl } from "@/lib/sightings/funnel-record";
-import type { SightingRecorder } from "@/lib/sightings/recorder";
 import { certainNo } from "./certain-no";
 import { addListings } from "./store";
 import type { Listing, QueueSource } from "./types";
@@ -33,8 +31,6 @@ const CHUNK = 200;
 export interface FindContext {
   supabase: SupabaseClient;
   plan: SearchPlan;
-  /** Notes jobs that are saved already and certain no's, for the run report. */
-  recorder?: SightingRecorder;
 }
 
 export interface FindResult {
@@ -63,26 +59,14 @@ const emptyResult = (): FindResult => ({
 });
 
 /** Stores one page. Says whether anything on it was new. */
-async function storePage({ supabase, plan, recorder }: FindContext, source: QueueSource, page: Listing[], result: FindResult): Promise<boolean> {
+async function storePage({ supabase, plan }: FindContext, source: QueueSource, page: Listing[], result: FindResult): Promise<boolean> {
   const saved = await getExistingJobsCache(supabase);
   const wanted = new Map<string, Listing>();
   result.shown += page.length;
   for (const listing of page) {
-    const { listingId, title, company, location, url } = listing;
-    const sighting = { listingId, source, query: listing.searchWord, title, company, location, url };
-    const savedId = findDuplicateJobId(listingId, company, title, saved);
-    if (savedId) {
-      result.alreadySaved++;
-      recorder?.known(sighting, savedId);
-      continue;
-    }
-    const no = certainNo(plan, listing);
-    if (no) {
-      result.certainNo++;
-      recorder?.skip(sighting, no.reason, no.detail);
-      continue;
-    }
-    wanted.set(listingId, listing);
+    if (findDuplicateJobId(listing.listingId, listing.company, listing.title, saved)) result.alreadySaved++;
+    else if (certainNo(plan, listing)) result.certainNo++;
+    else wanted.set(listing.listingId, listing);
   }
 
   const listings = [...wanted.values()];
@@ -119,7 +103,7 @@ export async function findLinkedIn(
       { ...config, jobPostingDate: lookbacks[word.toLowerCase()] ?? config.jobPostingDate },
       {
         guard,
-        adaptiveMaxStart: LINKEDIN_LAST_START,
+        maxStart: LINKEDIN_LAST_START,
         onFailed: () => (failed = true),
         onPage: (jobs) =>
           storePage(

@@ -1,6 +1,6 @@
 /**
- * Scoring one job with the sorter, outside a visit: scoring again, importing, checking a skipped
- * job, and the older batch scripts (scripts/score-jobs.ts, scripts/first-run.ts).
+ * Scoring one job with the sorter, outside a visit: scoring again, importing, and adding a job
+ * that was left out.
  */
 import fs from "fs";
 import path from "path";

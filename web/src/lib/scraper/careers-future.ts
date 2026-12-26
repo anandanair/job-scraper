@@ -1,12 +1,5 @@
-import { ScrapedJob, CareersFutureConfig, CandidateJob, FunnelHooks } from "./types";
+import type { CareersFutureConfig, ScrapedJob } from "./types";
 import { convertHtmlToMarkdown } from "./html-to-markdown";
-import { SupabaseClient } from "@supabase/supabase-js";
-import { getExistingJobsCache } from "./supabase-utils";
-import { triageLinkedInCandidates } from "./linkedin-triage";
-import { careersFutureJobUrl, recordTriage, recordWinners } from "../sightings/funnel-record";
-import type { QueryCandidateBatch } from "./title-relevance";
-import type { DreamJobProfile, LinkedInRelevanceStrictness, Resume } from "@/types";
-import type { SearchPlan } from "../plan/types";
 
 const CF_SUGGESTIONS_URL = "https://api.mycareersfuture.gov.sg/v2/skills/suggestions";
 const CF_SEARCH_BASE_URL = "https://api.mycareersfuture.gov.sg/v2/search";
@@ -18,6 +11,8 @@ interface CFSuggestionsResponse {
 interface CFCompany {
   name?: string;
 }
+
+export const careersFutureJobUrl = (id: string) => `https://www.mycareersfuture.gov.sg/job/${id}`;
 
 export interface CFSearchResultItem {
   uuid?: string;
@@ -100,20 +95,6 @@ async function fetchSkillSuggestions(jobTitle: string, timeoutMs: number = 30000
     console.warn("[CareersFuture] Error retrieving skill suggestions:", err);
     return [];
   }
-}
-
-/** 2. Every job for a search word, however many pages that is. */
-export async function fetchCareersFutureJobs(
-  searchQuery: string,
-  config: CareersFutureConfig
-): Promise<CFSearchResultItem[]> {
-  const allItems: CFSearchResultItem[] = [];
-  await searchCareersFuture(searchQuery, config, async (page) => {
-    allItems.push(...page);
-    return true;
-  });
-  console.log(`[CareersFuture] Completed search for '${searchQuery}'. Total candidate items: ${allItems.length}`);
-  return allItems;
 }
 
 /**
@@ -260,223 +241,4 @@ export async function fetchCareersFutureJobDetails(
     console.error(`[CareersFuture] Error fetching details for job ID ${jobId}:`, err);
     return null;
   }
-}
-
-/**
- * Orchestrates scraping, candidate filtering against Supabase cache, and detail fetching.
- */
-export async function processCareersFutureQuery(
-  searchQuery: string,
-  supabase: SupabaseClient | null | undefined,
-  config: CareersFutureConfig,
-  limit?: number
-): Promise<ScrapedJob[]> {
-  // 1. Fetch all candidate items
-  const candidates = await fetchCareersFutureJobs(searchQuery, config);
-  if (candidates.length === 0) {
-    console.log(`[CareersFuture] No candidates found for query '${searchQuery}'.`);
-    return [];
-  }
-
-  // 2. Filter against Supabase cache
-  const { existingIds, companyTitleKeys } = await getExistingJobsCache(supabase);
-
-  const newJobIdsToProcess: string[] = [];
-  let skippedById = 0;
-  let skippedByCombo = 0;
-
-  for (const item of candidates) {
-    const uuid = item.uuid ? String(item.uuid).trim() : "";
-    if (!uuid) continue;
-
-    if (existingIds.has(uuid)) {
-      skippedById++;
-      continue;
-    }
-
-    const comp = getCompanyName(item);
-    const title = item.title;
-    if (comp && title) {
-      const comboKey = `${comp.trim().toLowerCase()}:::${title.trim().toLowerCase()}`;
-      if (companyTitleKeys.has(comboKey)) {
-        skippedByCombo++;
-        continue;
-      }
-    }
-
-    newJobIdsToProcess.push(uuid);
-  }
-
-  console.log(`[CareersFuture] Found ${candidates.length} candidates. Skipped ${skippedById} existing IDs, ${skippedByCombo} company/title duplicates.`);
-  console.log(`[CareersFuture] Identified ${newJobIdsToProcess.length} genuinely new job(s) to fetch details for.`);
-
-  if (newJobIdsToProcess.length === 0) {
-    return [];
-  }
-
-  const idsToFetch = limit && newJobIdsToProcess.length > limit
-    ? newJobIdsToProcess.slice(0, limit)
-    : newJobIdsToProcess;
-
-  console.log(`\n--- [CareersFuture] Fetching details for ${idsToFetch.length} new job(s) ---`);
-  const detailedJobs: ScrapedJob[] = [];
-
-  for (const id of idsToFetch) {
-    const details = await fetchCareersFutureJobDetails(id, config.requestTimeoutSeconds * 1000);
-    if (details && details.description) {
-      detailedJobs.push(details);
-    }
-  }
-
-  console.log(`[CareersFuture] Successfully extracted details for ${detailedJobs.length} new job(s).`);
-  return detailedJobs;
-}
-
-export interface CareersFutureGlobalFunnelOptions {
-  queries: string[];
-  /** The whole plan: titles are judged against all of it, not only this run's searches. */
-  plan?: SearchPlan | null;
-  supabase: SupabaseClient | null | undefined;
-  config: CareersFutureConfig;
-  remainingQuota: number;
-  baseResume?: Resume | null;
-  dreamJobProfile?: DreamJobProfile | null;
-  strictness?: LinkedInRelevanceStrictness;
-  useLlmTriage?: boolean;
-  hooks?: FunnelHooks;
-}
-
-export interface CareersFutureFunnelResult {
-  jobs: ScrapedJob[];
-  discoveredRaw: number;
-  uniqueCandidates: number;
-  passedQualityFloor: number;
-}
-
-/**
- * Smart Global Funnel for CareersFuture:
- * Collects candidates across all configured queries, deduplicates & triages globally
- * (no rigid per-query 2/2/2/2/2 cap), and fetches full details up to remainingQuota.
- */
-export async function runCareersFutureGlobalFunnel(
-  options: CareersFutureGlobalFunnelOptions
-): Promise<CareersFutureFunnelResult> {
-  const {
-    queries,
-    supabase,
-    config,
-    remainingQuota,
-    baseResume,
-    dreamJobProfile,
-    strictness = "balanced",
-    useLlmTriage = true,
-    hooks,
-    plan,
-  } = options;
-
-  if (queries.length === 0 || remainingQuota <= 0) {
-    return { jobs: [], discoveredRaw: 0, uniqueCandidates: 0, passedQualityFloor: 0 };
-  }
-
-  const { existingIds, companyTitleKeys, companyTitleToJobId } = await getExistingJobsCache(supabase);
-  const batches: QueryCandidateBatch[] = [];
-
-  for (let i = 0; i < queries.length; i++) {
-    const query = queries[i];
-    console.log(`\n------------------------------------------------------------`);
-    console.log(`[CareersFuture] Phase 1 Query (${i + 1}/${queries.length}): "${query}"`);
-    console.log(`------------------------------------------------------------`);
-    hooks?.onProgress?.({ kind: "searching", query, index: i, total: queries.length });
-
-    const rawItems = await fetchCareersFutureJobs(query, config);
-    const candidates: CandidateJob[] = [];
-
-    for (const item of rawItems) {
-      const uuid = item.uuid ? String(item.uuid).trim() : "";
-      if (!uuid) continue;
-      candidates.push({
-        job_id: uuid,
-        job_title: item.title?.trim() || null,
-        company: getCompanyName(item),
-        location: "Singapore",
-      });
-    }
-
-    batches.push({ query, queryIndex: i, candidates });
-
-    if (i < queries.length - 1) {
-      await new Promise((resolve) => setTimeout(resolve, 2500));
-    }
-  }
-
-  hooks?.onProgress?.({
-    kind: "triaging",
-    candidates: batches.reduce((sum, b) => sum + b.candidates.length, 0),
-  });
-  const recorder = hooks?.recorder;
-  if (recorder && supabase) {
-    await recorder.loadPriorFor(supabase, batches.flatMap((b) => b.candidates.map((c) => c.job_id)));
-  }
-  const triage = await triageLinkedInCandidates({
-    isRememberedSkip: recorder ? (id) => recorder.isRememberedSkip("careers_future", id) : undefined,
-    batches,
-    queries,
-    plan,
-    existingIds,
-    companyTitleKeys,
-    companyTitleToJobId,
-    baseResume,
-    dreamJobProfile,
-    strictness,
-    useLlmTriage,
-  });
-  recordTriage(hooks?.recorder, "careers_future", triage, careersFutureJobUrl);
-
-  console.log(
-    `[CareersFuture Funnel] Discovered: ${triage.discoveredRaw} -> ${triage.skippedAlreadyInDb} already in DB -> ${triage.uniqueCandidates} unique unseen -> ${triage.passedQualityFloor} passed "${strictness}" quality floor (LLM triage: ${triage.llmTriageUsed ? "active" : "deterministic fallback"}).`
-  );
-
-  const detailedJobs: ScrapedJob[] = [];
-  const savedIds = new Set<string>();
-  const failedIds = new Set<string>();
-  let attempted = 0;
-  for (const candidate of triage.winners) {
-    if (detailedJobs.length >= remainingQuota) break;
-    console.log(
-      `[CareersFuture] Fetching [${candidate.job_id}] "${candidate.job_title}" @ ${candidate.company || "Unknown"} (Score: ${candidate.finalScore})`
-    );
-    hooks?.onProgress?.({
-      kind: "fetching",
-      index: detailedJobs.length,
-      total: Math.min(remainingQuota, triage.winners.length),
-      attempted: attempted++,
-      candidates: triage.winners.length,
-      title: candidate.job_title,
-      company: candidate.company,
-    });
-    const details = await fetchCareersFutureJobDetails(candidate.job_id, config.requestTimeoutSeconds * 1000);
-    if (details && details.description) {
-      detailedJobs.push(details);
-      savedIds.add(candidate.job_id);
-      await hooks?.onJob?.(details);
-    } else {
-      failedIds.add(candidate.job_id);
-    }
-  }
-  recordWinners(
-    hooks?.recorder,
-    "careers_future",
-    triage.winners,
-    { saved: savedIds, failed: failedIds, stopped: false },
-    careersFutureJobUrl
-  );
-
-  console.log(`[CareersFuture] --- Finished Phase 2: Extracted details for ${detailedJobs.length} job(s) ---`);
-
-  return {
-    jobs: detailedJobs,
-    discoveredRaw: triage.discoveredRaw,
-    uniqueCandidates: triage.uniqueCandidates,
-    passedQualityFloor: triage.passedQualityFloor,
-  };
 }

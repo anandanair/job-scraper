@@ -6,8 +6,7 @@ import { extractPostingFromHtml, type PostingFields } from "./posting-html";
 
 /**
  * A job posting read from its URL: LinkedIn, CareersFuture, Ashby, Greenhouse and Lever through
- * their own readers, any other page through JSON-LD / HTML. Shared by "Add a job", the spot check
- * and "Check this job".
+ * their own readers, any other page through JSON-LD / HTML. Used by "Add a job".
  */
 export interface FetchedPosting extends PostingFields {
   /** The source's own id ("" when the URL isn't from a known site). */

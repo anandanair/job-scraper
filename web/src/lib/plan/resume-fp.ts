@@ -1,6 +1,15 @@
 import { createHash } from "node:crypto";
-import { canonical } from "@/lib/sightings/fingerprint";
 import type { Resume } from "@/types";
+
+/** Stable JSON: object keys sorted at every level. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value as Record<string, unknown>).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
 
 /**
  * A short hash of what the resume says about someone's work. Contact details, layout and

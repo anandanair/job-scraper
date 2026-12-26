@@ -9,7 +9,7 @@ export type SetupStep = 1 | 2 | 3 | 4;
 export const SETUP_STEP_COUNT = 4;
 
 /** Daily numbers suggested in setup until the user picks their own. */
-export { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/daily-limits";
+export { DEFAULT_DAILY_RESUMES } from "@/lib/daily-limits";
 
 /** Where the AI step goes on: the Google key first, until it is saved or skipped. */
 export function aiScreen(

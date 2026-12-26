@@ -5,7 +5,6 @@ import { bootstrapLocalDatabase } from "@/lib/db/local/bootstrap";
 import { createLocalFetch } from "@/lib/db/local/rest/localFetch";
 import { loadScraperSettings } from "@/lib/scraper/supabase-utils";
 import { getFullInitSql } from "@/lib/setup/schema";
-import { SightingRecorder } from "@/lib/sightings/recorder";
 import { decidePlan, isPausedForPlan, PLAN_PAUSED_MESSAGE } from "./gate";
 import { planFromSettings } from "./from-settings";
 import { activatePlan, saveDraft } from "./store";
@@ -99,33 +98,25 @@ describe("loadScraperSettings", () => {
     const s = await loadScraperSettings(supabase);
     expect(s).toMatchObject({
       planVersion: 1,
-      allTerms: ["ward nurse", "staff nurse", "clinic nurse"],
-      linkedinQueries: ["ward nurse", "staff nurse", "clinic nurse"],
       scrapingSources: ["linkedin", "careers_future"],
       linkedinConfig: { location: "Singapore", jobType: "F,P", f_WT: "1" },
       careersFutureConfig: { employmentTypes: ["Full Time", "Permanent", "Part Time"] },
-      dreamJobProfile: { blacklisted_companies: ["Acme"] },
     });
-    expect(s.linkedinLookbacks["ward nurse"]).toBe("r604800");
+    expect(s.plan).toMatchObject({ blockedCompanies: ["Acme"] });
   });
 
-  it("shortens the look-back of words that just ran, and remembers runs per site", async () => {
+  it("remembers which words ran, per site", async () => {
     await activatePlan(supabase, plan, "setup");
     await markTermsRun(supabase, "linkedin", ["Ward Nurse"]);
     await markTermsRun(supabase, "linkedin", ["ward nurse"]);
     expect((await loadTermRuns(supabase, "linkedin"))?.size).toBe(1);
     expect((await loadTermRuns(supabase, "careers_future"))?.size).toBe(0);
-    const s = await loadScraperSettings(supabase);
-    expect(s.linkedinLookbacks["ward nurse"]).toBe("r86400");
-    expect(s.linkedinLookbacks["staff nurse"]).toBe("r604800");
   });
 
   it("searches what the old settings did before there is a plan", async () => {
     const s = await loadScraperSettings(supabase);
     expect(s).toMatchObject({
       planVersion: null,
-      linkedinQueries: ["cook", "chef"],
-      careersFutureQueries: ["cook", "chef"],
       scrapingSources: ["linkedin"],
       linkedinConfig: { location: "Singapore", jobType: "F", f_WT: "2" },
     });
@@ -139,16 +130,4 @@ describe("loadScraperSettings", () => {
     });
     await expect(loadScraperSettings(offline)).rejects.toThrow(/search plan/);
   });
-});
-
-it("notes the plan version and direction on each sighting", async () => {
-  const recorder = new SightingRecorder("fp", { version: 3, directions: new Map([["ward nurse", "ward"]]) });
-  recorder.saved({ listingId: "p1", source: "linkedin", query: "Ward Nurse", title: "Nurse" });
-  recorder.saved({ listingId: "p2", source: "ats", title: "Nurse" });
-  expect(await recorder.flush(supabase, null)).toEqual({ inserted: 2, updated: 0 });
-  const { rows } = await db.query(`SELECT listing_id, plan_version, direction FROM job_sightings WHERE listing_id IN ('p1','p2') ORDER BY 1`);
-  expect(rows).toEqual([
-    { listing_id: "p1", plan_version: 3, direction: "ward" },
-    { listing_id: "p2", plan_version: 3, direction: null },
-  ]);
 });

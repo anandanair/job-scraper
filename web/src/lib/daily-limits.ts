@@ -1,5 +1,5 @@
 /**
- * Daily AI work limits (jobs scored / resumes tailored per day).
+ * How many resumes are tailored per day.
  *
  * The limit is a daily total wherever Shortlisted runs: each worker run checks what
  * was already done today (in the schedule time zone) and only does the rest.
@@ -8,15 +8,13 @@
  */
 import { normalizeTimezone } from "@/lib/schedule-utils";
 
-export const DEFAULT_DAILY_JOBS = 20;
 export const DEFAULT_DAILY_RESUMES = 4;
 
-/** GitHub runs scoring/tailoring every 4 hours; older workers still read a per-run batch. */
+/** GitHub ran tailoring every 4 hours; older workers still read a per-run batch. */
 export const LEGACY_RUNS_PER_DAY = 6;
 
 interface DailyLimitSettings {
-  max_jobs_per_search?: { daily_jobs?: unknown; daily_resumes?: unknown } | null;
-  jobs_to_score_per_run?: number | null;
+  max_jobs_per_search?: { daily_resumes?: unknown } | null;
   jobs_to_customize_per_run?: number | null;
 }
 
@@ -25,20 +23,10 @@ function positiveInt(value: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-/** Daily limits from settings: saved daily numbers, else legacy per-run × 6, else defaults. */
-export function resolveDailyLimits(settings: DailyLimitSettings | null | undefined): {
-  jobs: number;
-  resumes: number;
-} {
-  const saved = settings?.max_jobs_per_search || {};
-  const legacyJobs = positiveInt(settings?.jobs_to_score_per_run);
-  const legacyResumes = positiveInt(settings?.jobs_to_customize_per_run);
-  return {
-    jobs: positiveInt(saved.daily_jobs) ?? (legacyJobs ? legacyJobs * LEGACY_RUNS_PER_DAY : DEFAULT_DAILY_JOBS),
-    resumes:
-      positiveInt(saved.daily_resumes) ??
-      (legacyResumes ? legacyResumes * LEGACY_RUNS_PER_DAY : DEFAULT_DAILY_RESUMES),
-  };
+/** Resumes a day from settings: the saved daily number, else legacy per-run × 6, else the default. */
+export function dailyResumes(settings: DailyLimitSettings | null | undefined): number {
+  const legacy = positiveInt(settings?.jobs_to_customize_per_run);
+  return positiveInt(settings?.max_jobs_per_search?.daily_resumes) ?? (legacy ? legacy * LEGACY_RUNS_PER_DAY : DEFAULT_DAILY_RESUMES);
 }
 
 /** Per-run batch written for older workers (daily ÷ 6, at least 1). */
@@ -70,11 +58,6 @@ export function startOfTodayIso(timezone: string | null | undefined, now: Date =
   const { midnight, offset } = wallClock(tz, now.getTime());
   // The clocks may have changed since midnight, so the offset at midnight is the one that counts.
   return new Date(midnight - wallClock(tz, midnight - offset).offset).toISOString();
-}
-
-/** Skipped jobs a day may spot-check: a quarter of the scoring limit, so new jobs keep the rest. */
-export function spotCheckLimit(dailyJobs: number): number {
-  return Math.max(1, Math.floor(dailyJobs / 4));
 }
 
 /** How many more items a run may do today. */

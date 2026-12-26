@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { DemoLock } from "@/components/demo/DemoLock";
-import { legacyPerRunBatch, resolveDailyLimits } from "@/lib/daily-limits";
+import { dailyResumes, legacyPerRunBatch } from "@/lib/daily-limits";
 import type { PlanUsage } from "@/lib/plan/usage";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import { sorterInUse } from "@/lib/sorter/choice";
@@ -28,7 +28,7 @@ export function FindingJobsSettings({ settings, planUsage, onChange, onNavigateT
   const [repoInfo, setRepoInfo] = useState<GitRepoInfo>(NO_REPO);
   const [localDatabase, setLocalDatabase] = useState(false);
   const [localSched, setLocalSched] = useState<LocalSchedule | null>(null);
-  const resumes = resolveDailyLimits(settings).resumes;
+  const resumes = dailyResumes(settings);
 
   const loadSchedule = useCallback(async () => {
     try {

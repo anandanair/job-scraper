@@ -84,13 +84,11 @@ export const recentCompleted =
   globalForWorkflows.recentCompletedWorkflows ||
   (globalForWorkflows.recentCompletedWorkflows = new Map<AutomationWorkflowId, CompletedWorkflowRecord>());
 
-export const SCRIPT_MAP: Record<AutomationWorkflowId, string> = {
+/** The tasks that can be started. The other ids are only in the run history. */
+export const SCRIPT_MAP: Partial<Record<AutomationWorkflowId, string>> = {
   visit: "scripts/visit.ts",
-  scrape_jobs: "scripts/scrape-jobs.ts",
-  score_jobs: "scripts/score-jobs.ts",
   customize_resumes: "scripts/customize-resumes.ts",
   job_manager: "scripts/job-manager.ts",
-  first_run: "scripts/first-run.ts",
 };
 
 /**
@@ -217,7 +215,8 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
 
   // Packaged builds run the compiled worker; a source checkout only when it's newer than the code.
   const webDir = getWebDir();
-  const worker = resolveWorkerCommand(path.basename(SCRIPT_MAP[workflowId], ".ts"), webDir);
+  const script = SCRIPT_MAP[workflowId];
+  const worker = script ? resolveWorkerCommand(path.basename(script, ".ts"), webDir) : null;
   if (!worker) {
     throw new WorkflowError(`Couldn't find the worker for "${workflowId}". Please run npm install.`, 500);
   }

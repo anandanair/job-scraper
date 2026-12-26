@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppSettings } from "@/types";
 import { planFromSettings } from "./from-settings";
-import { planTerms, planToProfile, termDirections } from "./to-profile";
+import { planTerms, termDirections } from "./to-profile";
 import { emptyPlan } from "./types";
 import { cleanTerms, planProblems, sanitizePlan } from "./validate";
 
@@ -122,31 +122,17 @@ describe("sanitizePlan", () => {
   });
 });
 
-describe("planToProfile", () => {
+describe("planTerms", () => {
   const plan = sanitizePlan({
     directions: [
       { name: "Fine", priority: "fine", terms: ["barista", "Chef"] },
       { name: "Main", priority: "main", terms: ["chef", "sous chef"] },
       { name: "Off", enabled: false, terms: ["waiter"] },
     ],
-    avoidSkills: ["sushi"],
-    blockedCompanies: ["Acme"],
-    seniority: ["senior"],
-    brief: "You want to cook.",
-    likes: [{ text: "Pastry", about: "skill" }, { text: "Small team", about: "job" }, { text: "Kind people", about: "company" }],
   });
 
   it("orders main goals first and leaves out directions that are off", () => {
     expect(planTerms(plan)).toEqual(["chef", "sous chef", "barista"]);
-    expect(planToProfile(plan)).toMatchObject({
-      target_titles: ["chef", "sous chef", "barista"],
-      dealbreaker_tech_stack: ["sushi"],
-      blacklisted_companies: ["Acme"],
-      target_seniorities: ["senior"],
-      favorite_tech_stack: ["Pastry"], // RemoteOK filters on these, so only skills
-      culture_priorities: ["Kind people"],
-      search_intent: "You want to cook.",
-    });
   });
 
   it("credits a shared word to the main direction", () => {

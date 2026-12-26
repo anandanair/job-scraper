@@ -1,29 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_DAILY_JOBS,
-  DEFAULT_DAILY_RESUMES,
-  legacyPerRunBatch,
-  remainingToday,
-  spotCheckLimit,
-  resolveDailyLimits,
-  startOfTodayIso,
-} from "./daily-limits";
+import { dailyResumes, DEFAULT_DAILY_RESUMES, legacyPerRunBatch, remainingToday, startOfTodayIso } from "./daily-limits";
 
-describe("resolveDailyLimits", () => {
-  it("prefers saved daily numbers", () => {
-    expect(
-      resolveDailyLimits({ max_jobs_per_search: { daily_jobs: 30, daily_resumes: 5 }, jobs_to_score_per_run: 2 })
-    ).toEqual({ jobs: 30, resumes: 5 });
-  });
-
-  it("falls back to legacy per-run × 6, then defaults", () => {
-    expect(resolveDailyLimits({ jobs_to_score_per_run: 3, jobs_to_customize_per_run: 1 })).toEqual({
-      jobs: 18,
-      resumes: 6,
-    });
-    expect(resolveDailyLimits(null)).toEqual({ jobs: DEFAULT_DAILY_JOBS, resumes: DEFAULT_DAILY_RESUMES });
-    expect(resolveDailyLimits({ max_jobs_per_search: { daily_jobs: 0 } }).jobs).toBe(DEFAULT_DAILY_JOBS);
-  });
+it("dailyResumes prefers the saved number, then the old per-run one × 6, then the default", () => {
+  expect(dailyResumes({ max_jobs_per_search: { daily_resumes: 5 }, jobs_to_customize_per_run: 2 })).toBe(5);
+  expect(dailyResumes({ jobs_to_customize_per_run: 1 })).toBe(6);
+  expect(dailyResumes({ max_jobs_per_search: { daily_resumes: 0 } })).toBe(DEFAULT_DAILY_RESUMES);
+  expect(dailyResumes(null)).toBe(DEFAULT_DAILY_RESUMES);
 });
 
 describe("legacyPerRunBatch", () => {
@@ -42,12 +24,6 @@ describe("startOfTodayIso", () => {
     expect(startOfTodayIso("UTC", new Date("2026-12-18T23:59:59Z"))).toBe("2026-12-18T00:00:00.000Z");
     // The clocks changed at night: midnight was still in summer time.
     expect(startOfTodayIso("Europe/London", new Date("2026-10-25T12:00:00Z"))).toBe("2026-10-24T23:00:00.000Z");
-  });
-});
-
-describe("spotCheckLimit", () => {
-  it("is a quarter of the daily limit, and at least one", () => {
-    expect([20, 12, 7, 3, 1].map(spotCheckLimit)).toEqual([5, 3, 1, 1, 1]);
   });
 });
 
