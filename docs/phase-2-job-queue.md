@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
-> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0, 0b, 1, 2 and 3** (visits run only with `npm run visit`; the app still does its daily search). Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read this file, then start at [Build steps](#build-steps), step 4.
+> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 4.** The app now finds jobs through visits. Maybe jobs are saved, but have no screen yet. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
+> **To resume:** read this file, then start at [Build steps](#build-steps), step 5.
 
 ## In short
 
@@ -306,6 +306,14 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *The resume text for the main AI no longer has the user's name.*
 - *"Score again", importing, "Check this job" and the older scripts use the sorter too. An imported job always goes on the list.*
 - *Jobs in a clearly wrong place are never opened (step 3), so they can't count as good.*
+
+*The switch-over, also built 2026-12-26:*
+- *The hourly task, "Find new jobs" and the first search after setup run visits. The names of the task and its script stayed the same, so installed apps keep working after an update.*
+- *After a visit, resumes are tailored only when a job marked as interested is waiting and the daily limit allows it (six hours' wait after a failure). Older jobs are checked once a day, without LinkedIn on a day it told us to slow down.*
+- *The first search takes 2 search words and 5 posts per site. The visit after it leaves LinkedIn alone when other sites are on, because a second round straight away could halve the next day's limit.*
+- *The run history has "Looked for jobs": new, checked, good and maybe, and what each site gave. An hourly visit that did nothing isn't stored, unless it has a problem the last visit of that day didn't report.*
+- *Real run on a copy of the user's data through the hourly script: 21 jobs checked in under 4 minutes, 0 good and 1 maybe, because the most promising ones had been read earlier. LinkedIn said "slow down" on the first post, so the visit read one and stopped. Two attempts to start another visit meanwhile were refused.*
+- *Still old: the time picker shows but does nothing on this computer (step 5), and GitHub does its daily search (step 6).*
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 

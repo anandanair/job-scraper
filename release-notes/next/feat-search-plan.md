@@ -30,6 +30,9 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 <!-- icon: pen-line -->
 - Edits stay in step — Change the description or a detail yourself, and the AI updates the other to match. You see what it changed before you save.
 
+<!-- icon: search -->
+- Jobs through the day — While your computer is on, Shortlisted looks for jobs a little every hour instead of once a day. It reads the most promising ones first and checks each against your plan, so good matches arrive as they're found.
+
 ### Improved
 
 - One match score — Half is whether you can get the job, half is whether it's what you want. This replaces "Get hired fast" and "Find my dream job".
@@ -38,11 +41,14 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Explanations when you open a job — You see the score at once, and the AI explains it while you read. If your AI limit is used up, the score stays and you can try again later.
 - Research a company when you want to — A button on the job page looks up reviews and news. This replaces Dream mode, and it no longer changes the score.
 - Your name stays out of scoring — The AI that checks and explains jobs no longer gets your name or contact details.
+- Languages from your resume — The plan uses the languages you speak, and asks if your resume doesn't say. Jobs that need another one no longer count as good matches.
+- Clearer run history — Each look for jobs shows what was new, checked and good on every site.
 - Works for any kind of job — Title filters and scoring no longer assume you work in software.
 
 ### Before you update
 
-- Daily searches pause until you review your plan. The first time you open the app, you can plan your search with the AI, or keep your current search settings. Approve the plan to carry on.
+- Shortlisted no longer waits for a set time to search on your computer. It looks every hour while the app is running.
+- Searches pause until you review your plan. The first time you open the app, you can plan your search with the AI, or keep your current search settings. Approve the plan to carry on.
 - Runs on GitHub keep going with your old settings until you open the updated app. Then they wait for your approval too.
 - If you use Shortlisted on more than one computer with the same database, update all of them.
 - Jobs you already have keep their scores.
