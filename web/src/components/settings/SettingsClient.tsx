@@ -307,7 +307,8 @@ export default function SettingsClient({
             activeTab === "logs"
               ? "min-w-0 flex-1 md:flex md:min-h-0 md:flex-col"
               : `min-w-0 flex-1 md:h-full md:overflow-y-auto md:pr-1 ${
-                  isDirty || saving ? "pb-20" : "pb-4"
+                  // The plan has its own bar at the bottom, which has to touch the edge.
+                  activeTab === "plan" ? "" : isDirty || saving ? "pb-20" : "pb-4"
                 }`
           }
         >

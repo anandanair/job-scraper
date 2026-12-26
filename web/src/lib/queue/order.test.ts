@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext, type Candidate } from "./next";
-import { changeGoal, dailyGoals } from "./goals";
+import { changeGoal, dailyGoals, goalsLeft } from "./goals";
 import { amountDue, LINKEDIN_POSTS } from "./pace";
 import { openTestDb } from "./test-db";
 
@@ -49,12 +49,14 @@ describe("the pace", () => {
     expect(goals({ goal_careers_future: 25 }, ["linkedin"])).toEqual([30]); // that site is off
   });
 
-  it("lowers the others when one goal goes up, and leaves them when it goes down", () => {
+  it("changes one goal without touching the others, and stops where the total is reached", () => {
     const goals = dailyGoals(["linkedin", "careers_future", "ats"]);
-    expect([...changeGoal(goals, "linkedin", 20).values()]).toEqual([20, 5, 5]);
-    expect([...changeGoal(goals, "linkedin", 99).values()]).toEqual([28, 1, 1]);
-    expect([...changeGoal(goals, "linkedin", 3).values()]).toEqual([3, 10, 10]);
+    expect([...changeGoal(goals, "linkedin", 20).values()]).toEqual([10, 10, 10]);
     expect([...changeGoal(goals, "linkedin", 0).values()]).toEqual([1, 10, 10]);
+    const lower = changeGoal(goals, "linkedin", 3);
+    expect([...lower.values()]).toEqual([3, 10, 10]);
+    expect(goalsLeft(lower)).toBe(7);
+    expect([...changeGoal(lower, "ats", 99).values()]).toEqual([3, 10, 17]);
   });
 });
 

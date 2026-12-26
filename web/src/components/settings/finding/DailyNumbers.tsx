@@ -2,7 +2,7 @@
 
 import { FIRST_RUN_SITE_LABELS } from "@/lib/setup/firstRunProgress";
 import type { PlanSourceId } from "@/lib/plan/types";
-import { changeGoal, dailyGoals, goalKey, GOOD_JOBS_PER_DAY } from "@/lib/queue/goals";
+import { changeGoal, dailyGoals, goalKey, goalsLeft, GOOD_JOBS_PER_DAY } from "@/lib/queue/goals";
 import { SettingsCard } from "../SettingsPrimitives";
 
 const MOST_RESUMES = 12;
@@ -22,7 +22,7 @@ export default function DailyNumbers({
   onResumes: (resumes: number) => void;
 }) {
   const goals = dailyGoals(sites, saved);
-  const total = [...goals.values()].reduce((n, goal) => n + goal, 0);
+  const left = goalsLeft(goals);
   const most = GOOD_JOBS_PER_DAY - (sites.length - 1);
 
   const change = (site: PlanSourceId, goal: number) =>
@@ -34,7 +34,7 @@ export default function DailyNumbers({
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-sm font-semibold text-foreground">Good matches wanted a day</h3>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {total} of {GOOD_JOBS_PER_DAY}
+            {GOOD_JOBS_PER_DAY - left} of {GOOD_JOBS_PER_DAY}
           </span>
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground text-pretty">
@@ -49,10 +49,15 @@ export default function DailyNumbers({
           {FIRST_RUN_SITE_LABELS[sites[0]]} is your only job site, so it gets all {GOOD_JOBS_PER_DAY}. You can switch on more in your search plan.
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {sites.map((site) => (
-            <NumberSlider key={site} label={FIRST_RUN_SITE_LABELS[site]} value={goals.get(site)!} max={most} onChange={(goal) => change(site, goal)} />
-          ))}
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {sites.map((site) => (
+              <NumberSlider key={site} label={FIRST_RUN_SITE_LABELS[site]} value={goals.get(site)!} max={most} onChange={(goal) => change(site, goal)} />
+            ))}
+          </div>
+          <p className="text-xs text-foreground-secondary" aria-live="polite">
+            {left === 0 ? `All ${GOOD_JOBS_PER_DAY} are given out. To raise one site, lower another first.` : `${left} left to give out.`}
+          </p>
         </div>
       )}
 

@@ -14,10 +14,10 @@ export type Goals = Map<PlanSourceId, number>;
 
 const sum = (goals: Goals) => [...goals.values()].reduce((n, goal) => n + goal, 0);
 
-/** Lowers the highest goals until the total fits. `keep` is the one the user is changing. */
-function fit(goals: Goals, keep?: PlanSourceId): Goals {
+/** Lowers the highest goals until the total fits, for example after a site was switched on. */
+function fit(goals: Goals): Goals {
   while (sum(goals) > GOOD_JOBS_PER_DAY) {
-    const [site, goal] = [...goals].filter(([id]) => id !== keep).reduce((a, b) => (b[1] > a[1] ? b : a));
+    const [site, goal] = [...goals].reduce((a, b) => (b[1] > a[1] ? b : a));
     if (goal <= 1) break;
     goals.set(site, goal - 1);
   }
@@ -36,8 +36,11 @@ export function dailyGoals(sites: PlanSourceId[], saved?: Record<string, unknown
   return fit(new Map(sites.map((site) => [site, chosen(site) ?? share(open.indexOf(site))])));
 }
 
-/** One goal changed: the others give way when the total would be too high. */
+/** What is left to give out. */
+export const goalsLeft = (goals: Goals): number => Math.max(0, GOOD_JOBS_PER_DAY - sum(goals));
+
+/** One goal changed. It stops where the total is reached, and the others stay as the user left them. */
 export function changeGoal(goals: Goals, site: PlanSourceId, goal: number): Goals {
-  const most = GOOD_JOBS_PER_DAY - (goals.size - 1);
-  return fit(new Map(goals).set(site, Math.min(most, Math.max(1, Math.round(goal)))), site);
+  const most = (goals.get(site) ?? 0) + goalsLeft(goals);
+  return new Map(goals).set(site, Math.min(most, Math.max(1, Math.round(goal))));
 }

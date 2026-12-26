@@ -176,12 +176,16 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </header>
       )}
-      <div className={`${embedded ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"} ${padded ? "pb-24" : ""}`}>{body}</div>
+      <div className={`${embedded ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"} ${padded ? "pb-24" : embedded ? "pb-4" : ""}`}>{body}</div>
       {footer && (
         <footer
-          className={`flex shrink-0 flex-wrap items-center gap-2 border-t border-border/70 py-3 ${embedded ? "sticky bottom-0 z-10 bg-background" : ""}`}
+          className={`shrink-0 border-t border-border/70 py-3 ${
+            // On phones the whole page scrolls, inside some padding the bar has to cover.
+            embedded ? "sticky bottom-0 z-10 bg-background max-md:-bottom-2.5 sm:max-md:-bottom-3" : ""
+          }`}
         >
-          {footer}
+          {/* As wide as the questions above it, so the buttons belong to them. */}
+          <div className={`flex flex-wrap items-center gap-2 ${interviewing ? "mx-auto max-w-2xl" : ""}`}>{footer}</div>
         </footer>
       )}
       {sync.dialog}
