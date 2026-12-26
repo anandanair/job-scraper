@@ -8,7 +8,6 @@ import type { AutomationRun } from "@/types";
 import { RawRunLog } from "@/components/settings/RawRunLog";
 import { Spinner } from "@/components/setup/FirstRunParts";
 import { RUN_SHEET_CLASS, RunItems, RunNotes, RunSites, RunStatusCard } from "./RunParts";
-import { RunSearchFunnel } from "./RunSearchFunnel";
 
 /** Which run to show: a known id, or "the next run of this task since then" (just started). */
 export type RunTarget = { runId: string } | { workflowId: string; since: string };
@@ -105,7 +104,6 @@ function RunReportBody({ url }: { url: string }) {
               <RunStatusCard report={report} />
               <RunNotes notes={report.notes} />
               <RunSites report={report} />
-              <RunSearchFunnel report={report} />
               <RunItems report={report} />
 
               <details

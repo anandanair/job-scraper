@@ -176,3 +176,31 @@ describe("formatRunDuration", () => {
     expect(formatRunDuration(3900)).toBe("1 h 5 min");
   });
 });
+
+describe("a visit", () => {
+  const site = { id: "linkedin" as const, label: "LinkedIn", state: "searching" as const, detail: 'Reading "Nurse" at Clinic', found: 12, searchesLeft: 0, pagesLeft: 0 };
+  const items = [
+    { id: "a", title: "Nurse", company: "Clinic", state: "done" as const, score: 82, note: null },
+    { id: "b", title: "Carer", company: "Home", state: "done" as const, score: 64, note: "Maybe: shift work" },
+  ];
+  const values = (r: ReturnType<typeof buildRunReport>) => r!.stats.map((s) => `${s.label} ${s.value}`);
+
+  it("counts from its job sites while it runs", () => {
+    const progress = step({ done: 5, items, sites: [site] });
+    const r = buildRunReport(base({ workflow_id: "visit", status: "running", completed_at: null, metrics: { progress, heartbeat_at: iso(t0) } }), t0);
+    expect(r!.title).toBe("Looking for jobs");
+    expect(values(r)).toEqual(["New jobs 12", "Checked 5", "Good 1", "Maybe 1"]);
+  });
+
+  it("uses the stored counts and says what went wrong once", () => {
+    const problem = "LinkedIn blocked us.";
+    const visit = { found: 40, checked: 10, good: 3, maybe: 2, failed: 1, problems: [problem] };
+    const progress = step({ done: 10, items, sites: [{ ...site, state: "failed", error: problem }] });
+    const r = buildRunReport(base({ workflow_id: "visit", metrics: { visit, progress } }), t0 + 300_000);
+    expect(r!.title).toBe("Looked for jobs");
+    expect(r!.headline).toContain("40 new jobs, 10 checked: 3 good, 2 maybe");
+    expect(values(r)).toEqual(["New jobs 40", "Checked 10", "Good 3", "Maybe 2"]);
+    expect(r!.notes.filter((n) => n.includes(problem))).toHaveLength(1);
+    expect(r!.notes.join(" ")).toContain("1 job couldn't be read");
+  });
+});

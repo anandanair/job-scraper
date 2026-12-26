@@ -19,6 +19,7 @@ describe("isPhoneRouteBlocked", () => {
     expect(isPhoneRouteBlocked("POST", "/api/data/move")).toBe(true);
     expect(isPhoneRouteBlocked("POST", "/api/setup/ai")).toBe(true);
     expect(isPhoneRouteBlocked("POST", "/api/settings/test-llm")).toBe(true);
+    expect(isPhoneRouteBlocked("POST", "/api/settings/test-sorter")).toBe(true);
     expect(isPhoneRouteBlocked("POST", "/api/system/app-update")).toBe(true);
     expect(isPhoneRouteBlocked("POST", "/api/system/fork-sync")).toBe(true);
     expect(isPhoneRouteBlocked("POST", "/api/system/local-schedule")).toBe(true);

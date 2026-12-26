@@ -19,14 +19,11 @@ const require = createRequire(path.join(webDir, "package.json"));
 const esbuild = require("esbuild");
 
 const WORKERS = [
-  "scrape-jobs.ts",
-  "score-jobs.ts",
-  "first-run.ts",
+  "visit.ts",
   "customize-resumes.ts",
   "job-manager.ts",
   "migrate.ts",
   "parse-resume.ts",
-  "check-schedule.ts",
   "run-scheduled-pipeline.ts",
   "db-host.ts",
 ];

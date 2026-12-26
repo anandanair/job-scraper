@@ -26,6 +26,10 @@ export const MOVE_TABLES: readonly MoveTable[] = [
   { table: "automation_runs", pk: "id" },
   { table: "job_sightings", pk: "id" }, // run_id → automation_runs (no FK)
   { table: "search_stats_daily", pk: "id" },
+  { table: "search_plans", pk: "id" },
+  { table: "search_term_runs", pk: "id" },
+  { table: "plan_interviews", pk: "id" },
+  { table: "job_queue", pk: "id" },
 ];
 
 /**

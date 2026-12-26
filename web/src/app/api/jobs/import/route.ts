@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/utils/supabase/server";
-import { evaluateJobFit, formatResumeToText } from "@/lib/llm";
-import { getCompanyIntelligence } from "@/lib/company-intel";
-import { Resume } from "@/types";
+import {
+  buildScoreUpdate,
+  evaluateScoreableJob,
+  loadBaseResume,
+  loadScoringSettings,
+  probeScoringColumns,
+} from "@/lib/scoring/score-one";
 import { UnsafeUrlError } from "@/lib/net/safe-fetch";
 import { fetchJobFromUrl } from "@/lib/jobs/fetch-from-url";
 import crypto from "crypto";
@@ -74,75 +78,30 @@ export async function POST(request: Request) {
 
     // Trigger AI Scoring in background or immediately
     try {
-      const { data: baseResumeData } = await supabase
-        .from("base_resume")
-        .select("resume_data")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (baseResumeData?.resume_data) {
-        const { data: dbSettings } = await supabase
-          .from("app_settings")
-          .select("dream_job_profile, job_search_mode")
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        const searchMode = (dbSettings?.job_search_mode as any) || "get_hired_fast";
-
-        // Fetch Stage 1 company intelligence only in Dream Hunter mode
-        let companyIntel = null;
-        if (searchMode === "dream_hunter" && finalCompany) {
-          try {
-            companyIntel = await getCompanyIntelligence(
-              finalCompany,
-              finalLocation !== "Not specified" ? finalLocation : "Singapore",
-              supabase,
-              false,
-              {
-                applicationUrl: url ? url.trim() : null,
-                jobTitle: finalTitle,
-              }
-            );
-          } catch (intelErr: any) {
-            console.warn("[ImportJob] Could not fetch company intel:", intelErr.message);
-          }
+      const scoring = await loadScoringSettings(supabase);
+      const evalResult = await evaluateScoreableJob(
+        { ...scoring, resume: await loadBaseResume(supabase) },
+        {
+          job_id: jobId,
+          job_title: finalTitle,
+          company: finalCompany,
+          level: null,
+          location: finalLocation !== "Not specified" ? finalLocation : null,
+          description: finalDescription,
+          application_url: url ? url.trim() : null,
         }
+      );
 
-        const resumeText = formatResumeToText(baseResumeData.resume_data as Resume);
-        const evalResult = await evaluateJobFit(
-          resumeText,
-          {
-            job_id: jobId,
-            job_title: finalTitle,
-            company: finalCompany,
-            level: "Not specified",
-            description: finalDescription,
-          },
-          dbSettings?.dream_job_profile,
-          searchMode,
-          companyIntel
-        );
+      // Whatever the score, it stays on the list: the user chose this job.
+      const { data: updatedJob } = await supabase
+        .from("jobs")
+        .update(buildScoreUpdate(evalResult, await probeScoringColumns(supabase)))
+        .eq("job_id", jobId)
+        .select()
+        .single();
 
-        if (evalResult) {
-          const { data: updatedJob } = await supabase
-            .from("jobs")
-            .update({
-              resume_score: evalResult.resume_score,
-              dream_score: evalResult.dream_score,
-              total_score: evalResult.total_score,
-              score_breakdown: evalResult.score_breakdown,
-              resume_score_stage: "initial",
-            })
-            .eq("job_id", jobId)
-            .select()
-            .single();
-
-          if (updatedJob) {
-            returnJob = updatedJob;
-          }
-        }
+      if (updatedJob) {
+        returnJob = updatedJob;
       }
     } catch (scoreErr) {
       console.warn("[ImportJob] Scoring failed after import:", scoreErr);

@@ -2,7 +2,7 @@ import {
   getCachedDashboardStats,
   getAppSettings,
   getJobsTabCounts,
-  getTopScoredJobs,
+  getJobList,
   getLastScrapedAt,
   getAppliedTrackerJobs,
 } from "@/lib/supabase/queries";
@@ -29,6 +29,8 @@ import OutcomesCard from "@/components/analytics/OutcomesCard";
 import BestMatchesCard from "@/components/analytics/BestMatchesCard";
 import JobPipelineCard from "@/components/analytics/JobPipelineCard";
 import SearchPerformanceCard from "@/components/analytics/SearchPerformanceCard";
+import { getPlanState } from "@/lib/plan/store";
+import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { getSearchPerformance } from "@/lib/sightings/performance-server";
 
 export const dynamic = "force-dynamic";
@@ -61,14 +63,15 @@ export default async function AnalyticsPage() {
   ).padStart(2, "0")}`;
 
   // Each call fails soft so the page still renders (with zeros) when one is unavailable.
-  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker, searchPerf] = await Promise.all([
+  const [statsData, appSettings, tabCounts, topMatches, lastScrapedAt, tracker, searchPerf, planState] = await Promise.all([
     getCachedDashboardStats(serverToday).catch(() => null),
     getAppSettings().catch(() => null),
     getJobsTabCounts().catch(() => null),
-    getTopScoredJobs(1, 6).catch(() => [] as Awaited<ReturnType<typeof getTopScoredJobs>>),
+    getJobList("matches", { minScore: 50 }, 0, 6).catch(() => [] as Awaited<ReturnType<typeof getJobList>>),
     getLastScrapedAt().catch(() => null),
     getAppliedTrackerJobs().catch(() => null),
     getSearchPerformance(30),
+    getPlanState(createSupabaseStaticClient()).catch(() => null),
   ]);
 
   await ensureSetupCompleted(appSettings?.setup_completed);
@@ -104,19 +107,9 @@ export default async function AnalyticsPage() {
   const totalApplied = tracker ? counts.active + counts.closed : stats.totalAppliedJobs;
   const upcomingSteps = jobs.filter((j) => isActiveStatus(j.status) && getUpcomingStep(j, nowMs)).length;
 
-  const left = dailyGoal - appliedToday;
-  const greeting =
-    left <= 0
-      ? "You hit today's goal. Nice work."
-      : appliedToday > 0
-        ? `${left} more ${left === 1 ? "application" : "applications"} to reach today's goal.`
-        : habitState.current_streak > 0
-          ? `Apply to one job today to keep your ${habitState.current_streak} day streak going.`
-          : "Apply to one job today to start a streak.";
-
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-1 sm:px-3">
-      <AnalyticsHeader lastScrapedAt={lastScrapedAt} greeting={greeting} />
+      <AnalyticsHeader lastScrapedAt={lastScrapedAt} />
 
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4">
         <div className="space-y-4" style={{ animation: "var(--animate-card-enter)" }}>
@@ -152,7 +145,7 @@ export default async function AnalyticsPage() {
 
           <OutcomesCard byStatus={counts.byStatus} funnel={buildProgressFunnel(jobs)} />
 
-          {searchPerf && <SearchPerformanceCard perf={searchPerf} />}
+          {searchPerf && <SearchPerformanceCard perf={searchPerf} plan={planState?.status === "active" ? planState.active.plan : null} />}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
             <div className="min-w-0 lg:col-span-3">
@@ -161,9 +154,9 @@ export default async function AnalyticsPage() {
             <div className="min-w-0 lg:col-span-2">
               <JobPipelineCard
                 stats={stats}
-                newCount={tabCounts?.newCount ?? stats.totalNewJobs}
-                matchesCount={tabCounts?.matchesCount ?? stats.totalTopMatches}
-                tailoredCount={tabCounts?.tailoredCount ?? stats.customResumeJobsCount}
+                matchesCount={tabCounts?.matchesCount ?? stats.totalNewJobs}
+                maybeCount={tabCounts?.maybeCount ?? 0}
+                interestedCount={tabCounts?.interestedCount ?? 0}
               />
             </div>
           </div>

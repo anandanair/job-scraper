@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampSetupStep, hasSavedPreferences, resolvePendingSetupStep } from "./setupSteps";
+import { aiScreen, clampSetupStep, hasSavedPreferences, resolvePendingSetupStep } from "./setupSteps";
 
 describe("clampSetupStep", () => {
   it("maps legacy steps 5 and 6 to the last step", () => {
@@ -13,6 +13,16 @@ describe("clampSetupStep", () => {
     expect(clampSetupStep(undefined)).toBe(1);
     expect(clampSetupStep(0)).toBe(1);
     expect(clampSetupStep("abc")).toBe(1);
+  });
+});
+
+describe("aiScreen", () => {
+  it("asks for the Google key until it is saved or skipped, also after closing setup halfway", () => {
+    expect(aiScreen(false, null)).toBe("google");
+    expect(aiScreen(false, { sorter_provider: null, sorter_api_key_set: false })).toBe("google");
+    expect(aiScreen(false, { sorter_provider: "google", sorter_api_key_set: true })).toBe("main");
+    expect(aiScreen(false, { sorter_provider: "main" })).toBe("main");
+    expect(aiScreen(true, null)).toBe("main");
   });
 });
 

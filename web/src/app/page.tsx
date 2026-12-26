@@ -14,6 +14,8 @@ import { describeJourney } from "@/components/jobs/tracker/journey-text";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import TodayList from "@/components/phone/home/TodayList";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
+import SorterOffer from "@/components/home/SorterOffer";
+import { shouldOfferGoogle } from "@/lib/sorter/choice";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
 export const dynamic = "force-dynamic";
@@ -64,13 +66,12 @@ export default async function Home() {
             <div>
               <h2 className="text-sm font-bold text-foreground">Finish setting up in 2 minutes</h2>
               <p className="text-xs text-muted-foreground">
-                Add your AI key and job search preferences to get job scores, tailored resumes and
-                new jobs.
+                Add your AI key to get job scores, tailored resumes and new jobs.
               </p>
             </div>
           </div>
           <Link
-            href="/settings"
+            href="/settings?tab=ai"
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Open Settings
@@ -79,6 +80,7 @@ export default async function Home() {
         </div>
       )}
 
+      {appSettings && hasApiKey && !isDemo && shouldOfferGoogle(appSettings) && <SorterOffer />}
       <FirstRunBanner />
       <ResumeReviewCard />
 
@@ -91,12 +93,7 @@ export default async function Home() {
                 ? "Your job list hasn't been updated in over a day."
                 : "No job search has run yet."}
             </span>
-            <Link
-              href="/settings?tab=cloud"
-              className="inline-flex h-7 shrink-0 items-center rounded-full bg-card px-3 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
-            >
-              Find new jobs
-            </Link>
+            <FindJobsButton quiet size="sm" />
           </div>
           <div className="mx-1.5 mb-3 flex flex-col gap-3 rounded-2xl border border-warning-border/70 bg-warning-soft/60 p-4 md:hidden">
             <p className="text-sm text-warning-soft-foreground">

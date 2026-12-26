@@ -40,17 +40,19 @@ Every AI assistant working in this repository MUST follow these three operationa
    - There is **no** Flask, FastAPI, Django, or Python HTTP server anywhere in this project.
    - All application APIs and server routes are **Next.js Route Handlers** in [`web/src/app/api/`](web/src/app/api/).
 2. **Job Scraping 100% in TypeScript**:
-   - The scraping engine is written in TypeScript under [`web/src/lib/scraper/`](web/src/lib/scraper/) and executed via [`web/scripts/scrape-jobs.ts`](web/scripts/scrape-jobs.ts) (`npm run scrape`). It uses `impit` for browser TLS (JA3/JA4) impersonation on LinkedIn, `cheerio` for fast HTML parsing, and `node-html-markdown` for local Markdown conversion with zero LLM API cost.
+   - The site readers are in [`web/src/lib/scraper/`](web/src/lib/scraper/), and a visit ([`web/scripts/visit.ts`](web/scripts/visit.ts), `npm run visit`) runs them: it searches, reads and scores jobs through the queue in [`web/src/lib/queue/`](web/src/lib/queue/). LinkedIn is read with `impit` for browser TLS (JA3/JA4) impersonation, `cheerio` parses HTML, and `node-html-markdown` makes Markdown locally with zero LLM API cost.
    - The repository is 100% pure TypeScript; there are no Python runtimes, virtual environments, or pip dependencies.
 3. **TypeScript for Workers & Business Logic**:
    - Automation workers are TypeScript scripts in [`web/scripts/`](web/scripts/) executed via `tsx`:
-     - Job Scoring: [`web/scripts/score-jobs.ts`](web/scripts/score-jobs.ts) (`npm run score`)
+     - Finding and scoring jobs: [`web/scripts/visit.ts`](web/scripts/visit.ts) (`npm run visit`)
      - Resume Customization: [`web/scripts/customize-resumes.ts`](web/scripts/customize-resumes.ts) (`npm run customize`)
      - Job Expiration / Status Manager: [`web/scripts/job-manager.ts`](web/scripts/job-manager.ts) (`npm run manage`)
      - Database Migrations: [`web/scripts/migrate.ts`](web/scripts/migrate.ts) (`npm run migrate`)
      - Resume Parsing: [`web/scripts/parse-resume.ts`](web/scripts/parse-resume.ts) (`npm run parse-resume`)
 4. **Single Source of Truth for Configuration**:
-   - All user preferences (search queries, locations, filters, active sources) and AI settings (provider, model, API keys, RPM limits, budget) are stored in the Supabase **`app_settings`** table.
+   - What the user wants and how to look for it (kinds of work, search words, place, limits, likes, job sites) lives in the approved **search plan** (`search_plans`, `web/src/lib/plan/`). Searching and scoring both read it; read it through `loadRunPlan` / `getPlanState`, never from the old `app_settings` columns (kept only to make a first plan from).
+   - AI settings (provider, model, API keys, RPM limits, budget), daily limits, the schedule and the LinkedIn filter options are stored in the **`app_settings`** table.
+   - Background runs wait until a plan is approved (`isPausedForPlan` in `web/src/lib/plan/gate.ts`): call it in any new worker that searches, scores or tailors.
    - The TypeScript scraper dynamically fetches these settings at startup via `loadScraperSettings(supabase)`.
    - The LLM caller in `web/src/lib/llm.ts` reads `app_settings` as the exclusive source of truth for AI configuration.
 5. **ATS PDF Generation**:
@@ -66,6 +68,7 @@ Every AI assistant working in this repository MUST follow these three operationa
 7. **Plain, Human UI Copy**:
    - Across the entire app, write headings, labels, subtitles, buttons, and empty states in plain, everyday language that normal humans immediately understand.
    - Never use AI-sounding buzzwords, inflated phrasing, or marketing jargon; keep UI copy direct, simple, and consistent with existing tab and page names.
+   - **As little text as possible.** No sentence under a page, tab or card title that explains what it is, and no status sentences on a page. Show a number, a chip or an icon button (with a `title` and `aria-label`), and put the details behind a tap, like `ReportButton` and its report. Words are only for problems the user has to fix, choices with consequences, and empty states.
 8. **User Feedback = Sonner Toasts Only**:
    - Every short-lived message to the user (success, error, info, warning, undo, progress) **must** use `toast` from `sonner` (`import { toast } from "sonner"`). It renders through the single `<Toaster />` in `web/src/app/layout.tsx` (configured in `web/src/components/ui/sonner.tsx`). Never mount a second `<Toaster />`.
    - Do **not** build custom toast or notification components, `useState` message banners (`saveStatus`, `feedback`, `xxxError` text that only reports an action result), `setTimeout` auto-hide banners, or `window.alert`.
@@ -102,10 +105,10 @@ Always run commands from the project root:
 | `npm run build` | Builds the Next.js production bundle | `npm --prefix web run build` |
 | `npm run start` | Starts Next.js production server | `npm --prefix web run start` |
 | `npm run install:web` | Installs dependencies for the `web/` application | `npm --prefix web install` |
-| `npm run scrape` | Runs TypeScript scraper for active sources | `npm --prefix web run scrape` |
-| `npm run test:scraper` | Diagnostic & parity tests on scraping engine | `npm --prefix web run test:scraper` |
-| `npm run score` | Scores pending unscored jobs with AI | `npm --prefix web run score` |
-| `npm run customize` | Tailors resumes for top-matching jobs | `npm --prefix web run customize` |
+| `npm run visit` | One visit to the job sites: search, read, score (`-- --now` ignores the pace) | `npm --prefix web run visit` |
+| `npm run scrape` | The same visit, under the name GitHub's workflow uses | `npm --prefix web run scrape` |
+| `npm run score` | Does nothing any more; kept for GitHub's workflow | `npm --prefix web run score` |
+| `npm run customize` | Tailors resumes for jobs marked as interested | `npm --prefix web run customize` |
 | `npm run manage` | Checks job availability & expires inactive jobs | `npm --prefix web run manage` |
 | `npm run migrate` | Applies pending database schema migrations | `npm --prefix web run migrate` |
 | `npm run parse-resume` | Parses `resume.pdf` into structured JSON | `npm --prefix web run parse-resume` |
@@ -122,7 +125,7 @@ Always run commands from the project root:
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
   - `SUPABASE_SERVICE_ROLE_KEY`
   - `SHORTLISTED_DB_MODE` (`local` | `supabase`; written by setup. Missing = Supabase when credentials exist)
-  *(Note: All AI settings, API keys, and job preferences reside exclusively in the Supabase `app_settings` table)*
+  *(Note: AI settings and API keys live only in the `app_settings` table; job preferences live in the approved search plan, `search_plans`)*
 
 For in-depth details on database schemas, types, and component architectures, see [`memory/context.md`](memory/context.md).
 

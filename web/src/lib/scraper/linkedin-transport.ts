@@ -387,7 +387,7 @@ export function formatResumeTime(until: Date, now: Date = new Date(), timeZone?:
 export function describeLinkedInBlock(
   reason: SourceBlockReason,
   until: Date | null,
-  options: { pausedBefore?: boolean; now?: Date; timeZone?: string } = {}
+  options: { pausedBefore?: boolean; /** False when we stopped at the first "slow down". */ waited?: boolean; now?: Date; timeZone?: string } = {}
 ): string {
   if (reason === "no_impersonation") {
     return `LinkedIn was skipped because a part of the app it needs couldn't load. ${IMPIT_FIX_HINT}`;
@@ -398,5 +398,6 @@ export function describeLinkedInBlock(
   }
   if (reason === "login_wall") return `LinkedIn started asking us to sign in, so we paused LinkedIn to keep your access safe.${when}`;
   if (reason === "blocked") return `LinkedIn is blocking requests from this network for now, so we paused LinkedIn.${when}`;
+  if (options.waited === false) return `LinkedIn asked us to slow down, so we paused LinkedIn to keep your access safe.${when}`;
   return `LinkedIn kept asking us to slow down, even after we waited, so we paused LinkedIn to keep your access safe.${when}`;
 }

@@ -1,15 +1,12 @@
+import type { JobLikeCheck, ScoreBreakdown } from "@/types";
+
 /**
- * Deterministic score finalisation for LLM job evaluations.
- *
- * The LLM returns top-level `resume_score` / `dream_score` plus rubric sub-scores. Job
- * descriptions are untrusted scraped text, so a posting could try to talk the model into a
- * high top-level score. These helpers make the stored scores follow the rubric in code:
- *
- *  - each sub-score is clamped to its rubric range;
- *  - a top-level score can never exceed the sum of its sub-scores (when they are present);
- *  - the documented dream-score caps (seniority downgrade / salary floor <= 40, low company
- *    rating <= 50) are enforced here, not only requested in the prompt;
- *  - a genuine dream score of 0 stays 0.
+ * Turns an AI evaluation into the stored scores, in code. Every job has two parts:
+ *  - "Can you get it" (`resume_score`): the resume against the requirements.
+ *  - "Is it what you want" (`dream_score`): the job against the user's search plan.
+ * The headline (`total_score`) is half of each, held below a good match when the job breaks a
+ * limit or either part is weak. Job descriptions are untrusted scraped text, so scores come from
+ * clamped sub-scores, never from a total the model states.
  */
 
 export const RESUME_SUBSCORE_MAX = {
@@ -19,23 +16,33 @@ export const RESUME_SUBSCORE_MAX = {
   culture_fit_score: 10,
 } as const;
 
-export const DREAM_SUBSCORE_MAX = {
-  dream_craft_score: 35,
-  dream_workplace_score: 25,
-  dream_seniority_score: 20,
-  dream_culture_score: 20,
+export const WANT_SUBSCORE_MAX = {
+  want_direction_score: 40,
+  want_level_score: 15,
+  want_setup_score: 15,
+  want_likes_score: 20,
+  want_company_score: 10,
 } as const;
 
-export const DOWNGRADE_CAP = 40;
-export const SALARY_FLOOR_CAP = 40;
-export const LOW_RATING_CAP = 50;
-export const LOW_RATING_THRESHOLD = 3.0;
+/**
+ * The "want" part of jobs scored by the sorter. The company's points are shared out over the other
+ * parts, because the company isn't looked up for a score.
+ */
+export const SORTER_WANT_MAX = {
+  want_direction_score: 44,
+  want_level_score: 17,
+  want_setup_score: 17,
+  want_likes_score: 22,
+} as const;
 
-export const CAREER_DOWNGRADE_FLAG =
-  "Career Downgrade: Scope of work and requirements reflect an Entry-Level/Junior role (below candidate Mid/Senior target).";
-export const BELOW_SALARY_FLOOR_FLAG =
-  "Below Salary Floor: Stated compensation is below candidate minimum acceptable floor.";
-
+/** A headline of this or more is a good match. */
+export const GOOD_MATCH = 50;
+/** Each part of a good match must reach this. */
+export const MIN_PART = 40;
+/** Taken off the "want" part for work that is only fine for now. */
+export const FINE_FOR_NOW_PENALTY = 10;
+/** What a like counts when nothing was said about it: neither for nor against. */
+const UNKNOWN_LIKE = 0.7;
 /** Returns a finite number or null (so 0 stays 0 and garbage becomes null). */
 export function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -47,19 +54,16 @@ export function clampScore(value: number, max = 100): number {
   return Math.max(0, Math.min(max, Math.round(value)));
 }
 
-function sumSubscores(
-  breakdown: Record<string, unknown>,
-  maxima: Record<string, number>
-): { sum: number; clamped: Record<string, number> } | null {
-  const clamped: Record<string, number> = {};
-  let sum = 0;
-  for (const [key, max] of Object.entries(maxima)) {
-    const n = toFiniteNumber(breakdown[key]);
-    if (n === null) return null; // incomplete rubric: cannot verify
-    clamped[key] = clampScore(n, max);
-    sum += clamped[key];
+/** How well the likes are met, 0 to 1: an important one counts double. Neutral when there are none. */
+export function likeShare(likes: JobLikeCheck[]): number {
+  const worth = { yes: 1, unknown: UNKNOWN_LIKE, no: 0 };
+  let [points, total] = [0, 0];
+  for (const l of likes) {
+    const weight = l.weight === "important" ? 2 : 1;
+    points += weight * worth[l.status];
+    total += weight;
   }
-  return { sum, clamped };
+  return total ? points / total : UNKNOWN_LIKE;
 }
 
 const PERIODS_PER_YEAR: Record<string, number> = {
@@ -110,89 +114,35 @@ export function isBelowSalaryFloor(input: SalaryFloorInput): boolean {
   return postingAnnual < floorAnnual;
 }
 
-export interface FinalizeScoresInput {
-  /** Parsed LLM JSON. */
-  parsed: { resume_score?: unknown; dream_score?: unknown; score_breakdown?: Record<string, unknown> | null };
-  isDreamMode: boolean;
-  glassdoorRating?: number | null;
-  salary?: SalaryFloorInput | null;
+/**
+ * The headline score. Without a "want" part (jobs scored before search plans) it is the resume
+ * score, as it was then.
+ */
+export function computeHeadline(resumeScore: number, wantScore: number | null | undefined, breaksLimit: boolean): number {
+  if (wantScore === null || wantScore === undefined || !Number.isFinite(wantScore)) return clampScore(resumeScore);
+  const average = clampScore(resumeScore * 0.5 + wantScore * 0.5);
+  const held = breaksLimit || resumeScore < MIN_PART || wantScore < MIN_PART;
+  return held ? Math.min(average, GOOD_MATCH - 1) : average;
 }
 
-export interface FinalizedScores {
-  resume_score: number;
-  dream_score: number | null;
-  total_score: number;
-  /** Red flags to add (deterministic caps that the model did not already report). */
-  added_red_flags: string[];
-  /** Clamped sub-scores to store back into the breakdown. */
-  subscores: Record<string, number>;
+/** What a job needs for its headline to be worked out again after its resume score changed. */
+export interface ScoredJob {
+  resume_score?: number | null;
+  dream_score?: number | null;
+  total_score?: number | null;
+  score_breakdown?: ScoreBreakdown | null;
 }
 
-export function computeTotalScore(resumeScore: number, dreamScore: number | null | undefined): number {
-  if (dreamScore === null || dreamScore === undefined || !Number.isFinite(dreamScore)) {
-    return clampScore(resumeScore);
-  }
-  return clampScore(resumeScore * 0.5 + dreamScore * 0.5);
-}
-
-export function finalizeJobScores(input: FinalizeScoresInput): FinalizedScores {
-  const breakdown = (input.parsed.score_breakdown || {}) as Record<string, unknown>;
-  const redFlags = Array.isArray(breakdown.red_flags) ? breakdown.red_flags.map(String) : [];
-  const addedRedFlags: string[] = [];
-  const subscores: Record<string, number> = {};
-
-  // --- Resume (ATS) score
-  const modelResume = toFiniteNumber(input.parsed.resume_score);
-  const resumeRubric = sumSubscores(breakdown, RESUME_SUBSCORE_MAX);
-  let resumeScore: number;
-  if (resumeRubric) {
-    Object.assign(subscores, resumeRubric.clamped);
-    resumeScore = modelResume === null ? resumeRubric.sum : Math.min(clampScore(modelResume), resumeRubric.sum);
-  } else {
-    resumeScore = modelResume === null ? 0 : clampScore(modelResume);
-  }
-  resumeScore = clampScore(resumeScore);
-
-  // --- Dream score
-  let dreamScore: number | null = null;
-  if (input.isDreamMode) {
-    const modelDream = toFiniteNumber(input.parsed.dream_score);
-    const dreamRubric = sumSubscores(breakdown, DREAM_SUBSCORE_MAX);
-    if (dreamRubric) {
-      Object.assign(subscores, dreamRubric.clamped);
-      dreamScore = modelDream === null ? dreamRubric.sum : Math.min(clampScore(modelDream), dreamRubric.sum);
-    } else if (modelDream !== null) {
-      dreamScore = clampScore(modelDream);
-    }
-
-    if (dreamScore !== null) {
-      const hasFlag = (prefix: string) => redFlags.some((f) => f.toLowerCase().startsWith(prefix));
-
-      const isDowngrade = subscores.dream_seniority_score === 0 || hasFlag("career downgrade");
-      if (isDowngrade) {
-        dreamScore = Math.min(dreamScore, DOWNGRADE_CAP);
-        if (!hasFlag("career downgrade")) addedRedFlags.push(CAREER_DOWNGRADE_FLAG);
-      }
-
-      const belowFloor = (input.salary && isBelowSalaryFloor(input.salary)) || hasFlag("below salary floor");
-      if (belowFloor) {
-        dreamScore = Math.min(dreamScore, SALARY_FLOOR_CAP);
-        if (!hasFlag("below salary floor")) addedRedFlags.push(BELOW_SALARY_FLOOR_FLAG);
-      }
-
-      const rating = toFiniteNumber(input.glassdoorRating);
-      if (rating !== null && rating > 0 && rating < LOW_RATING_THRESHOLD) {
-        dreamScore = Math.min(dreamScore, LOW_RATING_CAP);
-      }
-      dreamScore = clampScore(dreamScore);
-    }
-  }
-
-  return {
-    resume_score: resumeScore,
-    dream_score: dreamScore,
-    total_score: computeTotalScore(resumeScore, dreamScore),
-    added_red_flags: addedRedFlags,
-    subscores,
-  };
+/**
+ * The headline after a tailored resume was scored. Tailoring changes only "can you get it", so
+ * the stored "want" score and broken limits still count. Jobs scored before search plans keep
+ * the rule they were scored with.
+ */
+export function headlineAfterTailoring(newResumeScore: number, job: ScoredJob): number {
+  // The sorter's scores aren't held down: a job that may break a limit is on the list because the user put it there.
+  if (job.score_breakdown?.scored_by === "sorter") return clampScore((newResumeScore + (job.dream_score ?? newResumeScore)) / 2);
+  const limits = job.score_breakdown?.limits;
+  if (limits) return computeHeadline(newResumeScore, job.dream_score, limits.some((l) => l.status === "broken"));
+  const wasBlended = job.dream_score != null && job.total_score != null && job.total_score !== job.resume_score;
+  return clampScore(wasBlended ? newResumeScore * 0.5 + job.dream_score! * 0.5 : newResumeScore);
 }

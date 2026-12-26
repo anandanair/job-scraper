@@ -20,6 +20,7 @@ import {
   ProviderModelSelector,
   isLocalhostEndpointUrl,
 } from "@/components/ai/ProviderModelSelector";
+import SorterSettings from "./SorterSettings";
 import { SettingsCard, SettingsSectionHeader } from "./SettingsPrimitives";
 import { DemoLock } from "@/components/demo/DemoLock";
 
@@ -128,10 +129,7 @@ export function AiEngineSettings({
   return (
     <DemoLock note="Demo mode uses your own AI settings. Exit the demo to change them.">
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="AI model"
-        description="Choose the AI provider and model used to score jobs, tailor resumes, and draft cover letters."
-      />
+      <SettingsSectionHeader title="AI model" />
 
       {/* Provider, Model & Tier */}
       <SettingsCard>
@@ -163,9 +161,6 @@ export function AiEngineSettings({
                 </span>
               )}
             </label>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Saved securely and used for scoring, resume tailoring, cover letters, and interview prep.
-            </p>
           </div>
           {knownProvider && activeProviderMeta.keyUrl && (
             <a
@@ -232,6 +227,10 @@ export function AiEngineSettings({
           </button>
         </div>
       </SettingsCard>
+
+      <div id="sorting" className="scroll-mt-4">
+        <SorterSettings settings={settings} onChange={onChange} />
+      </div>
     </div>
     </DemoLock>
   );

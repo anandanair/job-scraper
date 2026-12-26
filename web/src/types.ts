@@ -45,16 +45,63 @@ export interface Job {
   last_surfaced_at?: string | null;
   /** Optional reason given when passing on the job (see lib/sightings/codes.ts PASS_REASONS). */
   pass_reason?: string | null;
+  /** Why the job is only a maybe (job_state "maybe"), in plain words. */
+  maybe_reason?: string | null;
+  /** When the user moved the job from Maybe to the list. */
+  moved_to_list_at?: string | null;
+  /** When the user put the job in Maybe. Empty when a visit put it there. */
+  maybe_since?: string | null;
   /** Set when a filter skipped the job and a check found it was a good match. */
   rescued_by?: "spot_check" | "manual_check" | null;
 }
 
+/** One of the user's limits, checked against a job posting. */
+export interface JobLimitCheck {
+  limit: string;
+  /** broken: the quote is really in the posting. unclear: only a hint, so no score changes. */
+  status: "broken" | "unclear";
+  quote: string | null;
+  /** What the sorter said, once the main AI has read the post too. The score follows the sorter. */
+  sorter?: "broken" | "unclear" | "fine";
+}
+
+/** One thing the user would like, checked against a job posting. */
+export interface JobLikeCheck {
+  like: string;
+  weight: "important" | "nice";
+  /** yes and no always have a quote. unknown: nothing was said about it. */
+  status: "yes" | "no" | "unknown";
+  quote: string | null;
+  /** The quote is from the company research, not the posting. */
+  source?: "company";
+}
+
 export interface ScoreBreakdown {
+  /** Set when the score comes from the sorter's answers. The main AI only adds the explanation. */
+  scored_by?: "sorter";
+  /** When the main AI's explanation was added (skills, gaps, tips and the lines from the post). */
+  explained_at?: string;
   hard_skills_score?: number;
   experience_score?: number;
   seniority_score?: number;
   culture_fit_score?: number;
-  // Dream Hunter sub-scores (sum up to 100)
+  // "Is it what you want": the job against the search plan (sum up to 100)
+  want_direction_score?: number;
+  want_level_score?: number;
+  want_setup_score?: number;
+  want_likes_score?: number;
+  want_company_score?: number;
+  want_summary?: string;
+  /** The plan direction the job fits (null when none). The name is kept in case the plan changes. */
+  direction?: string | null;
+  direction_name?: string | null;
+  direction_priority?: "main" | "fine" | null;
+  /** Limits of the plan this job breaks or may break. Present on every job scored with a plan. */
+  limits?: JobLimitCheck[];
+  /** Each like of the plan, in the plan's order. */
+  likes?: JobLikeCheck[];
+  plan_version?: number | null;
+  // Sub-scores of jobs scored in the old dream mode
   dream_craft_score?: number;
   dream_workplace_score?: number;
   dream_seniority_score?: number;
@@ -492,7 +539,6 @@ export type LLMProvider =
   | "openai_compatible";
 export type LLMTier = "free" | "paid";
 export type JobSearchMode = "get_hired_fast" | "dream_hunter";
-export type LinkedInRelevanceStrictness = "strict" | "balanced" | "broad";
 export type LinkedInSortBy = "relevance" | "recent";
 export type AutomationMode = "local" | "github" | "manual";
 
@@ -605,13 +651,16 @@ export interface AppSettings {
   llm_api_key?: string | null;
   llm_base_url?: string | null;
   llm_tier: LLMTier;
+  /** Who sorts new jobs. Empty: Google when there is a Google key, otherwise the main AI. */
+  sorter_provider?: "google" | "main" | null;
+  /** Google key for the sorter only. Empty: the main key, when the main AI is Gemini. */
+  sorter_api_key?: string | null;
   linkedin_search_queries: string[];
   linkedin_location: string;
   linkedin_geo_id: string;
   linkedin_job_type?: string;
   linkedin_job_posting_date?: string;
   linkedin_f_wt?: string;
-  linkedin_relevance_strictness?: LinkedInRelevanceStrictness;
   linkedin_sort_by?: LinkedInSortBy;
   careers_future_search_queries: string[];
   careers_future_search_categories?: string[];
@@ -639,18 +688,23 @@ export interface AppSettings {
   daily_apply_goal?: number;
   habit_state?: HabitState | null;
   screening_vault?: ScreeningVault | null;
+  appearance_palette?: string | null;
+  appearance_mode?: string | null;
   created_at?: string;
   updated_at?: string;
   /** Response-only (never stored): whether an API key is saved. The key itself is never sent to the browser. */
   llm_api_key_set?: boolean;
   /** Response-only (never stored): masked hint of the saved key, e.g. "••••abcd". */
   llm_api_key_hint?: string | null;
+  /** Response-only (never stored): the same two for the sorter's own key. */
+  sorter_api_key_set?: boolean;
+  sorter_api_key_hint?: string | null;
 }
 
 // --- Automation Runs & Telemetry Interfaces ---
 
 export type AutomationRunStatus = "running" | "success" | "warning" | "failed" | "skipped" | "stopped";
-export type AutomationWorkflowId = "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager" | "first_run";
+export type AutomationWorkflowId = "visit" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager" | "first_run";
 
 export interface AutomationRun {
   id: string;
@@ -715,7 +769,7 @@ export interface DreamJobProfile {
   culture_priorities?: string[]; // "wlb" | "ai_rd" | "autonomy" | "equity" | "mentorship"
   blacklisted_companies?: string[];
   target_ats_companies?: string[]; // Greenhouse/Lever/Ashby slugs e.g. ["grab", "stripe", "carousell"]
-  /** "What are you looking for?" in the user's own words (setup step 4 / Settings → Job search). */
+  /** "What are you looking for?" in the user's own words (older versions; now part of the search plan). */
   search_intent?: string;
 }
 

@@ -2,8 +2,11 @@ import SetupWizard from "@/components/setup/SetupWizard";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
 import { getDatabaseStatus } from "@/lib/setup/databaseStatus";
 import { getDbMode, isLocalDbSupported } from "@/lib/db/mode";
+import { headers } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppSettings } from "@/types";
+import { isPhoneRequest } from "@/lib/phone-access/secret";
 import { getSetupState } from "@/lib/setup/setupState";
 import { SetupStep, resolvePendingSetupStep } from "@/lib/setup/setupSteps";
 
@@ -156,6 +159,21 @@ export default async function SetupPage({ searchParams }: SetupPageProps) {
 
   if (status.isComplete && !isForced) {
     redirect("/");
+  }
+
+  // Setup needs keys and files, which a phone may not change.
+  if (isPhoneRequest(await headers())) {
+    return (
+      <div className="mx-auto flex h-full max-w-sm flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="text-xl font-bold text-foreground text-balance">Finish setting up on your computer</h1>
+        <p className="text-base text-muted-foreground text-pretty">
+          Setup isn&apos;t done yet, and it can&apos;t be done on a phone. Open Shortlisted on your computer, finish the steps there, then come back.
+        </p>
+        <Link href="/" prefetch={false} className="inline-flex h-12 items-center rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground">
+          Try again
+        </Link>
+      </div>
+    );
   }
 
   return (

@@ -8,6 +8,7 @@ const runner = vi.hoisted(() => ({
   stop: vi.fn(),
 }));
 const db = vi.hoisted(() => ({ rows: [] as unknown[] }));
+const plan = vi.hoisted(() => ({ status: "active" }));
 
 vi.mock("./workflow-runner", () => ({
   WorkflowError: class extends Error {
@@ -27,6 +28,8 @@ vi.mock("@/utils/supabase/server", () => ({
   }),
 }));
 
+vi.mock("@/lib/plan/store", () => ({ getPlanState: async () => ({ status: plan.status }) }));
+
 import { getJobSearch, startJobSearch, stopJobSearch } from "./job-search";
 
 const started = () => runner.start.mock.calls.map(([id]) => id);
@@ -40,6 +43,7 @@ beforeEach(async () => {
   runner.running.clear();
   runner.exits.clear();
   db.rows = [];
+  plan.status = "active";
   runner.start.mockReset().mockImplementation((id: string, options: { onExit: Exit }) => {
     runner.running.set(id, {});
     runner.exits.set(id, options.onExit);
@@ -48,37 +52,43 @@ beforeEach(async () => {
 });
 
 describe("job search", () => {
-  it("finds jobs, then scores them, without skipping the limits", async () => {
+  it("is one visit, straight away", async () => {
     await startJobSearch();
-    expect(started()).toEqual(["scrape_jobs"]);
-    exit("scrape_jobs");
-    expect(started()).toEqual(["scrape_jobs", "score_jobs"]);
+    expect(started()).toEqual(["visit"]);
+    expect(runner.start.mock.calls[0][1]).toMatchObject({ force: true });
     expect(getJobSearch()).not.toBeNull();
-    exit("score_jobs");
+    exit("visit");
+    expect(started()).toEqual(["visit"]);
     expect(getJobSearch()).toBeNull();
-    for (const [, options] of runner.start.mock.calls) expect(Object.keys(options)).toEqual(["onExit"]);
   });
 
-  it("stops the whole search, not just the current step", async () => {
+  it("can be stopped", async () => {
     await startJobSearch();
     expect(await stopJobSearch()).toBe(true);
-    expect(runner.stop).toHaveBeenCalledWith("scrape_jobs");
-    expect(started()).toEqual(["scrape_jobs"]);
+    expect(runner.stop).toHaveBeenCalledWith("visit");
+    expect(started()).toEqual(["visit"]);
     expect(getJobSearch()).toBeNull();
     expect(await stopJobSearch()).toBe(false);
   });
 
   it("ends when the step was stopped on the computer", async () => {
     await startJobSearch();
-    exit("scrape_jobs", true);
-    expect(started()).toEqual(["scrape_jobs"]);
+    exit("visit", true);
+    expect(started()).toEqual(["visit"]);
+    expect(getJobSearch()).toBeNull();
+  });
+
+  it("waits until the search plan is approved", async () => {
+    plan.status = "draft";
+    await expect(startJobSearch()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("search plan") });
+    expect(started()).toEqual([]);
     expect(getJobSearch()).toBeNull();
   });
 
   it("starts only one search for two quick taps", async () => {
     const results = await Promise.allSettled([startJobSearch(), startJobSearch()]);
     expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
-    expect(started()).toEqual(["scrape_jobs"]);
+    expect(started()).toEqual(["visit"]);
   });
 
   it("refuses while anything else is running", async () => {

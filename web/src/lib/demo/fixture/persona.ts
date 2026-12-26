@@ -1,3 +1,4 @@
+import { emptyPlan, type SearchPlan } from "@/lib/plan/types";
 import type { DreamJobProfile, Resume, ScreeningVault, SearchLocation } from "@/types";
 
 /**
@@ -154,6 +155,85 @@ export const DEMO_DREAM_PROFILE: DreamJobProfile = {
   target_ats_companies: [],
   search_intent:
     "Senior frontend or product engineering roles where I can own a design system or a complex dashboard. Remote or hybrid in Singapore.",
+};
+
+/** What the demo's plan adds to the old settings: a second direction, a suggestion and a limit. */
+export const DEMO_PLAN: SearchPlan = {
+  ...emptyPlan(),
+  brief:
+    "You want senior frontend or product engineering work where you own a design system or a complex dashboard. Remote or hybrid in Singapore, for at least SGD 9,000 a month. You'd take a full stack role for now, but nothing with on-call. Time to do the work properly and mentoring others matter more to you than the exact tools.",
+  directions: [
+    {
+      id: "frontend-engineering",
+      name: "Frontend engineering",
+      priority: "main",
+      enabled: true,
+      reason: "",
+      terms: ["Senior Frontend Engineer", "Staff Frontend Engineer", "Design Systems Engineer", "UI Engineer", "React Developer"],
+      remoteTags: ["react", "frontend"],
+    },
+    {
+      id: "product-engineering",
+      name: "Product engineering",
+      priority: "main",
+      enabled: true,
+      reason: "",
+      terms: ["Product Engineer", "Senior Product Engineer", "Software Engineer Dashboard"],
+      remoteTags: ["product"],
+    },
+    {
+      id: "full-stack-work",
+      name: "Full stack work",
+      priority: "fine",
+      enabled: true,
+      reason: "",
+      terms: ["Full Stack Engineer", "Node.js React Engineer"],
+      remoteTags: ["fullstack"],
+    },
+    {
+      id: "engineering-leadership",
+      name: "Engineering leadership",
+      priority: "main",
+      enabled: false,
+      reason: "You've led a design system across several teams, which is close to what these roles ask for.",
+      terms: ["Frontend Engineering Manager", "Frontend Team Lead"],
+      remoteTags: [],
+    },
+  ],
+  locations: [{ name: "Singapore", geoId: "102454443", workModes: ["remote", "hybrid"] }],
+  jobTypes: ["full_time"],
+  seniority: ["senior", "lead"],
+  salaryFloor: { amount: 9000, currency: "SGD", period: "month" },
+  languages: ["English"],
+  dealbreakers: ["No on-call work"],
+  avoidWork: ["Agency work"],
+  avoidSkills: ["jQuery"],
+  likes: [
+    { text: "Time for engineering quality", about: "job", weight: "important", guessed: false },
+    { text: "Mentoring others", about: "job", weight: "important", guessed: false },
+    { text: "Small team", about: "job", weight: "nice", guessed: false },
+    { text: "TypeScript", about: "skill", weight: "nice", guessed: false },
+    { text: "React", about: "skill", weight: "nice", guessed: true },
+    { text: "GraphQL", about: "skill", weight: "nice", guessed: true },
+  ],
+  sources: [
+    { id: "linkedin", enabled: true, reason: "The largest choice of jobs in most places" },
+    { id: "careers_future", enabled: true, reason: "Singapore's national job site" },
+    { id: "remote_ok", enabled: true, reason: "Remote jobs from around the world" },
+    { id: "ats", enabled: false, reason: "Add companies you'd like to work for to use this" },
+  ],
+};
+
+/** A change the demo user asked for, waiting for a decision. */
+export const DEMO_CHANGE_REQUEST = "I'd also like platform work, as long as it's close to the frontend.";
+
+export const DEMO_PROPOSED_PLAN: SearchPlan = {
+  ...DEMO_PLAN,
+  brief: DEMO_PLAN.brief.replace("You'd take a full stack role", "Platform work is welcome too when it stays close to the frontend. You'd take a full stack role"),
+  directions: DEMO_PLAN.directions.map((d) =>
+    d.id === "frontend-engineering" ? { ...d, terms: [...d.terms, "Frontend Platform Engineer", "Web Platform Engineer"] } : d
+  ),
+  likes: [{ text: "Frontend platform work", about: "job", weight: "nice", guessed: false }, ...DEMO_PLAN.likes],
 };
 
 export const DEMO_SCREENING_VAULT: ScreeningVault = {

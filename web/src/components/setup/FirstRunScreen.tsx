@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, PartyPopper, RotateCcw, SearchX } from "lucide-react";
+import { AlertCircle, ArrowRight, CircleHelp, PartyPopper, RotateCcw, SearchX } from "lucide-react";
 import { FIRST_RUN_SINCE_KEY, FirstRunStatus, friendlyRunError } from "@/lib/setup/firstRun";
 import { notifyFirstMatchesReady } from "@/lib/setup/firstRunNotify";
 import { SetupStepLayout, setupGhostButton, setupPrimaryButton } from "./SetupLayout";
@@ -53,7 +53,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
     if (startedFor.current !== since) void startRun(since);
   }, [since, startRun]);
 
-  const finished = status && (status.stage === "ready" || status.stage === "no_jobs" || status.stage === "failed");
+  const finished = status && ["ready", "only_maybe", "no_jobs", "failed"].includes(status.stage);
   const isReady = status?.stage === "ready";
   const scoredCount = status?.scored ?? 0;
   const remainingMs = useRemainingMs(status?.etaAt);
@@ -122,11 +122,42 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
     );
   }
 
+  if (stage === "only_maybe" && status) {
+    const jobs = status.maybe === 1 ? "1 job" : `${status.maybe} jobs`;
+    return (
+      <SetupStepLayout
+        title={`We found ${jobs} that may fit`}
+        description="Nothing fits your whole plan yet. Shortlisted keeps looking through the day."
+        width="md"
+        centered
+        footer={
+          <>
+            <button type="button" onClick={onBroaden} className={setupGhostButton}>
+              Change my plan
+            </button>
+            <Link href="/jobs/maybe" className={`${setupPrimaryButton} ml-auto`}>
+              See {status.maybe === 1 ? "it" : "them"} in Maybe <ArrowRight className="size-4" />
+            </Link>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-4 rounded-3xl border border-warning-border bg-warning-soft/50 px-6 py-10 text-center animate-card-enter">
+          <span className="flex size-16 items-center justify-center rounded-2xl bg-card text-warning shadow-sm">
+            <CircleHelp className="size-8" aria-hidden />
+          </span>
+          <p className="max-w-md text-sm text-foreground-secondary text-pretty">
+            These may break one of your limits, or the post doesn&apos;t say. Each one shows why, and you can add it to your list.
+          </p>
+        </div>
+      </SetupStepLayout>
+    );
+  }
+
   if (stage === "no_jobs") {
     return (
       <SetupStepLayout
         title="No jobs found for these searches"
-        description="Try broader job titles, another place, or more ways of working."
+        description="Try broader search words, another place, or more ways of working."
         width="md"
         centered
         footer={
@@ -145,7 +176,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
             <SearchX className="size-8" />
           </span>
           <p className="max-w-md text-sm text-foreground-secondary">
-            Job sites change every day, so a small tweak usually helps. You can also try again later.
+            New jobs come in every day, so a small change to your plan usually helps. You can also try again later.
           </p>
         </div>
       </SetupStepLayout>
@@ -222,12 +253,11 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
   const sites = status?.sites ?? [];
   const jobs = status?.jobs ?? [];
   const lookingFurther = Boolean(status?.lookingFurther);
-  const pct = Math.max(
-    4,
-    Math.min(95, Math.round(((Math.min(found, target) + Math.min(scored, target)) / (2 * target)) * 100))
-  );
+  const checked = status?.checked ?? null;
+  const done = checked === null ? (Math.min(found, target) + Math.min(scored, target)) / 2 : Math.min(checked, target);
+  const pct = Math.max(4, Math.min(95, Math.round((done / target) * 100)));
   const activity = describeActivity(status, sites, lookingFurther);
-  const timeTile = lookingFurther ? "A while" : remainingMs === null ? "Working it out" : formatTimeLeftShort(remainingMs);
+  const timeTile = lookingFurther ? "A while" : remainingMs === null ? (checked === null ? "Working it out" : "A few minutes") : formatTimeLeftShort(remainingMs);
 
   return (
     <SetupStepLayout
@@ -260,8 +290,17 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
           </div>
 
           <dl className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-            <StatTile label="Jobs found" value={String(found)} hint={found < target ? `aiming for ${target}` : undefined} />
-            <StatTile label="Scored" value={String(scored)} hint={status?.scoringError ? "paused" : undefined} />
+            {checked === null ? (
+              <>
+                <StatTile label="Jobs found" value={String(found)} hint={found < target ? `aiming for ${target}` : undefined} />
+                <StatTile label="Scored" value={String(scored)} hint={status?.scoringError ? "paused" : undefined} />
+              </>
+            ) : (
+              <>
+                <StatTile label="Checked" value={String(checked)} hint={checked < target ? `up to ${target}` : undefined} />
+                <StatTile label="Good matches" value={String(found)} hint={status?.scoringError ? "paused" : undefined} />
+              </>
+            )}
             <StatTile label="Time left" value={timeTile} />
           </dl>
 
@@ -284,7 +323,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
         {/* Jobs as they come in */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-foreground">Jobs found so far</h2>
+            <h2 className="text-sm font-semibold text-foreground">{checked === null ? "Jobs found so far" : "Good matches so far"}</h2>
             {jobs.length > 0 && (
               <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tabular-nums text-foreground-secondary">
                 {found}
@@ -323,7 +362,7 @@ function describeActivity(
     };
   }
   if (status?.stage === "scoring") {
-    return { title: "Scoring your jobs", detail: "Checking each job against your resume." };
+    return { title: "Checking jobs", detail: "Comparing each one with your resume and plan." };
   }
   const searching = sites.filter((s) => s.state === "searching");
   if (searching.length === 1) {
@@ -332,11 +371,11 @@ function describeActivity(
   if (searching.length > 1) {
     return {
       title: `Searching ${searching.length} job sites at once`,
-      detail: `${searching.map((s) => s.label).join(", ")}. New jobs are scored as soon as they're found.`,
+      detail: `${searching.map((s) => s.label).join(", ")}. New jobs are checked as soon as they're found.`,
     };
   }
   if (sites.length > 0 && sites.every((s) => s.state !== "queued")) {
-    return { title: "Finishing up", detail: "Scoring the last jobs against your resume." };
+    return { title: "Finishing up", detail: "Checking the last jobs." };
   }
   return { title: "Getting started", detail: "Opening the job sites you picked." };
 }

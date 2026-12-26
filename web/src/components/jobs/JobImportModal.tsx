@@ -75,7 +75,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
         onSuccess(jobId);
       } else if (jobId) {
         router.push(
-          `/jobs/${jobId}?source=${encodeURIComponent(`/jobs/new?selectedJobId=${jobId}`)}`
+          `/jobs/${jobId}?source=${encodeURIComponent(`/jobs/matches?selectedJobId=${jobId}`)}`
         );
       } else {
         router.refresh();
@@ -119,7 +119,8 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
               role="tab"
               aria-selected={activeTab === id}
               onClick={() => setActiveTab(id)}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer max-md:h-11 max-md:text-sm ${
+              disabled={isLoading}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 max-md:h-11 max-md:text-sm ${
                 activeTab === id
                   ? "bg-card text-foreground shadow-sm ring-1 ring-border/60"
                   : "text-muted-foreground hover:text-foreground"
@@ -135,99 +136,103 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
       {/* Form Body + Sticky Footer */}
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <AppDialogBody className="space-y-4">
-          {activeTab === "url" ? (
-            <div className="space-y-3">
-              <label className="block text-sm font-medium text-foreground-secondary">
-                Link to the job post
-              </label>
-              <input
-                type="url"
-                required
-                placeholder="https://www.linkedin.com/jobs/view/... or Greenhouse, Lever, etc."
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
-              />
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Works with LinkedIn, MyCareersFuture, Greenhouse, Lever, Ashby and most company career pages. We copy the job description and score it against your resume.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Job title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Senior Full Stack Engineer"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Company *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Stripe, Figma, etc."
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Location
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Singapore or Remote"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                    Work type
-                  </label>
-                  <AppSelect
-                    value={workplaceType}
-                    onValueChange={(v) => setWorkplaceType(v as typeof workplaceType)}
-                    aria-label="Work type"
-                    options={[
-                      { value: "remote", label: "100% Remote" },
-                      { value: "hybrid", label: "Hybrid" },
-                      { value: "onsite", label: "On-Site" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  Job description *
+          {/* What is being added stays as it is until it is done. */}
+          <fieldset disabled={isLoading} className="min-w-0 space-y-4 disabled:opacity-60">
+            {activeTab === "url" ? (
+              <div className="space-y-3">
+                <label className="block text-sm font-medium text-foreground-secondary">
+                  Link to the job post
                 </label>
-                <textarea
+                <input
+                  type="url"
                   required
-                  rows={6}
-                  placeholder="Paste the requirements, responsibilities, and qualifications..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
+                  placeholder="https://www.linkedin.com/jobs/view/... or Greenhouse, Lever, etc."
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  className="w-full rounded-xl border border-input bg-card px-3.5 py-2.5 text-sm text-foreground transition-all focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
                 />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Works with LinkedIn, MyCareersFuture, Greenhouse, Lever, Ashby and most company career pages. We copy the job description and score it against your resume.
+                </p>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Job title *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Senior Full Stack Engineer"
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Company *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Stripe, Figma, etc."
+                      value={company}
+                      onChange={(e) => setCompany(e.target.value)}
+                      className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Location
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Singapore or Remote"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Work type
+                    </label>
+                    <AppSelect
+                      value={workplaceType}
+                      onValueChange={(v) => setWorkplaceType(v as typeof workplaceType)}
+                      aria-label="Work type"
+                      disabled={isLoading}
+                      options={[
+                        { value: "remote", label: "100% Remote" },
+                        { value: "hybrid", label: "Hybrid" },
+                        { value: "onsite", label: "On-Site" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Job description *
+                  </label>
+                  <textarea
+                    required
+                    rows={6}
+                    placeholder="Paste the requirements, responsibilities, and qualifications..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/25 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
+            )}
+          </fieldset>
         </AppDialogBody>
 
         <AppDialogFooter>

@@ -1,4 +1,5 @@
 import type { Job } from "@/types";
+import { changeCounts, listOf } from "@/lib/jobs/lists";
 import type { JobsTabCounts } from "@/lib/supabase/queries";
 
 /**
@@ -36,10 +37,15 @@ export function rememberList(next: ListSnapshot) {
 /** The list as it was left, minus the jobs dealt with since. Null when this isn't a return to it. */
 export function recallList(key: string, openedId: string | null): ListSnapshot | null {
   if (!snapshot || !openedId || snapshot.key !== key || snapshot.openedId !== openedId) return null;
-  const jobs = snapshot.jobs
-    .filter((job) => !gone.has(job.job_id))
-    .map((job) => ({ ...job, ...changes.get(job.job_id) }));
-  return { ...snapshot, jobs, total: Math.max(0, snapshot.total - (snapshot.jobs.length - jobs.length)) };
+  let counts = snapshot.counts;
+  const jobs = snapshot.jobs.flatMap((before) => {
+    const isGone = gone.has(before.job_id);
+    const job = { ...before, ...changes.get(before.job_id) };
+    if (isGone || changes.has(before.job_id)) counts = changeCounts(counts, before, isGone ? null : job);
+    // Moved to another list since: not here any more.
+    return isGone || (changes.has(before.job_id) && listOf(job) !== listOf(before)) ? [] : [job];
+  });
+  return { ...snapshot, jobs, counts, total: Math.max(0, snapshot.total - (snapshot.jobs.length - jobs.length)) };
 }
 
 /** Applied or passed: leave the job out of the remembered list. `false` brings it back (Undo). */

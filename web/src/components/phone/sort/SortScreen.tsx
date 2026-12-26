@@ -7,12 +7,14 @@ import { CheckCircle2, Clock, Heart, ThumbsDown, Undo2 } from "lucide-react";
 import type { HabitState, Job } from "@/types";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useTriageActions } from "@/components/home/useTriageActions";
-import Points, { fitReasons } from "@/components/phone/Points";
+import LimitNotes from "@/components/jobs/LimitNotes";
+import Points from "@/components/phone/Points";
 import PhoneHeader, { PhoneActionBar, phonePrimary, useGoBack } from "@/components/phone/PhoneHeader";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { markHomeChanged, sortedJobs } from "@/lib/home-refresh";
 import { realValue, shortSalary } from "@/lib/job-format";
 import { DRAG_START_PX, swipeAction, type SwipeAction } from "@/lib/swipe";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 const FLY_OUT_MS = 180;
 
@@ -189,8 +191,8 @@ function SortCard({
   const href = `/jobs/${encodeURIComponent(job.job_id)}?source=${encodeURIComponent("/sort")}`;
 
   const score = job.total_score ?? job.resume_score;
-  const reasons = fitReasons(job).slice(0, 3);
-  const gaps = (job.score_breakdown?.skill_gaps ?? []).slice(0, 2);
+  const reasons = reasonsFor(job).slice(0, 3);
+  const gaps = reasonsAgainst(job).slice(0, 2);
   const facts = [realValue(job.location), realValue(job.workplace_type), shortSalary(job)].filter(Boolean);
 
   const release = (e: React.PointerEvent<HTMLElement>, cancelled: boolean) => {
@@ -286,6 +288,7 @@ function SortCard({
       {facts.length > 0 && <p className="mt-1 text-sm capitalize text-muted-foreground">{facts.join(" · ")}</p>}
 
       <div className="mt-5 flex flex-col gap-5">
+        <LimitNotes job={job} large />
         {reasons.length > 0 && <Points kind="fit" items={reasons} />}
         {gaps.length > 0 && <Points kind="missing" items={gaps} />}
       </div>

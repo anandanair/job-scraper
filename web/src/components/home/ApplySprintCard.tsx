@@ -23,12 +23,15 @@ import {
   Star,
   ThumbsDown,
 } from "lucide-react";
+import { brokenLimits } from "@/components/jobs/LimitNotes";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
 import { buildResumePdfFilename, classifyAtsEffort } from "@/lib/daily-sprint";
 import { jobFormUrl } from "@/lib/apply/job-link";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import { homeCard, iconPill, sectionLabel, segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 type CardTab = "highlights" | "description" | "intel";
 
@@ -100,14 +103,10 @@ export function ApplySprintCard({
   const isFresh = ageHours <= 48;
 
   const breakdown = job.score_breakdown;
-  const strengths = (
-    breakdown?.key_strengths && breakdown.key_strengths.length > 0
-      ? breakdown.key_strengths
-      : breakdown?.matched_skills || []
-  ).slice(0, 6);
+  const strengths = reasonsFor(job).slice(0, 6);
   const matchedSkills = (breakdown?.matched_skills || []).slice(0, 8);
-  const gaps = (breakdown?.skill_gaps || []).slice(0, 4);
-  const redFlags = (breakdown?.red_flags || []).slice(0, 3);
+  const gaps = reasonsAgainst(job).slice(0, 4);
+  const redFlags = [...brokenLimits(job).map((l) => `${l.quote ? "Breaks" : "May break"} a limit: ${l.limit}`), ...(breakdown?.red_flags || [])].slice(0, 3);
   const companyIntel = breakdown?.company_intel;
 
   const downloadFilename = buildResumePdfFilename(candidateName, job.company, job.job_title);
@@ -216,9 +215,9 @@ export function ApplySprintCard({
               </span>
             </span>
             <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
-              ATS {job.resume_score ?? totalScore}%
+              <span title={CAN_GET_IT}>{job.resume_score ?? totalScore}%</span>
               {job.dream_score !== null && job.dream_score !== undefined && (
-                <span className="inline-flex items-center gap-0.5">
+                <span title={WHAT_YOU_WANT} className="inline-flex items-center gap-0.5">
                   · <Star className="size-2.5 fill-warning text-warning" />
                   {job.dream_score}%
                 </span>

@@ -15,6 +15,7 @@ import {
   SETUP_COOKIE,
   SETUP_COOKIE_OPTIONS,
 } from "@/lib/setup/setup-cookie";
+import { isOpenWithoutPlan, PLAN_COOKIE } from "@/lib/plan/plan-cookie";
 
 /** A database has been chosen: local, or Supabase (credentials present). */
 function hasDatabase(): boolean {
@@ -90,6 +91,19 @@ export function proxy(request: NextRequest) {
       if (request.cookies.has(name)) response.cookies.delete(name);
     }
     return response;
+  }
+
+  // Until this browser is known to have an approved search plan, /plan/enter checks the database
+  // and either lets it through or shows the plan to review.
+  const readsPage = request.method === "GET" || request.method === "HEAD";
+  if (readsPage && !request.cookies.has(PLAN_COOKIE) && !isOpenWithoutPlan(pathname)) {
+    const enterUrl = request.nextUrl.clone();
+    const wanted = new URLSearchParams(request.nextUrl.searchParams);
+    wanted.delete("_rsc");
+    enterUrl.pathname = "/plan/enter";
+    enterUrl.search = "";
+    enterUrl.searchParams.set("next", wanted.size ? `${pathname}?${wanted}` : pathname);
+    return NextResponse.redirect(enterUrl);
   }
 
   const isSetupComplete = hasSetupCookie(request.cookies);

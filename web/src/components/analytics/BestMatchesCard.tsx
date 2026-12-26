@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Flame, Inbox, Rocket, Sparkles } from "lucide-react";
+import { WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import { card, cardHint, cardTitle, primaryPill } from "./ui";
@@ -43,7 +44,7 @@ export default function BestMatchesCard({ jobs }: { jobs: Job[] }) {
             return (
               <li key={job.job_id}>
                 <Link
-                  href={`/jobs/top-matches?selectedJobId=${job.job_id}`}
+                  href={`/jobs/matches?selectedJobId=${job.job_id}`}
                   className="group flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted"
                 >
                   <span
@@ -72,7 +73,7 @@ export default function BestMatchesCard({ jobs }: { jobs: Job[] }) {
                   )}
                   {job.dream_score != null && job.dream_score >= 70 && (
                     <span
-                      title={`Dream job score: ${job.dream_score}%`}
+                      title={`${WHAT_YOU_WANT}: ${job.dream_score}%`}
                       className="hidden size-6 shrink-0 items-center justify-center rounded-full bg-streak-soft text-streak sm:inline-flex"
                     >
                       <Flame className="size-3.5" />
@@ -81,7 +82,7 @@ export default function BestMatchesCard({ jobs }: { jobs: Job[] }) {
                   <span
                     title={
                       job.total_score != null
-                        ? `Match ${job.total_score}% (resume ${job.resume_score ?? "—"}%, dream ${job.dream_score ?? "—"}%)`
+                        ? `Match ${job.total_score}% (can you get it ${job.resume_score ?? "—"}%, what you want ${job.dream_score ?? "—"}%)`
                         : `Resume match ${job.resume_score ?? "—"}%`
                     }
                     className={`w-11 shrink-0 text-right text-sm font-bold tabular-nums ${scoreClass(score ?? 0)}`}

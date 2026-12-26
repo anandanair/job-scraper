@@ -4,7 +4,6 @@ import { deriveFirstRunStatus, FirstRunJob, FirstRunRun } from "@/lib/setup/firs
 
 /** Newest jobs shown in the live feed. */
 const FEED_SIZE = 20;
-import { resolveDailyLimits } from "@/lib/daily-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -25,28 +24,25 @@ export async function GET(req: Request) {
   const since = new Date(sinceMs).toISOString();
   try {
     const supabase = createSupabaseStaticClient();
-    const [runsRes, foundRes, scoredRes, settingsRes, jobsRes] = await Promise.all([
+    const [runsRes, foundRes, scoredRes, maybeRes, jobsRes] = await Promise.all([
       supabase
         .from("automation_runs")
         .select("workflow_id, status, error_message, summary, errors_list, metrics, started_at")
         .gte("started_at", since)
         .order("started_at", { ascending: false })
         .limit(20),
-      supabase.from("jobs").select("job_id", { count: "exact", head: true }).gte("scraped_at", since),
+      supabase.from("jobs").select("job_id", { count: "exact", head: true }).eq("job_state", "new").gte("scraped_at", since),
       supabase
         .from("jobs")
         .select("job_id", { count: "exact", head: true })
+        .eq("job_state", "new")
         .gte("scraped_at", since)
         .not("resume_score", "is", null),
-      supabase
-        .from("app_settings")
-        .select("jobs_to_score_per_run, max_jobs_per_search")
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
+      supabase.from("jobs").select("job_id", { count: "exact", head: true }).eq("job_state", "maybe").gte("scraped_at", since),
       supabase
         .from("jobs")
         .select("job_id, job_title, company, provider, total_score")
+        .eq("job_state", "new")
         .gte("scraped_at", since)
         .order("scraped_at", { ascending: false })
         .limit(FEED_SIZE),
@@ -60,7 +56,7 @@ export async function GET(req: Request) {
       runs: (runsRes.data || []) as FirstRunRun[],
       found: foundRes.count ?? 0,
       scored: scoredRes.count ?? 0,
-      scoreLimit: resolveDailyLimits(settingsRes.data as Parameters<typeof resolveDailyLimits>[0]).jobs,
+      maybe: maybeRes.count ?? 0,
       jobs: (jobsRes.data || []) as FirstRunJob[],
     });
 

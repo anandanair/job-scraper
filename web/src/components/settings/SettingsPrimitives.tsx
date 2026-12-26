@@ -5,7 +5,8 @@ import { ChevronRight } from "lucide-react";
 
 interface SettingsSectionHeaderProps {
   title: string;
-  description: string;
+  /** Only when the title and the cards below don't say it. */
+  description?: string;
   action?: React.ReactNode;
 }
 
@@ -18,7 +19,7 @@ export function SettingsSectionHeader({
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 className="text-lg font-bold tracking-tight text-foreground">{title}</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">{description}</p>
+        {description && <p className="text-sm text-muted-foreground mt-0.5">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>

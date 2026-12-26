@@ -7,25 +7,31 @@ import { AppSettings, LLMTier, ScreeningVault } from "@/types";
 import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
 import {
   SettingsSidebar,
+  DEFAULT_SETTINGS_TAB,
   SettingsTabId,
   resolveSettingsTab,
 } from "./SettingsSidebar";
 import { AiEngineSettings } from "./AiEngineSettings";
-import { JobSearchSettings } from "./JobSearchSettings";
-import { DreamJobSettings } from "./DreamJobSettings";
-import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
+import { FindingJobsSettings } from "./FindingJobsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DataSettings } from "./DataSettings";
 import { DemoModeSettings } from "./DemoModeSettings";
 import { PhoneAccessSettings } from "./PhoneAccessSettings";
 import { SavedAnswersSettings } from "./SavedAnswersSettings";
+import PlanScreen from "@/components/plan/PlanScreen";
+import type { SearchOptionValues } from "@/components/plan/SearchOptions";
+import type { PlanView } from "@/lib/plan/service";
+import type { PlanUsage } from "@/lib/plan/usage";
 import { UnsavedChangesBar } from "@/components/shared/UnsavedChangesBar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 interface SettingsClientProps {
   initialSettings: AppSettings | null;
   initialTab?: string;
+  /** What the search plan asks for, for the cost estimate. */
+  planUsage: PlanUsage;
+  planView: PlanView;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -40,7 +46,6 @@ const DEFAULT_SETTINGS: AppSettings = {
   linkedin_job_type: "F",
   linkedin_job_posting_date: "r86400",
   linkedin_f_wt: "1,2,3",
-  linkedin_relevance_strictness: "balanced",
   linkedin_sort_by: "relevance",
   careers_future_search_queries: ["Software Engineer", "Frontend Developer"],
   careers_future_search_categories: ["Information Technology"],
@@ -48,12 +53,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   scraping_sources: ["linkedin"],
   jobs_to_score_per_run: 2,
   jobs_to_customize_per_run: 1,
-  max_jobs_per_search: {
-    linkedin: 5,
-    careers_future: 5,
-    daily_scrape_linkedin: 15,
-    daily_scrape_careers_future: 15,
-  },
+  max_jobs_per_search: {},
   llm_max_rpm: 5,
   llm_request_delay_seconds: 15,
   llm_daily_request_budget: 0,
@@ -62,6 +62,8 @@ const DEFAULT_SETTINGS: AppSettings = {
 export default function SettingsClient({
   initialSettings,
   initialTab,
+  planUsage,
+  planView,
 }: SettingsClientProps) {
   const router = useRouter();
   const confirm = useConfirm();
@@ -74,43 +76,16 @@ export default function SettingsClient({
       ...(initialSettings || {}),
     };
 
-    const dailyJobs =
-      typeof raw.max_jobs_per_search?.daily_jobs === "number"
-        ? raw.max_jobs_per_search.daily_jobs
-        : Math.max(1, (raw.jobs_to_score_per_run || 2) * 6);
-
     const dailyResumes =
       typeof raw.max_jobs_per_search?.daily_resumes === "number"
         ? raw.max_jobs_per_search.daily_resumes
         : Math.max(1, (raw.jobs_to_customize_per_run || 1) * 6);
 
-    const dailyScrapeLinkedin = Math.min(
-      30,
-      typeof raw.max_jobs_per_search?.daily_scrape_linkedin === "number"
-        ? raw.max_jobs_per_search.daily_scrape_linkedin
-        : typeof raw.max_jobs_per_search?.linkedin === "number"
-        ? Math.min(30, raw.max_jobs_per_search.linkedin)
-        : 15
-    );
-
-    const dailyScrapeCareersFuture = Math.min(
-      30,
-      typeof raw.max_jobs_per_search?.daily_scrape_careers_future === "number"
-        ? raw.max_jobs_per_search.daily_scrape_careers_future
-        : typeof raw.max_jobs_per_search?.careers_future === "number"
-        ? Math.min(30, raw.max_jobs_per_search.careers_future)
-        : 15
-    );
-
     return {
       ...raw,
-      linkedin_relevance_strictness: raw.linkedin_relevance_strictness || "balanced",
       linkedin_sort_by: raw.linkedin_sort_by || "relevance",
       max_jobs_per_search: {
         ...(raw.max_jobs_per_search || {}),
-        daily_scrape_linkedin: dailyScrapeLinkedin,
-        daily_scrape_careers_future: dailyScrapeCareersFuture,
-        daily_jobs: dailyJobs,
         daily_resumes: dailyResumes,
       },
     };
@@ -138,7 +113,7 @@ export default function SettingsClient({
       lastClickedTabRef.current = tabId;
       setActiveTab(tabId);
       const params = new URLSearchParams(searchParams ? searchParams.toString() : "");
-      if (tabId === "search") {
+      if (tabId === DEFAULT_SETTINGS_TAB) {
         params.delete("tab");
       } else {
         params.set("tab", tabId);
@@ -235,6 +210,12 @@ export default function SettingsClient({
     setInitialSnapshot((prev) => ({ ...prev, screening_vault: saved }));
   };
 
+  // The plan tab's search options save on their own too.
+  const handleSearchOptionsSaved = (changes: Partial<SearchOptionValues>) => {
+    setSettings((prev) => ({ ...prev, ...changes }));
+    setInitialSnapshot((prev) => ({ ...prev, ...changes }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -279,9 +260,6 @@ export default function SettingsClient({
       {/* Minimal Page Header */}
       <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your job search, matching preferences, AI model, and schedule.
-        </p>
       </header>
 
       {/* 2-Column Layout: Stationary Sidebar + Scrollable Content */}
@@ -293,17 +271,22 @@ export default function SettingsClient({
             activeTab === "logs"
               ? "min-w-0 flex-1 md:flex md:min-h-0 md:flex-col"
               : `min-w-0 flex-1 md:h-full md:overflow-y-auto md:pr-1 ${
-                  isDirty || saving ? "pb-20" : "pb-4"
+                  // The plan has its own bar at the bottom, which has to touch the edge.
+                  activeTab === "plan" ? "" : isDirty || saving ? "pb-20" : "pb-4"
                 }`
           }
         >
-          {activeTab === "search" && (
-            <JobSearchSettings settings={settings} onChange={handleFieldChange} />
-          )}
-
-          {activeTab === "dream" && (
-            <DreamJobSettings settings={settings} onChange={handleFieldChange} />
-          )}
+          {/* Stays mounted, so unsaved plan edits survive a look at another tab. */}
+          <div hidden={activeTab !== "plan"}>
+            <PlanScreen
+              embedded
+              initialView={planView}
+              searchOptions={{
+                linkedin_sort_by: mergedSettings.linkedin_sort_by || "relevance",
+              }}
+              onSearchOptionsSaved={handleSearchOptionsSaved}
+            />
+          </div>
 
           {activeTab === "answers" && (
             <SavedAnswersSettings
@@ -323,8 +306,9 @@ export default function SettingsClient({
           )}
 
           {activeTab === "schedule" && (
-            <ScheduleAndLimitsSettings
+            <FindingJobsSettings
               settings={settings}
+              planUsage={planUsage}
               onChange={handleFieldChange}
               onNavigateToLogs={() => handleTabChange("logs")}
             />
@@ -343,7 +327,7 @@ export default function SettingsClient({
       </div>
 
       {/* Conditional Floating Save Bar */}
-      {activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "phone" && activeTab !== "demo" && (
+      {activeTab !== "plan" && activeTab !== "logs" && activeTab !== "appearance" && activeTab !== "data" && activeTab !== "phone" && activeTab !== "demo" && (
         <UnsavedChangesBar
           isDirty={isDirty}
           isSaving={saving}

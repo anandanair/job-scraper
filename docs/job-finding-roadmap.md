@@ -26,11 +26,20 @@
 
 | Measure | Today | Target |
 | :--- | :--- | :--- |
-| Good-match rate (scored jobs with 50 or more) | ~19% | 50% or more |
+| Good-match rate (scored jobs with 70 or more; this said 50 by mistake) | 18% (143 of 800) | 50% or more |
 | Missed good jobs (skipped jobs that score 70 or more in the spot check) | unknown | under 5% |
 | AI calls per good match | ~5+ | under 2 |
-| Good matches per week | baseline in Phase 1 | up |
+| Good matches per day with a search (70 or more) | about 5 (0 to 13) | up |
 | Readable sources for the user's country | 4–5 hard-coded | picked from the index |
+
+**Baseline, 2026-11-10 to 2026-12-23** (one user, the old search, scores from the main AI):
+
+- 989 jobs saved, 800 scored. 579 (72%) got 50 or more and 143 (18%) got 70 or more.
+- The last 14 days with a search saved about 24 to 35 jobs each. Jobs with 70 or more per day: 13, 11, 1, 1, 5, 4, 5, 0, 0, 8, 7, 10, 2, 1.
+- Listings seen on 12-21, 12-22 and 12-23: 2,729, 112 and 124. Skipped: 2,304, 84 and 82. Saved: 22, 21 and 28.
+- Spot check of skipped jobs: 8 read, 4 got 50 or more, 2 got 70 or more. Too few to say how many good jobs were missed.
+
+The new scores come from the sorter, so they can't be compared one to one with these.
 
 ---
 
@@ -58,7 +67,7 @@ Without this, nothing later can be tuned or proven.
 - [x] Per-search and per-source totals for each run: seen, read, scored, good matches
 - [x] Spot check: each run, fully score a small random sample of skipped jobs
 - [x] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
-- [ ] Write down baseline numbers for the table above (daily runs from 2026-12-21; write them down around 2027-01-04)
+- [x] Write down baseline numbers for the table above (written down 2026-12-27; full measurements exist for three days only, 2026-12-21 to 2026-12-23)
 
 **Done when:** for any run we can say which searches and sources produced the good matches, and how many good jobs the filters threw away.
 
@@ -79,22 +88,48 @@ Without this, nothing later can be tuned or proven.
 13. Baseline: Phase 1 slice (a) lands first on the feature branch, then about 2 weeks of daily runs on the local database, and only then the Phase 0 commits.
 14. Slices: (a) sightings, skip codes, run-report funnel → (b) spot check, rescued jobs, "Check this job" → (c) Pass reasons, Analytics card, share button.
 
-Each phase gets its own branch from `main` and its own PR, and is released when it works (changed 2026-12-23; Phase 1 ships in 3.8.0 from `feat/job-finding`). Phase 0 waits until the baseline numbers are written down (around 2027-01-04). Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
+Each phase gets its own branch from `main` and its own PR, and is released when it works (changed 2026-12-23; Phase 1 ships in 3.8.0 from `feat/job-finding`). Changed 2026-12-27: Phase 2 is released first, and Phase 0 follows as a small update. Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
 
 ## Phase 2: Search Plan v1
 
 Replace the 5 fixed titles with a plan built from the resume and what the user says they want.
 
-- [ ] Setup asks what they want in their own words: the work, deal-breakers, locations or remote, salary floor, languages, work authorization
-- [ ] Plan format: intent, role families (titles, skills, occupation codes, weight, status), rules, sources, queries, budget (S3)
-- [ ] The AI planner builds plan v1 from the resume and intent
+- [x] Plan format: a brief in plain words, directions (name, priority, search words), one location, job types, seniority, salary floor, languages, work authorization, deal-breakers, likes with a weight, job sites with reasons, dream mode (occupation codes stay empty until Phase 7)
+- [x] The AI interviews the user, sums up what it understood and makes the plan from it; a review screen shows everything editable
+- [x] Every like is checked in each job post, with the line that shows it
 - [ ] Compile the plan into each source's own search terms (LinkedIn keywords and filters, CareersFuture skills, RemoteOK tags)
-- [ ] One plain term per request, never `OR`. Location goes in the location filter
-- [ ] "How I'll search for you" screen: see and edit families, titles, deal-breakers
-- [ ] Plan versions saved, with change history and undo
-- [ ] Move existing users over: today's titles become plan v1 automatically
+- [x] One plain term per request, never `OR`. Location goes in the location filter
+- [x] Search budget: about 8 searches per source per run, rotating
+- [x] One score with two parts, and limits that keep a job out of good matches
+- [x] "How I'll search for you" screen: see and edit directions, search words, limits and job sites
+- [x] Plan versions saved, with suggested changes shown before and after, change history and undo
+- [x] Existing users review a pre-filled draft before daily runs continue
+- [x] One-off script: re-score about 100 baseline jobs with the new score
+- [ ] Find, sort, read, show: a job queue filled and read through the day, a fast AI that scores every post, daily goals per site, a Maybe tab, and explanations only when a job is opened (design agreed 2026-12-25: [phase-2-job-queue.md](phase-2-job-queue.md))
 
-**Done when:** every run comes from a plan version, and Phase 1 totals are recorded per role family and per query.
+**Done when:** every run comes from a plan version, and Phase 1 totals are recorded per direction and per search word.
+
+**Design decisions (grilled 2026-12-23; 2, 3, 9, 10 and 12 revised 2026-12-24 after testing; build plan in [phase-2-search-plan.md](phase-2-search-plan.md)):**
+
+1. One plan holds both what the user wants and how to search. Search and scoring both read it.
+2. The plan is structured data (the same fields for everyone, different values per user), not a prompt. Its **brief** says in plain words what the user wants. The brief is the main source: the details are filled from it, and scoring reads both.
+3. Everyone fills in the same basics first (place, ways of working, job types, lowest pay, permission to work). Then the AI interviews them, one question at a time, and decides what to ask and when it knows enough. The user checks its summary before the plan is made. Limits are never guessed; likes guessed from the resume are marked.
+4. The user edits **directions** ("main goal" or "fine for now"), each with its search words underneath. Code turns them into each source's searches.
+5. When drafting, the AI may suggest up to 2 extra directions, switched off.
+6. One location for now. It is stored so more can be added later without converting existing plans.
+7. The plan picks job sites, each with a reason, and the user can switch any off.
+8. About 8 searches per source per run, shared by direction priority. The best words run daily, others take turns and look back to their last run.
+9. Get hired fast and dream mode as two modes are removed. Every job gets one score with two parts, "can you get it" and "is it what you want". Direction priority nudges the second, and each like counts: the AI answers yes or no with a line from the post, and code works out the points. A good match needs a headline of 50 or more and at least 40 on each part.
+10. Dream mode becomes a switch that adds company research to "is it what you want". It starts on for current dream mode users and off for everyone else. If what the employer is like matters to the user while it is off, the app suggests turning it on.
+11. A job that clearly breaks a limit is scored, marked out with the quoted line, and kept out of good matches (headline held at 49). Unclear cases are only flagged. Search filters apply where a source supports them, and the existing blacklist and deal-breaker tech rules stay. Free pre-AI rules stay in Phase 5.
+12. Later changes (a request or a new resume) are one suggested plan, shown before and after, to apply, correct or discard. The AI asks back only when a request is unclear. The plan in use stays until then. When the user edits the brief or the details by hand, the AI makes the other one follow and never alters their own edit. Every saved plan is a version that can be undone.
+13. After updating, a review screen blocks the app and daily runs pause until the plan is approved. A paused run says why. GitHub runs get new code without the user updating, so they keep running on the converted settings until the user opens the updated app. The draft is pre-filled from current titles, settings and resume; if the AI draft fails, current titles and settings alone fill it.
+14. Old jobs keep their old scores. A one-off script re-scores about 100 baseline jobs so the good-match rate can be compared.
+15. Phase 2 ships as one release, after Phase 0.
+
+**Changed 2026-12-25:** [phase-2-job-queue.md](phase-2-job-queue.md) replaces how jobs are chosen, read and scored. It brings forward Phase 5's cheap check and per-run budget, and replaces the Phase 1 spot check and remembered skips. Decisions 8 (searches per run), 10 (dream mode) and 11 (quoted limits) change with it.
+
+Phase 2 is built on `feat/search-plan` in its own worktree with its own data folder (`SHORTLISTED_DATA_DIR`), so daily baseline runs on `main` stay untouched. It was meant to wait for two weeks of baseline and for Phase 0. On 2026-12-27 the user decided to release it now, and to do Phase 0 afterwards.
 
 ## Phase 3: Sources as data (in the app)
 
@@ -140,6 +175,9 @@ Spend AI only where it's likely to pay off, for every source.
 
 ## Phase 6: Learning loops
 
+> The first part is designed already: suggestions to change the plan, based on the jobs the user marks, and asking new users to mark their first 10 jobs. See [phase-2-job-queue.md](phase-2-job-queue.md#learning-from-the-users-marks). It moved here from Phase 2 on 2026-12-26; the marks are saved from now on.
+
+- [ ] Suggest a plan change when the user's marks show a pattern, and ask new users to mark about 10 jobs
 - [ ] Choose searches and sources with a bandit: most of the budget on what works, about 20% on trying new ones
 - [ ] Weekly planner review: the AI reads the per-query stats and proposes changes with reasons (add a title, drop a dead search, re-weight a family). The user approves (A3)
 - [ ] Mine good matches: new titles become candidate searches, and companies that keep producing good matches get offered for direct board tracking (A6)

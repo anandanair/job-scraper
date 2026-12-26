@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Briefcase,
   Flame,
+  Heart,
   Award,
   Layers,
   RefreshCw,
@@ -23,6 +24,10 @@ import {
   Users,
   Loader2,
 } from "lucide-react";
+import LikeNotes from "@/components/jobs/LikeNotes";
+import LimitNotes from "@/components/jobs/LimitNotes";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
+import { SORTER_WANT_MAX, WANT_SUBSCORE_MAX } from "@/lib/scoring";
 import { CompanyProfile, Job, ScoreBreakdown } from "@/types";
 import {
   AppDialog,
@@ -36,16 +41,43 @@ interface CompanyIntelModalProps {
   job: Job | null;
   isOpen: boolean;
   onClose: () => void;
-  onRescore?: () => Promise<void>;
-  isRescoring?: boolean;
+}
+
+/** The parts of "what you want", each shown against its maximum. Jobs scored before search plans had other parts and maximums. */
+function readWantParts(b: ScoreBreakdown | undefined) {
+  if (!b) return [];
+  const style = {
+    work: { icon: Briefcase, text: "text-primary", bar: "bg-primary" },
+    likes: { icon: Heart, text: "text-success", bar: "bg-success" },
+    level: { icon: Award, text: "text-purple", bar: "bg-purple" },
+    setup: { icon: Layers, text: "text-info", bar: "bg-info" },
+    company: { icon: Flame, text: "text-warning", bar: "bg-warning" },
+  };
+  if (b.want_direction_score !== undefined) {
+    const most = { ...WANT_SUBSCORE_MAX, ...(b.scored_by === "sorter" ? SORTER_WANT_MAX : {}) };
+    const parts = [
+      { label: "Kind of work", value: b.want_direction_score, max: most.want_direction_score, ...style.work },
+      { label: "What you'd like", value: b.want_likes_score, max: most.want_likes_score, ...style.likes },
+      { label: "Level", value: b.want_level_score, max: most.want_level_score, ...style.level },
+      { label: "Place, setup and pay", value: b.want_setup_score, max: most.want_setup_score, ...style.setup },
+      { label: "Company", value: b.want_company_score, max: most.want_company_score, ...style.company },
+    ];
+    // The sorter doesn't look at the company, so it has no points.
+    return b.scored_by === "sorter" ? parts.filter((p) => p.value !== undefined) : parts;
+  }
+  if (b.dream_craft_score === undefined) return [];
+  return [
+    { label: "Tools and type of work", value: b.dream_craft_score, max: 35, ...style.work },
+    { label: "Where you work", value: b.dream_workplace_score, max: 25, ...style.setup },
+    { label: "Level and room to grow", value: b.dream_seniority_score, max: 20, ...style.level },
+    { label: "Culture and work-life balance", value: b.dream_culture_score, max: 20, ...style.company },
+  ];
 }
 
 export function CompanyIntelModal({
   job,
   isOpen,
   onClose,
-  onRescore,
-  isRescoring = false,
 }: CompanyIntelModalProps) {
   const [deepProfile, setDeepProfile] = useState<CompanyProfile | null>(null);
   const [isLoadingDeep, setIsLoadingDeep] = useState(false);
@@ -119,10 +151,12 @@ export function CompanyIntelModal({
   const dossier = deepProfile?.dossier;
   const hiring = deepProfile?.hiring_snapshot;
 
-  const dreamCraft = breakdown?.dream_craft_score;
-  const dreamWorkplace = breakdown?.dream_workplace_score;
-  const dreamSeniority = breakdown?.dream_seniority_score;
-  const dreamCulture = breakdown?.dream_culture_score;
+  // Out of 20, as the old dream mode scored it.
+  const companyPoints =
+    breakdown?.want_company_score !== undefined
+      ? (breakdown.want_company_score / WANT_SUBSCORE_MAX.want_company_score) * 20
+      : breakdown?.dream_culture_score;
+  const wantParts = readWantParts(breakdown);
 
   const statusBadge = isLoadingDeep || isRefreshingDeep ? (
     <span className="inline-flex items-center gap-1 rounded-full border border-primary-border bg-primary-soft px-2.5 py-0.5 text-[11px] font-semibold text-primary-soft-foreground">
@@ -204,18 +238,6 @@ export function CompanyIntelModal({
             <RefreshCw className={`size-3.5 ${isRefreshingDeep ? "animate-spin" : ""}`} />
             {isRefreshingDeep ? "Updating…" : "Update news"}
           </button>
-          {onRescore && (
-            <button
-              type="button"
-              onClick={onRescore}
-              disabled={isRescoring}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground shadow-2xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
-              title="Look up fresh reviews and news, then score this job again"
-            >
-              <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
-              {isRescoring ? "Scoring…" : "Update and re-score"}
-            </button>
-          )}
         </div>
       </AppDialogSubHeader>
 
@@ -240,7 +262,7 @@ export function CompanyIntelModal({
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground">
-                Resume fit
+                {CAN_GET_IT}
               </span>
               <span className="size-2 rounded-full bg-primary" />
             </div>
@@ -255,7 +277,7 @@ export function CompanyIntelModal({
           <div className="rounded-xl border border-border/80 bg-card p-3.5 shadow-2xs">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-muted-foreground">
-                Dream job fit
+                {WHAT_YOU_WANT}
               </span>
               <span className="size-2 rounded-full bg-warning" />
             </div>
@@ -589,110 +611,54 @@ export function CompanyIntelModal({
           </section>
         )}
 
-        {/* Section 4: Dream Job Evaluation Breakdown */}
-        {breakdown && dreamCraft !== undefined && (
+        {/* Section 4: how the "what you want" half adds up */}
+        {breakdown && wantParts.length > 0 && (
           <section className="rounded-xl border border-border/80 bg-card p-4 sm:p-5 space-y-4 shadow-2xs">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-primary" />
-                <h3 className="text-sm font-semibold text-foreground">
-                  How it fits your dream job
-                </h3>
-              </div>
-              <span className="text-xs font-medium text-muted-foreground">Total 100 Points</span>
+            <div className="flex items-center gap-2 border-b border-border pb-2.5">
+              <Sparkles className="size-4 text-primary" />
+              <h3 className="text-sm font-semibold text-foreground">{WHAT_YOU_WANT}</h3>
             </div>
+            {breakdown.want_summary && (
+              <p className="text-xs leading-relaxed text-foreground-secondary">{breakdown.want_summary}</p>
+            )}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Briefcase className="size-3.5 text-primary" />
-                    Tools and type of work
-                  </span>
-                  <span className="font-semibold text-foreground">{dreamCraft} / 35</span>
+              {wantParts.map(({ label, value, max, icon: Icon, text, bar }) => (
+                <div key={label} className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
+                      <Icon className={`size-3.5 ${text}`} />
+                      {label}
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {value !== undefined ? `${value} / ${max}` : "—"}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
+                    <div className={`h-2 rounded-full transition-all ${bar}`} style={{ width: `${((value ?? 0) / max) * 100}%` }} />
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-primary transition-all"
-                    style={{ width: `${(dreamCraft / 35) * 100}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Layers className="size-3.5 text-info" />
-                    Where you work
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamWorkplace !== undefined ? `${dreamWorkplace} / 25` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-info transition-all"
-                    style={{
-                      width: `${dreamWorkplace !== undefined ? (dreamWorkplace / 25) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Award className="size-3.5 text-purple" />
-                    Level and room to grow
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamSeniority !== undefined ? `${dreamSeniority} / 20` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-purple transition-all"
-                    style={{
-                      width: `${dreamSeniority !== undefined ? (dreamSeniority / 20) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-medium text-foreground-secondary">
-                    <Flame className="size-3.5 text-warning" />
-                    Culture and work-life balance
-                  </span>
-                  <span className="font-semibold text-foreground">
-                    {dreamCulture !== undefined ? `${dreamCulture} / 20` : "—"}
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-surface-raised">
-                  <div
-                    className="h-2 rounded-full bg-warning transition-all"
-                    style={{
-                      width: `${dreamCulture !== undefined ? (dreamCulture / 20) * 100 : 0}%`,
-                    }}
-                  />
-                </div>
-              </div>
+              ))}
             </div>
+            {breakdown.direction_priority === "fine" && (
+              <p className="text-xs text-muted-foreground">10 points off, because this work is only “fine for now” in your plan.</p>
+            )}
+            <LimitNotes job={job} />
+            <LikeNotes job={job} />
 
             {breakdown?.culture_analysis && (
               <div
                 className={`space-y-1.5 rounded-lg border p-3.5 text-xs leading-relaxed ${
-                  dreamCulture !== undefined && dreamCulture <= 8
+                  companyPoints !== undefined && companyPoints <= 8
                     ? "border-danger-border bg-danger-soft/70 text-danger-soft-foreground"
-                    : dreamCulture !== undefined && dreamCulture <= 14
+                    : companyPoints !== undefined && companyPoints <= 14
                       ? "border-warning-border bg-warning-soft/70 text-warning-soft-foreground"
                       : "border-success-border bg-success-soft/70 text-success-soft-foreground"
                 }`}
               >
                 <span className="flex items-center gap-1.5 font-semibold">
                   <Sparkles className="size-3.5 text-primary" />
-                  AI Evaluation of Company Intel &amp; Workplace Reality:
+                  What the company is like
                 </span>
                 <p className="leading-relaxed">{breakdown.culture_analysis}</p>
               </div>

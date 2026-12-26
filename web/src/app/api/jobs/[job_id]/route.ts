@@ -10,6 +10,9 @@ import {
 } from "@/lib/supabase/queries";
 import { Job, StatusHistoryEntry } from "@/types";
 import { parseStatusHistory } from "@/lib/applied-status";
+import { resolveDbProfile } from "@/lib/demo/profile";
+import { tailorSoon } from "@/lib/tailoring/soon";
+import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { applyPassReasonRules, DatabaseUpdateNeededError, saveWithPassReason } from "@/lib/jobs/pass-reason";
 
 // Handler for PATCH requests to update a job
@@ -78,6 +81,10 @@ export async function PATCH(
         { error: `Job with ID ${job_id} not found or update failed` },
         { status: 404 }
       );
+    }
+
+    if (updates.is_interested === true && !updatedJob.customized_resume_id && (await resolveDbProfile()) !== "demo") {
+      tailorSoon(createSupabaseStaticClient(), job_id);
     }
 
     // If job is being marked as applied, lock/snapshot the active theme configuration

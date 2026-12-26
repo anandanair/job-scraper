@@ -18,8 +18,6 @@ export async function GET() {
     const osStatus = getLocalScheduleStatus();
     let automationMode: string | null = null;
     let scheduleTimezone = "Asia/Singapore";
-    let scheduleHour = 19;
-    let scheduleMinute = 0;
     let lastScrapedAt: string | null = null;
 
     if (isSupabaseConfigured()) {
@@ -28,7 +26,7 @@ export async function GET() {
         const { data } = await supabase
           .from("app_settings")
           .select(
-            "automation_mode, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at"
+            "automation_mode, schedule_timezone, last_scraped_at"
           )
           .order("updated_at", { ascending: false })
           .limit(1)
@@ -37,8 +35,6 @@ export async function GET() {
         if (data) {
           automationMode = data.automation_mode ?? null;
           scheduleTimezone = data.schedule_timezone || scheduleTimezone;
-          if (typeof data.schedule_hour === "number") scheduleHour = data.schedule_hour;
-          if (typeof data.schedule_minute === "number") scheduleMinute = data.schedule_minute;
           lastScrapedAt = data.last_scraped_at || null;
         }
       } catch {
@@ -50,8 +46,6 @@ export async function GET() {
       ...osStatus,
       automationMode,
       scheduleTimezone,
-      scheduleHour,
-      scheduleMinute,
       lastScrapedAt,
     });
   } catch (err: any) {
@@ -158,7 +152,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         success: true,
         pid: run.pid,
-        message: "Started local pipeline (scrape -> score -> tailor -> manage) in background.",
+        message: "Started. You can carry on.",
       });
     }
 

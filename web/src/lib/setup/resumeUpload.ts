@@ -19,11 +19,25 @@ export function friendlyUploadError(message: string | undefined, keyHint: string
   if (m.includes("readable text")) {
     return "We couldn't find any text in this PDF. It may be a scanned image. Try a PDF exported from Word or Google Docs.";
   }
-  if (m.includes("429") || m.includes("quota") || m.includes("rate limit") || m.includes("resource exhausted")) {
+  if (m.includes("429") || m.includes("quota") || m.includes("rate limit") || /resource.?exhausted/.test(m)) {
     return "Your AI key hit its limit for now. Wait a minute and try again.";
   }
+  if (/api error \(5\d\d\)|overloaded|high demand|unavailable/.test(m)) {
+    return "The AI service is busy right now. Your PDF is fine. Wait a minute and try again.";
+  }
+  if (m.includes("took too long")) {
+    return "The AI took too long to answer. Your PDF is fine. Try again in a minute.";
+  }
+  if (/fetch failed|enotfound|econnrefused|econnreset|etimedout|getaddrinfo|connection error/.test(m)) {
+    return "Shortlisted couldn't reach the AI service. Check your internet connection and try again.";
+  }
+  if (m.includes("resume map")) return message as string;
   if (m.includes("api key") || m.includes("401") || m.includes("403") || m.includes("unauthorized")) {
     return `Your AI key was refused. ${keyHint}`;
+  }
+  // Any other provider error (e.g. an unknown model) says nothing about the PDF.
+  if (/(google gemini|openai|anthropic|fireworks ai|openai-compatible)( api)? error/.test(m)) {
+    return "The AI service returned an error, so your resume wasn't read. Check your model in Settings, then try again.";
   }
   if (m.includes("pdf") || m.includes("10 mb") || m.includes("choose a") || m.includes("demo mode")) {
     return message as string;

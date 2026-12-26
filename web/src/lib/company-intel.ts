@@ -98,6 +98,14 @@ async function fetchRowByKey(supabase: SupabaseClient, cacheKey: string): Promis
   }
 }
 
+/** What was found about a company earlier, for any of its jobs. Never looks anything up. */
+export async function getSavedCompanyProfile(supabase: SupabaseClient, companyName: string | null | undefined): Promise<CompanyProfile | null> {
+  const cleanName = cleanCompanyName(companyName ?? "");
+  if (cleanName.length < 2) return null;
+  const row = await fetchRowByKey(supabase, cleanName.toLowerCase());
+  return row ? rowToCompanyProfile(row, cleanName, { isCached: true, isDeepCached: isWithinTtl(row.deep_updated_at, PULSE_TTL_MS) }) : null;
+}
+
 async function upsertProfileRow(
   supabase: SupabaseClient,
   cacheKey: string,

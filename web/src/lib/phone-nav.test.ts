@@ -6,7 +6,8 @@ describe("activePhoneTab", () => {
     ["/", "home"],
     ["/sort", "home"],
     ["/jobs", "jobs"],
-    ["/jobs/top-matches", "jobs"],
+    ["/jobs/matches", "jobs"],
+    ["/jobs/maybe", "jobs"],
     ["/jobs/4123", "jobs"],
     ["/jobs/applied", "applied"],
     ["/jobs/applied/4123", "applied"],
@@ -23,7 +24,7 @@ describe("isPhoneFullScreen", () => {
     }
   });
   it("keeps the bars on lists and other pages", () => {
-    for (const p of ["/", "/jobs", "/jobs/new", "/jobs/tailored", "/jobs/top-matches", "/jobs/applied", "/settings"]) {
+    for (const p of ["/", "/jobs", "/jobs/matches", "/jobs/maybe", "/jobs/interested", "/jobs/tailored", "/jobs/applied", "/settings"]) {
       expect(isPhoneFullScreen(p)).toBe(false);
     }
   });

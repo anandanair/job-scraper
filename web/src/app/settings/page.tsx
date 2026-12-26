@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { getAppSettings } from "@/lib/supabase/queries";
 import SettingsClient from "@/components/settings/SettingsClient";
+import { getPlanView, unavailablePlanView } from "@/lib/plan/service";
+import { planUsage } from "@/lib/plan/usage";
+import { createSupabaseStaticClient } from "@/utils/supabase/server";
 import { redactAppSettings } from "@/lib/security/settings-secrets";
 
 export const dynamic = "force-dynamic";
@@ -10,11 +13,15 @@ export default async function SettingsPage({
 }: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const [initialSettings, params] = await Promise.all([
+  const rawTab = (await searchParams)?.tab;
+  const [initialSettings, planView] = await Promise.all([
     getAppSettings(),
-    searchParams,
+    // The rest of Settings opens without the plan too.
+    getPlanView(createSupabaseStaticClient()).catch((err) => {
+      console.error("[Plan] Couldn't load the plan for Settings:", err);
+      return unavailablePlanView();
+    }),
   ]);
-  const rawTab = params?.tab;
   const initialTab = typeof rawTab === "string" ? rawTab : undefined;
 
   return (
@@ -23,6 +30,8 @@ export default async function SettingsPage({
         <SettingsClient
           initialSettings={redactAppSettings(initialSettings)}
           initialTab={initialTab}
+          planUsage={planUsage(planView.plan)}
+          planView={planView}
         />
       </Suspense>
     </div>

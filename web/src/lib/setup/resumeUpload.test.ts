@@ -31,6 +31,15 @@ describe("friendlyUploadError", () => {
     );
   });
 
+  it("doesn't blame the PDF when the AI service fails", () => {
+    const busy =
+      'Google Gemini API error (503): {"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}';
+    expect(friendlyUploadError(busy, "")).toContain("busy right now");
+    expect(friendlyUploadError("OpenAI took too long to answer (over 120s).", "")).toContain("took too long");
+    expect(friendlyUploadError("Google Gemini error: fetch failed", "")).toContain("couldn't reach");
+    expect(friendlyUploadError("Anthropic API error (404): model not found", "")).toContain("AI service returned");
+  });
+
   it("falls back to a plain message", () => {
     expect(friendlyUploadError(undefined, "")).toContain("couldn't read this resume");
   });

@@ -77,6 +77,7 @@ function SiteIcon({ state, size = "size-4" }: { state: SiteProgress["state"]; si
 function siteLine(site: SiteProgress): string {
   if (site.state === "searching") return site.detail || "Searching";
   if (site.state === "queued") return "Starting in a moment";
+  if (site.state === "done" && site.summary) return site.error ? `${site.summary} ${site.error}` : site.summary;
   if (site.state === "done") {
     const found = site.found === 0 ? "No new jobs this time" : site.found === 1 ? "Found 1 new job" : `Found ${site.found} new jobs`;
     // A site can finish with jobs and still have stopped early (e.g. LinkedIn asked us to slow down).

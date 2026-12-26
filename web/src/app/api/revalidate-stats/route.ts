@@ -3,8 +3,7 @@ import { revalidateTag, revalidatePath } from "next/cache";
 
 /**
  * Endpoint to invalidate the dashboard stats cache.
- * Can be called by automation scripts (e.g., TypeScript job scraper, score-jobs.ts)
- * or webhooks after new jobs are inserted or updated.
+ * Can be called by automation scripts or webhooks after new jobs are inserted or updated.
  *
  * Example usage:
  *   POST /api/revalidate-stats

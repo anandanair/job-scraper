@@ -975,113 +975,25 @@ export function resolveModelCatalogEntry(
   };
 }
 
-export interface ScrapeTriageEstimateConfig {
-  linkedinActive?: boolean;
-  linkedinDailyScrape?: number;
-  linkedinQueryCount?: number;
-  careersFutureActive?: boolean;
-  careersFutureDailyScrape?: number;
-  careersFutureQueryCount?: number;
-}
-
-export interface CostCalculationOptions {
-  searchMode?: "get_hired_fast" | "dream_hunter";
-  triage?: ScrapeTriageEstimateConfig;
-}
-
-const TRIAGE_CHUNK_SIZE = 18;
-const MAX_TRIAGE_CANDIDATES_PER_FUNNEL = 120;
-
-function estimateFunnelTriageUsage(
-  dailyScrape: number,
-  queryCount: number
-): { calls: number; candidates: number } {
-  const safeQueries = Math.max(1, queryCount);
-  const safeScrape = Math.max(1, dailyScrape);
-  // Scales continuously with daily scrape target (~2.5 candidates per kept job) + query card pool
-  const candidates = Math.min(
-    MAX_TRIAGE_CANDIDATES_PER_FUNNEL,
-    Math.round(safeScrape * 2.5 + safeQueries * 4)
-  );
-  const calls = Math.max(1, Math.ceil(candidates / TRIAGE_CHUNK_SIZE));
-  return { calls, candidates };
-}
-
-export function estimateScrapeTriageCalls(triage?: ScrapeTriageEstimateConfig): number {
-  return estimateScrapeTriageUsage(triage).calls;
-}
-
-export function estimateScrapeTriageUsage(triage?: ScrapeTriageEstimateConfig): {
-  calls: number;
-  candidates: number;
-  linkedinCalls: number;
-  careersFutureCalls: number;
-} {
-  // Default onboarding fallback before Step 3 preferences are configured: 1 active LinkedIn funnel (15/day, 3 queries)
-  if (!triage) {
-    const li = estimateFunnelTriageUsage(15, 3);
-    return {
-      calls: li.calls,
-      candidates: li.candidates,
-      linkedinCalls: li.calls,
-      careersFutureCalls: 0,
-    };
-  }
-  let calls = 0;
-  let candidates = 0;
-  let linkedinCalls = 0;
-  let careersFutureCalls = 0;
-  if (triage.linkedinActive && (triage.linkedinQueryCount ?? 1) > 0) {
-    const li = estimateFunnelTriageUsage(
-      triage.linkedinDailyScrape ?? 15,
-      triage.linkedinQueryCount ?? 3
-    );
-    calls += li.calls;
-    candidates += li.candidates;
-    linkedinCalls = li.calls;
-  }
-  if (triage.careersFutureActive && (triage.careersFutureQueryCount ?? 1) > 0) {
-    const cf = estimateFunnelTriageUsage(
-      triage.careersFutureDailyScrape ?? 15,
-      triage.careersFutureQueryCount ?? 3
-    );
-    calls += cf.calls;
-    candidates += cf.candidates;
-    careersFutureCalls = cf.calls;
-  }
-  return { calls, candidates, linkedinCalls, careersFutureCalls };
-}
-
-/**
- * Calculates estimated monthly cost and quota usage based on daily volume, scrape triage, search mode, and tier.
- * Note: Stage 1 Scrape Triage = ~1-7 chunked calls/active funnel (LinkedIn/CareersFuture, <=18 cards/call).
- *       Stage 2 Job Scoring = 1 LLM request call per scored job.
- *       Stage 3 Resume Tailoring = 3-4 LLM request calls (Strategist + Copywriter + Rescore, plus a
- *       repair pass when the grounding check fails), averaged as TAILORING_CALLS_PER_RESUME.
- *       On free tiers, MANUAL_HEADROOM_SHARE of the daily cap is kept for retries and on-demand tools
- *       (cover letters, answers, outreach, interview prep): isBufferLow trips when less than that is left.
- */
 /** Tailoring makes 3 AI calls, plus a 4th repair call roughly one time in three. */
 export const TAILORING_CALLS_PER_RESUME = 3.3;
 /** Share of a free daily limit kept for retries and things the user does by hand. */
 export const MANUAL_HEADROOM_SHARE = 0.2;
 
-export function calculateMonthlyCost(
-  model: ModelDefinition,
-  tier: "free" | "paid",
-  jobsPerDay: number,
-  resumesPerDay: number,
-  options?: CostCalculationOptions
-): {
+/** What the calls and tokens of a day cost a month, and how they fit a free plan. */
+interface DailyUse {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+interface PricedUse {
   monthlyInputTokens: number;
   monthlyOutputTokens: number;
   totalTokens: number;
   estimatedCost: number;
   formattedCost: string;
   isCustomPricing: boolean;
-  triageCalls: number;
-  scoringCalls: number;
-  tailoringCalls: number;
   dailyCalls: number;
   rpdCap: number | null;
   rpdUsagePercent: number;
@@ -1090,32 +1002,12 @@ export function calculateMonthlyCost(
   isOverRpdQuota: boolean;
   recommendedDelaySeconds: number;
   recommendedDelayNote: string;
-} {
-  const isDreamMode = options?.searchMode === "dream_hunter";
-  const triageUsage = estimateScrapeTriageUsage(options?.triage);
-  const triageCalls = triageUsage.calls;
-  const scoringCalls = jobsPerDay * 1;
-  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
-  const dailyCalls = triageCalls + scoringCalls + tailoringCalls;
+}
 
-  const scoringInputPerJob = isDreamMode ? 3200 : 2000;
-  const scoringOutputPerJob = isDreamMode ? 550 : 300;
-  const tailoringInputPerResume = 7500;
-  const tailoringOutputPerResume = 2200;
-  // Base prompt + resume digest per chunk (~700 in, ~150 out) plus per-card tokens (~35 in, ~6 out)
-  const triageInputPerDay = triageCalls * 700 + triageUsage.candidates * 35;
-  const triageOutputPerDay = triageCalls * 150 + triageUsage.candidates * 6;
-
-  const monthlyInputTokens =
-    (triageInputPerDay +
-      jobsPerDay * scoringInputPerJob +
-      resumesPerDay * tailoringInputPerResume) *
-    30;
-  const monthlyOutputTokens =
-    (triageOutputPerDay +
-      jobsPerDay * scoringOutputPerJob +
-      resumesPerDay * tailoringOutputPerResume) *
-    30;
+function priceUse(model: ModelDefinition, tier: "free" | "paid", use: DailyUse): PricedUse {
+  const dailyCalls = use.calls;
+  const monthlyInputTokens = use.inputTokens * 30;
+  const monthlyOutputTokens = use.outputTokens * 30;
   const totalTokens = monthlyInputTokens + monthlyOutputTokens;
 
   if (model.isCustomPricing) {
@@ -1126,9 +1018,6 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "Custom / Provider-Billed",
       isCustomPricing: true,
-      triageCalls,
-      scoringCalls,
-      tailoringCalls,
       dailyCalls,
       rpdCap: null,
       rpdUsagePercent: 0,
@@ -1158,9 +1047,6 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "$0.00 / mo (100% Free)",
       isCustomPricing: false,
-      triageCalls,
-      scoringCalls,
-      tailoringCalls,
       dailyCalls,
       rpdCap,
       rpdUsagePercent,
@@ -1186,9 +1072,6 @@ export function calculateMonthlyCost(
     estimatedCost: cost,
     formattedCost: `~$${formattedAmount} / mo`,
     isCustomPricing: false,
-    triageCalls,
-    scoringCalls,
-    tailoringCalls,
     dailyCalls,
     rpdCap: null,
     rpdUsagePercent: 0,
@@ -1198,4 +1081,49 @@ export function calculateMonthlyCost(
     recommendedDelaySeconds: model.recommendedPaidDelaySeconds || 1,
     recommendedDelayNote: "1s delay (Pay-as-you-go high throughput)",
   };
+}
+
+const TAILORING_TOKENS = { input: 7500, output: 2200 };
+
+/** Jobs a person opens a day. The main AI explains each one once, with the whole resume and post. */
+const EXPLAINED_PER_DAY = 8;
+const EXPLAINING_TOKENS = { input: 7000, output: 700 };
+/** When the main AI sorts too: posts read a day on each site, and new titles found. Rounded up. */
+const POSTS_PER_SITE = 40;
+const TITLES_PER_SITE = 120;
+const POSTS_PER_CALL = 5;
+const TITLES_PER_CALL = 40;
+const SORTING_TOKENS = { post: { input: 1700, output: 250 }, title: { input: 60, output: 15 }, call: 1200 };
+
+export interface MainAiCost extends PricedUse {
+  explainingCalls: number;
+  tailoringCalls: number;
+  sortingCalls: number;
+}
+
+/** What the main AI does in a day of hourly visits. Google's fast sorter is free and isn't in it. */
+export function calculateMainAiCost(
+  model: ModelDefinition,
+  tier: "free" | "paid",
+  { resumesPerDay, sites, sorts }: { resumesPerDay: number; sites: number; sorts: boolean }
+): MainAiCost {
+  const posts = sorts ? sites * POSTS_PER_SITE : 0;
+  const titles = sorts ? sites * TITLES_PER_SITE : 0;
+  const sortingCalls = Math.ceil(posts / POSTS_PER_CALL) + Math.ceil(titles / TITLES_PER_CALL);
+  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
+  const priced = priceUse(model, tier, {
+    calls: EXPLAINED_PER_DAY + tailoringCalls + sortingCalls,
+    inputTokens:
+      EXPLAINED_PER_DAY * EXPLAINING_TOKENS.input +
+      resumesPerDay * TAILORING_TOKENS.input +
+      posts * SORTING_TOKENS.post.input +
+      titles * SORTING_TOKENS.title.input +
+      sortingCalls * SORTING_TOKENS.call,
+    outputTokens:
+      EXPLAINED_PER_DAY * EXPLAINING_TOKENS.output +
+      resumesPerDay * TAILORING_TOKENS.output +
+      posts * SORTING_TOKENS.post.output +
+      titles * SORTING_TOKENS.title.output,
+  });
+  return { ...priced, explainingCalls: EXPLAINED_PER_DAY, tailoringCalls, sortingCalls };
 }

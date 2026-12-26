@@ -38,10 +38,7 @@ export function SavedAnswersSettings({ vault, onSaveVault }: SavedAnswersSetting
 
   return (
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="Saved Answers"
-        description="What the AI knows about you when it answers application questions."
-      />
+      <SettingsSectionHeader title="Saved Answers" />
       <SettingsCard className="p-0">
         <ul>
           {rows.map((r) => (

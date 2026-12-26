@@ -17,7 +17,9 @@ export async function register() {
 
   // Seconds since the server process started, for the log: shows which part of a slow start is slow.
   const stages: string[] = [];
-  const mark = (stage: string) => stages.push(`${stage} ${process.uptime().toFixed(1)}s`);
+  // performance.now() counts from process start too; Next also compiles this file for Edge,
+  // where it warns about process.uptime().
+  const mark = (stage: string) => stages.push(`${stage} ${(performance.now() / 1000).toFixed(1)}s`);
   mark("code loaded");
 
   // Installs from before the rename to Shortlisted (v3.4): move JobTrack-named settings, the

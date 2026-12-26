@@ -17,6 +17,8 @@ export const AI_SETTING_KEYS = [
   "llm_max_rpm",
   "llm_request_delay_seconds",
   "llm_daily_request_budget",
+  "sorter_provider",
+  "sorter_api_key",
 ] as const;
 
 type AiSettingKey = (typeof AI_SETTING_KEYS)[number];
@@ -28,7 +30,7 @@ export function withRealAiSettings<T extends object>(demo: T | null, real: Row |
   const merged: Row = { ...(demo as Row) };
   for (const key of AI_SETTING_KEYS) {
     if (real && real[key] !== undefined) merged[key] = real[key];
-    else if (key === "llm_api_key") merged[key] = null;
+    else if (key === "llm_api_key" || key === "sorter_api_key") merged[key] = null;
   }
   return merged as T;
 }
@@ -47,11 +49,12 @@ export async function readRealAiSettings(): Promise<Row | null> {
     try {
       const { data } = await createSupabaseStaticClient()
         .from("app_settings")
-        .select(AI_SETTING_KEYS.join(", "))
+        .select("*") // naming the columns would fail on a database without the newest ones
         .order("updated_at", { ascending: false })
         .limit(1)
         .maybeSingle();
-      return (data as Row | null) ?? null;
+      const row = data as Row | null;
+      return row ? Object.fromEntries(AI_SETTING_KEYS.filter((key) => key in row).map((key) => [key, row[key]])) : null;
     } catch {
       return null;
     }

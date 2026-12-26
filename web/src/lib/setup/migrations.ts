@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { JOB_QUEUE_SQL } from "./sql/job-queue";
+import { MAYBE_JOBS_SQL } from "./sql/maybe-jobs";
+import { MAYBE_SINCE_SQL } from "./sql/maybe-since";
+import { QUEUE_VISITS_SQL } from "./sql/queue-visits";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
+import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
+import { SEARCH_PLANS_SQL } from "./sql/search-plans";
 
 export interface Migration {
   id: string;
@@ -952,6 +958,93 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261221_03_job_sightings')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261223_01_search_plans",
+    title: "Search Plan",
+    description:
+      "Adds search_plans (what you want and how to look for it, with its history), search_term_runs (so searches can take turns), and which plan version and direction found each listing.",
+    sql: `${SEARCH_PLANS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261223_01_search_plans')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261224_01_plan_interviews",
+    title: "Planning Interview",
+    description:
+      "Adds plan_interviews (the questions and answers a search plan is made from), and keeps a suggested plan as a whole instead of as a list of edits.",
+    sql: `${PLAN_INTERVIEWS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261224_01_plan_interviews')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261225_01_appearance_settings",
+    title: "Saved Appearance Theme",
+    description:
+      "Saves your color theme and light/dark mode in the database so they stay in sync across browsers, devices, and updates.",
+    sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_palette" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_mode" text DEFAULT NULL;
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261225_01_appearance_settings')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_01_sorter_settings",
+    title: "Fast Sorter Settings",
+    description: "Adds the choice of AI that sorts new jobs, and a place for its own key.",
+    sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_provider" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_api_key" text DEFAULT NULL;
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_01_sorter_settings')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_02_job_queue",
+    title: "Job Queue",
+    description:
+      "Adds job_queue, where every job a site shows waits until it is read and compared with your plan, and the function that adds jobs to it.",
+    sql: `${JOB_QUEUE_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_02_job_queue')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_03_queue_visits",
+    title: "Job Queue Visits",
+    description:
+      "Adds what the hourly visits need: whether a job is in a place you can work, the answers behind its result, and a daily LinkedIn limit that adjusts itself.",
+    sql: `${QUEUE_VISITS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_03_queue_visits')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_04_maybe_jobs",
+    title: "Maybe Jobs",
+    description: "Keeps jobs that are close to what you want apart from your list, with the reason, and remembers when you move one to it.",
+    sql: `${MAYBE_JOBS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_04_maybe_jobs')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_05_maybe_since",
+    title: "Move Jobs To Maybe",
+    description: "Remembers when you put a job in Maybe yourself, so it stays there for two full weeks.",
+    sql: `${MAYBE_SINCE_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_05_maybe_since')
 ON CONFLICT DO NOTHING;`,
   },
 ];

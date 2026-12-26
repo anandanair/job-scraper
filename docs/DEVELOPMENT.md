@@ -6,8 +6,8 @@ Shortlisted is a Next.js 16 (React 19) app in TypeScript, with background worker
 
 ```mermaid
 graph TD
-    subgraph Scraper ["Scraper (web/src/lib/scraper/)"]
-        S[scrape-jobs.ts] -->|impit TLS + cheerio + node-html-markdown| S_MD[Markdown job postings]
+    subgraph Scraper ["Site readers (web/src/lib/scraper/)"]
+        S[LinkedIn, CareersFuture,<br/>company boards, RemoteOK] -->|impit TLS + cheerio + node-html-markdown| S_MD[Markdown job postings]
     end
 
     subgraph WebApp ["Next.js 16 app (web/)"]
@@ -22,7 +22,7 @@ graph TD
     end
 
     subgraph Workers ["Workers (web/scripts/, bundled to web/dist-workers/)"]
-        W1[score-jobs]
+        W1[visit: search, sort, read, score]
         W2[customize-resumes]
         W3[job-manager]
         W4[parse-resume]
@@ -82,12 +82,10 @@ npm run build:desktop-resources
 npm --prefix desktop run dist:win   # Windows installer (dist:mac on macOS)
 
 # Pipeline
-npm run scrape           # scrape active sources
-npm run scrape:force     # ignore daily caps
-npm run score            # score new jobs
-npm run customize        # tailor resumes for top matches
+npm run visit            # one visit to the job sites (-- --now ignores the pace)
+npm run customize        # tailor resumes for jobs marked as interested
 npm run manage           # expire stale listings
-npm run pipeline         # migrate → check schedule → scrape → score → tailor → manage
+npm run pipeline         # the hourly task: migrate → visit → tailor → check for closed jobs
 npm run migrate          # apply pending database migrations
 npm run parse-resume     # parse resume.pdf into base_resume
 
@@ -99,13 +97,15 @@ npm run screenshots      # see below
 
 | Workflow | Schedule (UTC) | Purpose |
 | :--- | :--- | :--- |
-| [`scrape_jobs.yml`](../.github/workflows/scrape_jobs.yml) | `12 * * * *` (hourly check) | Runs the daily scrape at your local scheduled time, with catch-up. |
-| [`score_jobs.yml`](../.github/workflows/score_jobs.yml) | `17 */4 * * *` | Scores new jobs. |
-| [`hourly_resume_customization.yml`](../.github/workflows/hourly_resume_customization.yml) | `47 */4 * * *` | Tailors resumes for top matches. |
+| [`scrape_jobs.yml`](../.github/workflows/scrape_jobs.yml) | `12 * * * *` | One visit to the job sites, for every site in the plan. Only one of its four jobs runs. |
+| [`score_jobs.yml`](../.github/workflows/score_jobs.yml) | `17 */4 * * *` | Nothing: jobs are scored when they are read. Kept because a fork's sync can't change workflow files. |
+| [`hourly_resume_customization.yml`](../.github/workflows/hourly_resume_customization.yml) | `47 */4 * * *` | Tailors resumes for jobs marked as interested. |
 | [`job_manager.yml`](../.github/workflows/job_manager.yml) | `25 17 * * *` | Checks postings are still open and expires old ones. |
 | [`sync_upstream.yml`](../.github/workflows/sync_upstream.yml) | `35 18 * * *` | Keeps forks in sync with upstream. |
 
 The workflows skip themselves after you move your data to this computer.
+
+Don't edit `scrape_jobs.yml` or `score_jobs.yml`: GitHub doesn't let the daily sync update workflow files, so a changed one stops the updates of every fork. Change what their commands do instead (`web/src/lib/system/github-visit.ts`).
 
 ## README screenshots and GIF
 

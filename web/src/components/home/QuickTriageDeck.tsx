@@ -19,11 +19,13 @@ import {
   Target,
   ThumbsDown,
 } from "lucide-react";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
 import type { Job } from "@/types";
 import { classifyAtsEffort } from "@/lib/daily-sprint";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import { homeCard, sectionLabel } from "@/components/shared/surfaces";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 interface QuickTriageDeckProps {
   jobs: Job[];
@@ -77,10 +79,10 @@ export function QuickTriageDeck({
             Start applying
           </button>
           <Link
-            href="/jobs/new"
+            href="/jobs/matches"
             className="inline-flex h-10 items-center rounded-full border border-border/70 bg-card px-5 text-sm font-semibold text-foreground-secondary hover:bg-surface-raised"
           >
-            See new jobs
+            See all matches
           </Link>
         </div>
       </div>
@@ -92,12 +94,8 @@ export function QuickTriageDeck({
   const scrapedMs = currentJob.scraped_at ? new Date(currentJob.scraped_at).getTime() : 0;
   const isFresh = scrapedMs > 0 && (referenceTimeMs - scrapedMs) / (1000 * 60 * 60) <= 48;
 
-  const strengths = (
-    currentJob.score_breakdown?.key_strengths?.length
-      ? currentJob.score_breakdown.key_strengths
-      : currentJob.score_breakdown?.matched_skills || []
-  ).slice(0, 5);
-  const gaps = (currentJob.score_breakdown?.skill_gaps || []).slice(0, 3);
+  const strengths = reasonsFor(currentJob).slice(0, 5);
+  const gaps = reasonsAgainst(currentJob).slice(0, 3);
 
   const swipeIntent =
     dragOffset.x > SWIPE_THRESHOLD
@@ -228,9 +226,9 @@ export function QuickTriageDeck({
             <div className="flex shrink-0 flex-col items-end">
               <span className="text-2xl font-extrabold tabular-nums text-foreground">{totalScore}%</span>
               <span className="flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
-                ATS {currentJob.resume_score ?? totalScore}%
+                <span title={CAN_GET_IT}>{currentJob.resume_score ?? totalScore}%</span>
                 {currentJob.dream_score !== null && currentJob.dream_score !== undefined && (
-                  <span className="inline-flex items-center gap-0.5">
+                  <span title={WHAT_YOU_WANT} className="inline-flex items-center gap-0.5">
                     · <Star className="size-2.5 fill-warning text-warning" />
                     {currentJob.dream_score}%
                   </span>

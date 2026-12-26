@@ -8,8 +8,16 @@ export type SetupStep = 1 | 2 | 3 | 4;
 
 export const SETUP_STEP_COUNT = 4;
 
-/** Daily AI volume suggested in setup until the user picks their own. */
-export { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES } from "@/lib/daily-limits";
+/** Daily numbers suggested in setup until the user picks their own. */
+export { DEFAULT_DAILY_RESUMES } from "@/lib/daily-limits";
+
+/** Where the AI step goes on: the Google key first, until it is saved or skipped. */
+export function aiScreen(
+  hasAiKey: boolean,
+  settings: { sorter_provider?: string | null; sorter_api_key_set?: boolean } | null | undefined
+): "google" | "main" {
+  return hasAiKey || settings?.sorter_api_key_set || settings?.sorter_provider ? "main" : "google";
+}
 
 /** Job-title searches allowed in setup and settings. */
 export const MIN_SEARCH_QUERIES = 1;

@@ -12,7 +12,7 @@ import { resolveWorkerCommand } from "./worker-command";
  */
 
 export interface WorkflowOptions {
-  /** Skip today's limits. */
+  /** Skip today's limits. For a visit: don't wait for the right hour, but keep to the limits. */
   force?: boolean;
   dryRun?: boolean;
   source?: string;
@@ -84,12 +84,11 @@ export const recentCompleted =
   globalForWorkflows.recentCompletedWorkflows ||
   (globalForWorkflows.recentCompletedWorkflows = new Map<AutomationWorkflowId, CompletedWorkflowRecord>());
 
-export const SCRIPT_MAP: Record<AutomationWorkflowId, string> = {
-  scrape_jobs: "scripts/scrape-jobs.ts",
-  score_jobs: "scripts/score-jobs.ts",
+/** The tasks that can be started. The other ids are only in the run history. */
+export const SCRIPT_MAP: Partial<Record<AutomationWorkflowId, string>> = {
+  visit: "scripts/visit.ts",
   customize_resumes: "scripts/customize-resumes.ts",
   job_manager: "scripts/job-manager.ts",
-  first_run: "scripts/first-run.ts",
 };
 
 /**
@@ -205,6 +204,10 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
     throw new WorkflowError("Your data is being moved. Try again in a minute.", 409);
   }
 
+  if (workflowId === "visit" && options.dryRun) {
+    throw new WorkflowError("Looking for jobs can't be tried without saving. Switch off the dry run.", 400);
+  }
+
   const existing = runningProcesses.get(workflowId);
   if (existing) {
     throw new WorkflowError(`Workflow "${workflowId}" is already running (PID: ${existing.pid}).`, 409, existing);
@@ -212,7 +215,8 @@ export function startWorkflow(workflowId: AutomationWorkflowId, options: Workflo
 
   // Packaged builds run the compiled worker; a source checkout only when it's newer than the code.
   const webDir = getWebDir();
-  const worker = resolveWorkerCommand(path.basename(SCRIPT_MAP[workflowId], ".ts"), webDir);
+  const script = SCRIPT_MAP[workflowId];
+  const worker = script ? resolveWorkerCommand(path.basename(script, ".ts"), webDir) : null;
   if (!worker) {
     throw new WorkflowError(`Couldn't find the worker for "${workflowId}". Please run npm install.`, 500);
   }

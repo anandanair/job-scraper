@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Briefcase,
   Target,
   Bot,
   CalendarClock,
@@ -18,8 +17,7 @@ import {
 } from "lucide-react";
 
 export type SettingsTabId =
-  | "search"
-  | "dream"
+  | "plan"
   | "answers"
   | "ai"
   | "schedule"
@@ -29,12 +27,16 @@ export type SettingsTabId =
   | "appearance"
   | "demo";
 
+/** The tab shown when the address names none. */
+export const DEFAULT_SETTINGS_TAB: SettingsTabId = "plan";
+
 export function resolveSettingsTab(raw: string | null | undefined): SettingsTabId {
   switch (raw) {
+    // "search" and "dream" are old tabs that the plan replaced.
+    case "plan":
     case "search":
-      return "search";
     case "dream":
-      return "dream";
+      return "plan";
     case "answers":
       return "answers";
     case "ai":
@@ -56,7 +58,7 @@ export function resolveSettingsTab(raw: string | null | undefined): SettingsTabI
     case "demo":
       return "demo";
     default:
-      return "search";
+      return DEFAULT_SETTINGS_TAB;
   }
 }
 
@@ -73,8 +75,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
   {
     label: "Job Hunt",
     items: [
-      { id: "search", label: "Job Search", icon: Briefcase },
-      { id: "dream", label: "Match Criteria", icon: Target },
+      { id: "plan", label: "Search plan", icon: Target },
       { id: "answers", label: "Saved Answers", icon: BookMarked },
     ],
   },
@@ -82,7 +83,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     label: "Automation",
     items: [
       { id: "ai", label: "AI Model", icon: Bot },
-      { id: "schedule", label: "Schedule & Limits", icon: CalendarClock },
+      { id: "schedule", label: "Finding Jobs", icon: CalendarClock },
       { id: "logs", label: "Run History", icon: History },
     ],
   },

@@ -1,8 +1,8 @@
 /**
  * First run after setup: works out what to show on the "Finding your first jobs" screen
  * and the dashboard banner from the pipeline's automation_runs rows and job counts.
- * The quick first batch (workflow "first_run") leads; older runs without it fall back to
- * following the normal scrape. Pure and shared by the API route and client components.
+ * The quick first visit (workflow "first_run") leads, and a normal visit follows it. Pure and
+ * shared by the API route and client components.
  */
 import { FirstRunProgress, SiteProgress, readFirstRunProgress } from "./firstRunProgress";
 
@@ -13,7 +13,7 @@ export const RESUME_REVIEW_PENDING_KEY = "shortlisted:resume-review-pending";
 
 /** How many scored jobs count as "your first matches are ready". */
 export const FIRST_MATCHES_TARGET = 5;
-/** No scrape run row after this long means the run never started. */
+/** No run row after this long means the run never started. */
 export const START_TIMEOUT_MS = 3 * 60 * 1000;
 /** The dashboard banner stops following the run after this long. */
 export const BANNER_MAX_AGE_MS = 2 * 60 * 60 * 1000;
@@ -21,7 +21,7 @@ export const BANNER_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 /** How many top matches the ready screen shows. */
 export const TOP_MATCHES_SHOWN = 3;
 
-export type FirstRunStage = "searching" | "scoring" | "ready" | "no_jobs" | "failed";
+export type FirstRunStage = "searching" | "scoring" | "ready" | "only_maybe" | "no_jobs" | "failed";
 
 export interface FirstRunRun {
   workflow_id: string;
@@ -47,7 +47,8 @@ export interface FirstRunInput {
   runs: FirstRunRun[];
   found: number;
   scored: number;
-  scoreLimit?: number | null;
+  /** Jobs saved to Maybe since the run started. */
+  maybe?: number;
   jobs?: FirstRunJob[];
 }
 
@@ -55,18 +56,20 @@ export interface FirstRunStatus {
   stage: FirstRunStage;
   found: number;
   scored: number;
-  scoreTarget: number;
-  /** True while later pipeline steps (scoring the rest, tailoring, cleanup) are still going. */
+  maybe: number;
+  /** True while later pipeline steps (the next visit, tailoring, cleanup) are still going. */
   stillWorking: boolean;
   /** Plain-language reason when stage is "failed". */
   reason?: string;
-  /** Per-site progress of the quick first batch (empty for older runs without it). */
+  /** Per-site progress of the quick first batch (empty without one). */
   sites: SiteProgress[];
   /** ISO time the quick batch is expected to finish, while it runs. */
   etaAt: string | null;
   /** How many jobs the quick batch aims for. */
   batchTarget: number | null;
-  /** The quick batch found nothing and the full search is now looking further. */
+  /** Jobs compared with the plan so far. Null for runs before the job queue. */
+  checked: number | null;
+  /** The quick batch found nothing and the visit after it is now looking further. */
   lookingFurther: boolean;
   /** Plain-language reason scoring stopped, when it did. */
   scoringError: string | null;
@@ -118,25 +121,23 @@ export function pickTopMatches(jobs: FirstRunJob[], count = TOP_MATCHES_SHOWN): 
 export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
   const found = Math.max(0, input.found);
   const scored = Math.max(0, input.scored);
-  const limit = input.scoreLimit && input.scoreLimit > 0 ? input.scoreLimit : FIRST_MATCHES_TARGET;
-  const scoreTarget = Math.max(1, Math.min(FIRST_MATCHES_TARGET, found || FIRST_MATCHES_TARGET, limit));
   const jobs = input.jobs ?? [];
 
   const firstBatch = latestRun(input.runs, "first_run");
-  const scrape = latestRun(input.runs, "scrape_jobs");
-  const score = latestRun(input.runs, "score_jobs");
+  const visit = latestRun(input.runs, "visit");
   const manager = latestRun(input.runs, "job_manager");
   const progress: FirstRunProgress | null = readFirstRunProgress(firstBatch?.metrics);
   const elapsed = input.now - new Date(input.since).getTime();
-  const pipelineDone = Boolean(manager && FINISHED.has(manager.status));
+  const pipelineDone = [manager, visit].some((run) => run && FINISHED.has(run.status));
 
   const base = {
     found,
     scored,
-    scoreTarget,
+    maybe: Math.max(0, input.maybe ?? 0),
     sites: progress?.sites ?? [],
     etaAt: null as string | null,
     batchTarget: progress?.target ?? null,
+    checked: progress?.checked ?? null,
     lookingFurther: false,
     scoringError: progress?.scoringError ?? null,
     jobs,
@@ -145,8 +146,8 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
   const failed = (reason: string): FirstRunStatus => ({ ...base, stage: "failed", stillWorking: false, reason });
   const ready = (): FirstRunStatus => ({ ...base, stage: "ready", stillWorking: !pipelineDone });
 
-  // The run the screen follows: the quick first batch, or the normal scrape for older runs.
-  const lead = firstBatch ?? scrape;
+  // The run the screen follows.
+  const lead = firstBatch ?? visit;
 
   if (!lead) {
     if (elapsed > START_TIMEOUT_MS) {
@@ -163,29 +164,17 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
 
   if (found === 0) {
     if (lead.status === "failed") return failed(friendlyRunError(runText(lead)));
-    // The quick batch came back empty; the full search runs next and looks further.
-    if (firstBatch && !(scrape && FINISHED.has(scrape.status)) && !pipelineDone) {
+    // Without the AI nothing can be checked, and looking further wouldn't help.
+    if (progress?.scoringError) return failed(progress.scoringError);
+    // The quick batch came back empty; a normal visit runs next and looks further.
+    if (firstBatch && !pipelineDone) {
       return { ...base, stage: "searching", stillWorking: true, lookingFurther: true };
     }
-    return { ...base, stage: "no_jobs", stillWorking: false };
+    return { ...base, stage: base.maybe > 0 ? "only_maybe" : "no_jobs", stillWorking: false };
   }
 
-  if (firstBatch) {
-    // The quick batch scores as it goes, so once it is done whatever got scored is ready.
-    if (scored > 0) return ready();
-    if (progress?.scoringError) return failed(progress.scoringError);
-    // Nothing scored by the batch: wait for the normal scorer, like older runs.
-  } else if (scored >= scoreTarget) {
-    return ready();
-  }
-
-  if (!score || !FINISHED.has(score.status)) {
-    return { ...base, stage: "scoring", stillWorking: true };
-  }
-
-  // Scoring finished short of the target: show whatever got scored, or explain why nothing did.
-  if (scored > 0) return ready();
-  return failed(friendlyRunError(runText(score)));
+  if (scored === 0 && progress?.scoringError) return failed(progress.scoringError);
+  return ready();
 }
 
 /** Whether the dashboard banner should still follow this run. */
@@ -194,5 +183,5 @@ export function shouldShowFirstRunBanner(since: string | null, now: number, stat
   const startedAt = new Date(since).getTime();
   if (!Number.isFinite(startedAt) || now - startedAt > BANNER_MAX_AGE_MS) return false;
   if (!status) return true;
-  return status.stillWorking && status.stage !== "failed" && status.stage !== "no_jobs";
+  return status.stillWorking && status.stage !== "failed";
 }

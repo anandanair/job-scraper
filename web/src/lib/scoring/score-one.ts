@@ -1,16 +1,17 @@
 /**
- * Scoring one job against the master resume: shared by the batch scorer (scripts/score-jobs.ts),
- * the first-run worker (scripts/first-run.ts), which scores jobs one by one as they are found, and
- * the spot check of skipped jobs (evaluate without saving, then save only good matches).
+ * Scoring one job with the sorter, outside a visit: scoring again, importing, and adding a job
+ * that was left out.
  */
 import fs from "fs";
 import path from "path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { formatResumeToText, evaluateJobFit } from "@/lib/llm";
-import { getCompanyIntelligence } from "@/lib/company-intel";
 import { validateLLMSettings } from "@/lib/llm/gateway";
 import { overlayRealAiSettingsIfDemo } from "@/lib/demo/aiSettings";
+import { loadRunPlan } from "@/lib/plan/run-plan";
+import type { SearchPlan } from "@/lib/plan/types";
+import { loadSorter, personText, postQuestions, type Sorter, type SorterAnswers, type SorterQuestions } from "@/lib/sorter";
 import { Resume } from "@/types";
+import { resumeScores, scoreFromAnswers, type JobScore } from "./from-answers";
 
 /** Failed scoring attempts after which a job leaves the automatic queue (manual rescore still works). */
 export const MAX_SCORE_ATTEMPTS = 5;
@@ -35,28 +36,25 @@ export interface ScoreableJob {
   salary_period?: string | null;
 }
 
-export type SearchMode = "get_hired_fast" | "dream_hunter";
-
 export interface ScoringSettings {
   /** Raw app_settings row (AI + scoring fields). */
   dbSettings: Record<string, any> | null;
   provider: string;
   model: string;
   delayMs: number;
-  searchMode: SearchMode;
+  /** What the user wants: every job is scored against it as well as the resume. */
+  plan: SearchPlan;
+  planVersion: number | null;
 }
 
 export interface ScoringContext extends ScoringSettings {
   supabase: SupabaseClient;
-  baseResumeText: string;
+  resume: Resume;
   /** jobs.scored_at exists (migration 20261218_02_jobs_scored_at). */
   hasScoredAtColumn: boolean;
   /** jobs.score_attempts exists (migration 20261212_02_job_score_attempts). */
   attemptTracking: boolean;
   dryRun?: boolean;
-  /** Bypass the company-intel cache (manual --force / --rescore). */
-  refreshCompanyIntel?: boolean;
-  companyIntelMemo: Map<string, any>;
 }
 
 export interface ScoreJobResult {
@@ -65,13 +63,11 @@ export interface ScoreJobResult {
   error?: string;
 }
 
-/** Loads the AI settings the scorer needs from app_settings. */
+/** Loads the AI settings and the search plan the scorer needs. Throws when the plan can't be read. */
 export async function loadScoringSettings(supabase: SupabaseClient): Promise<ScoringSettings> {
   const { data: rawSettings } = await supabase
     .from("app_settings")
-    .select(
-      "llm_api_key, llm_model, llm_provider, llm_base_url, llm_tier, jobs_to_score_per_run, max_jobs_per_search, schedule_timezone, llm_request_delay_seconds, dream_job_profile, job_search_mode"
-    )
+    .select("*")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -85,17 +81,20 @@ export async function loadScoringSettings(supabase: SupabaseClient): Promise<Sco
     baseUrl: dbSettings?.llm_base_url,
   });
 
+  const { plan, version } = await loadRunPlan(supabase, rawSettings);
+
   return {
     dbSettings: dbSettings ?? null,
     provider: validated.provider,
     model: validated.model,
     delayMs: (dbSettings?.llm_request_delay_seconds ?? 8) * 1000,
-    searchMode: (dbSettings?.job_search_mode as SearchMode) || "get_hired_fast",
+    plan,
+    planVersion: version,
   };
 }
 
-/** Master resume as plain text, from the database or a local resume.json. Throws when there is none. */
-export async function loadBaseResumeText(supabase: SupabaseClient): Promise<string> {
+/** The master resume, from the database or a local resume.json. Throws when there is none. */
+export async function loadBaseResume(supabase: SupabaseClient): Promise<Resume> {
   let baseResume: Resume | null = null;
   const { data: dbResume } = await supabase
     .from("base_resume")
@@ -113,8 +112,8 @@ export async function loadBaseResumeText(supabase: SupabaseClient): Promise<stri
       path.resolve(process.cwd(), "..", "resume.json"),
     ];
     for (const cand of localCandidates) {
-      if (fs.existsSync(cand)) {
-        baseResume = JSON.parse(fs.readFileSync(cand, "utf-8"));
+      if (fs.existsSync(/*turbopackIgnore: true*/ cand)) {
+        baseResume = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ cand, "utf-8"));
         console.log(`✓ Loaded base resume from local file: ${cand}`);
         break;
       }
@@ -126,7 +125,7 @@ export async function loadBaseResumeText(supabase: SupabaseClient): Promise<stri
     console.error(`ERROR: ${errorMsg}`);
     throw new Error(errorMsg);
   }
-  return formatResumeToText(baseResume);
+  return baseResume;
 }
 
 /** Checks which optional scoring columns the database has (older databases may lack them). */
@@ -156,58 +155,41 @@ export async function recordScoreFailure(ctx: ScoringContext, jobId: string, mes
     .eq("job_id", jobId);
 }
 
-export type JobEvaluation = NonNullable<Awaited<ReturnType<typeof evaluateJobFit>>>;
+export type JobEvaluation = JobScore;
 
 /** What evaluating a job needs: no write access or attempt tracking. */
-export type EvaluationContext = Pick<
-  ScoringContext,
-  "supabase" | "baseResumeText" | "dbSettings" | "searchMode" | "refreshCompanyIntel" | "companyIntelMemo"
->;
+export type EvaluationContext = Pick<ScoringContext, "dbSettings" | "resume" | "plan" | "planVersion">;
 
-/** Stage 1 company intel in Dream Hunter mode, once per company per run. */
-async function companyIntelFor(ctx: EvaluationContext, job: ScoreableJob) {
-  if (ctx.searchMode !== "dream_hunter" || !job.company) return null;
-  const memoKey = job.company.trim().toLowerCase();
-  if (ctx.companyIntelMemo.has(memoKey)) return ctx.companyIntelMemo.get(memoKey);
-  try {
-    const intel = await getCompanyIntelligence(
-      job.company,
-      job.location || "Singapore",
-      ctx.supabase,
-      Boolean(ctx.refreshCompanyIntel),
-      { applicationUrl: job.application_url, jobTitle: job.job_title }
-    );
-    ctx.companyIntelMemo.set(memoKey, intel);
-    return intel;
-  } catch (intelErr: any) {
-    console.warn(`  ⚠ Could not fetch company intel for ${job.company}:`, intelErr.message);
-    return null;
-  }
+/** One sorter per run, because it paces its own requests. */
+const sorters = new WeakMap<object, Sorter>();
+
+function sorterFor(dbSettings: ScoringSettings["dbSettings"]): Sorter {
+  const settings = dbSettings ?? {};
+  const sorter = sorters.get(settings) ?? loadSorter(settings);
+  sorters.set(settings, sorter);
+  return sorter;
 }
 
-/**
- * Scores one job against the resume without saving anything. Returns null when the AI gave no
- * usable result; throws on provider errors. Used by the scorer, the spot check and "Check this job".
- */
-export async function evaluateScoreableJob(ctx: EvaluationContext, job: ScoreableJob): Promise<JobEvaluation | null> {
-  const companyIntel = await companyIntelFor(ctx, job);
-  return evaluateJobFit(
-    ctx.baseResumeText,
-    {
-      job_id: job.job_id,
-      job_title: job.job_title,
-      company: job.company,
-      level: job.level ?? undefined,
-      description: job.description,
-      salary_min: job.salary_min,
-      salary_max: job.salary_max,
-      salary_currency: job.salary_currency,
-      salary_period: job.salary_period,
-    },
-    ctx.dbSettings?.dream_job_profile,
-    ctx.searchMode,
-    companyIntel
-  );
+async function askAbout(sorter: Sorter, person: string, job: ScoreableJob, questions: SorterQuestions): Promise<SorterAnswers> {
+  const post = { id: job.job_id, title: job.job_title, company: job.company, level: job.level, description: job.description };
+  const { done, failed, stopped } = await sorter.checkPosts(person, [post], questions);
+  const answers = done.get(job.job_id);
+  if (!answers) throw failed.get(job.job_id) ?? stopped ?? new Error("The AI gave no answer about this job.");
+  return answers;
+}
+
+/** Scores one job against the resume and the plan without saving anything. Throws when the sorter can't answer. */
+export async function evaluateScoreableJob(ctx: EvaluationContext, job: ScoreableJob): Promise<JobEvaluation> {
+  const sorter = sorterFor(ctx.dbSettings);
+  const answers = await askAbout(sorter, personText(ctx.resume, ctx.plan), job, postQuestions(ctx.plan));
+  return scoreFromAnswers(ctx.plan, answers, job, { sorter: sorter.id, planVersion: ctx.planVersion });
+}
+
+/** "Can you get it" alone, for a tailored resume. What the user wants hasn't changed. */
+export async function scoreTailoredResume(ctx: EvaluationContext, job: ScoreableJob): Promise<number> {
+  const { skills, experience, level, industry } = postQuestions(ctx.plan);
+  const answers = await askAbout(sorterFor(ctx.dbSettings), personText(ctx.resume, ctx.plan), job, { skills, experience, level, industry });
+  return resumeScores(answers).score;
 }
 
 /** The jobs columns a successful evaluation writes. */
@@ -232,17 +214,10 @@ export async function scoreAndSaveJob(ctx: ScoringContext, job: ScoreableJob): P
   try {
     const evalResult = await evaluateScoreableJob(ctx, job);
 
-    if (evalResult === null) {
-      const message = "AI evaluation returned no usable result";
-      console.warn(`  ⚠ Could not determine score for job ${job.job_id}`);
-      await recordScoreFailure(ctx, job.job_id, message);
-      return { ok: false, error: message };
-    }
-
+    const broken = evalResult.score_breakdown.limits?.filter((l) => l.status === "broken") ?? [];
     const scoreLabel =
-      evalResult.dream_score !== null
-        ? `ATS: ${evalResult.resume_score} | Dream: ${evalResult.dream_score}`
-        : `ATS: ${evalResult.resume_score} | Fast Hire`;
+      `Can get it: ${evalResult.resume_score} | Wants it: ${evalResult.dream_score}` +
+      (broken.length ? ` | Breaks: ${broken.map((l) => l.limit).join("; ")}` : "");
 
     if (ctx.dryRun) {
       console.log(`  [Dry-Run] Evaluated: Overall: ${evalResult.total_score}/100 (${scoreLabel}).`);

@@ -1,6 +1,7 @@
 /** Browser calls for applying to a job, shared by Home, the job page and the phone Apply screen. */
 import type { HabitSnapshot } from "@/lib/habit-events";
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
+import type { ResumeStage } from "@/lib/tailoring/stage";
 import type { HabitState, Job, ScreeningVault } from "@/types";
 
 /** No real answer came back (signal lost, app switched, link timed out): the work may still finish. */
@@ -72,6 +73,8 @@ export interface JobApplyStatus {
   is_interested: boolean | null;
   is_active: boolean;
   customized_resume_id: string | null;
+  /** How a resume that starts by itself is coming along. */
+  resume_stage?: ResumeStage | null;
 }
 
 /** Where some jobs stand now. Jobs that no longer exist are left out. */
@@ -100,6 +103,7 @@ export function tailorResume(jobId: string): Promise<TailoredResult> {
 export function withTailoredResume(job: Job, data: TailoredResult): Job {
   return {
     ...job,
+    is_interested: true, // asking for a resume means wanting the job
     customized_resume_id: data.customized_resume_id,
     resume_link: data.resume_link,
     customized_resumes: { id: data.customized_resume_id, resume_link: data.resume_link } as Job["customized_resumes"],

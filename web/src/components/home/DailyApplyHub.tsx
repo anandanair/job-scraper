@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { markJobApplied, recordApply, saveScreeningVault, tailorResume, withTailoredResume } from "@/lib/apply/actions";
 import { emitHabitChanged } from "@/lib/habit-events";
 import {
@@ -10,7 +9,6 @@ import {
   Loader2,
   Rocket,
   Zap,
-  Sparkles,
   Target,
   ArrowRight,
   CheckCircle2,
@@ -48,6 +46,7 @@ import { useTriageActions } from "./useTriageActions";
 import { QuickTriageDeck } from "./QuickTriageDeck";
 import { DailyGoalCompleteCard } from "./DailyGoalCompleteCard";
 import { homeCard } from "@/components/shared/surfaces";
+import FindJobsButton from "@/components/phone/FindJobsButton";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 
 const PdfViewer = dynamic(() => import("@/components/resume/PdfViewer"), {
@@ -146,7 +145,6 @@ export function DailyApplyHub({
   const [isKitOpen, setIsKitOpen] = useState(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
-  const [isRescoringIntel, setIsRescoringIntel] = useState(false);
 
   const tellUsWhy = useTellUsWhy();
 
@@ -400,37 +398,6 @@ export function DailyApplyHub({
     }
   };
 
-  const handleRescoreIntel = async () => {
-    if (!intelJob || isRescoringIntel) return;
-    setIsRescoringIntel(true);
-    markJobMutated(intelJob.job_id);
-    try {
-      const res = await fetch(`/api/jobs/${intelJob.job_id}/rescore`, {
-        method: "POST",
-      });
-      markJobMutated(intelJob.job_id);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to rescore");
-
-      const patch = (j: Job): Job =>
-        j.job_id === intelJob.job_id
-          ? {
-              ...j,
-              resume_score: data.resume_score ?? j.resume_score,
-              dream_score: data.dream_score ?? j.dream_score,
-              total_score: data.total_score ?? j.total_score,
-              score_breakdown: data.score_breakdown ?? j.score_breakdown,
-            }
-          : j;
-
-      setSprintJobs((prev) => prev.map(patch));
-      setTriageJobs((prev) => prev.map(patch));
-      setIntelJob((prev) => (prev ? patch(prev) : null));
-    } finally {
-      setIsRescoringIntel(false);
-    }
-  };
-
   // Keyboard shortcuts (ignored when typing, with modifier keys or key repeat, and
   // while any dialog, drawer or sheet is open so arrows there never act on the card
   // behind it)
@@ -625,13 +592,7 @@ export function DailyApplyHub({
                     Sort new matches ({triageJobs.length})
                   </button>
                 )}
-                <Link
-                  href="/settings?tab=cloud"
-                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
-                >
-                  <Sparkles className="size-4" />
-                  Find new jobs
-                </Link>
+                <FindJobsButton size="sm" className="h-10 px-5 text-sm" />
               </>
             )}
           </div>
@@ -705,8 +666,6 @@ export function DailyApplyHub({
         job={intelJob}
         isOpen={Boolean(intelJob)}
         onClose={() => setIntelJob(null)}
-        onRescore={handleRescoreIntel}
-        isRescoring={isRescoringIntel}
       />
 
       {/* Post-Apply Outreach Copilot Drawer */}

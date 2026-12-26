@@ -315,13 +315,8 @@ export default function ApplicationTracker({
   return (
     <div className="mx-auto flex h-full min-h-0 max-w-7xl flex-col px-1 pt-3 sm:px-4 sm:pt-5">
       {/* Header */}
-      <div className="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Applied</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Every application in one place. We&apos;ll tell you when to follow up.
-          </p>
-        </div>
+      <div className="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Applied</h1>
         <div className="flex items-center gap-2">
           <label className="relative flex h-9 min-w-0 flex-1 items-center rounded-full border border-border/70 bg-card transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/30 sm:w-64 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 size-4 text-subtle-foreground" />

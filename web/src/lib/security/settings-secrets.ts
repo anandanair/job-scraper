@@ -1,10 +1,10 @@
 import type { AppSettings } from "@/types";
 
 /**
- * Helpers that keep the stored LLM API key on the server.
+ * Helpers that keep the stored API keys (main AI and sorter) on the server.
  *
- * - `redactAppSettings` strips the key from any settings object sent to the browser and
- *   replaces it with `llm_api_key_set` / `llm_api_key_hint`.
+ * - `redactAppSettings` strips the keys from any settings object sent to the browser and
+ *   replaces each with `<key>_set` / `<key>_hint`.
  * - `resolveStoredApiKey` decides whether a blank submitted key may fall back to the stored
  *   key. It only does so when the provider (and, for OpenAI-compatible endpoints, the base
  *   URL) is unchanged, so a stored key is never sent to a different endpoint.
@@ -14,6 +14,9 @@ export type RedactedAppSettings = AppSettings & {
   llm_api_key: string;
   llm_api_key_set: boolean;
   llm_api_key_hint: string | null;
+  sorter_api_key: string;
+  sorter_api_key_set: boolean;
+  sorter_api_key_hint: string | null;
 };
 
 export function maskApiKey(key: string | null | undefined): string | null {
@@ -28,11 +31,15 @@ export function redactAppSettings(settings: AppSettings | null): RedactedAppSett
 export function redactAppSettings(settings: AppSettings | null): RedactedAppSettings | null {
   if (!settings) return null;
   const key = typeof settings.llm_api_key === "string" ? settings.llm_api_key : "";
+  const sorterKey = typeof settings.sorter_api_key === "string" ? settings.sorter_api_key : "";
   return {
     ...settings,
     llm_api_key: "",
     llm_api_key_set: key.trim().length > 0,
     llm_api_key_hint: maskApiKey(key),
+    sorter_api_key: "",
+    sorter_api_key_set: sorterKey.trim().length > 0,
+    sorter_api_key_hint: maskApiKey(sorterKey),
   };
 }
 
@@ -62,17 +69,19 @@ export function isSameLLMTarget(
 /**
  * Returns the API key to use for `target`: the submitted key when one was typed, otherwise
  * the stored key only if it belongs to the same provider/endpoint, otherwise "".
+ * Gemini can also use the Google key saved for sorting jobs.
  */
 export function resolveStoredApiKey(args: {
   submittedKey: unknown;
-  stored: Pick<AppSettings, "llm_provider" | "llm_base_url" | "llm_api_key"> | null | undefined;
+  stored: Pick<AppSettings, "llm_provider" | "llm_base_url" | "llm_api_key" | "sorter_api_key"> | null | undefined;
   provider: unknown;
   baseUrl?: string | null;
 }): string {
   const submitted = typeof args.submittedKey === "string" ? args.submittedKey.trim() : "";
   if (submitted) return submitted;
   if (isSameLLMTarget(args.stored, { provider: args.provider, baseUrl: args.baseUrl })) {
-    return (args.stored?.llm_api_key || "").trim();
+    const own = (args.stored?.llm_api_key || "").trim();
+    if (own) return own;
   }
-  return "";
+  return normalizeProvider(args.provider) === "gemini" ? (args.stored?.sorter_api_key || "").trim() : "";
 }

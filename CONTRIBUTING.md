@@ -33,14 +33,14 @@ npm run install:web
 
 ## Adding a New Job Board or ATS Scraper
 
-Scraper adapters live under `web/src/lib/scraper/` and are orchestrated by [`web/scripts/scrape-jobs.ts`](web/scripts/scrape-jobs.ts):
+Scraper adapters live under `web/src/lib/scraper/` and a visit runs them ([`web/src/lib/queue/find.ts`](web/src/lib/queue/find.ts) searches, [`read.ts`](web/src/lib/queue/read.ts) opens a job):
 
-1. Respect `SAFE_MAX_SCRAPE_PER_SOURCE = 30` and rate-limit backoffs.
+1. Keep to the daily limits in [`web/src/lib/queue/pace.ts`](web/src/lib/queue/pace.ts) and wait when a site says to slow down.
 2. Convert HTML descriptions locally with `node-html-markdown` (never spend LLM tokens on raw HTML cleanup).
-3. Reuse `getExistingJobsCache` to avoid duplicate work and preserve original `scraped_at` timestamps.
-4. Run diagnostics before opening a PR:
+3. Give every job a stable listing id, so the queue knows which ones it has seen.
+4. Add tests with a saved page or answer from the site, and run these before opening a PR:
    ```bash
-   npm run test:scraper
+   npm test
    npm run build
    ```
 
@@ -49,7 +49,7 @@ Scraper adapters live under `web/src/lib/scraper/` and are orchestrated by [`web
 ## Pull Request Checklist
 
 - [ ] `npm run build` completes with zero TypeScript or Next.js build errors.
-- [ ] Any scraper changes pass `npm run test:scraper`.
+- [ ] Changes to a site reader come with a test.
 - [ ] Any schema changes update both `supabase_setup/init.sql` and `web/src/lib/setup/migrations.ts`.
 - [ ] No API keys, personal resume data, or `.env` files are committed.
 - [ ] Screenshots or brief test notes are included for UI changes.

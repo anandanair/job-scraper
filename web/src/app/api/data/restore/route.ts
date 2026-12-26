@@ -3,6 +3,7 @@ import { LocalDataError, restoreLocalDatabase } from "@/lib/db/local/backup";
 import { checkApiRequest, parseAllowedHosts } from "@/lib/security/request-guard";
 import { appEnv } from "@/lib/env-compat";
 import { demoGuard } from "@/lib/demo/guard";
+import { PLAN_COOKIE } from "@/lib/plan/plan-cookie";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,10 @@ export async function POST(req: NextRequest) {
 
   try {
     await restoreLocalDatabase(req.body);
-    return NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true });
+    // The backup may hold no approved search plan, so look again on the next page.
+    response.cookies.delete(PLAN_COOKIE);
+    return response;
   } catch (err) {
     const status = err instanceof LocalDataError ? err.status : 500;
     const message = err instanceof Error ? err.message : String(err);

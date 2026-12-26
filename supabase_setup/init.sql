@@ -825,6 +825,10 @@ CREATE TABLE IF NOT EXISTS "public"."app_settings" (
     "daily_apply_goal" integer NOT NULL DEFAULT 3,
     "habit_state" jsonb DEFAULT '{}'::jsonb,
     "screening_vault" jsonb DEFAULT '{}'::jsonb,
+    "appearance_palette" text DEFAULT NULL,
+    "appearance_mode" text DEFAULT NULL,
+    "sorter_provider" text DEFAULT NULL,
+    "sorter_api_key" text DEFAULT NULL,
     "created_at" timestamp with time zone DEFAULT now(),
     "updated_at" timestamp with time zone DEFAULT now()
 );
@@ -863,6 +867,10 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "github_repo_name" 
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "daily_apply_goal" integer NOT NULL DEFAULT 3;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "habit_state" jsonb DEFAULT '{}'::jsonb;
 ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "screening_vault" jsonb DEFAULT '{}'::jsonb;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_palette" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "appearance_mode" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_provider" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_api_key" text DEFAULT NULL;
 
 -- Seed singleton default configuration if no row exists
 INSERT INTO "public"."app_settings" (id)
@@ -1492,6 +1500,289 @@ REVOKE ALL ON FUNCTION "public"."get_run_funnel"("p_run_id" uuid) FROM PUBLIC, a
 GRANT EXECUTE ON FUNCTION "public"."get_run_funnel"("p_run_id" uuid) TO service_role;
 
 -- ============================================================================
+-- Search plan (mirrors migration 20261223_01_search_plans)
+-- ============================================================================
+-- 1. The user's search plan, one row per approved version plus at most one draft.
+CREATE TABLE IF NOT EXISTS "public"."search_plans" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "version" integer,
+    "status" text NOT NULL,
+    "origin" text NOT NULL,
+    "plan" jsonb NOT NULL,
+    "resume_fp" text,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "approved_at" timestamp with time zone,
+    CONSTRAINT "search_plans_status_check" CHECK ("status" IN ('draft', 'active', 'superseded'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_one_active" ON "public"."search_plans" ("status") WHERE "status" = 'active';
+CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_one_draft" ON "public"."search_plans" ("status") WHERE "status" = 'draft';
+CREATE UNIQUE INDEX IF NOT EXISTS "search_plans_version_key" ON "public"."search_plans" ("version");
+
+COMMENT ON TABLE "public"."search_plans" IS 'Search plans: what the user wants and how to look for it. One active row drives searching and scoring; superseded rows are the history.';
+COMMENT ON COLUMN "public"."search_plans"."resume_fp" IS 'Fingerprint of the resume the plan was made with, to notice a changed resume.';
+
+ALTER TABLE "public"."search_plans" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."search_plans" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."search_plans" TO "service_role";
+
+-- 2. When each search word last ran on each site, so searches can take turns.
+CREATE TABLE IF NOT EXISTS "public"."search_term_runs" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "source" text NOT NULL,
+    "term" text NOT NULL,
+    "last_run_at" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "search_term_runs_source_term_key" UNIQUE ("source", "term")
+);
+
+COMMENT ON TABLE "public"."search_term_runs" IS 'When each search word (lowercase) last finished on each site.';
+
+ALTER TABLE "public"."search_term_runs" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."search_term_runs" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."search_term_runs" TO "service_role";
+
+-- 3. Which plan version and direction found a listing (run rows are pruned, so it is kept here).
+ALTER TABLE "public"."job_sightings" ADD COLUMN IF NOT EXISTS "plan_version" integer;
+ALTER TABLE "public"."job_sightings" ADD COLUMN IF NOT EXISTS "direction" text;
+COMMENT ON COLUMN "public"."job_sightings"."plan_version" IS 'search_plans.version the run searched with (NULL before plans, or for converted settings).';
+COMMENT ON COLUMN "public"."job_sightings"."direction" IS 'Id of the plan direction whose search word found the listing.';
+
+-- 4. Make a plan the active one: keeps the old one as history and clears the draft, in one step.
+CREATE OR REPLACE FUNCTION "public"."activate_search_plan"("p_plan" jsonb, "p_origin" text, "p_resume_fp" text DEFAULT NULL) RETURNS integer
+    LANGUAGE "plpgsql"
+    AS $$
+DECLARE
+    v_version integer;
+BEGIN
+    LOCK TABLE "public"."search_plans" IN SHARE ROW EXCLUSIVE MODE;
+    SELECT COALESCE(max("version"), 0) + 1 INTO v_version FROM "public"."search_plans";
+    UPDATE "public"."search_plans" SET "status" = 'superseded' WHERE "status" = 'active';
+    DELETE FROM "public"."search_plans" WHERE "status" = 'draft';
+    INSERT INTO "public"."search_plans" ("version", "status", "origin", "plan", "resume_fp", "approved_at")
+    VALUES (v_version, 'active', p_origin, p_plan, p_resume_fp, now());
+    RETURN v_version;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION "public"."activate_search_plan"("p_plan" jsonb, "p_origin" text, "p_resume_fp" text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION "public"."activate_search_plan"("p_plan" jsonb, "p_origin" text, "p_resume_fp" text) TO service_role;
+
+-- ============================================================================
+-- Planning interview (mirrors migration 20261224_01_plan_interviews)
+-- ============================================================================
+-- 1. Interviews that make or change the search plan. Finished ones are kept: they hold the user's own words.
+CREATE TABLE IF NOT EXISTS "public"."plan_interviews" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "kind" text NOT NULL,
+    "status" text DEFAULT 'open' NOT NULL,
+    "revision" integer DEFAULT 1 NOT NULL,
+    "basics" jsonb DEFAULT '{}'::jsonb NOT NULL,
+    "turns" jsonb DEFAULT '[]'::jsonb NOT NULL,
+    "recap" jsonb,
+    "next_step" text DEFAULT 'any' NOT NULL,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "plan_interviews_kind_check" CHECK ("kind" IN ('full', 'change')),
+    CONSTRAINT "plan_interviews_status_check" CHECK ("status" IN ('open', 'done', 'dropped'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "plan_interviews_one_open" ON "public"."plan_interviews" ("status") WHERE "status" = 'open';
+
+COMMENT ON TABLE "public"."plan_interviews" IS 'Interviews about the job someone wants: a whole plan (full) or something different in it (change). At most one is open.';
+COMMENT ON COLUMN "public"."plan_interviews"."revision" IS 'Grows with every change, so an outdated tab cannot overwrite a newer answer.';
+COMMENT ON COLUMN "public"."plan_interviews"."turns" IS 'Questions with their answers, and things the user said by themselves, in order.';
+COMMENT ON COLUMN "public"."plan_interviews"."recap" IS 'What the AI understood, waiting for the user to agree.';
+
+ALTER TABLE "public"."plan_interviews" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."plan_interviews" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."plan_interviews" TO "service_role";
+
+-- 2. A draft next to an active plan now holds the whole suggested plan. Early databases kept a list of edits there.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'search_plans' AND column_name = 'changes') THEN
+        DELETE FROM "public"."search_plans" WHERE "status" = 'draft' AND "changes" <> '[]'::jsonb;
+        ALTER TABLE "public"."search_plans" DROP COLUMN "changes";
+    END IF;
+END;
+$$;
+
+-- ============================================================================
+-- Job queue (mirrors migration 20261226_02_job_queue)
+-- ============================================================================
+-- 1. Jobs the sites showed, waiting to be read and compared with the plan.
+CREATE TABLE IF NOT EXISTS "public"."job_queue" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL PRIMARY KEY,
+    "source" text NOT NULL,
+    "listing_id" text NOT NULL,
+    "title" text NOT NULL,
+    "company" text,
+    "location" text,
+    "url" text,
+    "posted_at" timestamp with time zone,
+    "found_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "last_seen_at" timestamp with time zone DEFAULT now() NOT NULL,
+    "search_words" text[] DEFAULT '{}'::text[] NOT NULL,
+    "direction" text,
+    "title_score" real,
+    "title_plan_version" integer,
+    "status" text DEFAULT 'waiting' NOT NULL,
+    "score" smallint,
+    "reason" text,
+    "sorter" text,
+    "plan_version" integer,
+    "claim_id" uuid,
+    "claimed_at" timestamp with time zone,
+    "read_at" timestamp with time zone,
+    "tries" smallint DEFAULT 0 NOT NULL,
+    "next_try_at" timestamp with time zone,
+    "post" jsonb,
+    CONSTRAINT "job_queue_source_listing_key" UNIQUE ("source", "listing_id"),
+    CONSTRAINT "job_queue_status_check" CHECK ("status" IN ('waiting', 'reading', 'good', 'maybe', 'no', 'not_opened', 'closed', 'failed'))
+);
+
+CREATE INDEX IF NOT EXISTS "idx_job_queue_status" ON "public"."job_queue" ("status", "source");
+CREATE INDEX IF NOT EXISTS "idx_job_queue_read_at" ON "public"."job_queue" ("read_at");
+CREATE INDEX IF NOT EXISTS "idx_job_queue_same_job" ON "public"."job_queue" (lower(btrim("company")), lower(btrim("title")));
+
+COMMENT ON TABLE "public"."job_queue" IS 'Every job a site showed, until it is read and compared with the plan. One row per listing.';
+COMMENT ON COLUMN "public"."job_queue"."listing_id" IS 'The id the job gets in jobs.job_id when it is a match.';
+COMMENT ON COLUMN "public"."job_queue"."search_words" IS 'Search words (lowercase) that found it. Empty for company pages.';
+COMMENT ON COLUMN "public"."job_queue"."claim_id" IS 'The visit reading this job now, so two computers never read the same one.';
+COMMENT ON COLUMN "public"."job_queue"."claimed_at" IS 'When a visit last took this job.';
+COMMENT ON COLUMN "public"."job_queue"."read_at" IS 'When its page was last opened. The daily limit per site counts these.';
+COMMENT ON COLUMN "public"."job_queue"."post" IS 'The job as it was read, with its text. Removed after 14 days.';
+
+ALTER TABLE "public"."job_queue" ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE "public"."job_queue" FROM anon, authenticated;
+GRANT ALL ON TABLE "public"."job_queue" TO "service_role";
+
+-- 2. Add one page of listings. Says which are new, which were there already, and which repeat a
+--    job (same company and title) found in the last p_repeat_days.
+CREATE OR REPLACE FUNCTION "public"."queue_add_listings"("p_source" text, "p_rows" jsonb, "p_repeat_days" integer DEFAULT 14) RETURNS json
+    LANGUAGE "plpgsql"
+    AS $$
+DECLARE
+    r record;
+    v_added text[] := '{}';
+    v_seen text[] := '{}';
+    v_repeats text[] := '{}';
+BEGIN
+    FOR r IN
+        SELECT * FROM jsonb_to_recordset(p_rows) AS x(
+            "listing_id" text, "title" text, "company" text, "location" text, "url" text,
+            "posted_at" timestamp with time zone, "search_word" text, "direction" text, "post" jsonb
+        )
+    LOOP
+        UPDATE "public"."job_queue" q SET
+            "last_seen_at" = now(),
+            "search_words" = CASE
+                WHEN r."search_word" IS NULL OR r."search_word" = ANY (q."search_words") THEN q."search_words"
+                ELSE array_append(q."search_words", r."search_word")
+            END,
+            "direction" = COALESCE(r."direction", q."direction")
+        WHERE q."source" = p_source AND q."listing_id" = r."listing_id";
+        IF FOUND THEN
+            v_seen := array_append(v_seen, r."listing_id");
+            CONTINUE;
+        END IF;
+
+        IF EXISTS (
+            SELECT 1 FROM "public"."job_queue" q
+            WHERE lower(btrim(q."company")) = lower(btrim(r."company"))
+              AND lower(btrim(q."title")) = lower(btrim(r."title"))
+              AND btrim(r."company") <> ''
+              AND q."found_at" > now() - make_interval(days => p_repeat_days)
+              AND q."status" NOT IN ('not_opened', 'closed', 'failed')
+              -- A company's own page lists one job per place, so another place is another job.
+              AND (p_source NOT IN ('greenhouse', 'lever', 'ashby') OR q."source" <> p_source
+                   OR lower(btrim(COALESCE(q."location", ''))) = lower(btrim(COALESCE(r."location", ''))))
+        ) THEN
+            v_repeats := array_append(v_repeats, r."listing_id");
+            CONTINUE;
+        END IF;
+
+        INSERT INTO "public"."job_queue" ("source", "listing_id", "title", "company", "location", "url", "posted_at", "search_words", "direction", "post")
+        VALUES (
+            p_source, r."listing_id", r."title", r."company", r."location", r."url", r."posted_at",
+            CASE WHEN r."search_word" IS NULL THEN '{}'::text[] ELSE ARRAY[r."search_word"] END,
+            r."direction", NULLIF(r."post", 'null'::jsonb)
+        )
+        ON CONFLICT ("source", "listing_id") DO NOTHING;
+        IF FOUND THEN
+            v_added := array_append(v_added, r."listing_id");
+        ELSE
+            v_seen := array_append(v_seen, r."listing_id"); -- another computer added it just now
+        END IF;
+    END LOOP;
+    RETURN json_build_object('added', v_added, 'seen', v_seen, 'repeats', v_repeats);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION "public"."queue_add_listings"("p_source" text, "p_rows" jsonb, "p_repeat_days" integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION "public"."queue_add_listings"("p_source" text, "p_rows" jsonb, "p_repeat_days" integer) TO service_role;
+
+-- ============================================================================
+-- Visits to the job queue (mirrors migration 20261226_03_queue_visits)
+-- ============================================================================
+ALTER TABLE "public"."job_queue" ADD COLUMN IF NOT EXISTS "place_fit" real;
+ALTER TABLE "public"."job_queue" ADD COLUMN IF NOT EXISTS "answers" jsonb;
+ALTER TABLE "public"."job_queue" ADD COLUMN IF NOT EXISTS "random_pick" boolean DEFAULT false NOT NULL;
+COMMENT ON COLUMN "public"."job_queue"."place_fit" IS 'How likely the person can take a job in this place, 0 to 1. Clearly wrong places are never opened.';
+COMMENT ON COLUMN "public"."job_queue"."answers" IS 'The sorter''s answers about the post, so the score can be worked out again without asking.';
+COMMENT ON COLUMN "public"."job_queue"."random_pick" IS 'Read although its title ranked low, to see how many good jobs the title order misses.';
+
+ALTER TABLE "public"."scraper_cooldowns" ADD COLUMN IF NOT EXISTS "read_limit" smallint;
+ALTER TABLE "public"."scraper_cooldowns" ADD COLUMN IF NOT EXISTS "limit_day" date;
+ALTER TABLE "public"."scraper_cooldowns" ADD COLUMN IF NOT EXISTS "pushed_back" boolean DEFAULT false NOT NULL;
+COMMENT ON COLUMN "public"."scraper_cooldowns"."read_limit" IS 'Job pages that may be opened on limit_day. Halved the day after the site pushed back, then raised step by step.';
+
+-- ============================================================================
+-- Close jobs (mirrors migration 20261226_04_maybe_jobs)
+-- ============================================================================
+-- Close jobs have job_state 'maybe'. Every list and count asks for 'new', so they stay out of them.
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "maybe_reason" text;
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "moved_to_list_at" timestamp with time zone;
+COMMENT ON COLUMN "public"."jobs"."maybe_reason" IS 'Why the job is only a maybe, in plain words.';
+COMMENT ON COLUMN "public"."jobs"."moved_to_list_at" IS 'When the user moved the job from Maybe to the list. Nothing but the user moves it after that.';
+-- Mirrors migration 20261226_05_maybe_since
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "maybe_since" timestamp with time zone;
+COMMENT ON COLUMN "public"."jobs"."maybe_since" IS 'When the user put the job in Maybe. Empty when a visit put it there. Only the user moves it after that.';
+
+CREATE OR REPLACE FUNCTION "public"."get_dashboard_stats"(
+    "p_today_start" timestamp with time zone,
+    "p_today_end" timestamp with time zone
+) RETURNS "json"
+    LANGUAGE "plpgsql" STABLE
+    AS $$
+DECLARE
+    result json;
+BEGIN
+    SELECT json_build_object(
+        'totalNewJobs', count(*) FILTER (WHERE is_active = true AND status = 'new' AND job_state = 'new'),
+        'totalAppliedJobs', count(*) FILTER (WHERE is_active = true AND status IN ('applied', 'interviewing', 'offer') AND job_state = 'new'),
+        'totalTopMatches', count(*) FILTER (WHERE is_active = true AND status IN ('new', 'resume_generated') AND job_state = 'new' AND (total_score >= 50 OR (total_score IS NULL AND resume_score >= 50))),
+        'expiredJobsCount', count(*) FILTER (WHERE job_state = 'expired'),
+        'pendingScoreJobsCount', count(*) FILTER (WHERE is_active = true AND status = 'new' AND job_state = 'new' AND resume_score IS NULL),
+        'scoredJobsCount', count(*) FILTER (WHERE is_active = true AND status IN ('new', 'resume_generated') AND job_state = 'new' AND resume_score IS NOT NULL),
+        'customResumeJobsCount', count(*) FILTER (WHERE is_active = true AND customized_resume_id IS NOT NULL),
+        'noCustomResumeJobsCount', count(*) FILTER (WHERE is_active = true AND job_state = 'new' AND customized_resume_id IS NULL),
+        'scoredWithOriginalResumeCount', count(*) FILTER (WHERE is_active = true AND status = 'new' AND job_state = 'new' AND resume_score IS NOT NULL AND resume_score_stage = 'initial'),
+        'scoredWithCustomResumeCount', count(*) FILTER (WHERE is_active = true AND status IN ('new', 'resume_generated') AND job_state = 'new' AND resume_score IS NOT NULL AND resume_score_stage = 'custom'),
+        'linkedInJobsCount', count(*) FILTER (WHERE is_active = true AND job_state = 'new' AND provider = 'linkedin'),
+        'careersFutureJobsCount', count(*) FILTER (WHERE is_active = true AND job_state = 'new' AND provider = 'careers_future'),
+        'remoteOkJobsCount', count(*) FILTER (WHERE is_active = true AND job_state = 'new' AND provider = 'remote_ok'),
+        'atsJobsCount', count(*) FILTER (WHERE is_active = true AND job_state = 'new' AND provider IN ('greenhouse', 'lever', 'ashby')),
+        'appliedTodayCount', count(*) FILTER (WHERE is_active = true AND status IN ('applied', 'interviewing', 'offer') AND job_state = 'new' AND application_date >= p_today_start AND application_date < p_today_end)
+    )
+    INTO result
+    FROM "public"."jobs";
+
+    RETURN result;
+END;
+$$;
+
+-- ============================================================================
 -- Migration seed: runs LAST so versions are only recorded after all DDL above succeeded.
 -- ============================================================================
 -- This script already contains the cumulative DDL for all migrations up to this release,
@@ -1526,5 +1817,13 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261218_02_jobs_scored_at'),
        ('20261221_01_data_moved_to_local_marker'),
        ('20261221_02_scraper_cooldowns'),
-       ('20261221_03_job_sightings')
+       ('20261221_03_job_sightings'),
+       ('20261223_01_search_plans'),
+       ('20261224_01_plan_interviews'),
+       ('20261225_01_appearance_settings'),
+       ('20261226_01_sorter_settings'),
+       ('20261226_02_job_queue'),
+       ('20261226_03_queue_visits'),
+       ('20261226_04_maybe_jobs'),
+       ('20261226_05_maybe_since')
 ON CONFLICT ("version") DO NOTHING;

@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { AlertTriangle, Check, Lightbulb, Loader2, RefreshCw, Star } from "lucide-react";
+import LikeNotes from "@/components/jobs/LikeNotes";
+import LimitNotes from "@/components/jobs/LimitNotes";
+import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
+import ExplanationNote from "@/components/jobs/ExplanationNote";
+import { needsExplanation, reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 import type { Job } from "@/types";
+import type { Explanation } from "./useExplanation";
 
 const PREVIEW_SKILLS = 8;
 
@@ -15,13 +21,14 @@ function tone(score: number) {
 
 interface MatchCardProps {
   job: Job;
+  explanation: Explanation;
   isRescoring: boolean;
   onRescore: () => void;
   onOpenCompany: () => void;
 }
 
 /** Match score, skills you have vs. gaps, things to know and the AI's tip. */
-export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }: MatchCardProps) {
+export default function MatchCard({ job, explanation, isRescoring, onRescore, onOpenCompany }: MatchCardProps) {
   const score = job.total_score ?? job.resume_score;
   const breakdown = job.score_breakdown;
   const matched = breakdown?.matched_skills ?? [];
@@ -75,7 +82,7 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-foreground">{t.label}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
-            {job.resume_score != null && <span>Resume fit {job.resume_score}%</span>}
+            {job.resume_score != null && <span>{CAN_GET_IT} {job.resume_score}%</span>}
             {job.rescued_by && (
               <span title="Our filters skipped this job, and a check found it was a good match">
                 {job.rescued_by === "manual_check" ? "Rescued by your check" : "Rescued by spot check"}
@@ -83,7 +90,7 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
             )}
             {job.dream_score != null && (
               <button type="button" onClick={onOpenCompany} className="inline-flex items-center gap-0.5 font-semibold text-streak hover:underline cursor-pointer">
-                <Star className="size-3 fill-current" /> Dream fit {job.dream_score}%
+                <Star className="size-3 fill-current" /> {WHAT_YOU_WANT} {job.dream_score}%
               </button>
             )}
           </p>
@@ -93,12 +100,44 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
           onClick={onRescore}
           disabled={isRescoring}
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground disabled:opacity-50 cursor-pointer"
-          title="Score again with the latest company info"
+          title="Score again with your current resume and plan"
           aria-label="Score again"
         >
           <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
         </button>
       </div>
+
+      <ExplanationNote explanation={explanation} className="mt-3" />
+
+      {(breakdown?.direction_name || breakdown?.want_summary) && (
+        <p className="mt-3 text-[11px] leading-relaxed text-foreground-secondary">
+          {breakdown.direction_name && (
+            <span className="font-semibold text-foreground">
+              {breakdown.direction_name}
+              {breakdown.direction_priority === "fine" && " (fine for now)"}
+              {breakdown.want_summary && ". "}
+            </span>
+          )}
+          {breakdown.want_summary}
+        </p>
+      )}
+
+      {needsExplanation(job) && (
+        <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-foreground-secondary">
+          {reasonsFor(job).map((point) => (
+            <li key={point} className="flex gap-1.5">
+              <Check className="mt-0.5 size-3 shrink-0 text-success" aria-hidden /> {point}
+            </li>
+          ))}
+          {reasonsAgainst(job).map((point) => (
+            <li key={point} className="flex gap-1.5">
+              <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden /> {point}
+            </li>
+          ))}
+        </ul>
+      )}
+      <LimitNotes job={job} className="mt-3" />
+      <LikeNotes job={job} className="mt-3" />
 
       {matched.length > 0 && (
         <div className="mt-4">

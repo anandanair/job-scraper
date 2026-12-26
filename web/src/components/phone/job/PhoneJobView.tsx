@@ -8,7 +8,11 @@ import { toast } from "sonner";
 import type { Job } from "@/types";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import PhoneHeader, { PhoneActionBar, phonePrimary, phoneSecondary, useGoBack } from "@/components/phone/PhoneHeader";
-import Points, { fitReasons } from "@/components/phone/Points";
+import LikeNotes from "@/components/jobs/LikeNotes";
+import LimitNotes from "@/components/jobs/LimitNotes";
+import ExplanationNote from "@/components/jobs/ExplanationNote";
+import type { Explanation } from "@/components/jobs/details/useExplanation";
+import Points from "@/components/phone/Points";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { patchJob } from "@/components/home/useTriageActions";
@@ -17,6 +21,8 @@ import { clearApplyProgress } from "@/lib/apply/progress";
 import { markHomeChanged, sortedJobs } from "@/lib/home-refresh";
 import { realValue } from "@/lib/job-format";
 import { setGoneFromList } from "@/lib/jobs-list-memory";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
+import { isBeingWritten, type ResumeStage } from "@/lib/tailoring/stage";
 
 /** Longer descriptions start folded. */
 const SHORT_DESCRIPTION = 700;
@@ -36,7 +42,10 @@ export default function PhoneJobView({
   salary,
   foundLine,
   tools,
+  explanation,
+  resumeStage,
   savingInterest,
+  moveCard,
   onToggleKeep,
 }: {
   job: Job;
@@ -44,12 +53,15 @@ export default function PhoneJobView({
   salary: string | null;
   foundLine: string;
   tools: PhoneJobTool[];
+  explanation: Explanation;
+  resumeStage: ResumeStage | null;
   savingInterest: boolean;
+  moveCard: React.ReactNode;
   onToggleKeep: () => Promise<void>;
 }) {
   const router = useRouter();
   const source = useSearchParams().get("source");
-  const goBack = useGoBack(source?.startsWith("/") && !source.startsWith("//") ? source : "/jobs/top-matches");
+  const goBack = useGoBack(source?.startsWith("/") && !source.startsWith("//") ? source : "/jobs/matches");
   const { markJobMutated } = useRealtimeJobs();
   const tellUsWhy = useTellUsWhy();
   const [saving, setSaving] = useState<"keep" | "pass" | null>(null);
@@ -58,8 +70,9 @@ export default function PhoneJobView({
   const applied = APPLIED_STATUSES.includes(job.status as AppliedStatus);
   const busy = savingInterest || saving !== null;
   const score = job.total_score ?? job.resume_score;
-  const reasons = fitReasons(job);
-  const { skill_gaps: gaps = [], red_flags: flags = [], actionable_advice: tip } = job.score_breakdown ?? {};
+  const reasons = reasonsFor(job);
+  const gaps = reasonsAgainst(job);
+  const { red_flags: flags = [], actionable_advice: tip } = job.score_breakdown ?? {};
   const facts = [realValue(job.location), realValue(job.workplace_type), realValue(job.level)].filter(Boolean);
 
   /** Saves the decision and returns to the list or the sorting screen, which then leaves this job out. */
@@ -146,6 +159,20 @@ export default function PhoneJobView({
         )}
 
         <div className="mt-6 flex flex-col gap-6">
+          {moveCard}
+          {resumeStage && (
+            <p role="status" className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-4 text-base text-foreground-secondary">
+              {isBeingWritten(resumeStage) && <Loader2 className="size-5 shrink-0 animate-spin text-primary" aria-hidden />}
+              {isBeingWritten(resumeStage)
+                ? "Writing your resume for this job. It takes about a minute, and you can carry on."
+                : resumeStage === "limit"
+                  ? "Today's resumes are used up. This one is written later."
+                  : "Writing your resume didn't work. Shortlisted tries again later."}
+            </p>
+          )}
+          <ExplanationNote explanation={explanation} large />
+          <LimitNotes job={job} large />
+          <LikeNotes job={job} large />
           {reasons.length > 0 && <Points kind="fit" items={reasons} full />}
           {gaps.length > 0 && <Points kind="missing" items={gaps} full />}
           {flags.length > 0 && (

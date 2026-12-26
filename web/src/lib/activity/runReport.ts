@@ -6,16 +6,17 @@
  */
 import { friendlyRunError } from "@/lib/setup/firstRun";
 import { FirstRunProgress, SiteProgress, readFirstRunProgress } from "@/lib/setup/firstRunProgress";
+import { countsLine, type VisitCounts } from "@/lib/queue/progress";
 import { ActivityItem, StepProgress, readStepProgress } from "./stepProgress";
 import { isRunAlive } from "./runHealth";
-import { readSearchFunnel, readSpotCheck, type SearchFunnelView, type SpotCheckView } from "./searchFunnel";
 
-export type RunWorkflowId = "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
+export type RunWorkflowId = "visit" | "first_run" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager";
 export type RunStatus = "running" | "done" | "failed" | "stopped";
 /** Visual tone: "notes" is a finished run with something worth a look. */
 export type RunTone = "running" | "done" | "notes" | "failed" | "stopped";
 
 export const RUN_LABELS: Record<RunWorkflowId, { running: string; done: string; short: string }> = {
+  visit: { running: "Looking for jobs", done: "Looked for jobs", short: "Find jobs" },
   first_run: { running: "Finding your first jobs", done: "First jobs found", short: "First search" },
   scrape_jobs: { running: "Finding new jobs", done: "Found new jobs", short: "Find jobs" },
   score_jobs: { running: "Scoring jobs", done: "Scored jobs", short: "Score jobs" },
@@ -24,6 +25,7 @@ export const RUN_LABELS: Record<RunWorkflowId, { running: string; done: string; 
 };
 
 const ITEMS_HEADING: Record<RunWorkflowId, string> = {
+  visit: "Good and maybe jobs",
   first_run: "Jobs found",
   scrape_jobs: "Jobs found",
   score_jobs: "Scored jobs",
@@ -98,10 +100,6 @@ export interface RunReport {
   /** Live progress, for callers that need more detail. */
   progress: StepProgress | null;
   firstRun: FirstRunProgress | null;
-  /** What each site saw and why listings were skipped (scrape and first runs that recorded it). */
-  searchFunnel: SearchFunnelView | null;
-  /** Skipped jobs scored to check the filters, and any good matches it added. */
-  spotCheck: SpotCheckView | null;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -152,8 +150,10 @@ function sitesDone(sites: SiteProgress[]): number {
 
 function liveHeadline(id: RunWorkflowId, p: StepProgress | null, fr: FirstRunProgress | null): string {
   switch (id) {
+    case "visit":
+      return searchingLine(p?.sites ?? []) || "Getting ready to look for jobs.";
     case "first_run":
-      return searchingLine(fr?.sites ?? []) || "Scoring the jobs we found against your resume.";
+      return searchingLine(fr?.sites ?? []) || "Comparing the jobs we found with your resume and plan.";
     case "scrape_jobs":
       return searchingLine(p?.sites ?? []) || "Getting ready to search.";
     case "score_jobs":
@@ -165,10 +165,29 @@ function liveHeadline(id: RunWorkflowId, p: StepProgress | null, fr: FirstRunPro
   }
 }
 
+/** What a visit found and checked. While it runs, that is worked out from its job sites. */
+function visitCounts(m: Record<string, unknown>, p: StepProgress | null): VisitCounts & { problems: string[] } {
+  const v = (m.visit && typeof m.visit === "object" ? m.visit : null) as Record<string, unknown> | null;
+  const items = p?.items ?? [];
+  const maybe = items.filter((i) => i.note?.startsWith("Maybe")).length;
+  return {
+    found: v ? num(v.found) : (p?.sites ?? []).reduce((n, s) => n + num(s.found), 0),
+    checked: v ? num(v.checked) : p?.done ?? 0,
+    good: v ? num(v.good) : items.length - maybe,
+    maybe: v ? num(v.maybe) : maybe,
+    failed: v ? num(v.failed) : p?.failed ?? 0,
+    problems: Array.isArray(v?.problems) ? v.problems.filter((x): x is string => typeof x === "string") : [],
+  };
+}
+
 /** Final counts, from live progress or (older runs) from the worker's stored metrics. */
 function finalCounts(id: RunWorkflowId, p: StepProgress | null, fr: FirstRunProgress | null, m: Record<string, unknown>) {
   const failed = p?.failed ?? 0;
   switch (id) {
+    case "visit": {
+      const { good, maybe, failed: notChecked } = visitCounts(m, p);
+      return { main: good, second: maybe, failed: notChecked };
+    }
     case "first_run":
       return { main: fr?.saved ?? num(m.jobs_saved), second: fr?.scored ?? num(m.jobs_scored), failed: fr?.scoreFailed ?? 0 };
     case "scrape_jobs":
@@ -192,9 +211,18 @@ function finalCounts(id: RunWorkflowId, p: StepProgress | null, fr: FirstRunProg
   }
 }
 
-function doneHeadline(id: RunWorkflowId, c: ReturnType<typeof finalCounts>, p: StepProgress | null, m: Record<string, unknown>): string {
+function doneHeadline(
+  id: RunWorkflowId,
+  c: ReturnType<typeof finalCounts>,
+  p: StepProgress | null,
+  fr: FirstRunProgress | null,
+  m: Record<string, unknown>
+): string {
   switch (id) {
+    case "visit":
+      return countsLine(visitCounts(m, p));
     case "first_run":
+      if (typeof fr?.checked === "number") return `${plural(fr.checked, "job", "jobs")} checked, ${fr.saved} worth a look.`;
       return `${plural(c.main, "job", "jobs")} found, ${c.second} scored against your resume.`;
     case "scrape_jobs": {
       const siteCount = p?.sites?.length ?? (Array.isArray(m.sources) ? m.sources.length : 0);
@@ -221,11 +249,28 @@ function statsFor(
   id: RunWorkflowId,
   running: boolean,
   c: ReturnType<typeof finalCounts>,
-  p: StepProgress | null
+  p: StepProgress | null,
+  fr: FirstRunProgress | null,
+  m: Record<string, unknown>
 ): RunStat[] {
   const of = (done: number, total: number) => (running && total > 0 ? `${done} of ${total}` : String(done));
   switch (id) {
+    case "visit": {
+      const { found, checked, good, maybe } = visitCounts(m, p);
+      return [
+        { label: "New jobs", value: String(found) },
+        { label: "Checked", value: String(checked) },
+        { label: "Good", value: String(good) },
+        { label: "Maybe", value: String(maybe) },
+      ];
+    }
     case "first_run":
+      if (typeof fr?.checked === "number") {
+        return [
+          { label: "Checked", value: String(fr.checked) },
+          { label: "Worth a look", value: String(fr.saved) },
+        ];
+      }
       return [
         { label: "Jobs found", value: String(c.main) },
         { label: "Scored", value: String(c.second) },
@@ -257,10 +302,16 @@ function statsFor(
   }
 }
 
-function percentFor(status: RunStatus, p: StepProgress | null, fr: FirstRunProgress | null): number {
+function percentFor(status: RunStatus, p: StepProgress | null, fr: FirstRunProgress | null, startedAt: number, now: number): number {
   if (status !== "running") return 100;
+  // A visit isn't a list of equal parts, so its bar follows the time.
+  if (!fr && p?.sites && p.etaAt) {
+    const [gone, left] = [Math.max(0, now - startedAt), Math.max(0, Date.parse(p.etaAt) - now)];
+    if (gone + left > 0) return Math.min(95, Math.round((gone / (gone + left)) * 100));
+  }
   if (fr) {
     const t = fr.target || 10;
+    if (typeof fr.checked === "number") return Math.round((Math.min(fr.checked, t) / t) * 100);
     return Math.round(((Math.min(fr.saved, t) + Math.min(fr.scored, t)) / (2 * t)) * 100);
   }
   if (p?.sites?.length) return Math.round((sitesDone(p.sites) / p.sites.length) * 100);
@@ -272,14 +323,17 @@ function notesFor(
   id: RunWorkflowId,
   c: ReturnType<typeof finalCounts>,
   sites: SiteProgress[],
-  fr: FirstRunProgress | null
+  fr: FirstRunProgress | null,
+  problems: string[]
 ): string[] {
-  const notes: string[] = [];
+  const notes: string[] = [...problems];
   for (const s of sites) {
-    if (s.rateLimits) notes.push(`${s.label} slowed us down ${s.rateLimits === 1 ? "once" : `${s.rateLimits} times`}.`);
-    if (s.state === "failed") notes.push(`${s.label}: ${s.error || "the search didn't work this time."}`);
+    // A problem about the site says it already.
+    if (s.rateLimits && !problems.some((problem) => problem.startsWith(s.label))) notes.push(`${s.label} slowed us down ${s.rateLimits === 1 ? "once" : `${s.rateLimits} times`}.`);
+    if (s.state === "failed" && !(s.error && problems.includes(s.error))) notes.push(`${s.label}: ${s.error || "the search didn't work this time."}`);
   }
   if (c.failed > 0) {
+    if (id === "visit") notes.push(`${plural(c.failed, "job", "jobs")} couldn't be read or checked. They get another try.`);
     if (id === "score_jobs" || id === "first_run") notes.push(`${plural(c.failed, "job", "jobs")} couldn't be scored.`);
     if (id === "customize_resumes") notes.push(`${plural(c.failed, "resume", "resumes")} couldn't be written.`);
     if (id === "job_manager") notes.push(`${plural(c.failed, "job", "jobs")} couldn't be checked.`);
@@ -303,7 +357,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
   const running = status === "running";
   const sites = fr?.sites ?? p?.sites ?? [];
   const counts = finalCounts(id, p, fr, metrics);
-  const notes = status === "done" || status === "failed" ? notesFor(run, id, counts, sites, fr) : [];
+  const notes = status === "done" || status === "failed" ? notesFor(run, id, counts, sites, fr, id === "visit" ? visitCounts(metrics, p).problems : []) : [];
   const reason =
     status === "failed"
       ? friendlyRunError(runText(run))
@@ -317,7 +371,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
   const headline = running
     ? liveHeadline(id, p, fr)
     : status === "done"
-    ? doneHeadline(id, counts, p, metrics)
+    ? doneHeadline(id, counts, p, fr, metrics)
     : reason!;
 
   const completed = run.completed_at || null;
@@ -336,8 +390,8 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     tone,
     pill: PILL[tone],
     headline,
-    stats: statsFor(id, running, counts, p),
-    percent: Math.max(0, Math.min(100, percentFor(status, p, fr))),
+    stats: statsFor(id, running, counts, p, fr, metrics),
+    percent: Math.max(0, Math.min(100, percentFor(status, p, fr, Date.parse(run.started_at), now))),
     sites,
     current: running ? p?.current ?? null : null,
     items: fr?.items ?? p?.items ?? [],
@@ -352,8 +406,6 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     legacy: !p && !fr,
     progress: p,
     firstRun: fr,
-    searchFunnel: id === "scrape_jobs" || id === "first_run" ? readSearchFunnel(metrics.funnel) : null,
-    spotCheck: id === "scrape_jobs" ? readSpotCheck(metrics.spot_check) : null,
   };
 }
 

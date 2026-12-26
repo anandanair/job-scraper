@@ -1,7 +1,9 @@
-import type { ApplicationOutcome, ApplicationStep, ScoreBreakdown, StatusHistoryEntry } from "@/types";
+import type { ApplicationOutcome, ApplicationStep, JobLikeCheck, JobLimitCheck, ScoreBreakdown, StatusHistoryEntry } from "@/types";
+import { planLimits } from "@/lib/scoring/limits";
 import type { DemoClock } from "./clock";
 import { seededRandom } from "./clock";
 import { companyBySlug, type DemoCompany } from "./companies";
+import { DEMO_PLAN } from "./persona";
 
 /** A jobs row as the demo seeds it (column names match the jobs table). */
 export type DemoJobRow = Record<string, unknown> & { job_id: string; company: string; job_title: string };
@@ -27,6 +29,7 @@ interface JobSpec {
   gaps: string[];
   strengths?: string[];
   redFlags?: string[];
+  limits?: JobLimitCheck[];
   advice?: string;
   stack: string[];
   mission: string;
@@ -70,7 +73,58 @@ ${spec.workplace === "remote" ? "Fully remote with a few in-person meetups a yea
 *This is a sample job posting created for Shortlisted's demo mode.*`;
 }
 
+/** Lines of a demo posting that answer the plan's likes. */
+interface LikeLines {
+  skills: string[];
+  /** The line that names those skills. */
+  skillsLine: string;
+  /** The line about small teams and quality, when the posting has one. */
+  teamLine: string | null;
+}
+
+/** The demo plan's likes, checked against lines that really are in the posting. */
+function likeChecks({ skills, skillsLine, teamLine }: LikeLines): JobLikeCheck[] {
+  return DEMO_PLAN.likes.map(({ text, about, weight }) => {
+    const quote = about === "skill" ? (skills.includes(text) ? skillsLine : null) : text === "Mentoring others" ? null : teamLine;
+    return { like: text, weight, status: quote ? "yes" : "unknown", quote };
+  });
+}
+
+/** The plan's kind of work a title belongs to. */
+export function directionOf(title: string) {
+  const id = /product/i.test(title) ? "product-engineering" : /full stack/i.test(title) ? "full-stack-work" : "frontend-engineering";
+  return DEMO_PLAN.directions.find((d) => d.id === id)!;
+}
+
+/** The "what you want" half: its parts add up to the score. */
+function wantParts(score: number, title: string, lines: LikeLines, limits: JobLimitCheck[] = []): Partial<ScoreBreakdown> {
+  const level = Math.round(score * 0.15);
+  const setup = Math.round(score * 0.15);
+  const likes = Math.round(score * 0.2);
+  const company = Math.round(score * 0.1);
+  const direction = directionOf(title);
+  return {
+    want_direction_score: score - level - setup - likes - company,
+    want_level_score: level,
+    want_setup_score: setup,
+    want_likes_score: likes,
+    want_company_score: company,
+    direction: direction.id,
+    direction_name: direction.name,
+    direction_priority: direction.priority,
+    limits,
+    likes: likeChecks(lines),
+    plan_version: 2,
+  };
+}
+
 function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
+  const skills = spec.stack.slice(0, 3);
+  const lines = {
+    skills,
+    skillsLine: `Deep experience with ${skills.join(", ")}`,
+    teamLine: "Small teams, weekly releases, and time set aside for engineering quality",
+  };
   const score = spec.resumeScore ?? 0;
   const part = (max: number, bias = 0) => Math.max(0, Math.min(max, Math.round((score / 100) * max + bias)));
   return {
@@ -78,10 +132,7 @@ function breakdown(spec: JobSpec, company: DemoCompany): ScoreBreakdown {
     experience_score: part(30, 1),
     seniority_score: part(20),
     culture_fit_score: part(10),
-    dream_craft_score: spec.dreamScore != null ? Math.round(spec.dreamScore * 0.35) : undefined,
-    dream_workplace_score: spec.dreamScore != null ? (spec.workplace === "onsite" ? 10 : 25) : undefined,
-    dream_seniority_score: spec.dreamScore != null ? Math.round(spec.dreamScore * 0.2) : undefined,
-    dream_culture_score: spec.dreamScore != null ? Math.round((company.rating / 5) * 20) : undefined,
+    ...(spec.dreamScore != null ? wantParts(spec.dreamScore, spec.title, lines, spec.limits) : {}),
     culture_analysis: `${company.name} has a ${company.rating.toFixed(1)}/5 rating from ${company.reviews} reviews. ${company.pros[0]}; ${company.cons[0]?.toLowerCase() ?? "few downsides mentioned"}.`,
     company_intel: {
       company_name: company.name,
@@ -282,6 +333,7 @@ export const HERO_JOB_SPECS: JobSpec[] = [
     interested: null,
     matched: ["React", "Accessibility (WCAG 2.2)", "Design Systems"],
     gaps: ["Healthcare data standards (FHIR)", "US work authorisation"],
+    limits: [{ limit: "No on-call work", status: "unclear", quote: null }],
     redFlags: ["Requires US work authorisation", "Reviews mention 6+ interview rounds"],
     stack: ["React", "TypeScript", "FHIR"],
     mission: "We make healthcare easier to navigate for 8 million patients.",
@@ -517,7 +569,7 @@ const FILLER_COMPANIES = [
 const FILLER_TITLES = [
   "Frontend Engineer", "Senior Frontend Engineer", "Full Stack Engineer (React/Node)", "Software Engineer, Web",
   "Senior UI Engineer", "Product Engineer", "Frontend Developer", "Senior Software Engineer, Frontend",
-  "Design Systems Engineer", "Web Platform Engineer", "React Developer", "Engineering Manager, Frontend",
+  "Design Systems Engineer", "Web Platform Engineer", "React Developer", "Staff Frontend Engineer",
 ];
 
 const FILLER_LOCATIONS: Array<[string, "remote" | "hybrid" | "onsite"]> = [
@@ -530,9 +582,24 @@ const FILLER_PROVIDERS: Provider[] = ["linkedin", "linkedin", "linkedin", "caree
 const SKILL_POOL = ["React", "TypeScript", "Next.js", "Node.js", "GraphQL", "Design Systems", "Web Performance", "Playwright", "CSS", "Accessibility (WCAG 2.2)"];
 const GAP_POOL = ["Vue.js", "Angular", "Go", "Kubernetes", "React Native", "Svelte", "AWS Lambda", "Java", "Figma plugins", "Elixir"];
 
+/** Why a job is only a maybe, in the words a search uses. */
+const MAYBE_REASONS = [
+  "The daily work is only partly what you want",
+  "You have only part of the skills it asks for",
+  "The level isn't quite yours",
+];
+const LOW_PAY = "Pays less than you want";
+const SALARY_LIMIT = planLimits(DEMO_PLAN).find((l) => l.kind === "salary")!.label;
+
+/** Found today, whatever the time is, so the status line always has something to count. */
+const FOUND_TODAY: Record<number, number> = { 0: 0.2, 1: 0.45, 3: 0.7, 4: 0.5 };
+/** Liked, with no resume made for it yet. */
+const LIKED = new Set([9, 15]);
+
 /**
- * About 70 lighter jobs from a fixed seed: fresh, scored, unscored, dismissed and a history of
- * past applications, so lists, filters, the funnel and analytics all have something to show.
+ * About 70 lighter jobs from a fixed seed: good ones, some in Maybe, a few added by hand without a
+ * score, dismissed ones and a history of past applications, so lists, filters, the funnel and
+ * analytics all have something to show.
  */
 export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
   const rand = seededRandom(20261221);
@@ -541,18 +608,26 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
   for (let i = 0; i < count; i++) {
     const company = FILLER_COMPANIES[i % FILLER_COMPANIES.length];
     const title = pick(FILLER_TITLES);
-    const [location, workplace] = pick(FILLER_LOCATIONS);
+    const applied = i % 6 === 2;
+    const maybe = i % 6 === 4;
+    // Good jobs start at 70 points, and Maybe holds the ones from 60. Low pay can cost a good job its place.
+    const lowPay = maybe && i % 12 === 4;
+    const [location, workplace] = lowPay ? FILLER_LOCATIONS[0] : pick(FILLER_LOCATIONS);
     const provider = location.startsWith("Singapore") && rand() < 0.4 ? "careers_future" : pick(FILLER_PROVIDERS);
-    const scrapedHoursAgo = Math.round(1 + rand() * 24 * 14);
-    // Roughly: 12% not scored yet, the rest spread between 28 and 79.
-    const unscored = i % 8 === 7;
-    const resumeScore = unscored ? null : Math.round(28 + rand() * 51);
-    const dreamScore = resumeScore == null ? null : Math.max(20, Math.min(95, resumeScore + Math.round((rand() - 0.5) * 30)));
+    const age = Math.round(1 + rand() * 24 * 13);
+    const scrapedHoursAgo = i in FOUND_TODAY ? (clock.now.getTime() - Date.parse(clock.today(FOUND_TODAY[i]))) / 3_600_000 : age;
+    const unscored = i % 24 === 7;
+    const points = Math.round(lowPay ? 70 + rand() * 12 : maybe ? 60 + rand() * 9 : 70 + rand() * 19);
+    const lean = Math.round((rand() - 0.5) * 14);
+    const resumeScore = unscored ? null : points + lean;
+    const dreamScore = unscored ? null : points - lean;
     const slug = company.toLowerCase().replace(/[^a-z0-9]+/g, "");
     const id = `demo-f-${provider}-${(1000 + i).toString()}`;
     const matched = SKILL_POOL.filter(() => rand() < 0.45).slice(0, 5);
     const gaps = GAP_POOL.filter(() => rand() < 0.2).slice(0, 3);
-    const total = resumeScore == null ? null : Math.round((resumeScore + (dreamScore ?? resumeScore)) / 2);
+    const asked = [...matched, ...gaps].slice(0, 3);
+    const lines = { skills: asked, skillsLine: `Comfortable with ${asked.join(", ")}`, teamLine: null };
+    const total = unscored ? null : points;
 
     const row: DemoJobRow = {
       job_id: id,
@@ -560,7 +635,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
       job_title: title,
       level: title.startsWith("Senior") ? "Senior" : title.includes("Manager") ? "Manager" : "Mid-Senior",
       location,
-      description: `## About ${company}\n${company} is hiring a ${title} to help build its web products.\n\n## What you'll do\n- Build and ship features in ${matched.slice(0, 2).join(" and ") || "React"}\n- Work closely with design and product\n- Improve quality, performance and accessibility\n\n## What we're looking for\n- 3+ years of frontend experience\n- Comfortable with ${[...matched, ...gaps].slice(0, 3).join(", ") || "modern JavaScript"}\n\n*This is a sample job posting created for Shortlisted's demo mode.*`,
+      description: `## About ${company}\n${company} is hiring a ${title} to help build its web products.\n\n## What you'll do\n- Build and ship features in ${matched.slice(0, 2).join(" and ") || "React"}\n- Work closely with design and product\n- Improve quality, performance and accessibility\n\n## What we're looking for\n- 3+ years of frontend experience\n- Comfortable with ${asked.join(", ") || "modern JavaScript"}\n\n*This is a sample job posting created for Shortlisted's demo mode.*`,
       status: "new",
       is_active: true,
       application_date: null,
@@ -568,9 +643,10 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
       notes: null,
       scraped_at: clock.hoursAgo(scrapedHoursAgo),
       last_checked: clock.hoursAgo(Math.min(scrapedHoursAgo, 12)),
-      job_state: "new",
+      job_state: maybe ? "maybe" : "new",
+      maybe_reason: maybe ? (lowPay ? LOW_PAY : MAYBE_REASONS[i % MAYBE_REASONS.length]) : null,
       resume_score_stage: "initial",
-      is_interested: resumeScore != null && resumeScore < 40 && rand() < 0.5 ? false : null,
+      is_interested: LIKED.has(i) ? true : !maybe && !unscored && rand() < 0.12 ? false : null,
       customized_resume_id: null,
       provider,
       posted_at: clock.hoursAgo(scrapedHoursAgo + Math.round(rand() * 48)),
@@ -578,10 +654,10 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
       next_event_at: null,
       next_event_label: null,
       status_history: [],
-      salary_min: null,
-      salary_max: null,
-      salary_currency: null,
-      salary_period: null,
+      salary_min: lowPay ? 6500 : null,
+      salary_max: lowPay ? 8000 : null,
+      salary_currency: lowPay ? "SGD" : null,
+      salary_period: lowPay ? "month" : null,
       workplace_type: workplace,
       dream_score: dreamScore,
       total_score: total,
@@ -589,6 +665,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
         resumeScore == null
           ? null
           : {
+              ...(dreamScore != null ? wantParts(dreamScore, title, lines, lowPay ? [{ limit: SALARY_LIMIT, status: "broken", quote: null }] : []) : {}),
               matched_skills: matched,
               skill_gaps: gaps,
               key_strengths: ["Strong React and TypeScript background"],
@@ -606,7 +683,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
     };
 
     // Every sixth job is a past application, spread over the last four weeks (for analytics).
-    if (i % 6 === 2 && resumeScore != null) {
+    if (applied) {
       const daysAgo = 3 + ((i * 5) % 26);
       const appliedAt = clock.daysAgo(daysAgo, 2 + (i % 8));
       const outcome = i % 4 === 0 ? "rejected" : i % 4 === 1 ? "no_response" : "applied";
@@ -629,7 +706,7 @@ export function buildFillerJobs(clock: DemoClock, count = 72): DemoJobRow[] {
   }
   // A few listings that have closed since they were found.
   for (const row of rows.slice(-3)) {
-    if (row.status === "new") {
+    if (row.status === "new" && row.job_state === "new") {
       row.job_state = "expired";
       row.is_active = false;
     }

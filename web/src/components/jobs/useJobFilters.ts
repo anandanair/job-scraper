@@ -20,10 +20,8 @@ export const PROVIDER_OPTIONS: FilterOption[] = [
 ];
 
 export const INTEREST_OPTIONS: FilterOption[] = [
-  { value: "all", label: "Any" },
-  { value: "true", label: "Interested" },
+  { value: "all", label: "Not decided" },
   { value: "false", label: "Not for me" },
-  { value: "null", label: "Not marked yet" },
 ];
 
 export interface JobFilters {
@@ -77,7 +75,7 @@ export function useJobFilters() {
   const activeLabels: string[] = [];
   if (active.provider !== "all")
     activeLabels.push(PROVIDER_OPTIONS.find((o) => o.value === active.provider)?.label ?? "Source");
-  if (active.interest !== "all")
+  if (active.interest === "false")
     activeLabels.push(INTEREST_OPTIONS.find((o) => o.value === active.interest)?.label ?? "Interest");
   if (active.minScore !== "0" || active.maxScore !== "100")
     activeLabels.push(`Score: ${active.minScore}-${active.maxScore}`);
