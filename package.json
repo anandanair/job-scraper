@@ -1,6 +1,6 @@
 {
   "name": "shortlisted-monorepo",
-  "version": "3.8.1",
+  "version": "4.0.0",
   "private": true,
   "scripts": {
     "dev": "npm --prefix web run dev",

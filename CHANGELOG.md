@@ -2,6 +2,77 @@
 
 All notable changes to **JobTrack** are documented in this file.
 
+## [4.0.0](https://github.com/anandanair/shortlisted/compare/v3.8.1...v4.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* **search:** remove the old search, scoring and first search
+
+### Added
+
+* **demo:** show the job queue, Maybe, the status line and the daily report ([6669666](https://github.com/anandanair/shortlisted/commit/66696662beaed9114f0aafc3b31b5ae153c979bd))
+* **github:** make one visit an hour with the same workflow files ([3cdb50c](https://github.com/anandanair/shortlisted/commit/3cdb50c7ab4cb4279d946f9331623e7513662d2b))
+* **github:** shorter connect dialog, and say it runs every hour ([27e435d](https://github.com/anandanair/shortlisted/commit/27e435db65172d4eb03f95af6f1d1d6c35fa40f8))
+* **jobs:** one Matches tab and a Maybe tab ([330fabb](https://github.com/anandanair/shortlisted/commit/330fabb5e63f0cb1a889a52d85df0f78658842c4))
+* **jobs:** replace Ready to apply with Interested, so each job is in one tab ([0bced9b](https://github.com/anandanair/shortlisted/commit/0bced9b41b1bad74cf598e4ea83b98dbe49d36a2))
+* **jobs:** research a company from the job page and drop dream mode ([029cca7](https://github.com/anandanair/shortlisted/commit/029cca70ad5c1dae31a1a8e53553bb2be4b95e80))
+* **plan:** ask about unclear kinds of work and keep a list of work to avoid ([911b254](https://github.com/anandanair/shortlisted/commit/911b25484678cd1cfb0c4cca953956386f31eede))
+* **plan:** demo plan, results by direction and a baseline comparison script ([184ccf5](https://github.com/anandanair/shortlisted/commit/184ccf5042c939d8206085c43f705afd4f0db624))
+* **plan:** draft plans with AI, propose changes, undo and require a first review ([958026c](https://github.com/anandanair/shortlisted/commit/958026cc1203698a86dd2d5350a407215afe0c92))
+* **plan:** move the search plan into Settings ([6dc1d69](https://github.com/anandanair/shortlisted/commit/6dc1d69e05b35d57b01f34a969861c7d9020e7fc))
+* **plan:** plan in a conversation where answers can be changed ([6307b76](https://github.com/anandanair/shortlisted/commit/6307b76b1c8317e2e106751daf5161a3c655dba5))
+* **plan:** plan screen, setup from your own words, and limits on job pages ([b63175b](https://github.com/anandanair/shortlisted/commit/b63175bdb6c3db19854d63ebfd6abdbf3442635b))
+* **plan:** plan the search in an interview, and score what the user would like ([0c32542](https://github.com/anandanair/shortlisted/commit/0c325429d895a525a612aa1c5246c98d32c6f06f))
+* **plan:** score every job on both parts, with checked limits ([a21c295](https://github.com/anandanair/shortlisted/commit/a21c295b740b2887e6f3477dc5bc5bf4442fc383))
+* **plan:** search plan model, storage and conversion from settings ([ed7b9d2](https://github.com/anandanair/shortlisted/commit/ed7b9d2bd03ea7bcfdb8a918ec8c741da3979826))
+* **plan:** search with the plan, rotate search words and pause until it's approved ([ef61acb](https://github.com/anandanair/shortlisted/commit/ef61acb7048843c9e244fd3ab41131c6e1bdaad0))
+* **plan:** show a suggested plan as cards, chips and facts ([20a4339](https://github.com/anandanair/shortlisted/commit/20a4339d26b10d78e0f5c55fd5f05ceb4495e527))
+* **plan:** take languages from the resume and ask for them with the basics ([a3b4c3a](https://github.com/anandanair/shortlisted/commit/a3b4c3a9ac3a9f5feaedbba8045cd3bac57f3558))
+* **queue:** add the job queue and its functions ([4cbcd50](https://github.com/anandanair/shortlisted/commit/4cbcd50b413a87da014748bab0409c2a0f3bc898))
+* **queue:** add the visit ([6e989aa](https://github.com/anandanair/shortlisted/commit/6e989aa3fcc9e47751bfcec7aad0b2bdd3ac4d47))
+* **queue:** choose what to search and read next ([15f794f](https://github.com/anandanair/shortlisted/commit/15f794fcd8a64c9802ab5e85242f5859e2826b32))
+* **queue:** find jobs through visits ([fa78422](https://github.com/anandanair/shortlisted/commit/fa7842284d7cd028c25d48a84f9e48de8e188536))
+* **queue:** put good and maybe jobs into the app ([332c297](https://github.com/anandanair/shortlisted/commit/332c297964c2af1eaccd18353c9776d0d6ca7802))
+* **queue:** put what each site finds in the queue ([d303b84](https://github.com/anandanair/shortlisted/commit/d303b849d9c487e19463557f926b165c36a53a18))
+* **queue:** read a job and check it against the plan ([492b988](https://github.com/anandanair/shortlisted/commit/492b988bf9c63ac1dcd42af3f723baea6d24a855))
+* **queue:** show what is waiting and a report for each day ([e2213c8](https://github.com/anandanair/shortlisted/commit/e2213c8c3bb6613f570acb12d8a6f9ad38390eb9))
+* **resume:** upload a new resume from Resume Studio ([b3be01d](https://github.com/anandanair/shortlisted/commit/b3be01d0d652ddd6134dd351c258f6443908f14a))
+* **resume:** upload a new resume from Resume Studio ([db17be3](https://github.com/anandanair/shortlisted/commit/db17be3bcd7e09707a5962e8d550a9663dae13d5))
+* **scoring:** explain a job when it is opened ([dd1fe4f](https://github.com/anandanair/shortlisted/commit/dd1fe4f273708ce10937329b6da3a282eb4ed5c5))
+* **scoring:** use the sorter for rescoring, importing and tailoring ([e1bec50](https://github.com/anandanair/shortlisted/commit/e1bec5026f342400b72c5c8d5aae7b3ca95c5ca5))
+* **scoring:** work out the full score from the sorter's answers ([2e83867](https://github.com/anandanair/shortlisted/commit/2e838679f97c59969bd7482099089a5b8a3eb932))
+* **settings:** daily goals and the fast sorter's key ([52877ee](https://github.com/anandanair/shortlisted/commit/52877ee4a85395ccfc19128fbf311fe89dc247bb))
+* **setup:** connect Google first, then choose the main AI ([983dd57](https://github.com/anandanair/shortlisted/commit/983dd575b6ae75d1f939a90816924d1714dbd54d))
+* **sorter:** add the fast sorter with a Google and a main AI version ([4e8170d](https://github.com/anandanair/shortlisted/commit/4e8170dc05d7d575982040cddf986a3ba56ff7f4))
+* **sorter:** ask whether a job is in a place the person can work ([3e36fa1](https://github.com/anandanair/shortlisted/commit/3e36fa17f304be3eb42d9b5e49d6133f873d63a0))
+* **sorter:** save and test the sorter key ([c30e901](https://github.com/anandanair/shortlisted/commit/c30e9010c9b5061fa5f67c01b7690f12b97955a2))
+* **tailoring:** tailor when a job is marked as interested ([339f191](https://github.com/anandanair/shortlisted/commit/339f19166816534c8b9eb44b6041f928705e6c26))
+* **theme:** save and sync appearance settings in the database ([e16aaa6](https://github.com/anandanair/shortlisted/commit/e16aaa6726052922441615f4e6e26c566274b354))
+
+
+### Fixed
+
+* **analytics:** count how each search did from the job queue ([dcce2b1](https://github.com/anandanair/shortlisted/commit/dcce2b155aa5dbebc66a6d0dd9f6e6d9961e288c))
+* don't blame the PDF when the AI service fails, and retry 5xx errors ([470762f](https://github.com/anandanair/shortlisted/commit/470762fa28a35528d93b01975958593b8c2e367e))
+* **jobs:** answer the thumbs up at once and show the resume being written ([57644e8](https://github.com/anandanair/shortlisted/commit/57644e88d61b4fbe7f7cc5c3fc89fba9ffe286f0))
+* **jobs:** say what the thumbs up does now ([9b34a05](https://github.com/anandanair/shortlisted/commit/9b34a050572bd9a03abab17e0961078f966f49d8))
+* **phone:** make pages work while developing and explain setup on a phone ([bbd932a](https://github.com/anandanair/shortlisted/commit/bbd932a904614ad4e282ed1c5efa027785493688))
+* **plan:** keep edits and answers safe while the AI is working ([4854d2e](https://github.com/anandanair/shortlisted/commit/4854d2e2d511ee0ee77471eb4ad1b09c1c55495d))
+* **queue:** don't say we waited when LinkedIn refuses "Add anyway" ([67f74f9](https://github.com/anandanair/shortlisted/commit/67f74f9d8e0b4a8b32279fb9e824b97ba3f6e965))
+* **queue:** keep a company's openings in different places ([2337117](https://github.com/anandanair/shortlisted/commit/2337117cd144de7cb2dadf45d8ffd19767f33a06))
+* **queue:** read promising titles in unclear places before weak ones ([643dd13](https://github.com/anandanair/shortlisted/commit/643dd135590599645c8b7f0469c40077011b5838))
+* **queue:** show the time left, search less before reading and say why a visit stopped ([e2085a8](https://github.com/anandanair/shortlisted/commit/e2085a89182435e3913a338e2fe0eeaccee04057))
+* **scraper:** read Greenhouse descriptions without HTML tags ([275cb3c](https://github.com/anandanair/shortlisted/commit/275cb3c94ad3f73a5696de67ad4654ea83b8688e))
+* **settings:** keep goals apart and put the planning buttons at the bottom ([f71ff29](https://github.com/anandanair/shortlisted/commit/f71ff29b3a7fa1825b9e927ddaa6d45df34bb6e1))
+* **sorter:** give the main AI enough room to answer about posts ([7c51846](https://github.com/anandanair/shortlisted/commit/7c518469edaa1acda2f353992f138b053451b382))
+* stop the Edge runtime warning from the startup timing log ([6373935](https://github.com/anandanair/shortlisted/commit/63739358642d89d6db22745c34a2a3baaba2b8d3))
+
+
+### Changed
+
+* **search:** remove the old search, scoring and first search ([c40c7c9](https://github.com/anandanair/shortlisted/commit/c40c7c9e50368aa943bbdce1e62f5bca98119cd5))
+
 ## [3.8.1](https://github.com/anandanair/shortlisted/compare/v3.8.0...v3.8.1) (2026-12-23)
 
 
