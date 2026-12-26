@@ -99,6 +99,7 @@ export function Step4LookFor({
   /** Set once a plan is approved, for example when coming back from a search that found nothing. */
   const [version, setVersion] = useState<number | null>(null);
   const [revision, setRevision] = useState(0);
+  const [resumeLanguages, setResumeLanguages] = useState<string[]>([]);
   const [interview, setInterview] = useState<Interview | null>(null);
   /** Answering the questions, or looking at the plan. */
   const [interviewing, setInterviewing] = useState(false);
@@ -114,6 +115,7 @@ export function Step4LookFor({
     setSavedPlan(next);
     setHasProposal(view.proposal !== null);
     setVersion(view.version);
+    setResumeLanguages(view.resumeLanguages);
     setInterview(view.interview?.kind === "full" ? view.interview : null);
     setRevision((n) => n + 1);
   }, []);
@@ -235,7 +237,7 @@ export function Step4LookFor({
     return (
       <PlanInterview
         initial={interview}
-        initialBasics={basicsFromPlan(plan)}
+        initialBasics={basicsFromPlan(plan, resumeLanguages)}
         setup
         onFinished={async () => {
           showPlan(await loadPlanView());

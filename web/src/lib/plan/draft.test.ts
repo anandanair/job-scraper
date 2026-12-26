@@ -17,6 +17,7 @@ const basics: PlanBasics = {
   jobTypes: ["part_time"],
   salaryFloor: { amount: 2500, currency: "EUR", period: "month" },
   workAuthorization: "No visa needed",
+  languages: ["French"],
 };
 
 const turn = (text: string, answer: string, skipped = false): InterviewTurn => ({
@@ -47,6 +48,7 @@ describe("planFromDraft", () => {
       jobTypes: ["part_time"],
       salaryFloor: basics.salaryFloor,
       workAuthorization: "No visa needed",
+      languages: ["French"],
     });
   });
 
@@ -62,10 +64,10 @@ describe("planFromDraft", () => {
   it("drops a limit without an answer behind it", () => {
     const plan = draft({
       dealbreakers: [{ text: "No weekends", from: 1 }, { text: "No nights", from: 9 }, { text: "No travel", from: 0 }, { text: "No uniform" }],
-      languages: [{ text: "French", from: 2 }], // that question was skipped
+      languages: [{ text: "English", from: 1 }, { text: "Dutch", from: 2 }], // that question was skipped
       avoid_work: [{ text: "Catering sales", from: 1 }, { text: "Fast food", from: 0 }],
     });
-    expect(plan).toMatchObject({ dealbreakers: ["No weekends"], languages: [], avoidWork: ["Catering sales"] });
+    expect(plan).toMatchObject({ dealbreakers: ["No weekends"], languages: ["French", "English"], avoidWork: ["Catering sales"] });
   });
 
   it("marks likes that nobody said as guesses", () => {

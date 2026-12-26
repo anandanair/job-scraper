@@ -15,6 +15,7 @@ export const basicsSummary = (b: PlanBasics): string =>
     b.jobTypes.map((t) => JOB_TYPE_LABELS[t]).join(" or "),
     b.salaryFloor && `From ${payText(b.salaryFloor)}`,
     b.workAuthorization,
+    b.languages.join(", "),
   ]
     .filter(Boolean)
     .join(" · ");

@@ -4,7 +4,7 @@ import { LocationCombobox } from "@/components/setup/LocationCombobox";
 import { JOB_TYPE_LABELS, WORK_MODE_LABELS } from "@/lib/plan/labels";
 import type { PlanBasics } from "@/lib/plan/interview/types";
 import { JOB_TYPES, WORK_MODES } from "@/lib/plan/types";
-import { ChoiceChips, FieldLabel } from "../fields";
+import { ChoiceChips, FieldLabel, ListField } from "../fields";
 import { SalaryField } from "../SalaryField";
 import { usePlaces } from "../usePlaces";
 import { WorkPermissionField } from "../WorkPermissionField";
@@ -45,6 +45,15 @@ export function BasicsForm({ basics, onChange }: { basics: PlanBasics; onChange:
         onChange={(salaryFloor) => update({ salaryFloor })}
       />
       <WorkPermissionField value={basics.workAuthorization} onChange={(workAuthorization) => update({ workAuthorization })} />
+      <ListField
+        label="Languages you can work in"
+        hint="We start with the ones in your resume. A job that needs another language won't count as a good match."
+        items={basics.languages}
+        onChange={(languages) => update({ languages })}
+        placeholder="e.g. English"
+        limit={10}
+        maxLength={40}
+      />
     </div>
   );
 }

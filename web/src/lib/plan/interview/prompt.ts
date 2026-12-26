@@ -60,6 +60,7 @@ export function basicsText(b: PlanBasics): string {
     `- Job types: ${b.jobTypes.map((t) => JOB_TYPE_LABELS[t]).join(", ") || any}`,
     `- Lowest pay: ${b.salaryFloor ? payText(b.salaryFloor) : "not said"}`,
     `- Permission to work: ${b.workAuthorization || "not said"}`,
+    `- Languages they can work in: ${b.languages.join(", ") || "not said"}`,
   ].join("\n");
 }
 

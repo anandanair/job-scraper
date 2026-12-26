@@ -192,7 +192,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
     return (
       <PlanInterview
         initial={openInterview}
-        initialBasics={basicsFromPlan(plan)}
+        initialBasics={basicsFromPlan(plan, view.resumeLanguages)}
         onFinished={async () => {
           await reload();
           setInterviewing(false);

@@ -7,6 +7,8 @@ export interface PlanBasics {
   jobTypes: JobType[];
   salaryFloor: PlanSalaryFloor | null;
   workAuthorization: string;
+  /** Languages they can work in. */
+  languages: string[];
 }
 
 export interface InterviewQuestion {
@@ -72,12 +74,14 @@ export const interviewStage = (i: Pick<Interview, "turns" | "recap">): Interview
   return last?.question && !last.answer ? "question" : "waiting";
 };
 
-export const basicsFromPlan = (plan: SearchPlan): PlanBasics => ({
+/** `resumeLanguages` fill in for a plan that has none yet. */
+export const basicsFromPlan = (plan: SearchPlan, resumeLanguages: string[] = []): PlanBasics => ({
   place: plan.locations[0] ? { name: plan.locations[0].name, geoId: plan.locations[0].geoId } : null,
   workModes: plan.locations[0]?.workModes ?? [],
   jobTypes: plan.jobTypes,
   salaryFloor: plan.salaryFloor,
   workAuthorization: plan.workAuthorization,
+  languages: plan.languages.length ? plan.languages : resumeLanguages,
 });
 
 /** The plan with the basics exactly as the user gave them. */
@@ -87,4 +91,5 @@ export const withBasics = (plan: SearchPlan, basics: PlanBasics): SearchPlan => 
   jobTypes: basics.jobTypes,
   salaryFloor: basics.salaryFloor,
   workAuthorization: basics.workAuthorization,
+  languages: basics.languages,
 });

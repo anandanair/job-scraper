@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AppSettings, Resume } from "@/types";
 import { planFromSettings } from "./from-settings";
+import { resumeLanguages, withResumeLanguages } from "./languages";
 import { closeInterview, getOpenInterview } from "./interview/store";
 import type { Interview } from "./interview/types";
 import { preparePlan } from "./prepare";
@@ -47,6 +48,12 @@ export const readSettings = (supabase: SupabaseClient) =>
 export const readResume = async (supabase: SupabaseClient): Promise<Resume | null> =>
   (await latestRow<{ resume_data: Resume }>(supabase, "base_resume", "resume_data", "created_at"))?.resume_data ?? null;
 
+/** A first plan from the settings people had before there were plans. */
+async function planFromBefore(supabase: SupabaseClient): Promise<SearchPlan> {
+  const [settings, resume] = await Promise.all([readSettings(supabase), readResume(supabase)]);
+  return preparePlan(withResumeLanguages(planFromSettings(settings), resume));
+}
+
 /** Everything the plan screen shows. */
 export interface PlanView {
   /** active: approved. review: waiting for approval. Otherwise the plan can't be shown yet. */
@@ -63,11 +70,13 @@ export interface PlanView {
   /** The resume's work history changed since the plan was approved. */
   resumeChanged: boolean;
   history: PlanVersion[];
+  /** Languages the resume lists, to start from when the plan has none. */
+  resumeLanguages: string[];
   /** False when the plan was only worked out from the old settings just now. */
   saved: boolean;
 }
 
-const emptyView = { origin: null, version: null, proposal: null, interview: null, resumeChanged: false, history: [], saved: false };
+const emptyView = { origin: null, version: null, proposal: null, interview: null, resumeChanged: false, resumeLanguages: [], history: [], saved: false };
 
 /** For a page that has to open even though the plan couldn't be loaded. */
 export const unavailablePlanView = (): PlanView => ({ ...emptyView, status: "error", plan: emptyPlan() });
@@ -83,10 +92,12 @@ export async function getPlanView(supabase: SupabaseClient): Promise<PlanView> {
     return { ...emptyView, plan: emptyPlan(), status: isMissingTable(err as { code?: string }) ? "update_pending" : "error" };
   }
   if (state.status === "draft") {
-    return { ...emptyView, status: "review", plan: state.draft.plan, origin: state.draft.origin, interview, saved: true };
+    const languages = resumeLanguages(await readResume(supabase));
+    return { ...emptyView, status: "review", plan: state.draft.plan, origin: state.draft.origin, interview, resumeLanguages: languages, saved: true };
   }
   if (state.status === "none") {
-    return { ...emptyView, status: "review", plan: preparePlan(planFromSettings(await readSettings(supabase))), origin: "upgrade", interview };
+    const plan = await planFromBefore(supabase);
+    return { ...emptyView, status: "review", plan, origin: "upgrade", interview, resumeLanguages: plan.languages };
   }
   const { active, draft } = state;
   const [resume, history] = await Promise.all([readResume(supabase), listPlanVersions(supabase)]);
@@ -97,6 +108,7 @@ export async function getPlanView(supabase: SupabaseClient): Promise<PlanView> {
     version: active.version,
     proposal: draft?.plan ?? null,
     interview,
+    resumeLanguages: resumeLanguages(resume),
     resumeChanged: Boolean(active.resumeFp && resume && resumeFingerprint(resume) !== active.resumeFp),
     history,
     saved: true,
@@ -113,7 +125,7 @@ export async function preparePlanGate(supabase: SupabaseClient): Promise<"ready"
   if (state.status === "active") return "ready";
   if (state.status === "update_pending" || state.status === "error") return "unknown";
   if (state.status === "none") {
-    await saveDraft(supabase, { plan: preparePlan(planFromSettings(await readSettings(supabase))), origin: "upgrade" });
+    await saveDraft(supabase, { plan: await planFromBefore(supabase), origin: "upgrade" });
   }
   return "review";
 }

@@ -102,7 +102,7 @@ LIMITS: things that rule a job out. A wrong limit hides good jobs, so only add w
 - Each has "from": the number of the answer it came from (3 for A3). A limit without a real answer is thrown away.
 - "dealbreakers": things they won't accept, each a short phrase that can be checked in a job post, such as "No night shifts". Leave out pay, place, visas, languages, companies and skills.
 - "avoid_work": kinds of work they don't want, each 1-4 words, such as "Pre-sales" or "Telemarketing". Include work they turned down in an answer, also when they only picked the other option.
-- "avoid_skills": skills or tools they don't want to work with. "blocked_companies": companies they don't want. "languages": all languages they can work in, only when they said so.
+- "avoid_skills": skills or tools they don't want to work with. "blocked_companies": companies they don't want. "languages": languages they can work in that aren't in the basics, only when they said so.
 - A strong wish is not a limit: put it in the likes as "important".
 - Limits in their plan until now stay by themselves. "no_longer": the ones that what they said now goes against, word for word. Usually empty.
 
@@ -167,7 +167,7 @@ export function planFromDraft(answer: Record<string, unknown> | null, input: Dra
     avoidWork: limits("avoidWork"),
     avoidSkills: limits("avoidSkills"),
     blockedCompanies: limits("blockedCompanies"),
-    languages: limits("languages"),
+    languages: [...basics.languages, ...items("languages").filter((i) => isBacked(i.from, turns)).map((i) => i.text)],
     likes: items("likes").map((l) => ({ ...l, guessed: !isBacked(l.from, turns) && (known(l.text)?.guessed ?? true) })),
   });
   const prepared = preparePlan(plan);

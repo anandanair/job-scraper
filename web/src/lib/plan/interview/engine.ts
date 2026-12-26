@@ -106,6 +106,7 @@ export function sanitizeBasics(raw: unknown): PlanBasics {
       jobTypes: b.jobTypes,
       salaryFloor: b.salaryFloor,
       workAuthorization: b.workAuthorization,
+      languages: b.languages,
     })
   );
 }

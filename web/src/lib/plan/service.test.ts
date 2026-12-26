@@ -46,6 +46,13 @@ it("says when a plan was only worked out from the settings", async () => {
   expect(await getPlanView(supabase)).toMatchObject({ status: "review", saved: false });
 });
 
+it("starts with the languages from the resume", async () => {
+  await db.exec(`UPDATE base_resume SET resume_data = resume_data || '{"languages":["English (Native)","Malay (Basic)"]}'`);
+  expect(await getPlanView(supabase)).toMatchObject({ plan: { languages: ["English"] }, resumeLanguages: ["English"] });
+  const { plan } = await approveFirst();
+  expect(plan.languages).toEqual(["English"]);
+});
+
 it("asks for a review once, keeps edits to it, then lets the app open", async () => {
   expect(await preparePlanGate(supabase)).toBe("review");
   const view = await getPlanView(supabase);

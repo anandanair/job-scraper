@@ -158,6 +158,7 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
           />
           <ListField
             label="Languages you can work in"
+            hint="A job that needs another language won't count as a good match. Empty means we don't check."
             items={plan.languages}
             onChange={(languages) => update({ languages })}
             placeholder="e.g. English"
