@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
-> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 4.** The app now finds jobs through visits. Maybe jobs are saved, but have no screen yet. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read this file, then start at [Build steps](#build-steps), step 5.
+> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 5.** The app finds jobs through visits, and every screen shows them. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
+> **To resume:** read this file, then start at [Build steps](#build-steps), step 6.
 
 ## In short
 
@@ -52,6 +52,7 @@ The run on 2026-12-24 showed these problems:
 | 22 | Learning from marks (19 and 20) moves to Phase 6. The app keeps saving the marks until then. | User, 2026-12-26 |
 | 23 | We go on after the second check, which did not pass, because the results are better than the old search and real use will tell more. See [Second check](#second-check-2026-12-26). | User, 2026-12-26 |
 | 24 | Languages come from the resume and are asked with the basics. A job that needs another language goes to Maybe with the reason, not to "no". | User, 2026-12-26 |
+| 25 | The Jobs page has three tabs: Ready to apply, Matches (Best matches and New together) and Maybe. | User, 2026-12-26 |
 
 ## What we tested (2026-12-25)
 
@@ -238,7 +239,7 @@ Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tab
 
 ## Screens
 
-- **Jobs:** a Maybe tab with the reason on each job, and "Add to my list".
+- **Jobs:** three tabs, Ready to apply, Matches and Maybe. Maybe shows the reason on each job, when it leaves, and "Add to my list".
 - **Status line:** "12 promising jobs waiting, 6 good matches today, next check around 3 PM". It counts promising titles only: up to 240 LinkedIn listings a day come in and 40 are opened, so the whole queue would only grow.
 - **Job page:** score and yes/no answers at once; the explanation appears when the main AI finishes. If its limit is spent, the page says so and offers Try again. When it disagrees about a deal-breaker: the line from the post, and "Move to Maybe" or "Add to my list". Also a "Research this company" button.
 - **Plan suggestions:** one card at a time, on Jobs and on the plan page: the pattern, the jobs behind it, "See the change" and "Not now".
@@ -313,9 +314,21 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *The first search takes 2 search words and 5 posts per site. The visit after it leaves LinkedIn alone when other sites are on, because a second round straight away could halve the next day's limit.*
 - *The run history has "Looked for jobs": new, checked, good and maybe, and what each site gave. An hourly visit that did nothing isn't stored, unless it has a problem the last visit of that day didn't report.*
 - *Real run on a copy of the user's data through the hourly script: 21 jobs checked in under 4 minutes, 0 good and 1 maybe, because the most promising ones had been read earlier. LinkedIn said "slow down" on the first post, so the visit read one and stopped. Two attempts to start another visit meanwhile were refused.*
-- *Still old: the time picker shows but does nothing on this computer (step 5), and GitHub does its daily search (step 6).*
+- *Still old: GitHub does its daily search (step 6).*
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
+
+*Built 2026-12-26 (migration `20261226_05_maybe_since`). The user still has to try the screens.*
+- *Matches shows every job on the list, best first. Old links to New and Best matches open it. "Add to my list" only moves a job; "Move to Maybe" gives it a full 14 days. Both have Undo, and a visit never moves such a job back.*
+- *When the main AI sees a limit differently, the job page shows the line from the post and the button to move the job.*
+- *Status line on Home and Jobs. The daily report goes back 14 days, by site and by kind of work, with the jobs left out and "Add anyway". If the post's text isn't saved, the page is opened first, and that counts toward the site's daily limit.*
+- *Goals are kept in `max_jobs_per_search` as `goal_<site>`. Sites without a choice share what is left of the 30. Raising one lowers the highest of the others.*
+- *"Schedule & Limits" is now "Finding Jobs". The time picker, jobs scored a day and limits per site are gone from the screen. GitHub keeps using the saved numbers until step 6.*
+- *The cost estimate counts explanations (8 a day), resumes, and sorting only when the main AI does it.*
+- *The Google key for sorting has its own card under AI Model. People without one see a card on Home once: add a free key, or keep the main AI.*
+- *Setup asks for the Google key, tests it at once and saves it, then asks for the main AI. That key also works for Gemini as the main AI, in setup and in Settings, and is never used for another service. After "Sort with my main AI instead", choosing Gemini still uses Google's free sorter, because the key is the same.*
+- *New users on a free plan start with 2 resumes a day instead of 4, so that explanations and resumes fit in Gemini's 20 free requests.*
+- *A first search with only Maybe jobs says so and opens the Maybe tab.*
 
 **5b. Learning.** Moved to [Phase 6](job-finding-roadmap.md) on 2026-12-26 (decision 22): counting marks, suggestions, and the first 10 jobs for new users.
 

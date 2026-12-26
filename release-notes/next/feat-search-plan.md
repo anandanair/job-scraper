@@ -33,6 +33,18 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 <!-- icon: search -->
 - Jobs through the day — While your computer is on, Shortlisted looks for jobs a little every hour instead of once a day. It reads the most promising ones first and checks each against your plan, so good matches arrive as they're found.
 
+<!-- icon: list-checks -->
+- A Maybe tab — Jobs that are close but may break one of your limits wait here for two weeks, each with the reason. Add one to your list with a tap.
+
+<!-- icon: calendar -->
+- See what happened each day — Home and Jobs show how many promising jobs are waiting and when Shortlisted looks next. Open the report to see what was found, what was left out and why, and add any job anyway.
+
+<!-- icon: target -->
+- Daily goals — Choose how many good matches you want from each job site, up to 30 a day in all.
+
+<!-- icon: sparkles -->
+- Free sorting with Google — A free Google key lets a small, fast AI compare every job with your plan, so your main AI is kept for resumes and letters. Add it in Settings, under AI Model, or keep using your main AI.
+
 ### Improved
 
 - One match score — Half is whether you can get the job, half is whether it's what you want. This replaces "Get hired fast" and "Find my dream job".
@@ -42,6 +54,9 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Research a company when you want to — A button on the job page looks up reviews and news. This replaces Dream mode, and it no longer changes the score.
 - Your name stays out of scoring — The AI that checks and explains jobs no longer gets your name or contact details.
 - Languages from your resume — The plan uses the languages you speak, and asks if your resume doesn't say. Jobs that need another one no longer count as good matches.
+- One Matches tab — Best matches and New are now one list. Sort it by best match or newest.
+- Simpler setup — Connect Google, choose your main AI, add your resume and plan your search. One Gemini key can do both AI jobs.
+- A cost estimate that fits — It counts what your main AI does now: explaining jobs you open, writing resumes, and sorting if you let it.
 - Clearer run history — Each look for jobs shows what was new, checked and good on every site.
 - Works for any kind of job — Title filters and scoring no longer assume you work in software.
 
@@ -52,6 +67,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Runs on GitHub keep going with your old settings until you open the updated app. Then they wait for your approval too.
 - If you use Shortlisted on more than one computer with the same database, update all of them.
 - Jobs you already have keep their scores.
+- The daily search time and the limit on scored jobs are gone from Settings. Daily goals replace them.
 
 ### Fixed
 
