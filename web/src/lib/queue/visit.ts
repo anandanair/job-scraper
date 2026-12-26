@@ -4,6 +4,7 @@ import { lookbackFor, wordsDueToday, type TermRuns } from "@/lib/plan/rotation";
 import { loadTermRuns } from "@/lib/plan/term-runs";
 import { enabledDirections, type PlanSourceId, type SearchPlan } from "@/lib/plan/types";
 import { getZonedParts, normalizeTimezone } from "@/lib/schedule-utils";
+import { scoreFromAnswers } from "@/lib/scoring/from-answers";
 import { withLinkedInPause } from "@/lib/scraper/linkedin-pause";
 import type { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
 import { loadBaseResumeForScraper, loadScraperSettings, type LoadedScraperSettings } from "@/lib/scraper/supabase-utils";
@@ -11,7 +12,6 @@ import type { LinkedInBlockInfo } from "@/lib/scraper/types";
 import { loadSorter, personText, postQuestions, SorterError, type Sorter, type SorterQuestions, type SorterSettings } from "@/lib/sorter";
 import type { Resume } from "@/types";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists, type FindContext, type FindResult } from "./find";
-import { judge } from "./judge";
 import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext } from "./next";
 import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, TEXTS_PER_VISIT } from "./pace";
@@ -358,9 +358,9 @@ class Visit {
       const answers = done.get(job.id);
       const error = failed.get(job.id);
       if (answers) {
-        const verdict = judge(plan, answers, job.post!);
-        count[verdict.status]++;
-        await finishJob(this.supabase, job, { ...verdict, answers, sorter: sorter.id, planVersion });
+        const { verdict, reason, total_score: score } = scoreFromAnswers(plan, answers, job.post!, { sorter: sorter.id, planVersion });
+        count[verdict]++;
+        await finishJob(this.supabase, job, { status: verdict, score, reason, answers, sorter: sorter.id, planVersion });
       } else if (error) {
         count.failed++;
         await failJob(this.supabase, job, `Couldn't be checked: ${error.message}`, this.now());

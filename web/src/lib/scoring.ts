@@ -25,6 +25,17 @@ export const WANT_SUBSCORE_MAX = {
   want_company_score: 10,
 } as const;
 
+/**
+ * The "want" part of jobs scored by the sorter. The company's points are shared out over the other
+ * parts, because the company isn't looked up for a score.
+ */
+export const SORTER_WANT_MAX = {
+  want_direction_score: 44,
+  want_level_score: 17,
+  want_setup_score: 17,
+  want_likes_score: 22,
+} as const;
+
 /** A headline of this or more is a good match. */
 export const GOOD_MATCH = 50;
 /** Each part of a good match must reach this. */
@@ -62,8 +73,8 @@ function readSubscores<K extends string>(source: Record<string, unknown>, maxima
 
 const sum = (scores: Record<string, number>): number => Object.values(scores).reduce((a, b) => a + b, 0);
 
-/** Points for the likes: an important one counts double. Neutral when there are none. */
-export function likesScore(likes: JobLikeCheck[]): number {
+/** How well the likes are met, 0 to 1: an important one counts double. Neutral when there are none. */
+export function likeShare(likes: JobLikeCheck[]): number {
   const worth = { yes: 1, unknown: UNKNOWN_LIKE, no: 0 };
   let [points, total] = [0, 0];
   for (const l of likes) {
@@ -71,8 +82,10 @@ export function likesScore(likes: JobLikeCheck[]): number {
     points += weight * worth[l.status];
     total += weight;
   }
-  return clampScore(WANT_SUBSCORE_MAX.want_likes_score * (total ? points / total : UNKNOWN_LIKE));
+  return total ? points / total : UNKNOWN_LIKE;
 }
+
+export const likesScore = (likes: JobLikeCheck[]): number => clampScore(WANT_SUBSCORE_MAX.want_likes_score * likeShare(likes));
 
 const PERIODS_PER_YEAR: Record<string, number> = {
   year: 1,

@@ -8,7 +8,6 @@ import { sanitizePlan } from "@/lib/plan/validate";
 import { setLinkedInClientForTests } from "@/lib/scraper/linkedin-transport";
 import { getExistingJobsCache } from "@/lib/scraper/supabase-utils";
 import { SorterError, type Sorter, type SorterAnswers, type SorterQuestions } from "@/lib/sorter";
-import { judge } from "./judge";
 import { companyPageId } from "./read";
 import { NO_PLACE } from "./sort";
 import { openTestDb } from "./test-db";
@@ -295,33 +294,6 @@ describe("after a plan change", () => {
     expect(reads.linkedin).toMatchObject({ good: 10 });
     expect(await rows("status = 'good' AND plan_version = 2")).toHaveLength(10);
     expect(await rows("status = 'waiting' AND title_plan_version IS DISTINCT FROM 2")).toEqual([]);
-  });
-});
-
-describe("the verdict", () => {
-  const plan = makePlan({ salaryFloor: { amount: 3000, currency: "GBP", period: "month" } });
-  const verdict = (work: number, rest: number, more: { breaks?: boolean; pay?: number } = {}) => {
-    const scale = (value: number) => ({ kind: "scale", value }) as const;
-    return judge(
-      plan,
-      {
-        skills: scale(rest), experience: scale(rest), level: scale(rest), work: scale(work),
-        limit_L1: { kind: "choice", choice: more.breaks ? "breaks" : "fine", odds: {} },
-      },
-      { job_id: "1", salary_max: more.pay ?? null, salary_currency: "GBP", salary_period: "month" } as Parameters<typeof judge>[2]
-    );
-  };
-
-  it("uses the cut-offs from the user's marks", () => {
-    expect(verdict(1, 0.5)).toEqual({ status: "good", score: 75, reason: null });
-    expect(verdict(0.6, 0.5)).toEqual({ status: "maybe", score: 55, reason: null });
-    expect(verdict(0.3, 0.6)).toEqual({ status: "no", score: 45, reason: null });
-  });
-
-  it("is at most a maybe when the job may break a limit or pays too little", () => {
-    expect(verdict(1, 1, { breaks: true })).toMatchObject({ status: "maybe", reason: "May break: Needs a car" });
-    expect(verdict(1, 1, { pay: 2000 })).toMatchObject({ status: "maybe", reason: "Pays less than you want" });
-    expect(verdict(1, 1, { pay: 4000 })).toMatchObject({ status: "good" });
   });
 });
 

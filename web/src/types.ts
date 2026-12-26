@@ -69,6 +69,8 @@ export interface JobLikeCheck {
 }
 
 export interface ScoreBreakdown {
+  /** Set when the score comes from the sorter's answers. The main AI only adds the explanation. */
+  scored_by?: "sorter";
   hard_skills_score?: number;
   experience_score?: number;
   seniority_score?: number;
