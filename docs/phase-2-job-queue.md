@@ -142,11 +142,11 @@ Only a blocked company, a skill to avoid in the title, or an internship when the
 | Kind of work | one of the plan's, or other | Main goal or "fine for now" |
 | Each deal-breaker | breaks / unclear / doesn't | Limits |
 
-Posts rarely mention likes, so a like that isn't mentioned counts for nothing, neither for nor against, and the job page says "not stated". Where the 10 company points go is set with the second check in step 4. The other weights stay as they are. Pay is compared in code, and the pay limit isn't sent as a question.
+Posts rarely mention likes, so a like that isn't mentioned counts for nothing, neither for nor against, and the job page says "not stated". The 10 company points are shared out over the other four parts in proportion (work 44, likes 22, level 17, setup 17). Pay is compared in code, and the pay limit isn't sent as a question.
 
 **Good, maybe or no**
-- Store the result as a tier. Lists use the tier instead of "50 or more".
-- In the trial's simpler formula, good jobs scored 0.71 or more and maybes 0.49 to 0.72. The real cut-offs are set in step 0.
+- One number, the headline score, decides both the percentage and the tab.
+- In the trial's simpler formula, good jobs scored 0.71 or more and maybes 0.49 to 0.72. The real cut-offs were set in step 4, one pair for each sorter.
 - A job that seems to break a limit goes to Maybe with "May break: ...". The sorter can't quote the post, so it is never thrown away for this. The main AI finds the line when the job is opened. If it shows the sorter was wrong, in either direction, the page says so with the line and offers to move the job. Nothing moves by itself.
 
 ### Learning from the user's marks
@@ -208,7 +208,7 @@ Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tab
 **Changed**
 - The plan gets `avoidWork`: short phrases for work the user doesn't want, such as "Pre-sales". It is part of the plan's JSON, so it needs no migration. Older plans start with an empty list. The sorter and the title question read it.
 - `job_queue` keeps the search word and kind of work, which learning needs.
-- `jobs.match_tier`: `good` or `maybe`. Empty for older jobs, which keep today's rules. Maybe jobs are real job rows, so the job page works for them; every list and count must leave them out.
+- Maybe jobs are real job rows with `jobs.job_state = 'maybe'`, `maybe_reason` and `moved_to_list_at`. This replaced the planned `match_tier` column: every list and count already asks for `job_state = 'new'`, so Maybe jobs stay out of them, also in older versions on the same database.
 - `app_settings`: which sorter, the sorter key (hidden like the main key; empty means reuse the Gemini key), and the daily goals.
 - `job_sightings` stays as the history behind the report.
 - `automation_runs` keeps only 100 rows, about 4 days of hourly visits. A visit that did nothing isn't stored, and the report is shown per day.
@@ -276,7 +276,14 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **4. Scores and explanations.** Sorter answers into `scoring.ts`, tiers, explanation on opening, tailoring on interest, the company research button, and rescoring, importing and tailoring using the same sorter. **Before this goes live**, the user marks about 20 new jobs with the cut-offs fixed beforehand. The two rules from step 0 must both pass.
 
-- *No question asks whether the job is in a place the person wants, so a job abroad could count as good. The check has to cover this.*
+*Built 2026-12-26, except the switch-over, which waits for the user's check.*
+- *The full score (`scoring/from-answers.ts`) replaced the simple formula. On the first 40 marked jobs, asked again with that day's plan, it told good jobs from the rest slightly better (0.95 against 0.93 for the main AI, where 1.0 is perfect).*
+- *Cut-offs from those 40 jobs: main AI good from 70 and maybe from 60 (0 of 9 good jobs lost, 15 of 18 "no" jobs kept away); Google 65 and 56 (0 of 9 lost, 16 of 18 kept away). They were chosen on the same jobs, so only the check on new jobs counts.*
+- *Moving a job to the list is the user's choice only: marking it interested, applying or tailoring. After a plan change, only maybe jobs the user hasn't touched are checked again.*
+- *Explanations are written when a job has been open for about a second. They never change the score or the tab.*
+- *The resume text for the main AI no longer has the user's name.*
+- *"Score again", importing, "Check this job" and the older scripts use the sorter too. An imported job always goes on the list.*
+- *Jobs in a clearly wrong place are never opened (step 3), so they can't count as good.*
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 
