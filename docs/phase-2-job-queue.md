@@ -49,6 +49,9 @@ The run on 2026-12-24 showed these problems:
 | 19 | The plan learns from the user's marks. When there is a clear pattern, the app suggests a change and shows the plan before and after. It never changes the plan by itself. | User |
 | 20 | After a new user's first search, the app asks them to mark about 10 jobs, so the plan improves on the first day. | User |
 | 21 | The interview asks about kinds of work that can mean different jobs, and the plan has a "Work I don't want" list. | User |
+| 22 | Learning from marks (19 and 20) moves to Phase 6. The app keeps saving the marks until then. | User, 2026-12-26 |
+| 23 | We go on after the second check, which did not pass, because the results are better than the old search and real use will tell more. See [Second check](#second-check-2026-12-26). | User, 2026-12-26 |
+| 24 | Languages come from the resume and are asked with the basics. A job that needs another language goes to Maybe with the reason, not to "no". | User, 2026-12-26 |
 
 ## What we tested (2026-12-25)
 
@@ -92,6 +95,23 @@ The user marked 40 new jobs: 9 good, 13 maybe, 18 no. 19 of them had been skippe
 - **"Maybe" is hard to predict.** 5 of the 13 landed in "no".
 - **LinkedIn answered "slow down" (429)** after 19 posts opened in a row, 12 to 22 seconds apart.
 - The private-details check must look only at the text built about the user. Checking the job post too gave a false alarm.
+
+## Second check (2026-12-26)
+
+The user marked 20 new jobs from two real visits: 4 good, 6 maybe, 10 no. The formula and cut-offs were fixed before the jobs were picked.
+
+| Rule | Main AI | Google |
+| :--- | :--- | :--- |
+| Good jobs that landed in "no" (must be 0) | 1 of 4 | 0 of 4 |
+| "No" jobs kept off the list and Maybe (must be 80%) | 4 of 10 | 4 of 10 |
+
+**It did not pass.** The jobs were picked evenly over the scores, so there were more borderline ones than in normal use. Weighted by how often each kind came up, the main AI keeps away about 70%.
+
+- **The list is fine, Maybe is weak.** Of the 7 jobs the main AI put on the list, 3 were good, 3 maybe and 1 no. Of the 6 in Maybe, 5 were no.
+- **Two misses came from languages.** The plan had none, so nothing was asked. In a test with one extra question, the main AI wrongly said 2 of 6 jobs needed another language, so this must not hide a job.
+- **"Work I don't want" was incomplete.** The brief left out helpdesk and pure developer work, the list did not. Adding both moved "no" jobs kept away from 4 to 5 of 10 (main AI) and from 4 to 6 (Google).
+- **Skills are judged unevenly.** Three jobs got the same low skills answer, and the user wanted one of them.
+- No more marking for now (the user has no time). Real use in step 7 is the next test.
 
 ## How it works
 
@@ -150,6 +170,8 @@ Posts rarely mention likes, so a like that isn't mentioned counts for nothing, n
 - A job that seems to break a limit goes to Maybe with "May break: ...". The sorter can't quote the post, so it is never thrown away for this. The main AI finds the line when the job is opened. If it shows the sorter was wrong, in either direction, the page says so with the line and offers to move the job. Nothing moves by itself.
 
 ### Learning from the user's marks
+
+> Moved to Phase 6 (decision 22), except the interview question, which is built.
 
 **Why:** in step 0, a plan listed "Solutions Engineer" as a main goal, and its owner refused almost every sales-type job with that title. The AI had suggested the word, the interview offered it without saying that it often means pre-sales, and it looked fine on the review screen. Only real jobs showed the problem.
 
@@ -276,7 +298,7 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **4. Scores and explanations.** Sorter answers into `scoring.ts`, tiers, explanation on opening, tailoring on interest, the company research button, and rescoring, importing and tailoring using the same sorter. **Before this goes live**, the user marks about 20 new jobs with the cut-offs fixed beforehand. The two rules from step 0 must both pass.
 
-*Built 2026-12-26, except the switch-over, which waits for the user's check.*
+*Built 2026-12-26. The check did not pass; we go on for the reasons in [Second check](#second-check-2026-12-26).*
 - *The full score (`scoring/from-answers.ts`) replaced the simple formula. On the first 40 marked jobs, asked again with that day's plan, it told good jobs from the rest slightly better (0.95 against 0.93 for the main AI, where 1.0 is perfect).*
 - *Cut-offs from those 40 jobs: main AI good from 70 and maybe from 60 (0 of 9 good jobs lost, 15 of 18 "no" jobs kept away); Google 65 and 56 (0 of 9 lost, 16 of 18 kept away). They were chosen on the same jobs, so only the check on new jobs counts.*
 - *Moving a job to the list is the user's choice only: marking it interested, applying or tailoring. After a plan change, only maybe jobs the user hasn't touched are checked again.*
@@ -287,11 +309,11 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 
-**5b. Learning.** Counting marks, suggestions, and the first 10 jobs for new users.
+**5b. Learning.** Moved to [Phase 6](job-finding-roadmap.md) on 2026-12-26 (decision 22): counting marks, suggestions, and the first 10 jobs for new users.
 
 **6. Move over and clean up.** GitHub workflows run one visit an hour. Remove the old path. Update the demo data, `memory/context.md` and release notes.
 
-**7. Real use.** Run it for 3 days and check: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, requests used, and whether the plan suggestions make sense.
+**7. Real use.** Run it for 3 days and check: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, and requests used. Also look through the jobs in "no" for good ones, and try plans of made-up people in other kinds of work, such as a nurse and an accountant.
 
 **Tests that matter most:** private details never sent; two visits never read the same job; nothing is dropped when the sorter is down; goals add up to 30 or less; the daily limit counts across installs; Maybe jobs stay out of every list and count; turns are shared between kinds of work; a pass because of place, pay or company never counts against a kind of work; no suggestion changes the plan without the user.
 
