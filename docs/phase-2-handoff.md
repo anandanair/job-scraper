@@ -22,7 +22,7 @@ If something looked wrong while trying the app, put that first: "Read docs/phase
 | Baseline numbers and Phase 0 fixes | Baseline around 2027-01-04, then Phase 0 |
 | Merge and release Phase 2 | Last |
 
-All work is committed on `feat/search-plan`. It is not merged, and the commits since the last push are only on this computer. The last full check passed: typecheck, lint, 870 tests, app build and worker build.
+All work is committed on `feat/search-plan`. It is not merged, and **the branch was never pushed**: its commits (about 50) are only on this computer. Pushing it to GitHub would keep a backup. The last full check passed: typecheck, lint, 870 tests, app build and worker build.
 
 ## What is built
 
