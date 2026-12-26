@@ -1,5 +1,4 @@
 import { SEARCHES_PER_RUN } from "@/lib/plan/rotation";
-import type { PlanSourceId } from "@/lib/plan/types";
 
 /** How much one visit does. A day starts at midnight in the user's time zone. */
 
@@ -18,8 +17,6 @@ export const UNSCORED_PER_VISIT = 10;
 
 /** LinkedIn's work is spread over the day up to this hour. */
 const SPREAD_HOURS = 16;
-/** Good jobs wanted a day, over all sites. */
-const GOOD_JOBS_PER_DAY = 30;
 
 export interface PaceInput {
   perDay: number;
@@ -40,11 +37,4 @@ export function amountDue({ perDay, done, visit, behind, hour, hurry }: PaceInpu
   const due = Math.ceil(perDay * Math.min(1, (hour + 1) / SPREAD_HOURS)) - done;
   if (due <= 0) return 0;
   return Math.min(left, due > visit ? behind : visit);
-}
-
-/** The day's goal of good jobs for each switched-on site: an even share, at least 1. */
-export function dailyGoals(sites: PlanSourceId[]): Map<PlanSourceId, number> {
-  const share = Math.floor(GOOD_JOBS_PER_DAY / Math.max(1, sites.length));
-  const extra = GOOD_JOBS_PER_DAY % Math.max(1, sites.length);
-  return new Map(sites.map((site, i) => [site, Math.max(1, share + (i < extra ? 1 : 0))]));
 }

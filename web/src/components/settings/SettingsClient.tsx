@@ -12,7 +12,7 @@ import {
   resolveSettingsTab,
 } from "./SettingsSidebar";
 import { AiEngineSettings } from "./AiEngineSettings";
-import { ScheduleAndLimitsSettings } from "./ScheduleAndLimitsSettings";
+import { FindingJobsSettings } from "./FindingJobsSettings";
 import { ExecutionLogsTab } from "./ExecutionLogsTab";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DataSettings } from "./DataSettings";
@@ -294,7 +294,7 @@ export default function SettingsClient({
       <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Manage your search plan, saved answers, AI model, schedule and data.
+          Manage your search plan, saved answers, AI, how jobs are found, and data.
         </p>
       </header>
 
@@ -317,7 +317,6 @@ export default function SettingsClient({
               embedded
               initialView={planView}
               searchOptions={{
-                linkedin_relevance_strictness: mergedSettings.linkedin_relevance_strictness || "balanced",
                 linkedin_sort_by: mergedSettings.linkedin_sort_by || "relevance",
               }}
               onSearchOptionsSaved={handleSearchOptionsSaved}
@@ -342,7 +341,7 @@ export default function SettingsClient({
           )}
 
           {activeTab === "schedule" && (
-            <ScheduleAndLimitsSettings
+            <FindingJobsSettings
               settings={settings}
               planUsage={planUsage}
               onChange={handleFieldChange}

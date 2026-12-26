@@ -15,6 +15,8 @@ import FindJobsButton from "@/components/phone/FindJobsButton";
 import TodayList from "@/components/phone/home/TodayList";
 import { DailyApplyHub } from "@/components/home/DailyApplyHub";
 import StatusLine from "@/components/queue/StatusLine";
+import SorterOffer from "@/components/home/SorterOffer";
+import { shouldOfferGoogle } from "@/lib/sorter/choice";
 import { FirstRunBanner, HideDuringFirstRun, ResumeReviewCard } from "@/components/home/SetupFollowUp";
 
 export const dynamic = "force-dynamic";
@@ -79,6 +81,7 @@ export default async function Home() {
         </div>
       )}
 
+      {appSettings && hasApiKey && !isDemo && shouldOfferGoogle(appSettings) && <SorterOffer />}
       <FirstRunBanner />
       <ResumeReviewCard />
 

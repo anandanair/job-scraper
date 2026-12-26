@@ -1065,22 +1065,20 @@ export const TAILORING_CALLS_PER_RESUME = 3.3;
 /** Share of a free daily limit kept for retries and things the user does by hand. */
 export const MANUAL_HEADROOM_SHARE = 0.2;
 
-export function calculateMonthlyCost(
-  model: ModelDefinition,
-  tier: "free" | "paid",
-  jobsPerDay: number,
-  resumesPerDay: number,
-  options?: CostCalculationOptions
-): {
+/** What the calls and tokens of a day cost a month, and how they fit a free plan. */
+interface DailyUse {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+interface PricedUse {
   monthlyInputTokens: number;
   monthlyOutputTokens: number;
   totalTokens: number;
   estimatedCost: number;
   formattedCost: string;
   isCustomPricing: boolean;
-  triageCalls: number;
-  scoringCalls: number;
-  tailoringCalls: number;
   dailyCalls: number;
   rpdCap: number | null;
   rpdUsagePercent: number;
@@ -1089,32 +1087,12 @@ export function calculateMonthlyCost(
   isOverRpdQuota: boolean;
   recommendedDelaySeconds: number;
   recommendedDelayNote: string;
-} {
-  const triageUsage = estimateScrapeTriageUsage(options?.triage);
-  const triageCalls = triageUsage.calls;
-  const scoringCalls = jobsPerDay * 1;
-  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
-  const dailyCalls = triageCalls + scoringCalls + tailoringCalls;
+}
 
-  // Every job is checked against the resume and the search plan.
-  const scoringInputPerJob = 3200;
-  const scoringOutputPerJob = 550;
-  const tailoringInputPerResume = 7500;
-  const tailoringOutputPerResume = 2200;
-  // Base prompt + resume digest per chunk (~700 in, ~150 out) plus per-card tokens (~35 in, ~6 out)
-  const triageInputPerDay = triageCalls * 700 + triageUsage.candidates * 35;
-  const triageOutputPerDay = triageCalls * 150 + triageUsage.candidates * 6;
-
-  const monthlyInputTokens =
-    (triageInputPerDay +
-      jobsPerDay * scoringInputPerJob +
-      resumesPerDay * tailoringInputPerResume) *
-    30;
-  const monthlyOutputTokens =
-    (triageOutputPerDay +
-      jobsPerDay * scoringOutputPerJob +
-      resumesPerDay * tailoringOutputPerResume) *
-    30;
+function priceUse(model: ModelDefinition, tier: "free" | "paid", use: DailyUse): PricedUse {
+  const dailyCalls = use.calls;
+  const monthlyInputTokens = use.inputTokens * 30;
+  const monthlyOutputTokens = use.outputTokens * 30;
   const totalTokens = monthlyInputTokens + monthlyOutputTokens;
 
   if (model.isCustomPricing) {
@@ -1125,9 +1103,6 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "Custom / Provider-Billed",
       isCustomPricing: true,
-      triageCalls,
-      scoringCalls,
-      tailoringCalls,
       dailyCalls,
       rpdCap: null,
       rpdUsagePercent: 0,
@@ -1157,9 +1132,6 @@ export function calculateMonthlyCost(
       estimatedCost: 0,
       formattedCost: "$0.00 / mo (100% Free)",
       isCustomPricing: false,
-      triageCalls,
-      scoringCalls,
-      tailoringCalls,
       dailyCalls,
       rpdCap,
       rpdUsagePercent,
@@ -1185,9 +1157,6 @@ export function calculateMonthlyCost(
     estimatedCost: cost,
     formattedCost: `~$${formattedAmount} / mo`,
     isCustomPricing: false,
-    triageCalls,
-    scoringCalls,
-    tailoringCalls,
     dailyCalls,
     rpdCap: null,
     rpdUsagePercent: 0,
@@ -1197,4 +1166,77 @@ export function calculateMonthlyCost(
     recommendedDelaySeconds: model.recommendedPaidDelaySeconds || 1,
     recommendedDelayNote: "1s delay (Pay-as-you-go high throughput)",
   };
+}
+
+const TAILORING_TOKENS = { input: 7500, output: 2200 };
+
+/** Jobs a person opens a day. The main AI explains each one once, with the whole resume and post. */
+const EXPLAINED_PER_DAY = 10;
+const EXPLAINING_TOKENS = { input: 7000, output: 700 };
+/** When the main AI sorts too: posts read a day on each site, and new titles found. Rounded up. */
+const POSTS_PER_SITE = 40;
+const TITLES_PER_SITE = 120;
+const POSTS_PER_CALL = 5;
+const TITLES_PER_CALL = 40;
+const SORTING_TOKENS = { post: { input: 1700, output: 250 }, title: { input: 60, output: 15 }, call: 1200 };
+
+export interface MainAiCost extends PricedUse {
+  explainingCalls: number;
+  tailoringCalls: number;
+  sortingCalls: number;
+}
+
+/** What the main AI does in a day of hourly visits. Google's fast sorter is free and isn't in it. */
+export function calculateMainAiCost(
+  model: ModelDefinition,
+  tier: "free" | "paid",
+  { resumesPerDay, sites, sorts }: { resumesPerDay: number; sites: number; sorts: boolean }
+): MainAiCost {
+  const posts = sorts ? sites * POSTS_PER_SITE : 0;
+  const titles = sorts ? sites * TITLES_PER_SITE : 0;
+  const sortingCalls = Math.ceil(posts / POSTS_PER_CALL) + Math.ceil(titles / TITLES_PER_CALL);
+  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
+  const priced = priceUse(model, tier, {
+    calls: EXPLAINED_PER_DAY + tailoringCalls + sortingCalls,
+    inputTokens:
+      EXPLAINED_PER_DAY * EXPLAINING_TOKENS.input +
+      resumesPerDay * TAILORING_TOKENS.input +
+      posts * SORTING_TOKENS.post.input +
+      titles * SORTING_TOKENS.title.input +
+      sortingCalls * SORTING_TOKENS.call,
+    outputTokens:
+      EXPLAINED_PER_DAY * EXPLAINING_TOKENS.output +
+      resumesPerDay * TAILORING_TOKENS.output +
+      posts * SORTING_TOKENS.post.output +
+      titles * SORTING_TOKENS.title.output,
+  });
+  return { ...priced, explainingCalls: EXPLAINED_PER_DAY, tailoringCalls, sortingCalls };
+}
+
+/** The search on GitHub, which still does one big search a day. */
+export function calculateMonthlyCost(
+  model: ModelDefinition,
+  tier: "free" | "paid",
+  jobsPerDay: number,
+  resumesPerDay: number,
+  options?: CostCalculationOptions
+): PricedUse & { triageCalls: number; scoringCalls: number; tailoringCalls: number } {
+  const triageUsage = estimateScrapeTriageUsage(options?.triage);
+  const triageCalls = triageUsage.calls;
+  const scoringCalls = jobsPerDay * 1;
+  const tailoringCalls = Math.ceil(resumesPerDay * TAILORING_CALLS_PER_RESUME);
+
+  // Every job is checked against the resume and the search plan.
+  const scoringInputPerJob = 3200;
+  const scoringOutputPerJob = 550;
+  // Base prompt + resume digest per chunk (~700 in, ~150 out) plus per-card tokens (~35 in, ~6 out)
+  const triageInputPerDay = triageCalls * 700 + triageUsage.candidates * 35;
+  const triageOutputPerDay = triageCalls * 150 + triageUsage.candidates * 6;
+
+  const priced = priceUse(model, tier, {
+    calls: triageCalls + scoringCalls + tailoringCalls,
+    inputTokens: triageInputPerDay + jobsPerDay * scoringInputPerJob + resumesPerDay * TAILORING_TOKENS.input,
+    outputTokens: triageOutputPerDay + jobsPerDay * scoringOutputPerJob + resumesPerDay * TAILORING_TOKENS.output,
+  });
+  return { ...priced, triageCalls, scoringCalls, tailoringCalls };
 }

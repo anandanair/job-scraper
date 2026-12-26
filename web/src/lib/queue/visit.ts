@@ -14,7 +14,8 @@ import type { Resume } from "@/types";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists, type FindContext, type FindResult } from "./find";
 import { linkedInLimitFor, localDay, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext } from "./next";
-import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, QUICK_POSTS, QUICK_WORDS, TEXTS_PER_VISIT, UNSCORED_PER_VISIT } from "./pace";
+import { dailyGoals, type Goals } from "./goals";
+import { amountDue, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, QUICK_POSTS, QUICK_WORDS, TEXTS_PER_VISIT, UNSCORED_PER_VISIT } from "./pace";
 import { VisitTracker, type VisitProgress } from "./progress";
 import { readPost } from "./read";
 import { SITE_SOURCES } from "./sites";
@@ -96,6 +97,8 @@ interface Context {
   planVersion: number;
   sorterSettings: SorterSettings;
   timezone: string;
+  /** The daily numbers from Settings. */
+  daily: Record<string, unknown> | null;
   resume: Resume | null;
 }
 
@@ -112,6 +115,7 @@ async function loadContext(supabase: SupabaseClient): Promise<Context> {
     planVersion: settings.planVersion ?? 0,
     sorterSettings: row.data as SorterSettings,
     timezone: normalizeTimezone((row.data as { schedule_timezone?: string | null }).schedule_timezone || "UTC"),
+    daily: (row.data as { max_jobs_per_search?: Record<string, unknown> | null }).max_jobs_per_search ?? null,
     resume,
   };
 }
@@ -128,6 +132,7 @@ class Visit {
   private readonly hour: number;
   private readonly day: string;
   private readonly sites: PlanSourceId[];
+  private readonly goals: Goals;
   private readonly find: FindContext;
   /** Null when no title or post can be checked in this visit. */
   private sorter: Sorter | null = null;
@@ -151,6 +156,7 @@ class Visit {
     const sites = context.settings.scrapingSources as PlanSourceId[];
     // LinkedIn was just searched, and asking for more straight away makes it slow us down.
     this.sites = options.afterQuick && sites.length > 1 ? sites.filter((site) => site !== "linkedin") : sites;
+    this.goals = dailyGoals(sites, context.daily);
     this.tracker = new VisitTracker(this.sites, this.quick ? this.sites.length * QUICK_POSTS : 0, options.onProgress);
     this.find = { supabase, plan: context.plan };
   }
@@ -334,7 +340,7 @@ class Visit {
   private async read(site: PlanSourceId, { jobs, only, guard }: { jobs: number; only?: "texts" | "pages"; guard?: LinkedInRunGuard }): Promise<void> {
     if (!this.sorter) return;
     const { plan, settings } = this.context;
-    const goal = dailyGoals(this.sites).get(site)!;
+    const goal = this.goals.get(site)!;
     const priorities = new Map(enabledDirections(plan).map((d) => [d.id, d.priority] as const));
     const today = await this.today(site);
     let candidates = (await this.waiting(site)).filter((job) => !only || job.hasText === (only === "texts"));

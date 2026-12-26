@@ -83,7 +83,7 @@ const SIDEBAR_GROUPS: SidebarGroup[] = [
     label: "Automation",
     items: [
       { id: "ai", label: "AI Model", icon: Bot },
-      { id: "schedule", label: "Schedule & Limits", icon: CalendarClock },
+      { id: "schedule", label: "Finding Jobs", icon: CalendarClock },
       { id: "logs", label: "Run History", icon: History },
     ],
   },

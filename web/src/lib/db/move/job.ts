@@ -291,7 +291,7 @@ async function afterMoveToLocal(sides: MoveSides): Promise<void> {
     const reg = registerLocalSchedule();
     if (error || !reg.success) {
       warnings.push(
-        `Couldn't turn on runs on this computer: ${error?.message || reg.error}. Turn them on in Settings → Schedule & Limits.`
+        `Couldn't turn on runs on this computer: ${error?.message || reg.error}. Turn them on in Settings → Finding Jobs.`
       );
     } else {
       await notifyDesktopControl("/scheduler/enable");

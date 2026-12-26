@@ -20,7 +20,6 @@ export default async function PlanPage() {
     <PlanScreen
       initialView={view}
       searchOptions={{
-        linkedin_relevance_strictness: settings?.linkedin_relevance_strictness || "balanced",
         linkedin_sort_by: settings?.linkedin_sort_by || "relevance",
       }}
     />

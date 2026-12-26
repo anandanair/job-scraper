@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext, type Candidate } from "./next";
-import { amountDue, dailyGoals, LINKEDIN_POSTS } from "./pace";
+import { changeGoal, dailyGoals } from "./goals";
+import { amountDue, LINKEDIN_POSTS } from "./pace";
 import { openTestDb } from "./test-db";
 
 describe("the pace", () => {
@@ -34,6 +35,26 @@ describe("the pace", () => {
   it("shares the daily goal between the sites", () => {
     expect([...dailyGoals(["linkedin"]).values()]).toEqual([30]);
     expect([...dailyGoals(["linkedin", "careers_future", "remote_ok", "ats"]).values()]).toEqual([8, 8, 7, 7]);
+  });
+
+  it("keeps the user's goals, shares the rest, and never passes 30 or goes below 1", () => {
+    const all = ["linkedin", "careers_future", "remote_ok", "ats"] as const;
+    const goals = (saved: Record<string, unknown>, sites = [...all] as Parameters<typeof dailyGoals>[0]) => [...dailyGoals(sites, saved).values()];
+    expect(goals({ goal_linkedin: 15 })).toEqual([15, 5, 5, 5]);
+    expect(goals({ goal_linkedin: 4, goal_ats: 2 })).toEqual([4, 12, 12, 2]);
+    expect(goals({ goal_linkedin: 30 })).toEqual([27, 1, 1, 1]);
+    expect(goals({ goal_linkedin: 5, goal_careers_future: 5, goal_remote_ok: 5, goal_ats: 5 })).toEqual([5, 5, 5, 5]);
+    expect(goals({ goal_linkedin: 20, goal_ats: 20 }, ["linkedin", "ats"])).toEqual([15, 15]);
+    expect(goals({ goal_linkedin: 0, goal_ats: "x" }, ["linkedin", "ats"])).toEqual([15, 15]);
+    expect(goals({ goal_careers_future: 25 }, ["linkedin"])).toEqual([30]); // that site is off
+  });
+
+  it("lowers the others when one goal goes up, and leaves them when it goes down", () => {
+    const goals = dailyGoals(["linkedin", "careers_future", "ats"]);
+    expect([...changeGoal(goals, "linkedin", 20).values()]).toEqual([20, 5, 5]);
+    expect([...changeGoal(goals, "linkedin", 99).values()]).toEqual([28, 1, 1]);
+    expect([...changeGoal(goals, "linkedin", 3).values()]).toEqual([3, 10, 10]);
+    expect([...changeGoal(goals, "linkedin", 0).values()]).toEqual([1, 10, 10]);
   });
 });
 

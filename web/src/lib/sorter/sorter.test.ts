@@ -3,6 +3,7 @@ import type { CallLLMOptions } from "@/lib/llm/gateway";
 import { emptyPlan, type SearchPlan } from "@/lib/plan/types";
 import { nextGoogleReset, readProviderError } from "./errors";
 import { googleSorter, type SendDecision } from "./google";
+import { shouldOfferGoogle, sorterInUse } from "./choice";
 import { loadSorter } from "./index";
 import { mainAiSorter } from "./main-ai";
 import { Pacer } from "./pacing";
@@ -239,6 +240,32 @@ describe("choosing the version", () => {
     expect(loadSorter(claude).id).toBe("main");
     expect(loadSorter({ ...claude, sorter_api_key: "own" }).id).toBe("google");
     expect(loadSorter({ ...gemini, sorter_provider: "main" }).id).toBe("main");
+  });
+
+  it("is the same one Settings shows, where keys are hidden", () => {
+    for (const main of [gemini, claude])
+      for (const sorter_provider of [undefined, null, "google", "main"] as const)
+        for (const sorter_api_key of ["", "own"]) {
+          const saved = { ...main, sorter_provider, sorter_api_key };
+          const hidden = { ...saved, llm_api_key: "", llm_api_key_set: true, sorter_api_key: "", sorter_api_key_set: Boolean(sorter_api_key) };
+          let used: string;
+          try {
+            used = loadSorter(saved).id;
+          } catch {
+            used = "google"; // chosen, but its key is missing
+          }
+          expect(sorterInUse(hidden)).toBe(used);
+        }
+  });
+
+  it("offers the free Google key only until the user has a key or has chosen", () => {
+    const hidden = { ...claude, llm_api_key: "", llm_api_key_set: true };
+    expect(shouldOfferGoogle(hidden)).toBe(true);
+    expect(shouldOfferGoogle({ ...hidden, sorter_provider: "main" })).toBe(false);
+    expect(shouldOfferGoogle({ ...hidden, sorter_api_key_set: true })).toBe(false);
+    expect(shouldOfferGoogle({ ...gemini, llm_api_key: "", llm_api_key_set: true })).toBe(false);
+    // Removing the saved key, not saved yet.
+    expect(sorterInUse({ ...hidden, sorter_api_key: null, sorter_api_key_set: true })).toBe("main");
   });
 
   it("never sends another provider's key to Google", () => {
