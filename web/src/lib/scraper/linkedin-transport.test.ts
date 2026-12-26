@@ -269,6 +269,9 @@ describe("plain-language messages", () => {
     expect(describeLinkedInBlock("throttled", until, opts)).toBe(
       "LinkedIn kept asking us to slow down, even after we waited, so we paused LinkedIn to keep your access safe. We'll try again after 11:00 AM UTC."
     );
+    expect(describeLinkedInBlock("throttled", until, { ...opts, waited: false })).toBe(
+      "LinkedIn asked us to slow down, so we paused LinkedIn to keep your access safe. We'll try again after 11:00 AM UTC."
+    );
     expect(describeLinkedInBlock("login_wall", until, opts)).toMatch(/asking us to sign in/);
     expect(describeLinkedInBlock("blocked", until, opts)).toMatch(/blocking requests from this network/);
     expect(describeLinkedInBlock("throttled", until, { ...opts, pausedBefore: true })).toMatch(/still paused/);

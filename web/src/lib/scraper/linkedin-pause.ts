@@ -69,7 +69,7 @@ export async function withLinkedInPause<T>(
     const blocked = announce({
       reason,
       until: until.toISOString(),
-      message: describeLinkedInBlock(reason, until, { timeZone: messageTimeZone() }),
+      message: describeLinkedInBlock(reason, until, { waited: guard.waitedMs > 0, timeZone: messageTimeZone() }),
       pausedBefore: false,
     });
     console.warn(`[LinkedIn] ${blocked.message}`);

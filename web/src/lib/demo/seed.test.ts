@@ -10,7 +10,7 @@ import { getPlanView } from "@/lib/plan/service";
 import { diffPlans } from "@/lib/plan/diff";
 import { planProblems } from "@/lib/plan/validate";
 import { startOfTodayIso } from "@/lib/daily-limits";
-import { getDayReport, getReportList, REPORT_DAYS } from "@/lib/queue/report";
+import { getDayReport, getReportList, REPORT_DAYS, type DayReport } from "@/lib/queue/report";
 import { getQueueStatus } from "@/lib/queue/status";
 import { DEMO_TIMEZONE } from "./fixture/clock";
 import { buildDemoFixture, DEMO_SEED_TABLES } from "./fixture";
@@ -139,7 +139,7 @@ describe("demo fixture", () => {
 
   it("has a report for every day, and it agrees with the run history", async () => {
     const kinds = fixture.search_plans[1].plan as { directions: { id: string; name: string }[] };
-    const reports = [];
+    const reports: DayReport[] = [];
     for (let back = 0; back < REPORT_DAYS; back++) {
       const report = await getDayReport(supabase, { back, timezone: DEMO_TIMEZONE, kinds: kinds.directions, now: NOW });
       expect(report.counts.found, report.day).toBeGreaterThan(5);
