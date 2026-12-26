@@ -13,7 +13,7 @@ import { NO_PLACE } from "./sort";
 import { openTestDb } from "./test-db";
 import type { QueueRow } from "./types";
 import type { VisitProgress } from "./progress";
-import { didNothing, runVisit, type VisitOptions } from "./visit";
+import { didNothing, runVisit, SLOWED_DOWN, type VisitOptions } from "./visit";
 
 let db: PGlite;
 let supabase: SupabaseClient;
@@ -191,9 +191,11 @@ describe("when something goes wrong", () => {
   it("LinkedIn says to slow down once: this visit leaves it alone, the next one goes on", async () => {
     let throttled = 0;
     linkedInAnswer = (kind) => (kind === "search" && throttled++ === 0 ? 429 : null);
-    await visit(20);
+    const { problems, progress } = await visit(20);
     expect(new Set(searches.map((s) => s.split(" ")[0])).size).toBe(1);
     expect(opened).toHaveLength(0);
+    expect(problems).toEqual([SLOWED_DOWN]);
+    expect(progress.sites[0]).toMatchObject({ state: "done", error: SLOWED_DOWN });
     await visit(21);
     expect(opened).toHaveLength(10);
   });
@@ -348,6 +350,23 @@ describe("the first search after setup", () => {
 });
 
 describe("progress", () => {
+  it("knows about how long it takes, less with every job, and nothing at the end", async () => {
+    const seen: VisitProgress[] = [];
+    const { progress } = await visit(20, { hurry: true, onProgress: (p) => seen.push(p) });
+    // The clock stands still here, so the time left is only the work that is left.
+    const left = seen.filter((p) => p.etaAt).map((p) => Date.parse(p.etaAt!) - at(20)().getTime());
+    expect(left[0]).toBeGreaterThan(3 * 60_000);
+    expect(left[0]).toBeLessThan(7 * 60_000);
+    expect(left).toEqual([...left].sort((a, b) => b - a));
+    expect(left.at(-1)).toBeLessThan(60_000);
+    expect(progress.etaAt).toBeNull();
+  });
+
+  it("searches little before it reads when the user asked for jobs", async () => {
+    await visit(20, { hurry: true });
+    expect([new Set(searches.map((s) => s.split(" ")[0])).size, opened.length]).toEqual([2, 10]);
+  });
+
   it("shows each job being read, and adds up to what was stored", async () => {
     const seen: VisitProgress[] = [];
     const { progress } = await visit(20, { quick: true, onProgress: (p) => seen.push(p), makeSorter: fakeSorter({ fit: 1 }).makeSorter });

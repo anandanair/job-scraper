@@ -8,10 +8,11 @@ import { scoreFromAnswers } from "@/lib/scoring/from-answers";
 import { withLinkedInPause } from "@/lib/scraper/linkedin-pause";
 import type { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
 import { loadBaseResumeForScraper, loadScraperSettings, type LoadedScraperSettings } from "@/lib/scraper/supabase-utils";
-import type { LinkedInBlockInfo, ScrapedJob } from "@/lib/scraper/types";
+import type { ScrapedJob } from "@/lib/scraper/types";
 import { loadSorter, personText, postQuestions, SorterError, type Sorter, type SorterSettings } from "@/lib/sorter";
 import type { Resume } from "@/types";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists, type FindContext, type FindResult } from "./find";
+import { timeFor, type WorkLeft } from "./eta";
 import { linkedInLimitFor, localDay, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext } from "./next";
 import { dailyGoals, type Goals } from "./goals";
@@ -37,6 +38,8 @@ const VISIT_MS = 45 * 60_000;
 const LINKEDIN_WAIT_MS = 8 * 60_000;
 /** Between two job pages of the other sites. LinkedIn has its own, longer pause. */
 const PAGE_PAUSE_MS = 1_500;
+/** Why jobs were found but not read. Without a number, so the day's report tells it once. */
+export const SLOWED_DOWN = "LinkedIn asked us to slow down, so we stopped there early. The jobs waiting there are read next time.";
 /** The main AI is asked about this many posts at once, because it may allow few requests a day. */
 const POSTS_AT_ONCE = { google: 1, main: 5 };
 
@@ -139,6 +142,8 @@ class Visit {
   /** LinkedIn told us to stop or slow down in this visit. */
   private linkedInDone = false;
   private linkedInProblem: string | null = null;
+  /** What this visit still has to do. A guess at first, for the time left. */
+  private work: WorkLeft;
 
   constructor(
     private readonly supabase: SupabaseClient,
@@ -159,9 +164,29 @@ class Visit {
     this.goals = dailyGoals(sites, context.daily);
     this.tracker = new VisitTracker(this.sites, this.quick ? this.sites.length * QUICK_POSTS : 0, options.onProgress);
     this.find = { supabase, plan: context.plan };
+    const linkedIn = this.sites.includes("linkedin");
+    const easy = this.sites.filter((site) => site !== "linkedin").length;
+    this.work = {
+      words: linkedIn ? LINKEDIN_WORDS.visit : 0,
+      pages: !linkedIn ? 0 : this.quick ? QUICK_POSTS : this.hurry ? LINKEDIN_POSTS.behind : LINKEDIN_POSTS.visit,
+      easySites: easy,
+      easyJobs: easy * this.easyPerSite,
+      sorting: true,
+    };
+  }
+
+  private get easyPerSite(): number {
+    return this.quick ? QUICK_POSTS : EASY_POSTS.visit;
+  }
+
+  /** Works out the time left again. `extraMs` is waiting that isn't part of the work. */
+  private expect(changes: Partial<WorkLeft> = {}, extraMs = 0): void {
+    this.work = { ...this.work, ...changes };
+    this.tracker.expect(new Date(this.now().getTime() + timeFor(this.work, this.context.settings.linkedinConfig) + extraMs));
   }
 
   async run(): Promise<VisitSummary> {
+    this.expect();
     await tidyQueue(this.supabase, this.now());
     await clearOldMaybes(this.supabase, this.now());
     await recheckOldResults(this.supabase, this.context.planVersion);
@@ -169,15 +194,20 @@ class Visit {
     if (this.sites.includes("linkedin")) await this.searchLinkedIn();
     await this.sort();
     await this.scoreList();
+    // Without the sorter nothing is read.
+    this.expect({ sorting: false, ...(this.sorter ? {} : { pages: 0, easyJobs: 0 }) });
     for (const site of this.sites) {
       if (site === "linkedin") continue;
+      const others = this.work.easyJobs - this.easyPerSite;
       await this.readEasySite(site);
+      this.expect({ easyJobs: Math.max(0, others) });
       this.tracker.done(site, this.summary.searches[site]?.unfinished.length ? "Not every search worked. They run again later." : undefined);
     }
     if (this.sites.includes("linkedin")) {
       await this.readLinkedIn();
       this.tracker.done("linkedin", this.linkedInProblem ?? undefined);
     }
+    this.tracker.expect(null);
     return { ...this.summary, progress: this.tracker.snapshot() };
   }
 
@@ -214,6 +244,7 @@ class Visit {
       if (site === "linkedin" || !this.timeLeft) continue;
       this.tracker.working(site, "Looking for new jobs");
       const result = await search[site]?.();
+      this.expect({ easySites: Math.max(0, this.work.easySites - 1) });
       if (!result) continue;
       this.summary.searches[site] = result;
       this.tracker.found(site, result.added);
@@ -224,8 +255,11 @@ class Visit {
     const { plan, settings } = this.context;
     const runs = await this.termRuns("linkedin");
     const { due, ran } = wordsDueToday(plan, runs, this.dayStart);
-    const amount = amountDue({ ...LINKEDIN_WORDS, done: ran, hour: this.hour, hurry: this.hurry });
+    // Someone who asks for jobs wants to see some: search a little, so that LinkedIn still lets us read.
+    const behind = this.hurry ? LINKEDIN_WORDS.visit : LINKEDIN_WORDS.behind;
+    const amount = amountDue({ ...LINKEDIN_WORDS, behind, done: ran, hour: this.hour, hurry: this.hurry });
     const words = due.slice(0, this.quick ? Math.min(amount, QUICK_WORDS) : amount);
+    this.expect({ words: words.length });
     if (words.length === 0) return;
     this.tracker.working("linkedin", `Searching ${words.map((word) => `"${word}"`).join(", ")}`);
 
@@ -235,6 +269,7 @@ class Visit {
     );
     await linkedInLimitFor(this.supabase, this.day); // starts the day, so that a push back counts for today
     const result = await this.onLinkedIn((guard) => findLinkedIn(this.find, words, { config, lookbacks, guard }));
+    this.expect({ words: 0, ...(this.linkedInDone ? { pages: 0 } : {}) });
     if (!result) return;
     this.summary.searches.linkedin = result;
     this.tracker.found("linkedin", result.added);
@@ -245,7 +280,12 @@ class Visit {
     let slowed = false;
     const { value, blocked } = await withLinkedInPause(
       this.supabase,
-      undefined,
+      (event) => {
+        if (event.kind !== "cooling_down") return;
+        // The search or job it is at goes on after the wait. The rest is for the next visit.
+        this.tracker.working("linkedin", "LinkedIn asked us to slow down, so this takes a little longer");
+        this.expect({ words: Math.min(1, this.work.words), pages: 0 }, event.seconds * 1000);
+      },
       async (guard) => {
         try {
           return await work(guard);
@@ -260,11 +300,12 @@ class Visit {
       this.tracker.slowedDown("linkedin");
     }
     if (slowed || blocked) this.linkedInDone = true;
-    if (blocked) this.noteBlock(blocked);
+    if (blocked) this.noteLinkedIn(blocked.message);
+    else if (slowed) this.noteLinkedIn(SLOWED_DOWN);
     return value;
   }
 
-  private noteBlock({ message }: LinkedInBlockInfo): void {
+  private noteLinkedIn(message: string): void {
     this.linkedInProblem = message;
     if (!this.summary.problems.includes(message)) this.summary.problems.push(message);
   }
@@ -319,10 +360,11 @@ class Visit {
     if (this.linkedInDone || !this.sorter || !this.timeLeft) return;
 
     const waiting = (await this.waiting("linkedin")).filter((job) => !job.hasText);
-    if (waiting.length === 0) return;
+    if (waiting.length === 0) return this.expect({ pages: 0, easyJobs: 0 });
     const [perDay, { opened }] = await Promise.all([linkedInLimitFor(this.supabase, this.day), this.today("linkedin")]);
     const due = amountDue({ perDay, ...LINKEDIN_POSTS, done: opened, hour: this.hour, hurry: this.hurry });
     const jobs = this.quick ? Math.min(due, QUICK_POSTS) : due;
+    this.expect({ pages: Math.min(jobs, waiting.length), easyJobs: 0 });
     if (jobs > 0) await this.onLinkedIn((guard) => this.read("linkedin", { jobs, only: "pages", guard }));
   }
 
@@ -350,6 +392,8 @@ class Visit {
     const goodBefore = count.good;
     const batchSize = POSTS_AT_ONCE[this.sorter.id];
     let batch: ClaimedJob[] = [];
+    // The sites after this one keep their guess.
+    const easyLater = Math.max(0, this.work.easyJobs - (site === "linkedin" ? 0 : this.easyPerSite));
 
     for (let left = jobs; left > 0 && this.sorter && this.timeLeft && !guard?.stopped && !guard?.slowed; ) {
       const next = pickNext(candidates, {
@@ -359,6 +403,8 @@ class Visit {
         random: this.options.random,
       });
       if (!next) break;
+      const toRead = Math.min(left, candidates.length);
+      this.expect(only === "pages" ? { pages: toRead } : { easyJobs: easyLater + toRead });
       candidates = candidates.filter((job) => job.id !== next.job.id);
       const job = await claimJob(this.supabase, next.job, this.now(), next.randomPick);
       if (!job) continue; // another computer was faster

@@ -24,6 +24,8 @@ export interface VisitProgress extends VisitCounts {
   items: ActivityItem[];
   /** Jobs this visit reads at most, when that is known beforehand. */
   planned: number;
+  /** About when the visit is finished. */
+  etaAt: string | null;
 }
 
 const noCounts = (): VisitCounts => ({ found: 0, checked: 0, good: 0, maybe: 0, failed: 0 });
@@ -41,6 +43,7 @@ export class VisitTracker {
   private readonly sites = new Map<PlanSourceId, { progress: SiteProgress; counts: VisitCounts }>();
   private items: ActivityItem[] = [];
   private current: ActivityItem | null = null;
+  private etaAt: string | null = null;
 
   constructor(
     sites: PlanSourceId[],
@@ -51,6 +54,12 @@ export class VisitTracker {
       const progress: SiteProgress = { id, label: FIRST_RUN_SITE_LABELS[id], state: "queued", found: 0, searchesLeft: 0, pagesLeft: 0 };
       this.sites.set(id, { progress, counts: noCounts() });
     }
+    this.emit();
+  }
+
+  /** About when the visit is finished, worked out again as it goes on. */
+  expect(etaAt: Date | null): void {
+    this.etaAt = etaAt?.toISOString() ?? null;
     this.emit();
   }
 
@@ -114,6 +123,7 @@ export class VisitTracker {
       current: this.current,
       items: [...this.items],
       planned: this.planned,
+      etaAt: this.etaAt,
     };
   }
 
@@ -137,7 +147,7 @@ export const stepProgress = (p: VisitProgress): StepProgress => ({
   failed: p.failed,
   current: p.current,
   items: p.items,
-  etaAt: null,
+  etaAt: p.etaAt,
   sites: p.sites,
   updatedAt: new Date().toISOString(),
 });
@@ -151,7 +161,7 @@ export const firstRunProgress = (p: VisitProgress, finished: boolean, scoringErr
   checked: p.checked,
   scoreFailed: p.failed,
   scoringError,
-  etaAt: null,
+  etaAt: finished ? null : p.etaAt,
   updatedAt: new Date().toISOString(),
   sites: p.sites,
   items: p.items,

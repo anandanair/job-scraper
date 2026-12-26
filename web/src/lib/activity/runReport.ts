@@ -307,8 +307,13 @@ function statsFor(
   }
 }
 
-function percentFor(status: RunStatus, p: StepProgress | null, fr: FirstRunProgress | null): number {
+function percentFor(status: RunStatus, p: StepProgress | null, fr: FirstRunProgress | null, startedAt: number, now: number): number {
   if (status !== "running") return 100;
+  // A visit isn't a list of equal parts, so its bar follows the time.
+  if (!fr && p?.sites && p.etaAt) {
+    const [gone, left] = [Math.max(0, now - startedAt), Math.max(0, Date.parse(p.etaAt) - now)];
+    if (gone + left > 0) return Math.min(95, Math.round((gone / (gone + left)) * 100));
+  }
   if (fr) {
     const t = fr.target || 10;
     if (typeof fr.checked === "number") return Math.round((Math.min(fr.checked, t) / t) * 100);
@@ -328,7 +333,8 @@ function notesFor(
 ): string[] {
   const notes: string[] = [...problems];
   for (const s of sites) {
-    if (s.rateLimits) notes.push(`${s.label} slowed us down ${s.rateLimits === 1 ? "once" : `${s.rateLimits} times`}.`);
+    // A problem about the site says it already.
+    if (s.rateLimits && !problems.some((problem) => problem.startsWith(s.label))) notes.push(`${s.label} slowed us down ${s.rateLimits === 1 ? "once" : `${s.rateLimits} times`}.`);
     if (s.state === "failed" && !(s.error && problems.includes(s.error))) notes.push(`${s.label}: ${s.error || "the search didn't work this time."}`);
   }
   if (c.failed > 0) {
@@ -390,7 +396,7 @@ export function buildRunReport(run: RunReportInput, now: number): RunReport | nu
     pill: PILL[tone],
     headline,
     stats: statsFor(id, running, counts, p, fr, metrics),
-    percent: Math.max(0, Math.min(100, percentFor(status, p, fr))),
+    percent: Math.max(0, Math.min(100, percentFor(status, p, fr, Date.parse(run.started_at), now))),
     sites,
     current: running ? p?.current ?? null : null,
     items: fr?.items ?? p?.items ?? [],
