@@ -4,10 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, FileCheck2, Inbox, Loader2, Plus, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CircleHelp, FileCheck2, Inbox, Loader2, Plus, Sparkles, Star } from "lucide-react";
 import type { Job } from "@/types";
 import type { JobsTabCounts } from "@/lib/supabase/queries";
 import type { JobListSort, JobListTab } from "@/lib/jobs-list";
+import { isMaybe } from "@/lib/jobs/maybe";
 import { listKey, recallList, rememberList } from "@/lib/jobs-list-memory";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import SearchComponent from "../SearchComponent";
@@ -16,6 +17,7 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
+import { useMoveJob } from "@/components/jobs/useMoveJob";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
@@ -33,19 +35,20 @@ const TABS: {
 }[] = [
   { id: "tailored", label: "Ready to apply", short: "Ready", href: "/jobs/tailored", icon: FileCheck2, count: (c) => c.tailoredCount },
   {
-    id: "top-matches",
-    label: "Best matches",
-    short: "Best",
-    href: "/jobs/top-matches",
+    id: "matches",
+    label: "Matches",
+    short: "Matches",
+    href: "/jobs/matches",
     icon: Star,
     count: (c) => c.matchesCount,
     fresh: (c) => c.matchesTodayCount,
   },
-  { id: "new", label: "New", short: "New", href: "/jobs/new", icon: Sparkles, count: (c) => c.newCount, fresh: (c) => c.newTodayCount },
+  { id: "maybe", label: "Maybe", short: "Maybe", href: "/jobs/maybe", icon: CircleHelp, count: (c) => c.maybeCount },
 ];
 
 const SORTS: { id: JobListSort; label: string }[] = [
-  { id: "total", label: "Best overall" },
+  { id: "total", label: "Best match" },
+  { id: "newest", label: "Newest" },
   { id: "dream", label: "What you want" },
   { id: "ats", label: "Easiest to get" },
 ];
@@ -53,18 +56,18 @@ const SORTS: { id: JobListSort; label: string }[] = [
 const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: string; href: string } }> = {
   tailored: {
     title: "No resumes ready yet",
-    body: "Tailor a resume for one of your best matches and it shows up here, ready to send.",
-    cta: { label: "See best matches", href: "/jobs/top-matches" },
+    body: "Tailor a resume for one of your matches and it shows up here, ready to send.",
+    cta: { label: "See matches", href: "/jobs/matches" },
   },
-  "top-matches": {
-    title: "No strong matches right now",
-    body: "New jobs are scored as they come in. Have a look at everything that's new.",
-    cta: { label: "See new jobs", href: "/jobs/new" },
+  matches: {
+    title: "No matches yet",
+    body: "Good matches appear here as they are found. You can also add a job you found yourself.",
+    cta: { label: "See Maybe", href: "/jobs/maybe" },
   },
-  new: {
-    title: "No new jobs",
-    body: "Shortlisted adds jobs here after each search. You can also import a job you found yourself.",
-    cta: { label: "Open Settings", href: "/settings?tab=cloud" },
+  maybe: {
+    title: "Nothing in Maybe",
+    body: "Jobs that are close to what you want, but not quite, wait here for two weeks.",
+    cta: { label: "See matches", href: "/jobs/matches" },
   },
 };
 
@@ -221,6 +224,24 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     setJobs((prev) => prev.map((j) => (j.job_id === job.job_id ? { ...j, ...job } : j)));
   }, []);
 
+  /** A job went to the other list, or came back from it with Undo. */
+  const onMoved = useCallback(
+    (job: Job) => {
+      const toMaybe = isMaybe(job);
+      if (toMaybe === (tab === "maybe")) restoreJob(job);
+      else removeJob(job);
+      const step = toMaybe ? 1 : -1;
+      setCounts((c) => ({
+        ...c,
+        maybeCount: Math.max(0, c.maybeCount + step),
+        matchesCount: Math.max(0, c.matchesCount - step),
+        tailoredCount: job.customized_resume_id ? Math.max(0, c.tailoredCount - step) : c.tailoredCount,
+      }));
+    },
+    [tab, removeJob, restoreJob],
+  );
+  const { move } = useMoveJob(onMoved);
+
   const quickPass = async (job: Job) => {
     const index = jobs.findIndex((j) => j.job_id === job.job_id);
     removeJob(job);
@@ -279,7 +300,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     const params = new URLSearchParams(searchParams.toString());
     params.delete("selectedJobId");
     params.delete("page");
-    if (href !== "/jobs/top-matches") params.delete("sort");
+    if (href === "/jobs/tailored") params.delete("sort");
     const qs = params.toString();
     return qs ? `${href}?${qs}` : href;
   };
@@ -293,12 +314,13 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   };
 
   const headline = useMemo(() => {
+    if (tab === "maybe") return "Close to what you want, but not quite. Each job leaves after two weeks.";
     if (counts.tailoredCount > 0)
       return `${counts.tailoredCount} ${counts.tailoredCount === 1 ? "resume is" : "resumes are"} ready. Each one takes about 10 minutes to send.`;
     if ((counts.matchesTodayCount ?? 0) > 0)
       return `${counts.matchesTodayCount} new ${counts.matchesTodayCount === 1 ? "match" : "matches"} since yesterday.`;
     return "Pick a job you like and get it ready to send.";
-  }, [counts]);
+  }, [counts, tab]);
 
   const empty = EMPTY[tab];
   const filtered = Boolean(
@@ -369,7 +391,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
               {total} {total === 1 ? "job" : "jobs"}
               {filtered && <span className="font-normal"> · filtered</span>}
             </span>
-            {tab === "top-matches" && (
+            {tab !== "tailored" && (
               <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:text-sm">
                 Sort
                 <AppSelect
@@ -382,7 +404,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 />
               </label>
             )}
-            {tab !== "top-matches" && (
+            {tab === "tailored" && (
               <span className="hidden text-[11px] text-subtle-foreground lg:inline">↑ ↓ to move</span>
             )}
           </div>
@@ -397,22 +419,20 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground max-md:text-sm">
                   {filtered ? (
                     "Try clearing the search or filters."
-                  ) : tab === "new" ? (
+                  ) : tab === "matches" ? (
                     <>
                       <span className="max-md:hidden">{empty.body}</span>
-                      <span className="md:hidden">Search for new jobs, or add one you found yourself.</span>
+                      <span className="md:hidden">Look for jobs now, or add one you found yourself.</span>
                     </>
                   ) : (
                     empty.body
                   )}
                 </p>
-                {!filtered && tab === "new" && <FindJobsButton className="mt-4 md:hidden" />}
-                {!filtered && empty.cta && (
+                {!filtered && tab === "matches" && <FindJobsButton className="mt-4 md:hidden" />}
+                {!filtered && empty.cta && !(tab === "matches" && counts.maybeCount === 0) && (
                   <Link
                     href={empty.cta.href}
-                    className={`mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-md:h-12 max-md:px-6 max-md:text-base ${
-                      tab === "new" ? "max-md:hidden" : ""
-                    }`}
+                    className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-4 text-xs font-semibold text-primary-foreground hover:bg-primary/90 max-md:h-12 max-md:px-6 max-md:text-base"
                   >
                     {empty.cta.label} <ArrowRight className="size-3.5" />
                   </Link>
@@ -432,6 +452,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                       selected={job.job_id === selectedId}
                       onSelect={() => select(job)}
                       onPass={() => void quickPass(job)}
+                      onAdd={() => void move(job, "list")}
                     />
                   ))}
                 </ul>
@@ -447,10 +468,16 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                   ) : (
                     <span>
                       That&apos;s all {total}.{" "}
-                      {tab !== "new" && (
-                        <Link href={tabHref(tab === "tailored" ? "/jobs/top-matches" : "/jobs/new")} className="font-semibold text-primary hover:underline">
-                          {tab === "tailored" ? "See best matches" : "See new jobs"}
+                      {tab !== "matches" ? (
+                        <Link href={tabHref("/jobs/matches")} className="font-semibold text-primary hover:underline">
+                          See matches
                         </Link>
+                      ) : (
+                        counts.maybeCount > 0 && (
+                          <Link href={tabHref("/jobs/maybe")} className="font-semibold text-primary hover:underline">
+                            See Maybe
+                          </Link>
+                        )
                       )}
                     </span>
                   )}
@@ -475,6 +502,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 }));
               }}
               onPassed={removeJob}
+              onMoved={onMoved}
               onRestored={(job) => restoreJob(job, jobs.findIndex((j) => j.job_id === selectedId) + 1)}
             />
           ) : (

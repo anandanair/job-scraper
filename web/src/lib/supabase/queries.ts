@@ -20,6 +20,8 @@ import {
   sanitizeScreeningVault,
 } from "@/lib/daily-sprint";
 import { reduceGameState } from "@/lib/gamification";
+import { ACTIVE_UNAPPLIED_STATUSES } from "@/lib/jobs/statuses";
+import { isMaybe, movedReason, type JobMove, type MoveFields } from "@/lib/jobs/maybe";
 import { normalizeLinksList } from "@/lib/resume-sections";
 import { normalizeTimezone } from "@/lib/schedule-utils";
 import { DEFAULT_THEME_CONFIG } from "@/lib/resume-presets";
@@ -30,8 +32,6 @@ import type { DbProfile } from "@/lib/db/local/profile";
 import { unstable_cache } from "next/cache";
 import { PostgrestError } from "@supabase/supabase-js";
 
-/** Active, unapplied job status values accepted across intake, top matches, and tailored views */
-export const ACTIVE_UNAPPLIED_STATUSES = ["new", "tailored", "resume_generated"];
 /** Every stage a job can be in once you've applied (active and closed). */
 export const ALL_APPLIED_STATUSES = [
   "applied",
@@ -63,426 +63,86 @@ async function handleResponse({
 
 // --- Query Functions ---
 
-export async function getTopScoredJobs(
-  page: number = 1, // Default to page 1
-  pageSize: number = 10, // Default page size
-  provider?: string, // Optional provider filter
-  minScore: number = 50, // Default minScore
-  maxScore: number = 100, // Default maxScore
-  isInterested?: boolean | null, // Optional interest filter (true, false, or null for 'not marked')
-  searchQuery?: string, // Optional search query
-  sortBy: "total" | "dream" | "ats" = "total", // Ranking strategy: composite match, dream fit first, or ATS fit first
-): Promise<Job[]> {
-  const supabase = await createSupabaseServerClient();
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
+/** The job lists. A job is on exactly one of Matches and Maybe; Tailored is the part of Matches with a resume. */
+export type JobListName = "tailored" | "matches" | "maybe";
+export type JobListSort = "total" | "newest" | "dream" | "ats";
 
-  let query = supabase
-    .from("jobs")
-    .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new")
-    .not("resume_score", "is", null);
-
-  if (minScore !== undefined && maxScore !== undefined && maxScore < 100) {
-    query = query.or(
-      `and(total_score.gte.${minScore},total_score.lte.${maxScore}),and(total_score.is.null,resume_score.gte.${minScore},resume_score.lte.${maxScore})`
-    );
-  } else if (minScore !== undefined) {
-    query = query.or(
-      `total_score.gte.${minScore},and(total_score.is.null,resume_score.gte.${minScore})`
-    );
-  }
-
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    // Default: show null or true
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  if (sortBy === "dream") {
-    query = query
-      .order("dream_score", { ascending: false, nullsFirst: false })
-      .order("total_score", { ascending: false, nullsFirst: false })
-      .order("resume_score", { ascending: false })
-      .order("scraped_at", { ascending: false })
-      .order("job_id", { ascending: false });
-  } else if (sortBy === "ats") {
-    query = query
-      .order("resume_score", { ascending: false })
-      .order("total_score", { ascending: false, nullsFirst: false })
-      .order("scraped_at", { ascending: false })
-      .order("job_id", { ascending: false });
-  } else {
-    // Default: the headline score (half "can you get it", half "is it what you want")
-    query = query
-      .order("total_score", { ascending: false, nullsFirst: false })
-      .order("resume_score", { ascending: false })
-      .order("scraped_at", { ascending: false })
-      .order("job_id", { ascending: false });
-  }
-
-  query = query.range(from, to);
-
-  const response = await query;
-  const data = await handleResponse(response);
-  return data ?? [];
+export interface JobListFilters {
+  provider?: string;
+  minScore?: number;
+  maxScore?: number;
+  /** Null: not marked yet. Undefined: everything but the jobs passed on. */
+  interest?: boolean | null;
+  query?: string;
+  sort?: JobListSort;
 }
 
-// New function to get the count of top scored jobs
-// Updated to support provider, score, interest, and search filtering
-export async function getTopScoredJobsCount(
-  provider?: string,
-  minScore: number = 50, // Default minScore
-  maxScore: number = 100, // Default maxScore
-  isInterested?: boolean | null, // Optional interest filter
-  searchQuery?: string, // Optional search query
-): Promise<number> {
-  const supabase = await createSupabaseServerClient();
+const newestFirst = ["scraped_at", "job_id"];
+const JOB_ORDER: Record<JobListSort, string[]> = {
+  // The headline score: half "can you get it", half "is it what you want".
+  total: ["total_score", "resume_score", ...newestFirst],
+  newest: newestFirst,
+  dream: ["dream_score", "total_score", "resume_score", ...newestFirst],
+  ats: ["resume_score", "total_score", ...newestFirst],
+};
 
+const LIST_COLUMNS = "*, customized_resumes(id, resume_link), cover_letters(id, updated_at)";
+
+function jobListQuery(supabase: SupabaseClient, list: JobListName, filters: JobListFilters, count: boolean) {
+  const { provider, minScore, maxScore, interest, query: text } = filters;
   let query = supabase
     .from("jobs")
-    .select("*", { count: "exact", head: true }) // Select count only
+    .select(count ? "*" : LIST_COLUMNS, count ? { count: "exact", head: true } : undefined)
     .eq("is_active", true)
     .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new")
-    .not("resume_score", "is", null);
+    .eq("job_state", list === "maybe" ? "maybe" : "new");
 
-  if (minScore !== undefined && maxScore !== undefined && maxScore < 100) {
-    query = query.or(
-      `and(total_score.gte.${minScore},total_score.lte.${maxScore}),and(total_score.is.null,resume_score.gte.${minScore},resume_score.lte.${maxScore})`
-    );
-  } else if (minScore !== undefined) {
-    query = query.or(
-      `total_score.gte.${minScore},and(total_score.is.null,resume_score.gte.${minScore})`
-    );
+  if (list === "tailored") query = query.not("customized_resume_id", "is", null);
+
+  // Jobs scored before there were two parts only have a resume score.
+  const range = (column: string) =>
+    [minScore !== undefined && `${column}.gte.${minScore}`, maxScore !== undefined && maxScore < 100 && `${column}.lte.${maxScore}`].filter(Boolean);
+  if (range("total_score").length > 0) {
+    query = query.or(`and(${range("total_score").join(",")}),and(total_score.is.null,${range("resume_score").join(",")})`);
   }
-
-  // Add provider filter if specified
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  // Add interest filter if specified
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  // Add search query filter if specified
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  const { count, error } = await query;
-
-  if (error) {
-    console.error("Supabase count error:", error.message || "Unknown error");
-    throw new Error(error.message || "Failed to get job count");
-  }
-
-  return count ?? 0; // Return the count or 0 if null
+  if (provider) query = query.eq("provider", provider);
+  query = interest === undefined ? query.or("is_interested.is.null,is_interested.eq.true") : query.is("is_interested", interest);
+  if (text) query = query.or(`job_title.ilike.%${text}%,company.ilike.%${text}%`);
+  return query;
 }
 
-export async function getNewJobs(
-  page: number = 1,
-  pageSize: number = 10,
-  provider?: string, // Optional provider filter
-  minScore?: number, // Optional minScore filter
-  maxScore?: number, // Optional maxScore filter
-  isInterested?: boolean | null, // Optional interest filter (true, false, or null for 'not marked')
-  searchQuery?: string, // Optional search query
-): Promise<Job[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
-
-  let query = supabase
-    .from("jobs")
-    .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES) // Filter by status
-    .eq("job_state", "new");
-
-  // Only apply score filter if explicitly provided by user
-  if (minScore !== undefined) {
-    query = query.gte("resume_score", minScore);
-  }
-  if (maxScore !== undefined) {
-    query = query.lte("resume_score", maxScore);
-  }
-
-  // Add provider filter if specified
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  // Add interest filter if specified
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    // Default behavior from original function: is_interested is null or true
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  // Add search query filter if specified
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  // Order strictly by newest scraped_at first with deterministic job_id tie-breaker
-  query = query
-    .order("scraped_at", { ascending: false })
-    .order("job_id", { ascending: false })
-    .range(from, to);
-
-  const response = await query;
-  return handleResponse(response);
+/** Jobs of a list from a position on. Jobs without a score come after the others. */
+export async function getJobList(list: JobListName, filters: JobListFilters, offset: number, limit: number): Promise<Job[]> {
+  let query = jobListQuery(await createSupabaseServerClient(), list, filters, false);
+  for (const column of JOB_ORDER[filters.sort ?? "total"]) query = query.order(column, { ascending: false, nullsFirst: false });
+  return (await handleResponse(await query.range(offset, offset + limit - 1))) ?? [];
 }
 
-// Function to get the count of all active jobs with filters
-export async function getAllActiveJobsCount(
-  provider?: string, // Optional provider filter
-  minScore?: number, // Optional minScore filter
-  maxScore?: number, // Optional maxScore filter
-  isInterested?: boolean | null, // Optional interest filter
-  searchQuery?: string, // Optional search query
-): Promise<number> {
-  const supabase = await createSupabaseServerClient();
-
-  let query = supabase
-    .from("jobs")
-    .select("*", { count: "exact", head: true }) // Select count only
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new");
-
-  // Only apply score filter if explicitly provided by user
-  if (minScore !== undefined) {
-    query = query.gte("resume_score", minScore);
-  }
-  if (maxScore !== undefined) {
-    query = query.lte("resume_score", maxScore);
-  }
-
-  // Add provider filter if specified
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  // Add interest filter if specified (default excludes Not Interested to match getNewJobs & tab counts)
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  // Add search query filter if specified
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  const { count, error } = await query;
-
-  if (error) {
-    console.error("Supabase count error (all active jobs):", error);
-    throw new Error(error.message); // Or return 0, depending on desired behavior
-  }
-
-  return count ?? 0; // Return the count or 0 if null
-}
-
-// Function to get jobs with custom resumes generated (Tailored & Ready)
-export async function getTailoredJobs(
-  page: number = 1,
-  pageSize: number = 10,
-  provider?: string,
-  minScore?: number,
-  maxScore?: number,
-  isInterested?: boolean | null,
-  searchQuery?: string,
-): Promise<Job[]> {
-  const supabase = await createSupabaseServerClient();
-
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
-
-  let query = supabase
-    .from("jobs")
-    .select("*, customized_resumes(id, resume_link), cover_letters(id, updated_at)")
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new")
-    .not("customized_resume_id", "is", null);
-
-  if (minScore !== undefined) {
-    query = query.gte("resume_score", minScore);
-  }
-  if (maxScore !== undefined) {
-    query = query.lte("resume_score", maxScore);
-  }
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  query = query
-    .order("resume_score", { ascending: false })
-    .order("scraped_at", { ascending: false })
-    .order("job_id", { ascending: false })
-    .range(from, to);
-
-  const response = await query;
-  return handleResponse(response);
-}
-
-// Function to get the count of jobs with custom resumes generated
-export async function getTailoredJobsCount(
-  provider?: string,
-  minScore?: number,
-  maxScore?: number,
-  isInterested?: boolean | null,
-  searchQuery?: string,
-): Promise<number> {
-  const supabase = await createSupabaseServerClient();
-
-  let query = supabase
-    .from("jobs")
-    .select("*", { count: "exact", head: true })
-    .eq("is_active", true)
-    .in("status", ACTIVE_UNAPPLIED_STATUSES)
-    .eq("job_state", "new")
-    .not("customized_resume_id", "is", null);
-
-  if (minScore !== undefined) {
-    query = query.gte("resume_score", minScore);
-  }
-  if (maxScore !== undefined) {
-    query = query.lte("resume_score", maxScore);
-  }
-  if (provider) {
-    query = query.eq("provider", provider);
-  }
-
-  if (isInterested === true) {
-    query = query.is("is_interested", true);
-  } else if (isInterested === false) {
-    query = query.is("is_interested", false);
-  } else if (isInterested === null) {
-    query = query.is("is_interested", null);
-  } else {
-    query = query.or("is_interested.is.null,is_interested.eq.true");
-  }
-
-  if (searchQuery) {
-    query = query.or(
-      `job_title.ilike.%${searchQuery}%,company.ilike.%${searchQuery}%`,
-    );
-  }
-
-  const { count, error } = await query;
-
-  if (error) {
-    console.error("Supabase count error (tailored jobs):", error);
-    throw new Error(error.message);
-  }
-
+export async function getJobListCount(list: JobListName, filters: JobListFilters = {}): Promise<number> {
+  const { count, error } = await jobListQuery(await createSupabaseServerClient(), list, filters, true);
+  if (error) throw new Error(error.message || "Couldn't count jobs");
   return count ?? 0;
 }
 
 export interface JobsTabCounts {
-  newCount: number;
   matchesCount: number;
+  maybeCount: number;
   tailoredCount: number;
   /** Found in the last 24 hours. */
-  newTodayCount?: number;
   matchesTodayCount?: number;
 }
 
-// Helper to fetch live counts for all 3 Jobs Hub tabs in parallel
+/** Counts for the tabs on the Jobs page. */
 export async function getJobsTabCounts(): Promise<JobsTabCounts> {
-  const supabase = await createSupabaseServerClient();
-  // "New" badge: found in the last 24 hours.
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-  const base = () =>
-    supabase
-      .from("jobs")
-      .select("*", { count: "exact", head: true })
-      .eq("is_active", true)
-      .in("status", ACTIVE_UNAPPLIED_STATUSES)
-      .eq("job_state", "new")
-      .or("is_interested.is.null,is_interested.eq.true");
-
-  const matches = () =>
-    base().not("resume_score", "is", null).or("total_score.gte.50,and(total_score.is.null,resume_score.gte.50)");
-
-  const [newRes, matchesRes, tailoredRes, newTodayRes, matchesTodayRes] = await Promise.all([
-    base(),
-    matches(),
-    base().not("customized_resume_id", "is", null),
-    base().gte("scraped_at", dayAgo),
-    matches().gte("scraped_at", dayAgo),
+  const supabase = await createSupabaseServerClient();
+  const [matchesCount, maybeCount, tailoredCount, today] = await Promise.all([
+    getJobListCount("matches"),
+    getJobListCount("maybe"),
+    getJobListCount("tailored"),
+    jobListQuery(supabase, "matches", {}, true).gte("scraped_at", dayAgo),
   ]);
-
-  return {
-    newCount: newRes.count ?? 0,
-    matchesCount: matchesRes.count ?? 0,
-    tailoredCount: tailoredRes.count ?? 0,
-    newTodayCount: newTodayRes.count ?? 0,
-    matchesTodayCount: matchesTodayRes.count ?? 0,
-  };
+  return { matchesCount, maybeCount, tailoredCount, matchesTodayCount: today.count ?? 0 };
 }
 
 /** Columns the Applied tracker needs (no job description, to keep the list light). */
@@ -570,12 +230,47 @@ export async function updateJobById(
   // The user picked a job from Maybe, so it belongs on the list now.
   const { data: moved, error: moveError } = await supabase
     .from("jobs")
-    .update({ job_state: "new", moved_to_list_at: new Date().toISOString() })
+    .update({ job_state: "new", moved_to_list_at: new Date().toISOString(), ...(job.maybe_since ? { maybe_since: null } : {}) })
     .eq("job_id", job_id)
     .select()
     .single();
   if (moveError) throw new Error(moveError.message);
   return moved as Job;
+}
+
+/**
+ * The user moves a job between their list and Maybe. Visits leave it where the user put it. Null when
+ * the job is gone, closed or applied to. `before` undoes a move.
+ */
+export async function moveJobTo(job_id: string, to: JobMove, before?: MoveFields): Promise<Job | null> {
+  const supabase = await createSupabaseServerClient();
+  const now = new Date().toISOString();
+  const { data: job, error } = await supabase
+    .from("jobs")
+    .select("*")
+    .eq("job_id", job_id)
+    .eq("is_active", true)
+    .in("status", ACTIVE_UNAPPLIED_STATUSES)
+    .in("job_state", ["new", "maybe"])
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!job) return null;
+  if (isMaybe(job as Job) === (to === "maybe")) return job as Job;
+
+  const moved: Partial<Job> =
+    to === "list"
+      ? { moved_to_list_at: now, maybe_since: null }
+      : // Interest means "make a resume and keep it near the top", which a maybe isn't.
+        { maybe_since: now, moved_to_list_at: null, maybe_reason: movedReason(job as Job), is_interested: null };
+  const saved = await supabase
+    .from("jobs")
+    .update({ ...(before ?? moved), job_state: to === "list" ? "new" : "maybe" })
+    .eq("job_id", job_id)
+    .in("status", ACTIVE_UNAPPLIED_STATUSES)
+    .select()
+    .maybeSingle();
+  if (saved.error) throw new Error(saved.error.message);
+  return saved.data as Job | null;
 }
 
 /** Marking a job as interested, applying to it, or tailoring a resume for it. */

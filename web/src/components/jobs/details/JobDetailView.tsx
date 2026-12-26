@@ -8,6 +8,7 @@ import {
   Banknote,
   BuildingIcon,
   ChevronRight,
+  CircleHelp,
   ExternalLink,
   FileCheck2,
   Mail,
@@ -29,10 +30,13 @@ import { Job } from "@/types";
 import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import ApplySteps from "./ApplySteps";
 import MatchCard from "./MatchCard";
+import MoveCard from "../MoveCard";
+import { useMoveJob } from "../useMoveJob";
+import { isMaybe } from "@/lib/jobs/maybe";
 import { useExplanation } from "./useExplanation";
 import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
-import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
+import { APPLIED_STATUSES, getCompanyAvatarClass, getCompanyInitials, type AppliedStatus } from "@/lib/applied-status";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { emitHabitChanged } from "@/lib/habit-events";
 import { markJobApplied, recordApply, tailorResume, undoJobApplied, withTailoredResume } from "@/lib/apply/actions";
@@ -46,6 +50,8 @@ export interface JobDetailViewProps {
   /** Pane only: the job was marked applied / passed on (the list removes it). */
   onApplied?: (job: Job) => void;
   onPassed?: (job: Job) => void;
+  /** Pane only: the job went to the list or to Maybe, or back with Undo. */
+  onMoved?: (job: Job) => void;
   /** Pane only: an Undo brought the job back. */
   onRestored?: (job: Job) => void;
   /** Pane only: the job changed (tailored, rescored, interest...). */
@@ -58,6 +64,7 @@ export default function JobDetailView({
   variant = "page",
   onApplied,
   onPassed,
+  onMoved,
   onRestored,
   onJobChange,
 }: JobDetailViewProps) {
@@ -92,6 +99,11 @@ export default function JobDetailView({
   const searchParams = useSearchParams();
   const source = searchParams.get("source");
   const { markJobMutated } = useRealtimeJobs();
+  const { move, moving, announce } = useMoveJob((moved) => {
+    setJob(moved);
+    onMoved?.(moved);
+    refreshPage();
+  });
 
   const handleBack = () => {
     if (source) {
@@ -99,20 +111,14 @@ export default function JobDetailView({
     } else if (typeof window !== "undefined" && window.history.length > 1) {
       router.back();
     } else {
-      router.push("/jobs/top-matches");
+      router.push("/jobs/matches");
     }
   };
 
   const backLabel = useMemo(() => {
     if (!source) return "Back";
     if (source.includes("/applied")) return "Back to Applications";
-    if (
-      source.includes("/jobs/new") ||
-      source.includes("/jobs/top-matches") ||
-      source.includes("/jobs/tailored")
-    ) {
-      return "Back to Jobs";
-    }
+    if (/\/jobs\/(matches|maybe|tailored)/.test(source)) return "Back to Jobs";
     return "Back";
   }, [source]);
 
@@ -264,7 +270,14 @@ export default function JobDetailView({
       }
       const updatedJob: Job = await response.json();
       setGoneFromList(job.job_id, finalInterestValue === false);
-      setJob((prev) => ({ ...prev, is_interested: updatedJob.is_interested }));
+      setJob((prev) => ({ ...prev, ...updatedJob }));
+      if (isMaybe(job) && !isMaybe(updatedJob)) {
+        updateRememberedJob(job.job_id, updatedJob);
+        onMoved?.({ ...job, ...updatedJob });
+        announce(job, "list");
+        refreshPage();
+        return;
+      }
       if (isPane && finalInterestValue === false) {
         const passed = { ...job, is_interested: false };
         onPassed?.(passed);
@@ -463,6 +476,9 @@ export default function JobDetailView({
     />
   );
 
+  const moveCard = <MoveCard job={job} moving={moving} onMove={(to) => void move(job, to)} />;
+  const canMoveToMaybe = !isMaybe(job) && job.is_interested !== false && !APPLIED_STATUSES.includes(job.status as AppliedStatus);
+
   const tools = [
     {
       icon: <Send className="size-4" />,
@@ -485,6 +501,17 @@ export default function JobDetailView({
       hint: rating ? `Rated ${rating.toFixed(1)} by employees · news and reviews` : "News, reviews and what it's like to work there",
       onClick: () => setIsCompanyIntelOpen(true),
     },
+    ...(canMoveToMaybe
+      ? [
+          {
+            icon: <CircleHelp className="size-4" />,
+            title: "Move to Maybe",
+            short: "Maybe",
+            hint: "Keep it apart from your list for two weeks",
+            onClick: () => void move(job, "maybe"),
+          },
+        ]
+      : []),
   ];
 
   const description = (
@@ -549,6 +576,7 @@ export default function JobDetailView({
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-muted/30 p-4">
           <div className="space-y-4" key={job.job_id} style={{ animation: "var(--animate-card-enter)" }}>
+            {moveCard}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               {applySteps}
               {matchCard}
@@ -598,6 +626,7 @@ export default function JobDetailView({
         tools={phoneTools}
         explanation={explanation}
         savingInterest={isUpdatingInterest}
+        moveCard={<MoveCard job={job} moving={moving} onMove={(to) => void move(job, to)} large />}
         onToggleKeep={() => handleSetInterest(true)}
       />
       <div className="mx-auto flex h-full min-h-0 w-full max-w-6xl flex-col px-1 max-md:hidden sm:px-3">
@@ -624,6 +653,7 @@ export default function JobDetailView({
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]" style={{ animation: "var(--animate-card-enter)" }}>
             {/* Sidebar first on phones so the next step is right there */}
             <aside className="min-w-0 space-y-4 lg:order-2">
+              {moveCard}
               {applySteps}
               {matchCard}
               <section className="rounded-2xl border border-border/70 bg-card p-2 shadow-xs">

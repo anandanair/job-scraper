@@ -79,10 +79,10 @@ export function QuickTriageDeck({
             Start applying
           </button>
           <Link
-            href="/jobs/new"
+            href="/jobs/matches"
             className="inline-flex h-10 items-center rounded-full border border-border/70 bg-card px-5 text-sm font-semibold text-foreground-secondary hover:bg-surface-raised"
           >
-            See new jobs
+            See all matches
           </Link>
         </div>
       </div>

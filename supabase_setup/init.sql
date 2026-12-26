@@ -1745,6 +1745,9 @@ ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "maybe_reason" text;
 ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "moved_to_list_at" timestamp with time zone;
 COMMENT ON COLUMN "public"."jobs"."maybe_reason" IS 'Why the job is only a maybe, in plain words.';
 COMMENT ON COLUMN "public"."jobs"."moved_to_list_at" IS 'When the user moved the job from Maybe to the list. Nothing but the user moves it after that.';
+-- Mirrors migration 20261226_05_maybe_since
+ALTER TABLE "public"."jobs" ADD COLUMN IF NOT EXISTS "maybe_since" timestamp with time zone;
+COMMENT ON COLUMN "public"."jobs"."maybe_since" IS 'When the user put the job in Maybe. Empty when a visit put it there. Only the user moves it after that.';
 
 CREATE OR REPLACE FUNCTION "public"."get_dashboard_stats"(
     "p_today_start" timestamp with time zone,
@@ -1821,5 +1824,6 @@ VALUES ('20261029_01_migration_booster_and_interest_filter'),
        ('20261226_01_sorter_settings'),
        ('20261226_02_job_queue'),
        ('20261226_03_queue_visits'),
-       ('20261226_04_maybe_jobs')
+       ('20261226_04_maybe_jobs'),
+       ('20261226_05_maybe_since')
 ON CONFLICT ("version") DO NOTHING;

@@ -2,7 +2,7 @@ import {
   getCachedDashboardStats,
   getAppSettings,
   getJobsTabCounts,
-  getTopScoredJobs,
+  getJobList,
   getLastScrapedAt,
   getAppliedTrackerJobs,
 } from "@/lib/supabase/queries";
@@ -67,7 +67,7 @@ export default async function AnalyticsPage() {
     getCachedDashboardStats(serverToday).catch(() => null),
     getAppSettings().catch(() => null),
     getJobsTabCounts().catch(() => null),
-    getTopScoredJobs(1, 6).catch(() => [] as Awaited<ReturnType<typeof getTopScoredJobs>>),
+    getJobList("matches", { minScore: 50 }, 0, 6).catch(() => [] as Awaited<ReturnType<typeof getJobList>>),
     getLastScrapedAt().catch(() => null),
     getAppliedTrackerJobs().catch(() => null),
     getSearchPerformance(30),
@@ -164,8 +164,8 @@ export default async function AnalyticsPage() {
             <div className="min-w-0 lg:col-span-2">
               <JobPipelineCard
                 stats={stats}
-                newCount={tabCounts?.newCount ?? stats.totalNewJobs}
-                matchesCount={tabCounts?.matchesCount ?? stats.totalTopMatches}
+                matchesCount={tabCounts?.matchesCount ?? stats.totalNewJobs}
+                maybeCount={tabCounts?.maybeCount ?? 0}
                 tailoredCount={tabCounts?.tailoredCount ?? stats.customResumeJobsCount}
               />
             </div>

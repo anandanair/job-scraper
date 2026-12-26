@@ -7,6 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function JobsIndexPage() {
   const counts = await getJobsTabCounts().catch(() => null);
   if (counts?.tailoredCount) redirect("/jobs/tailored");
-  if (counts?.matchesCount) redirect("/jobs/top-matches");
-  redirect("/jobs/new");
+  redirect("/jobs/matches");
 }

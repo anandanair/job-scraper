@@ -43,6 +43,7 @@ export default function PhoneJobView({
   tools,
   explanation,
   savingInterest,
+  moveCard,
   onToggleKeep,
 }: {
   job: Job;
@@ -52,11 +53,12 @@ export default function PhoneJobView({
   tools: PhoneJobTool[];
   explanation: Explanation;
   savingInterest: boolean;
+  moveCard: React.ReactNode;
   onToggleKeep: () => Promise<void>;
 }) {
   const router = useRouter();
   const source = useSearchParams().get("source");
-  const goBack = useGoBack(source?.startsWith("/") && !source.startsWith("//") ? source : "/jobs/top-matches");
+  const goBack = useGoBack(source?.startsWith("/") && !source.startsWith("//") ? source : "/jobs/matches");
   const { markJobMutated } = useRealtimeJobs();
   const tellUsWhy = useTellUsWhy();
   const [saving, setSaving] = useState<"keep" | "pass" | null>(null);
@@ -154,6 +156,7 @@ export default function PhoneJobView({
         )}
 
         <div className="mt-6 flex flex-col gap-6">
+          {moveCard}
           <ExplanationNote explanation={explanation} large />
           <LimitNotes job={job} large />
           <LikeNotes job={job} large />

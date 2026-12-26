@@ -1,4 +1,5 @@
 import type { Job } from "@/types";
+import { isMaybe } from "@/lib/jobs/maybe";
 import type { JobsTabCounts } from "@/lib/supabase/queries";
 
 /**
@@ -36,9 +37,11 @@ export function rememberList(next: ListSnapshot) {
 /** The list as it was left, minus the jobs dealt with since. Null when this isn't a return to it. */
 export function recallList(key: string, openedId: string | null): ListSnapshot | null {
   if (!snapshot || !openedId || snapshot.key !== key || snapshot.openedId !== openedId) return null;
+  const maybeList = key.startsWith("maybe?");
   const jobs = snapshot.jobs
-    .filter((job) => !gone.has(job.job_id))
-    .map((job) => ({ ...job, ...changes.get(job.job_id) }));
+    .map((job) => ({ ...job, ...changes.get(job.job_id) }))
+    // Moved to the other list since: not here any more.
+    .filter((job) => !gone.has(job.job_id) && (!changes.has(job.job_id) || isMaybe(job) === maybeList));
   return { ...snapshot, jobs, total: Math.max(0, snapshot.total - (snapshot.jobs.length - jobs.length)) };
 }
 

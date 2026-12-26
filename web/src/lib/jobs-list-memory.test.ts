@@ -46,6 +46,12 @@ describe("going back to the list", () => {
     expect(recallList(key, "b")).toMatchObject({ total: 40 });
     expect(recallList(key, "b")?.jobs).toHaveLength(3);
   });
+  it("leaves out a job moved to the other list, until that is undone", () => {
+    updateRememberedJob("b", { job_state: "maybe" });
+    expect(recallList(key, "b")?.jobs.map((j) => j.job_id)).toEqual(["a", "c"]);
+    updateRememberedJob("b", { job_state: "new" });
+    expect(recallList(key, "b")?.jobs).toHaveLength(3);
+  });
   it("shows what changed on the job", () => {
     updateRememberedJob("b", { customized_resume_id: "r1" });
     updateRememberedJob("b", { total_score: 88 });

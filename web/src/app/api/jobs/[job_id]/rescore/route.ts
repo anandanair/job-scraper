@@ -80,8 +80,7 @@ export async function POST(
       revalidateTag("dashboard-stats", "default");
       revalidatePath("/");
       revalidatePath(`/jobs/${job_id}`);
-      revalidatePath("/jobs/top-matches");
-      revalidatePath("/jobs/new");
+      revalidatePath("/jobs/matches");
     } catch (e) {
       console.warn("Revalidate error:", e);
     }

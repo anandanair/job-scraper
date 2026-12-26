@@ -161,12 +161,12 @@ const SHOTS: Shot[] = [
   },
   {
     name: "top-matches",
-    prepare: async (page, base) => open(page, base, "/jobs/top-matches"),
+    prepare: async (page, base) => open(page, base, "/jobs/matches"),
   },
   {
     name: "company-intel",
     prepare: async (page, base) => {
-      await open(page, base, "/jobs/top-matches");
+      await open(page, base, "/jobs/matches");
       await page.getByTitle("About this company").first().click();
       await page.getByRole("dialog").waitFor();
       await settle(page, 1200);
@@ -234,7 +234,7 @@ async function captureGif(browser: Browser, base: string) {
   await pause(2500);
 
   // 2. Top Matches: scores, skill gaps and steps to apply; then the company.
-  await open(page, base, "/jobs/top-matches");
+  await open(page, base, "/jobs/matches");
   await pause(2000);
   const second = page.locator("main").getByText("Staff Frontend Engineer, Editor").first();
   if (await second.count()) {

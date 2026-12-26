@@ -75,7 +75,7 @@ export function JobImportModal({ isOpen, onClose, onSuccess }: JobImportModalPro
         onSuccess(jobId);
       } else if (jobId) {
         router.push(
-          `/jobs/${jobId}?source=${encodeURIComponent(`/jobs/new?selectedJobId=${jobId}`)}`
+          `/jobs/${jobId}?source=${encodeURIComponent(`/jobs/matches?selectedJobId=${jobId}`)}`
         );
       } else {
         router.refresh();

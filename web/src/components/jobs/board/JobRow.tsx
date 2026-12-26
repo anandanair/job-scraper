@@ -1,9 +1,10 @@
 "use client";
 
 import { forwardRef } from "react";
-import { FileCheck2, Mail, ThumbsDown } from "lucide-react";
+import { FileCheck2, ListPlus, Mail, ThumbsDown } from "lucide-react";
 import type { Job } from "@/types";
 import { realValue, shortSalary } from "@/lib/job-format";
+import { isMaybe, leavesText } from "@/lib/jobs/maybe";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,10 +21,12 @@ interface JobRowProps {
   selected: boolean;
   onSelect: () => void;
   onPass: () => void;
+  /** Moves a job in Maybe to the list. */
+  onAdd: () => void;
 }
 
 /** One job in the list: who, what, where, match score, and a quick "Not for me". */
-const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, selected, onSelect, onPass }, ref) {
+const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, selected, onSelect, onPass, onAdd }, ref) {
   const score = job.total_score ?? job.resume_score;
   const isNew = job.scraped_at && Date.now() - new Date(job.scraped_at).getTime() < DAY_MS;
   const hasResume = Boolean(job.customized_resume_id || job.customized_resumes);
@@ -93,8 +96,25 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
               </span>
             )}
           </span>
+          {isMaybe(job) && (
+            // Room at the bottom for the button, which can't sit inside this one.
+            <span className="mt-2 block pb-9 text-xs text-foreground-secondary max-md:pb-13 max-md:text-sm">
+              {job.maybe_reason && <span className="block font-medium">{job.maybe_reason}</span>}
+              <span className="block text-muted-foreground">{leavesText(job)}</span>
+            </span>
+          )}
         </span>
       </button>
+      {isMaybe(job) && (
+        <button
+          type="button"
+          onClick={onAdd}
+          aria-label={`Add to my list: ${job.job_title}`}
+          className="absolute bottom-3 left-16 inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface-raised cursor-pointer max-md:h-11 max-md:px-4 max-md:text-sm"
+        >
+          <ListPlus className="size-3.5" aria-hidden /> Add to my list
+        </button>
+      )}
       <button
         type="button"
         onClick={onPass}

@@ -5,15 +5,15 @@ import { card, cardHint, cardTitle, sectionLabel } from "./ui";
 
 interface JobPipelineCardProps {
   stats: DashboardStats;
-  newCount: number;
   matchesCount: number;
+  maybeCount: number;
   tailoredCount: number;
 }
 
-export default function JobPipelineCard({ stats, newCount, matchesCount, tailoredCount }: JobPipelineCardProps) {
+export default function JobPipelineCard({ stats, matchesCount, maybeCount, tailoredCount }: JobPipelineCardProps) {
   const stages = [
-    { label: "New jobs", value: newCount, href: "/jobs/new", icon: Inbox, tone: "bg-info-soft text-info" },
-    { label: "Good matches", value: matchesCount, href: "/jobs/top-matches", icon: Star, tone: "bg-primary-soft text-primary" },
+    { label: "Maybe", value: maybeCount, href: "/jobs/maybe", icon: Inbox, tone: "bg-info-soft text-info" },
+    { label: "Matches", value: matchesCount, href: "/jobs/matches", icon: Star, tone: "bg-primary-soft text-primary" },
     { label: "Resume tailored", value: tailoredCount, href: "/jobs/tailored", icon: FileSignature, tone: "bg-success-soft text-success" },
   ];
 

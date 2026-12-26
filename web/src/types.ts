@@ -49,6 +49,8 @@ export interface Job {
   maybe_reason?: string | null;
   /** When the user moved the job from Maybe to the list. */
   moved_to_list_at?: string | null;
+  /** When the user put the job in Maybe. Empty when a visit put it there. */
+  maybe_since?: string | null;
   /** Set when a filter skipped the job and a check found it was a good match. */
   rescued_by?: "spot_check" | "manual_check" | null;
 }

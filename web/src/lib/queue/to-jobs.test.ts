@@ -77,13 +77,14 @@ describe("saving checked jobs", () => {
 });
 
 describe("a job in Maybe", () => {
-  it("is in no list, count or statistic", async () => {
+  it("is in no other list, count or statistic", async () => {
     const q = await import("@/lib/supabase/queries");
     await saveCheckedJob(supabase, post("1"), score("maybe", 95));
-    expect(await q.getTopScoredJobs(1, 10)).toEqual([]);
-    expect(await q.getNewJobs(1, 10)).toEqual([]);
-    expect(await q.getTailoredJobs(1, 10)).toEqual([]);
-    const counts = [await q.getJobsTabCounts(), await q.getDashboardStats("2026-12-26")];
+    expect(await q.getJobList("matches", {}, 0, 10)).toEqual([]);
+    expect(await q.getJobList("tailored", {}, 0, 10)).toEqual([]);
+    const { maybeCount, ...others } = await q.getJobsTabCounts();
+    expect(maybeCount).toBe(1);
+    const counts = [others, await q.getDashboardStats("2026-12-26")];
     for (const count of counts) expect(Object.values(count).filter((n) => typeof n === "number" && n > 0), JSON.stringify(count)).toEqual([]);
     const stats = (await db.query<{ s: Record<string, number> }>("SELECT get_dashboard_stats(now() - interval '1 day', now() + interval '1 day') AS s")).rows[0].s;
     expect(Object.values(stats).every((n) => n === 0), JSON.stringify(stats)).toBe(true);
@@ -101,5 +102,50 @@ describe("a job in Maybe", () => {
     }
     await saveCheckedJob(supabase, post("2"), score("maybe"));
     expect(await updateJobById("2", { is_interested: false })).toMatchObject({ job_state: "maybe", moved_to_list_at: null });
+  });
+});
+
+describe("moving a job", () => {
+  it("stays where the user put it, after a visit and a changed plan, and starts no resume", async () => {
+    const { moveJobTo } = await import("@/lib/supabase/queries");
+    await saveCheckedJob(supabase, post("1"), score("maybe"));
+    expect(await moveJobTo("1", "list")).toMatchObject({ job_state: "new", is_interested: null, moved_to_list_at: expect.any(String) });
+    await saveCheckedJob(supabase, post("1"), score("no", 10));
+    expect(await job("1")).toMatchObject({ job_state: "new", is_active: true, total_score: 80 });
+
+    await saveCheckedJob(supabase, post("2"), score("good"));
+    await db.exec("UPDATE jobs SET is_interested = true WHERE job_id = '2'");
+    expect(await moveJobTo("2", "maybe")).toMatchObject({ job_state: "maybe", is_interested: null, maybe_reason: "You moved it here" });
+    await saveCheckedJob(supabase, post("2"), score("good", 95));
+    await saveCheckedJob(supabase, post("2"), score("no", 5));
+    expect(await job("2")).toMatchObject({ job_state: "maybe", is_active: true, total_score: 80 });
+  });
+
+  it("gives a job moved to Maybe two full weeks, whenever it was found", async () => {
+    const { moveJobTo } = await import("@/lib/supabase/queries");
+    await saveCheckedJob(supabase, post("1"), score("good"), new Date(Date.now() - 60 * 86_400_000));
+    await moveJobTo("1", "maybe");
+    await clearOldMaybes(supabase, new Date(Date.now() + 13 * 86_400_000));
+    expect(await job()).toMatchObject({ is_active: true });
+    await clearOldMaybes(supabase, new Date(Date.now() + 15 * 86_400_000));
+    expect(await job()).toMatchObject({ is_active: false });
+  });
+
+  it("undoes a move with the reason, the date and the interest it had", async () => {
+    const { moveJobTo } = await import("@/lib/supabase/queries");
+    await saveCheckedJob(supabase, post("1"), score("maybe"));
+    await moveJobTo("1", "list");
+    const undone = await moveJobTo("1", "maybe", { maybe_reason: "May break: Night shifts", maybe_since: null, moved_to_list_at: null, is_interested: null });
+    expect(undone).toMatchObject({ job_state: "maybe", maybe_reason: "May break: Night shifts", maybe_since: null, moved_to_list_at: null });
+  });
+
+  it("leaves a job alone that is closed or applied to", async () => {
+    const { moveJobTo } = await import("@/lib/supabase/queries");
+    await saveCheckedJob(supabase, post("1"), score("good"));
+    await db.exec("UPDATE jobs SET status = 'applied'");
+    expect(await moveJobTo("1", "maybe")).toBeNull();
+    await db.exec("UPDATE jobs SET status = 'new', is_active = false");
+    expect(await moveJobTo("1", "maybe")).toBeNull();
+    expect(await moveJobTo("nope", "list")).toBeNull();
   });
 });

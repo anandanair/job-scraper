@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_QUEUE_SQL } from "./sql/job-queue";
 import { MAYBE_JOBS_SQL } from "./sql/maybe-jobs";
+import { MAYBE_SINCE_SQL } from "./sql/maybe-since";
 import { QUEUE_VISITS_SQL } from "./sql/queue-visits";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
 import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
@@ -1034,6 +1035,16 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261226_04_maybe_jobs')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_05_maybe_since",
+    title: "Move Jobs To Maybe",
+    description: "Remembers when you put a job in Maybe yourself, so it stays there for two full weeks.",
+    sql: `${MAYBE_SINCE_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_05_maybe_since')
 ON CONFLICT DO NOTHING;`,
   },
 ];

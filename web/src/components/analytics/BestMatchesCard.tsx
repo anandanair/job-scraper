@@ -44,7 +44,7 @@ export default function BestMatchesCard({ jobs }: { jobs: Job[] }) {
             return (
               <li key={job.job_id}>
                 <Link
-                  href={`/jobs/top-matches?selectedJobId=${job.job_id}`}
+                  href={`/jobs/matches?selectedJobId=${job.job_id}`}
                   className="group flex items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted"
                 >
                   <span

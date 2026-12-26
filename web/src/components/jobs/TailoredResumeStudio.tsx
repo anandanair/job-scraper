@@ -581,10 +581,10 @@ export default function TailoredResumeStudio({
 
   const jobContext = (() => {
     const source = searchParams.get("source") || "";
-    if (source.includes("top-matches")) return "Top Matches";
+    if (source.includes("matches")) return "Matches";
+    if (source.includes("maybe")) return "Maybe";
     if (source.includes("applied")) return "Applied";
     if (source.includes("tailored")) return "Tailored";
-    if (source.includes("new")) return "New Jobs";
     return null;
   })();
 

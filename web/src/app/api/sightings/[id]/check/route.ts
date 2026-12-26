@@ -49,8 +49,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     try {
       revalidateTag("dashboard-stats", "default");
       revalidatePath("/");
-      revalidatePath("/jobs/new");
-      revalidatePath("/jobs/top-matches");
+      revalidatePath("/jobs/matches");
     } catch (e) {
       console.warn("Failed to revalidate after a rescue:", e);
     }

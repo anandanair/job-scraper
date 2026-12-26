@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MAYBE_DAYS } from "@/lib/jobs/maybe";
+import { ACTIVE_UNAPPLIED_STATUSES } from "@/lib/jobs/statuses";
 import type { JobScore } from "@/lib/scoring/from-answers";
 import { MAX_SCORE_ATTEMPTS } from "@/lib/scoring/score-one";
 import { jobRow } from "@/lib/scraper/supabase-utils";
@@ -8,9 +10,6 @@ import type { ScrapedJob } from "@/lib/scraper/types";
  * From the queue to the app: good jobs go on the list, close ones to Maybe. A job the user has
  * touched is never changed here.
  */
-
-/** Days a job stays in Maybe when the user does nothing with it. */
-const MAYBE_DAYS = 14;
 
 function check(error: { message: string } | null, doing: string): void {
   if (error) throw new Error(`Couldn't ${doing}: ${error.message}`);
@@ -28,9 +27,9 @@ export const scoreColumns = (score: Omit<JobScore, "verdict" | "reason">, now: D
   last_score_error: null,
 });
 
-/** Jobs in Maybe that the user hasn't passed on, moved or applied to. */
+/** Jobs in Maybe that the user hasn't passed on, moved to the list or applied to. */
 const untouchedMaybes = (supabase: SupabaseClient, values: Record<string, unknown>) =>
-  supabase.from("jobs").update(values).eq("job_state", "maybe").eq("status", "new").is("is_interested", null).is("moved_to_list_at", null);
+  supabase.from("jobs").update(values).eq("job_state", "maybe").in("status", ACTIVE_UNAPPLIED_STATUSES).is("is_interested", null).is("moved_to_list_at", null);
 
 /** Saves a checked job. Doing it twice changes nothing, so a visit may stop at any point. */
 export async function saveCheckedJob(supabase: SupabaseClient, post: ScrapedJob, score: JobScore, now: Date = new Date()): Promise<void> {
@@ -47,14 +46,16 @@ export async function saveCheckedJob(supabase: SupabaseClient, post: ScrapedJob,
     if (data?.length) return;
   }
   // It was a maybe before the plan changed. On the list, or touched, it stays as it is.
-  const { error } = await untouchedMaybes(supabase, verdict === "no" ? { is_active: false } : { ...scoreColumns(score, now), ...state }).eq("job_id", jobId);
+  const { error } = await untouchedMaybes(supabase, verdict === "no" ? { is_active: false } : { ...scoreColumns(score, now), ...state }).eq("job_id", jobId).is("maybe_since", null);
   check(error, "update a job in Maybe");
 }
 
 /** Takes jobs out of Maybe that the user did nothing with. They are hidden, not deleted. */
 export async function clearOldMaybes(supabase: SupabaseClient, now: Date = new Date()): Promise<void> {
   const before = new Date(now.getTime() - MAYBE_DAYS * 86_400_000).toISOString();
-  const { error } = await untouchedMaybes(supabase, { is_active: false }).eq("is_active", true).lt("scraped_at", before);
+  const { error } = await untouchedMaybes(supabase, { is_active: false })
+    .eq("is_active", true)
+    .or(`maybe_since.lt.${before},and(maybe_since.is.null,scraped_at.lt.${before})`);
   check(error, "clear old jobs from Maybe");
 }
 
