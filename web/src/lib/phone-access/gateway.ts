@@ -1,5 +1,6 @@
 import http from "http";
 import type { IncomingMessage, ServerResponse } from "http";
+import type { Duplex } from "stream";
 import {
   DEVICE_SESSION_TTL_MS,
   loadPhoneAccessConfig,
@@ -335,8 +336,11 @@ interface ForwardOptions extends GatewayRequestOptions {
   setCookies?: string[];
 }
 
-function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOptions): void {
-  const upstreamHost = opts.upstreamHost || "127.0.0.1";
+/** The request's headers as the app gets them: no spoofed identity, and the real one added. */
+function headersForApp(
+  req: IncomingMessage,
+  opts: { upstreamHost: string; upstreamPort: number; deviceId: string | null; isSecure: boolean }
+): http.OutgoingHttpHeaders {
   const headers: http.OutgoingHttpHeaders = {};
   for (const [k, v] of Object.entries(req.headers)) {
     const lower = k.toLowerCase();
@@ -354,13 +358,19 @@ function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOp
     }
     headers[lower] = v;
   }
-  headers.host = `${upstreamHost}:${opts.upstreamPort}`;
+  headers.host = `${opts.upstreamHost}:${opts.upstreamPort}`;
   if (opts.deviceId) {
     headers[PHONE_GATEWAY_HEADER] = getGatewaySecret();
     headers[PHONE_DEVICE_HEADER] = opts.deviceId;
   }
   if (req.headers.host) headers["x-forwarded-host"] = req.headers.host;
   headers["x-forwarded-proto"] = opts.isSecure ? "https" : "http";
+  return headers;
+}
+
+function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOptions): void {
+  const upstreamHost = opts.upstreamHost || "127.0.0.1";
+  const headers = headersForApp(req, { ...opts, upstreamHost });
 
   const proxyReq = http.request(
     {
@@ -405,6 +415,63 @@ function forwardToApp(req: IncomingMessage, res: ServerResponse, opts: ForwardOp
   req.pipe(proxyReq);
 }
 
+/** Next's live updates while developing. Pages don't become clickable without them. */
+const DEV_UPDATES_PATH = "/_next/hmr";
+/** Sockets taken over from a listener, which its own close() would wait for. */
+const upgradedSockets = new WeakMap<http.Server, Set<Duplex>>();
+
+/** Passes a paired phone's live updates on to the dev server, and nothing else. */
+export function handleGatewayUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer, opts: GatewayRequestOptions): void {
+  socket.on("error", () => socket.destroy());
+  const device = authenticateDeviceToken(parseCookies(req.headers.cookie)[PHONE_COOKIE_NAME], opts.metaDir);
+  const allowed =
+    device &&
+    (opts.mode !== "wifi" || isPrivateLanIp(normalizeIp(req.socket?.remoteAddress))) &&
+    resolveNormalizedPathname(req.url || "/") === DEV_UPDATES_PATH &&
+    isSameOriginCsrfSafe(req);
+  if (!allowed) {
+    socket.destroy();
+    return;
+  }
+  const upstreamHost = opts.upstreamHost || "127.0.0.1";
+  const headers = headersForApp(req, { ...opts, upstreamHost, deviceId: device.id, isSecure: opts.mode !== "wifi" });
+  const proxyReq = http.request({
+    hostname: upstreamHost,
+    port: opts.upstreamPort,
+    path: req.url,
+    headers: { ...headers, connection: "Upgrade", upgrade: req.headers.upgrade },
+  });
+  proxyReq.on("upgrade", (res, upstream, upstreamHead) => {
+    const lines = [`HTTP/1.1 ${res.statusCode} ${res.statusMessage}`];
+    for (let i = 0; i < res.rawHeaders.length; i += 2) lines.push(`${res.rawHeaders[i]}: ${res.rawHeaders[i + 1]}`);
+    socket.write(`${lines.join("\r\n")}\r\n\r\n`);
+    if (upstreamHead.length) socket.write(upstreamHead);
+    if (head.length) upstream.write(head);
+    upstream.on("error", () => socket.destroy());
+    upstream.on("close", () => socket.destroy());
+    socket.on("close", () => upstream.destroy());
+    upstream.pipe(socket).pipe(upstream);
+  });
+  proxyReq.on("response", () => socket.destroy());
+  proxyReq.on("error", () => socket.destroy());
+  socket.on("close", () => proxyReq.destroy());
+  proxyReq.end();
+}
+
+function createListener(options: () => GatewayRequestOptions): http.Server {
+  const server = http.createServer((req, res) => handleGatewayRequest(req, res, options()));
+  if (process.env.NODE_ENV === "development") {
+    const sockets = new Set<Duplex>();
+    upgradedSockets.set(server, sockets);
+    server.on("upgrade", (req, socket, head) => {
+      sockets.add(socket);
+      socket.on("close", () => sockets.delete(socket));
+      handleGatewayUpgrade(req, socket, head, options());
+    });
+  }
+  return server;
+}
+
 // --- Singleton Manager -----------------------------------------------------------------------
 
 function listenServer(
@@ -436,6 +503,7 @@ function closeServer(server: http.Server | null): Promise<void> {
     if (typeof server.closeAllConnections === "function") {
       server.closeAllConnections();
     }
+    for (const socket of upgradedSockets.get(server) ?? []) socket.destroy();
   });
 }
 
@@ -517,12 +585,7 @@ export class PhoneGatewayManager {
     for (let p = basePort; p < basePort + 20 && p <= 65535; p++) {
       // Never collide with Next.js itself.
       if (p === this.appPort) continue;
-      const srv = http.createServer((req, res) => {
-        handleGatewayRequest(req, res, {
-          mode: "wifi",
-          upstreamPort: this.appPort,
-        });
-      });
+      const srv = createListener(() => ({ mode: "wifi", upstreamPort: this.appPort }));
       try {
         const boundPort = await listenServer(srv, p, "0.0.0.0");
         this.lanServer = srv;
@@ -559,12 +622,7 @@ export class PhoneGatewayManager {
     if (this.tunnelServer && this.tunnelPort !== null) {
       return this.tunnelPort;
     }
-    const srv = http.createServer((req, res) => {
-      handleGatewayRequest(req, res, {
-        mode: "anywhere",
-        upstreamPort: this.appPort,
-      });
-    });
+    const srv = createListener(() => ({ mode: "anywhere", upstreamPort: this.appPort }));
     const boundPort = await listenServer(srv, 0, "127.0.0.1");
     this.tunnelServer = srv;
     this.tunnelPort = boundPort;
@@ -590,9 +648,7 @@ export class PhoneGatewayManager {
   async startTailscale(port = TAILSCALE_GATEWAY_PORT): Promise<void> {
     this.registerShutdown();
     if (this.tailscaleServer) return;
-    const srv = http.createServer((req, res) => {
-      handleGatewayRequest(req, res, { mode: "tailscale", upstreamPort: this.appPort });
-    });
+    const srv = createListener(() => ({ mode: "tailscale", upstreamPort: this.appPort }));
     try {
       await listenServer(srv, port, "127.0.0.1");
       this.tailscaleServer = srv;

@@ -3,9 +3,9 @@ import http from "http";
 import os from "os";
 import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
-import { handleGatewayRequest, resolveNormalizedPathname } from "./gateway";
+import { handleGatewayRequest, handleGatewayUpgrade, resolveNormalizedPathname } from "./gateway";
 import { hasPhoneMarker } from "./marker";
-import { approvePairRequest, resetPairingStateForTests } from "./pairing";
+import { approvePairRequest, claimPairCode, consumeClaimStatus, createPairSession, listPendingPairRequests, resetPairingStateForTests } from "./pairing";
 import { PHONE_DEVICE_HEADER, verifyGatewayHeader, PHONE_GATEWAY_HEADER } from "./secret";
 import { revokePairedDevice } from "./store";
 
@@ -196,5 +196,54 @@ describe("Phone Gateway end-to-end", () => {
       headers: { Cookie: deviceCookie! },
     });
     expect(revokedRes.status).toBe(401);
+  });
+});
+
+describe("live updates while developing", () => {
+  it("are passed on for a paired phone, only on their own path", async () => {
+    const metaDir = makeTempDir();
+    const seen: http.IncomingHttpHeaders[] = [];
+    const upstreamPort = await startServer((_, res) => res.end());
+    servers.at(-1)!.on("upgrade", (req, socket) => {
+      seen.push(req.headers);
+      socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\nhello");
+      socket.on("error", () => {});
+      socket.on("end", () => socket.end());
+    });
+    const gatewayPort = await startServer((_, res) => res.end());
+    servers.at(-1)!.on("upgrade", (req, socket, head) => handleGatewayUpgrade(req, socket, head, { mode: "wifi", upstreamPort, metaDir }));
+
+    const claimed = claimPairCode(createPairSession("wifi").code, "127.0.0.1", null);
+    if (!claimed.ok) throw new Error(claimed.reason);
+    approvePairRequest(listPendingPairRequests()[0].id, "Test Phone", metaDir);
+    const status = consumeClaimStatus(claimed.claimToken);
+    if (status.status !== "approved") throw new Error(status.status);
+    const cookie = `shortlisted_phone=${status.deviceToken}`;
+
+    /** What the phone gets: the first bytes after the switch, or null when the link is refused. */
+    const connect = (path: string, headers: http.OutgoingHttpHeaders) =>
+      new Promise<string | null>((resolve) => {
+        const req = http.request({ hostname: "127.0.0.1", port: gatewayPort, path, headers: { connection: "Upgrade", upgrade: "websocket", ...headers } });
+        req.on("upgrade", (_, socket, head) => {
+          socket.on("error", () => {});
+          const done = (text: string) => {
+            socket.destroy();
+            resolve(text);
+          };
+          if (head.length) done(head.toString());
+          else socket.once("data", (data) => done(data.toString()));
+        });
+        req.on("error", () => resolve(null));
+        req.end();
+      });
+
+    expect(await connect("/_next/hmr?id=1", { cookie, origin: `http://127.0.0.1:${gatewayPort}` })).toBe("hello");
+    expect(seen[0].origin).toBeUndefined();
+    expect(verifyGatewayHeader(String(seen[0][PHONE_GATEWAY_HEADER]))).toBe(true);
+
+    expect(await connect("/_next/hmr?id=1", {})).toBeNull();
+    expect(await connect("/_next/hmr?id=1", { cookie, origin: "https://evil.example" })).toBeNull();
+    expect(await connect("/api/data/restore", { cookie })).toBeNull();
+    expect(seen).toHaveLength(1);
   });
 });
