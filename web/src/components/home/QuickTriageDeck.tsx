@@ -25,6 +25,7 @@ import { classifyAtsEffort } from "@/lib/daily-sprint";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import { homeCard, sectionLabel } from "@/components/shared/surfaces";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 interface QuickTriageDeckProps {
   jobs: Job[];
@@ -93,12 +94,8 @@ export function QuickTriageDeck({
   const scrapedMs = currentJob.scraped_at ? new Date(currentJob.scraped_at).getTime() : 0;
   const isFresh = scrapedMs > 0 && (referenceTimeMs - scrapedMs) / (1000 * 60 * 60) <= 48;
 
-  const strengths = (
-    currentJob.score_breakdown?.key_strengths?.length
-      ? currentJob.score_breakdown.key_strengths
-      : currentJob.score_breakdown?.matched_skills || []
-  ).slice(0, 5);
-  const gaps = (currentJob.score_breakdown?.skill_gaps || []).slice(0, 3);
+  const strengths = reasonsFor(currentJob).slice(0, 5);
+  const gaps = reasonsAgainst(currentJob).slice(0, 3);
 
   const swipeIntent =
     dragOffset.x > SWIPE_THRESHOLD

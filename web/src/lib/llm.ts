@@ -409,7 +409,7 @@ export async function scoreJobWithResume(resumeText: string, job: JobForScoring)
  * Robust JSON extractor for LLM output across all models.
  * Strips markdown code blocks and finds the outermost JSON object.
  */
-function extractJsonFromText(text: string): any {
+export function extractJsonFromText(text: string): any {
   if (!text) throw new Error("Empty response from LLM");
 
   // 1. Try markdown code block

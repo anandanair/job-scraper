@@ -10,7 +10,9 @@ import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import PhoneHeader, { PhoneActionBar, phonePrimary, phoneSecondary, useGoBack } from "@/components/phone/PhoneHeader";
 import LikeNotes from "@/components/jobs/LikeNotes";
 import LimitNotes from "@/components/jobs/LimitNotes";
-import Points, { fitReasons } from "@/components/phone/Points";
+import ExplanationNote from "@/components/jobs/ExplanationNote";
+import type { Explanation } from "@/components/jobs/details/useExplanation";
+import Points from "@/components/phone/Points";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import { patchJob } from "@/components/home/useTriageActions";
@@ -19,6 +21,7 @@ import { clearApplyProgress } from "@/lib/apply/progress";
 import { markHomeChanged, sortedJobs } from "@/lib/home-refresh";
 import { realValue } from "@/lib/job-format";
 import { setGoneFromList } from "@/lib/jobs-list-memory";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 /** Longer descriptions start folded. */
 const SHORT_DESCRIPTION = 700;
@@ -38,6 +41,7 @@ export default function PhoneJobView({
   salary,
   foundLine,
   tools,
+  explanation,
   savingInterest,
   onToggleKeep,
 }: {
@@ -46,6 +50,7 @@ export default function PhoneJobView({
   salary: string | null;
   foundLine: string;
   tools: PhoneJobTool[];
+  explanation: Explanation;
   savingInterest: boolean;
   onToggleKeep: () => Promise<void>;
 }) {
@@ -60,8 +65,9 @@ export default function PhoneJobView({
   const applied = APPLIED_STATUSES.includes(job.status as AppliedStatus);
   const busy = savingInterest || saving !== null;
   const score = job.total_score ?? job.resume_score;
-  const reasons = fitReasons(job);
-  const { skill_gaps: gaps = [], red_flags: flags = [], actionable_advice: tip } = job.score_breakdown ?? {};
+  const reasons = reasonsFor(job);
+  const gaps = reasonsAgainst(job);
+  const { red_flags: flags = [], actionable_advice: tip } = job.score_breakdown ?? {};
   const facts = [realValue(job.location), realValue(job.workplace_type), realValue(job.level)].filter(Boolean);
 
   /** Saves the decision and returns to the list or the sorting screen, which then leaves this job out. */
@@ -148,6 +154,7 @@ export default function PhoneJobView({
         )}
 
         <div className="mt-6 flex flex-col gap-6">
+          <ExplanationNote explanation={explanation} large />
           <LimitNotes job={job} large />
           <LikeNotes job={job} large />
           {reasons.length > 0 && <Points kind="fit" items={reasons} full />}

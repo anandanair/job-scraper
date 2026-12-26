@@ -5,7 +5,10 @@ import { AlertTriangle, Check, Lightbulb, Loader2, RefreshCw, Star } from "lucid
 import LikeNotes from "@/components/jobs/LikeNotes";
 import LimitNotes from "@/components/jobs/LimitNotes";
 import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
+import ExplanationNote from "@/components/jobs/ExplanationNote";
+import { needsExplanation, reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 import type { Job } from "@/types";
+import type { Explanation } from "./useExplanation";
 
 const PREVIEW_SKILLS = 8;
 
@@ -18,13 +21,14 @@ function tone(score: number) {
 
 interface MatchCardProps {
   job: Job;
+  explanation: Explanation;
   isRescoring: boolean;
   onRescore: () => void;
   onOpenCompany: () => void;
 }
 
 /** Match score, skills you have vs. gaps, things to know and the AI's tip. */
-export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }: MatchCardProps) {
+export default function MatchCard({ job, explanation, isRescoring, onRescore, onOpenCompany }: MatchCardProps) {
   const score = job.total_score ?? job.resume_score;
   const breakdown = job.score_breakdown;
   const matched = breakdown?.matched_skills ?? [];
@@ -116,6 +120,21 @@ export default function MatchCard({ job, isRescoring, onRescore, onOpenCompany }
         </p>
       )}
 
+      <ExplanationNote explanation={explanation} className="mt-3" />
+      {needsExplanation(job) && (
+        <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-foreground-secondary">
+          {reasonsFor(job).map((point) => (
+            <li key={point} className="flex gap-1.5">
+              <Check className="mt-0.5 size-3 shrink-0 text-success" aria-hidden /> {point}
+            </li>
+          ))}
+          {reasonsAgainst(job).map((point) => (
+            <li key={point} className="flex gap-1.5">
+              <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden /> {point}
+            </li>
+          ))}
+        </ul>
+      )}
       <LimitNotes job={job} className="mt-3" />
       <LikeNotes job={job} className="mt-3" />
 

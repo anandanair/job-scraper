@@ -1,3 +1,4 @@
+import { formatResumeToText } from "@/lib/llm";
 import { enabledDirections, NO_VISA_NEEDED, type PlanSeniority, type SearchPlan, type WorkMode } from "@/lib/plan/types";
 import { parseFuzzyYear } from "@/lib/resume-tailor-guardrails";
 import type { Experience, Resume } from "@/types";
@@ -103,6 +104,30 @@ export function personText(resume: Partial<Resume> | null, plan: SearchPlan): st
     .join("\n");
   assertNoPrivateDetails(text, own);
   return text;
+}
+
+/** Several lines of text about the person without their private details. Checked before it is returned. */
+export function withoutPrivateDetails(text: string, resume: Partial<Resume> | null): string {
+  const own = resume ?? {};
+  const cleaned = text
+    .split("\n")
+    .map((line) => `${/^\s*/.exec(line)![0]}${clean(line, own)}`.trimEnd())
+    .join("\n");
+  assertNoPrivateDetails(cleaned, own);
+  return cleaned;
+}
+
+/** The resume the main AI explains jobs with: employers, dates, education and projects, but not who they are or how to reach them. */
+export function profileText(resume: Partial<Resume>): string {
+  const work = {
+    ...resume,
+    name: "",
+    location: "",
+    links: undefined,
+    header_note: "",
+    projects: (resume.projects ?? []).map((project) => ({ ...project, url: "" })),
+  };
+  return withoutPrivateDetails(formatResumeToText(work).replace(/^Name:.*\n/, ""), resume);
 }
 
 const WORK_MODES: Record<WorkMode, string> = {

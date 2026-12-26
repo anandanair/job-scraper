@@ -59,6 +59,8 @@ export interface JobLimitCheck {
   /** broken: the quote is really in the posting. unclear: only a hint, so no score changes. */
   status: "broken" | "unclear";
   quote: string | null;
+  /** What the sorter said, once the main AI has read the post too. The score follows the sorter. */
+  sorter?: "broken" | "unclear" | "fine";
 }
 
 /** One thing the user would like, checked against a job posting. */
@@ -75,6 +77,8 @@ export interface JobLikeCheck {
 export interface ScoreBreakdown {
   /** Set when the score comes from the sorter's answers. The main AI only adds the explanation. */
   scored_by?: "sorter";
+  /** When the main AI's explanation was added (skills, gaps, tips and the lines from the post). */
+  explained_at?: string;
   hard_skills_score?: number;
   experience_score?: number;
   seniority_score?: number;

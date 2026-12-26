@@ -34,7 +34,7 @@ export function salaryText(job: JobForScoring): string {
 export const postingText = (job: JobForScoring): string =>
   [job.job_title, job.company, job.level, job.location, salaryText(job), job.description].filter(Boolean).join("\n");
 
-function wantBlock(plan: SearchPlan): string {
+export function wantBlock(plan: SearchPlan): string {
   const place = plan.locations[0];
   const line = (label: string, value: string | undefined) => (value ? `- ${label}: ${value}` : "");
   const levels: Record<string, string> = {

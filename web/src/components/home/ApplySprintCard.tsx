@@ -31,6 +31,7 @@ import { jobFormUrl } from "@/lib/apply/job-link";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
 import MarkdownRenderer from "@/components/jobs/MarkdownRenderer";
 import { homeCard, iconPill, sectionLabel, segmentItem, segmentTrack } from "@/components/shared/surfaces";
+import { reasonsAgainst, reasonsFor } from "@/lib/scoring/explained";
 
 type CardTab = "highlights" | "description" | "intel";
 
@@ -102,14 +103,10 @@ export function ApplySprintCard({
   const isFresh = ageHours <= 48;
 
   const breakdown = job.score_breakdown;
-  const strengths = (
-    breakdown?.key_strengths && breakdown.key_strengths.length > 0
-      ? breakdown.key_strengths
-      : breakdown?.matched_skills || []
-  ).slice(0, 6);
+  const strengths = reasonsFor(job).slice(0, 6);
   const matchedSkills = (breakdown?.matched_skills || []).slice(0, 8);
-  const gaps = (breakdown?.skill_gaps || []).slice(0, 4);
-  const redFlags = [...brokenLimits(job).map((l) => `Breaks a limit: ${l.limit}`), ...(breakdown?.red_flags || [])].slice(0, 3);
+  const gaps = reasonsAgainst(job).slice(0, 4);
+  const redFlags = [...brokenLimits(job).map((l) => `${l.quote ? "Breaks" : "May break"} a limit: ${l.limit}`), ...(breakdown?.red_flags || [])].slice(0, 3);
   const companyIntel = breakdown?.company_intel;
 
   const downloadFilename = buildResumePdfFilename(candidateName, job.company, job.job_title);

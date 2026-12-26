@@ -29,6 +29,7 @@ import { Job } from "@/types";
 import { useCoverLetter, useHasCoverLetter } from "@/components/cover-letter/CoverLetterProvider";
 import ApplySteps from "./ApplySteps";
 import MatchCard from "./MatchCard";
+import { useExplanation } from "./useExplanation";
 import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
@@ -74,6 +75,7 @@ export default function JobDetailView({
     onJobChangeRef.current?.(job);
     updateRememberedJob(job.job_id, job);
   }, [job]);
+  const explanation = useExplanation(job, (score_breakdown) => setJob((prev) => ({ ...prev, score_breakdown })));
   // The list keeps itself in sync, so only the full page reloads server data.
   const refreshPage = () => {
     if (!isPane) router.refresh();
@@ -454,6 +456,7 @@ export default function JobDetailView({
   const matchCard = (
     <MatchCard
       job={job}
+      explanation={explanation}
       isRescoring={isRescoring}
       onRescore={handleRescore}
       onOpenCompany={() => setIsCompanyIntelOpen(true)}
@@ -595,6 +598,7 @@ export default function JobDetailView({
         salary={salary}
         foundLine={foundLine}
         tools={phoneTools}
+        explanation={explanation}
         savingInterest={isUpdatingInterest}
         onToggleKeep={() => handleSetInterest(true)}
       />

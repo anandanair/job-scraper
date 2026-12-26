@@ -41,10 +41,12 @@ export default function LikeNotes({ job, large = false, className = "" }: { job:
                           {l.source === "company" ? "About the company" : "The post says"}: “{l.quote}”
                         </span>
                       ) : (
-                        <span className="text-subtle-foreground" aria-hidden>
-                          {" "}
-                          · not mentioned
-                        </span>
+                        l.status === "unknown" && (
+                          <span className="text-subtle-foreground" aria-hidden>
+                            {" "}
+                            · not mentioned
+                          </span>
+                        )
                       )}
                     </span>
                   </li>
