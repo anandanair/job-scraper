@@ -166,6 +166,8 @@ Spend AI only where it's likely to pay off, for every source.
 
 ## Phase 6: Learning loops
 
+> A first part comes with Phase 2 (decided 2026-12-26): suggestions to change the plan, based on the jobs the user marks. See [phase-2-job-queue.md](phase-2-job-queue.md#learning-from-the-users-marks).
+
 - [ ] Choose searches and sources with a bandit: most of the budget on what works, about 20% on trying new ones
 - [ ] Weekly planner review: the AI reads the per-query stats and proposes changes with reasons (add a title, drop a dead search, re-weight a family). The user approves (A3)
 - [ ] Mine good matches: new titles become candidate searches, and companies that keep producing good matches get offered for direct board tracking (A6)
