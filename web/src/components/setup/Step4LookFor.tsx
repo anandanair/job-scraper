@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Clock, GitFork, Loader2, Lock, MessagesSquare, Rocket } from "lucide-react";
 import { AppSettings } from "@/types";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
-import { getDefaultScheduleTime, isValidTimezone } from "@/lib/schedule-utils";
+import { isValidTimezone } from "@/lib/schedule-utils";
 import { basicsFromPlan, type Interview } from "@/lib/plan/interview/types";
 import { preparePlan } from "@/lib/plan/prepare";
 import type { PlanView } from "@/lib/plan/service";
@@ -21,19 +21,10 @@ import { SetupStepLayout, setupCard, setupGhostButton, setupPrimaryButton, setup
 
 export type FinishedAutomationMode = "local" | "github" | "manual";
 
-interface GitHubDialogProps {
-  supabaseUrl?: string;
-  supabaseServiceRoleKey?: string;
-  llmApiKey?: string;
-  llmModel?: string;
-  llmTier?: "free" | "paid";
-  llmProvider?: string;
-  initialResumesPerDay?: number;
-}
-
 interface Step4LookForProps {
   initialSettings?: AppSettings | null;
-  githubProps: GitHubDialogProps;
+  /** What GitHub needs to reach the database. */
+  githubProps: { supabaseUrl?: string; supabaseServiceRoleKey?: string };
   /** Data is kept on this computer: GitHub cloud runs can't reach it. */
   localDatabase?: boolean;
   onBack: () => void;
@@ -192,13 +183,9 @@ export function Step4LookFor({
       setPlan(saved.plan);
       setSavedPlan(saved.plan);
 
-      const time = getDefaultScheduleTime(timezone);
       const automationMode: FinishedAutomationMode = githubConnected ? "github" : localSupported ? "local" : "manual";
       await postJson("/api/settings", {
         schedule_timezone: timezone,
-        // Only the search on GitHub starts at one time a day.
-        schedule_hour: initialSettings?.schedule_hour ?? time.hour,
-        schedule_minute: initialSettings?.schedule_minute ?? time.minute,
         automation_mode: automationMode,
       });
 
@@ -317,7 +304,7 @@ export function Step4LookFor({
                 <span className="flex size-8 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
                   <GitFork className="size-4" />
                 </span>
-                Finds jobs once a day on GitHub, also when this computer is off.
+                Finds jobs through the day on GitHub, also when this computer is off.
               </p>
             ) : localSupported ? (
               <div className="flex flex-wrap items-center justify-between gap-3">

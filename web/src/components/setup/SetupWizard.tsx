@@ -243,11 +243,6 @@ export default function SetupWizard({
                   githubProps={{
                     supabaseUrl: connectedSupabaseUrl,
                     supabaseServiceRoleKey: connectedServiceRoleKey,
-                    llmApiKey: aiConfig.apiKey,
-                    llmModel: aiConfig.model,
-                    llmTier: aiConfig.tier,
-                    llmProvider: aiConfig.provider,
-                    initialResumesPerDay: aiConfig.resumesPerDay ?? undefined,
                   }}
                 />
               )}

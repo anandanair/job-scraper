@@ -5,7 +5,7 @@ import { GitFork, Globe, Laptop, Lock, MapPin, PauseCircle } from "lucide-react"
 import { toast } from "sonner";
 import { GitHubAutomationDialog } from "@/components/setup/GitHubAutomationDialog";
 import { AppSelect } from "@/components/ui/app-select";
-import { getDefaultScheduleTime, isValidTimezone, normalizeTimezone } from "@/lib/schedule-utils";
+import { isValidTimezone, normalizeTimezone } from "@/lib/schedule-utils";
 import type { AppSettings, AutomationMode } from "@/types";
 import { SettingsCard } from "../SettingsPrimitives";
 import type { GitRepoInfo } from "./repo";
@@ -32,7 +32,7 @@ export interface LocalSchedule {
 
 const HOW: Record<AutomationMode, string> = {
   local: "Looks for jobs a little every hour while this computer is on. That is gentler on the job sites than one big search a day.",
-  github: "Looks for jobs once a day on GitHub, also when this computer is off.",
+  github: "Looks for jobs a little every hour on GitHub, also when this computer is off.",
   manual: "Looks for jobs only when you press Find new jobs.",
 };
 
@@ -108,13 +108,7 @@ export default function WhereItRuns({
     }
   };
 
-  const handleTimezoneChange = (newTz: string) => {
-    // The search on GitHub still starts at one time a day.
-    const def = getDefaultScheduleTime(newTz);
-    onChange("schedule_timezone", newTz);
-    onChange("schedule_hour", def.hour);
-    onChange("schedule_minute", def.minute);
-  };
+  const handleTimezoneChange = (newTz: string) => onChange("schedule_timezone", newTz);
 
   const handleDetectBrowserTimezone = () => {
     try {
@@ -153,9 +147,6 @@ export default function WhereItRuns({
           void onScheduleChanged();
           toast.success("Shortlisted now looks for jobs on GitHub.");
         }}
-        llmModel={settings.llm_model || undefined}
-        llmProvider={settings.llm_provider || undefined}
-        llmTier={(settings.llm_tier as "free" | "paid" | undefined) || undefined}
       />
       <div>
         <h3 className="text-sm font-semibold text-foreground">When and where</h3>
@@ -220,7 +211,7 @@ export default function WhereItRuns({
                 <Lock className="size-3" /> Needs your data in the cloud.
               </span>
             ) : (
-              "Also when this computer is off."
+              "A little every hour, also when this computer is off."
             )}
           </p>
         </button>

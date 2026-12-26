@@ -23,7 +23,7 @@ function getEnvCredentials() {
 
 function detectGitRemote(): { owner?: string; repo?: string; isUpstream: boolean } {
   try {
-    // 1. Check if configured in environment first (e.g. from Step 5 fork)
+    // 1. Check if configured in environment first (set when the fork was connected)
     const diskEnv = readEnvFiles();
     const envOwner = diskEnv.GITHUB_REPO_OWNER || process.env.GITHUB_REPO_OWNER;
     const envRepo = diskEnv.GITHUB_REPO_NAME || process.env.GITHUB_REPO_NAME;
@@ -137,7 +137,7 @@ export async function POST(req: Request) {
 
     if (!token) {
       return NextResponse.json(
-        { error: "GitHub Personal Access Token is required." },
+        { error: "Paste your GitHub access token first." },
         { status: 400 }
       );
     }
@@ -148,7 +148,7 @@ export async function POST(req: Request) {
 
     if (!finalUrl || !finalKey) {
       return NextResponse.json(
-        { error: "Supabase connection details not found. Please complete Step 1 first." },
+        { error: "Shortlisted isn't connected to your Supabase project yet." },
         { status: 400 }
       );
     }
@@ -168,7 +168,7 @@ export async function POST(req: Request) {
     if (!userRes.ok) {
       const errData = await userRes.json().catch(() => ({}));
       return NextResponse.json(
-        { error: `GitHub Authentication Failed: ${errData.message || userRes.statusText}. Please verify token has 'repo' and 'workflow' scopes.` },
+        { error: `GitHub didn't accept this token (${errData.message || userRes.statusText}). Create a new one with "repo" and "workflow" ticked.` },
         { status: 401 }
       );
     }
@@ -218,7 +218,7 @@ export async function POST(req: Request) {
       if (!forkRes.ok && forkRes.status !== 202) {
         const forkErr = await forkRes.json().catch(() => ({}));
         return NextResponse.json(
-          { error: `Failed to auto-fork repository: ${forkErr.message || forkRes.statusText}` },
+          { error: `GitHub couldn't make your copy: ${forkErr.message || forkRes.statusText}` },
           { status: 400 }
         );
       }
@@ -269,7 +269,7 @@ export async function POST(req: Request) {
     if (!pubKeyRes.ok) {
       const keyErr = await pubKeyRes.json().catch(() => ({}));
       return NextResponse.json(
-        { error: `Could not access GitHub Actions Secrets on ${targetOwner}/${targetRepo}: ${keyErr.message || pubKeyRes.statusText}. Ensure token has 'repo' and 'workflow' scopes.` },
+        { error: `This token can't change ${targetOwner}/${targetRepo} (${keyErr.message || pubKeyRes.statusText}). Create a new one with "repo" and "workflow" ticked.` },
         { status: 403 }
       );
     }
@@ -338,10 +338,9 @@ export async function POST(req: Request) {
       console.warn("Notice enabling repository Actions permissions:", e);
     }
 
-    // 6. Enable all 5 automation workflows
+    // 6. Enable the workflows. score_jobs.yml has nothing to do any more: jobs are scored when they are read.
     const workflowsToEnable = [
       "scrape_jobs.yml",
-      "score_jobs.yml",
       "hourly_resume_customization.yml",
       "job_manager.yml",
       "sync_upstream.yml",
@@ -361,7 +360,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // 7. Dispatch the initial Job Scraper run immediately so new jobs are populated right away
+    // 7. Look for jobs right away instead of at the next full hour
     let workflowDispatched = false;
     try {
       const dispatchRes = await fetch(
@@ -427,12 +426,11 @@ export async function POST(req: Request) {
       actionsEnabled,
       workflowDispatched,
       localRemoteUpdated,
-      message: `Successfully configured secrets and initiated cloud scraper on ${targetOwner}/${targetRepo}!`,
     });
   } catch (error: any) {
     console.error("Error in /api/setup/github:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to sync secrets to GitHub." },
+      { error: error.message || "Couldn't connect GitHub. Try again." },
       { status: 500 }
     );
   }

@@ -22,42 +22,11 @@ const TASKS: { workflowId: AutomationWorkflowId; name: string; description: stri
   { workflowId: "job_manager", name: "Clean up expired jobs", description: "Checks older jobs and hides the ones that closed." },
 ];
 
-/** The workflows on GitHub, which still do one big search a day. */
-const WORKFLOWS: {
-  id: string;
-  workflowId: AutomationWorkflowId;
-  name: string;
-  cron: string;
-  description: string;
-}[] = [
-  {
-    id: "scrape_jobs.yml",
-    workflowId: "scrape_jobs",
-    name: "Find new jobs",
-    cron: "12 * * * *",
-    description: "Scans your active job boards for fresh postings.",
-  },
-  {
-    id: "score_jobs.yml",
-    workflowId: "score_jobs",
-    name: "Score new jobs",
-    cron: "17 */4 * * *",
-    description: "Evaluates unscored jobs against your resume and preferences.",
-  },
-  {
-    id: "hourly_resume_customization.yml",
-    workflowId: "customize_resumes",
-    name: "Tailor resumes",
-    cron: "47 */4 * * *",
-    description: "Creates tailored resume versions for jobs you marked as interested.",
-  },
-  {
-    id: "job_manager.yml",
-    workflowId: "job_manager",
-    name: "Clean up expired jobs",
-    cron: "25 17 * * *",
-    description: "Checks job links and archives closed or outdated postings.",
-  },
+/** The workflows on GitHub. */
+const WORKFLOWS = [
+  { id: "scrape_jobs.yml", name: "Find new jobs", when: "Every hour" },
+  { id: "hourly_resume_customization.yml", name: "Tailor resumes", when: "Every 4 hours" },
+  { id: "job_manager.yml", name: "Clean up expired jobs", when: "Once a day" },
 ];
 
 /** Starts a task on this computer now. */
@@ -283,15 +252,13 @@ export default function RunTasks({ repoInfo, onGitHub, canRunAll }: { repoInfo: 
             </label>
           </div>
           {onGitHub && (
-            <div className="grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2 border-t border-border pt-3 sm:grid-cols-3">
               {WORKFLOWS.map((wf) => (
                 <div
                   key={wf.id}
                   className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-2"
                 >
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {wf.cron}
-                  </span>
+                  <span className="text-[11px] text-muted-foreground">{wf.when}</span>
                   <a
                     href={`https://github.com/${repoPath(repoInfo)}/actions/workflows/${wf.id}`}
                     target="_blank"
