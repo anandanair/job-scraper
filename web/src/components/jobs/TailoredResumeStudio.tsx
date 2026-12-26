@@ -584,7 +584,7 @@ export default function TailoredResumeStudio({
     if (source.includes("matches")) return "Matches";
     if (source.includes("maybe")) return "Maybe";
     if (source.includes("applied")) return "Applied";
-    if (source.includes("tailored")) return "Tailored";
+    if (source.includes("interested") || source.includes("tailored")) return "Interested";
     return null;
   })();
 

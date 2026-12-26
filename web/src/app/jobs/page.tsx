@@ -6,6 +6,6 @@ export const dynamic = "force-dynamic";
 /** Opens the list most likely to lead to an application. */
 export default async function JobsIndexPage() {
   const counts = await getJobsTabCounts().catch(() => null);
-  if (counts?.tailoredCount) redirect("/jobs/tailored");
+  if (counts?.readyCount) redirect("/jobs/interested");
   redirect("/jobs/matches");
 }

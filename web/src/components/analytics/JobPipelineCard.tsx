@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Archive, FileClock, FileSignature, Inbox, Star } from "lucide-react";
+import { Archive, FileClock, Inbox, Star, ThumbsUp } from "lucide-react";
 import type { DashboardStats } from "@/types";
 import { card, cardHint, cardTitle, sectionLabel } from "./ui";
 
@@ -7,14 +7,14 @@ interface JobPipelineCardProps {
   stats: DashboardStats;
   matchesCount: number;
   maybeCount: number;
-  tailoredCount: number;
+  interestedCount: number;
 }
 
-export default function JobPipelineCard({ stats, matchesCount, maybeCount, tailoredCount }: JobPipelineCardProps) {
+export default function JobPipelineCard({ stats, matchesCount, maybeCount, interestedCount }: JobPipelineCardProps) {
   const stages = [
     { label: "Maybe", value: maybeCount, href: "/jobs/maybe", icon: Inbox, tone: "bg-info-soft text-info" },
     { label: "Matches", value: matchesCount, href: "/jobs/matches", icon: Star, tone: "bg-primary-soft text-primary" },
-    { label: "Resume tailored", value: tailoredCount, href: "/jobs/tailored", icon: FileSignature, tone: "bg-success-soft text-success" },
+    { label: "Interested", value: interestedCount, href: "/jobs/interested", icon: ThumbsUp, tone: "bg-success-soft text-success" },
   ];
 
   const sources = [

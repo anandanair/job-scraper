@@ -53,6 +53,7 @@ The run on 2026-12-24 showed these problems:
 | 23 | We go on after the second check, which did not pass, because the results are better than the old search and real use will tell more. See [Second check](#second-check-2026-12-26). | User, 2026-12-26 |
 | 24 | Languages come from the resume and are asked with the basics. A job that needs another language goes to Maybe with the reason, not to "no". | User, 2026-12-26 |
 | 25 | The Jobs page has three tabs: Ready to apply, Matches (Best matches and New together) and Maybe. | User, 2026-12-26 |
+| 26 | "Ready to apply" becomes **Interested**: every job with a thumbs up, marked "Writing resume" or "Resume ready". These jobs leave Matches, so each job is in one tab. Replaces the first tab in 25. | User, 2026-12-26 |
 
 ## What we tested (2026-12-25)
 
@@ -239,9 +240,9 @@ Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tab
 
 ## Screens
 
-- **Jobs:** three tabs, Ready to apply, Matches and Maybe. Maybe shows the reason on each job, when it leaves, and "Add to my list".
+- **Jobs:** three tabs, Matches (to decide), Interested (thumbs up, with how the resume is coming along) and Maybe. A job is in one tab only. Maybe shows the reason on each job, when it leaves, and "Add to Matches". Asking for a resume by hand also marks the job as interested.
 - **Status line:** "12 promising jobs waiting, 6 good matches today, next check around 3 PM". It counts promising titles only: up to 240 LinkedIn listings a day come in and 40 are opened, so the whole queue would only grow.
-- **Job page:** score and yes/no answers at once; the explanation appears when the main AI finishes. If its limit is spent, the page says so and offers Try again. When it disagrees about a deal-breaker: the line from the post, and "Move to Maybe" or "Add to my list". Also a "Research this company" button.
+- **Job page:** score and yes/no answers at once; the explanation appears when the main AI finishes. If its limit is spent, the page says so and offers Try again. When it disagrees about a deal-breaker: the line from the post, and "Move to Maybe" or "Add to Matches". Also a "Research this company" button.
 - **Plan suggestions:** one card at a time, on Jobs and on the plan page: the pattern, the jobs behind it, "See the change" and "Not now".
 - **First 10 jobs:** one job at a time with Good, Maybe and No, and Skip.
 - **Report, per day:** found, waiting, opened, good, maybe and not a fit, by site and by kind of work, with reasons and "Add anyway". It says plainly when the AI or a site wasn't available.
@@ -319,7 +320,7 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 **5. Screens.** Maybe tab, status line, job page, daily report, Settings and setup. Phone screens too.
 
 *Built 2026-12-26 (migration `20261226_05_maybe_since`). The user still has to try the screens.*
-- *Matches shows every job on the list, best first. Old links to New and Best matches open it. "Add to my list" only moves a job; "Move to Maybe" gives it a full 14 days. Both have Undo, and a visit never moves such a job back.*
+- *Matches shows every job on the list, best first. Old links to New and Best matches open it. "Add to Matches" only moves a job; "Move to Maybe" gives it a full 14 days. Both have Undo, and a visit never moves such a job back.*
 - *When the main AI sees a limit differently, the job page shows the line from the post and the button to move the job.*
 - *Status line on Home and Jobs. The daily report goes back 14 days, by site and by kind of work, with the jobs left out and "Add anyway". If the post's text isn't saved, the page is opened first, and that counts toward the site's daily limit.*
 - *Goals are kept in `max_jobs_per_search` as `goal_<site>`. Sites without a choice share what is left of the 30. A slider stops when the 30 are given out and never moves another one (changed after the user's test).*

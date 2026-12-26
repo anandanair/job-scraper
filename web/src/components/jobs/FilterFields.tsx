@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Check } from "lucide-react";
 import { INTEREST_OPTIONS, PROVIDER_OPTIONS, type FilterOption, type JobFilters } from "./useJobFilters";
 
@@ -21,10 +22,14 @@ export default function FilterFields({
   filters: JobFilters;
   onChange: (part: Partial<JobFilters>) => void;
 }) {
+  // Everything in Interested has a thumbs up already.
+  const allLiked = usePathname() === "/jobs/interested";
   return (
     <div className="divide-y divide-border/70">
       <Choices title="Where it's from" options={PROVIDER_OPTIONS} value={filters.provider} onPick={(provider) => onChange({ provider })} />
-      <Choices title="Your interest" options={INTEREST_OPTIONS} value={filters.interest} onPick={(interest) => onChange({ interest })} />
+      {!allLiked && (
+        <Choices title="Your answer" options={INTEREST_OPTIONS} value={filters.interest === "false" ? "false" : "all"} onPick={(interest) => onChange({ interest })} />
+      )}
       <Choices
         title="Match score"
         options={SCORE_OPTIONS}

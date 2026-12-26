@@ -254,7 +254,7 @@ function JobLine({ row, onAdded }: { row: ReportRow; onAdded: () => void }) {
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || "Couldn't add this job. Try again.");
       onAdded();
-      toast.success("Added to your list", { action: { label: "Open", onClick: () => router.push(jobHref) } });
+      toast.success("Added to Matches", { action: { label: "Open", onClick: () => router.push(jobHref) } });
       router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't add this job. Try again.");

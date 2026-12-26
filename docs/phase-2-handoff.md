@@ -45,10 +45,10 @@ In the worktree app on port 3000 (`npm run dev` in `web/`). The database is up t
 
 **On the computer**
 - [ ] Find new jobs: watch the progress, press Stop once. Do this first, because no jobs are waiting yet
-- [ ] Jobs: Matches and Maybe. Move a job each way, and press Undo
+- [ ] Jobs: Matches, Interested and Maybe. A thumbs up moves a job to Interested, where its row says "Writing resume" and then "Resume ready". Move a job each way, and press Undo
 - [ ] Status line on Home: open the day's report, and press "Add anyway" on a job
 - [ ] Open a job that has a score: the explanation appears. Try "Score again" and "Research this company"
-- [ ] Mark a job as interested: the button changes at once, and the page shows the resume being written
+- [ ] Mark a job as interested: the button changes at once, and "See it" opens it in Interested with the resume being written
 - [ ] Add a job from a link
 - [ ] Settings → Finding Jobs: with more than one job site on, a goal stops when all 30 are given out, and the others stay as they are
 - [ ] Settings → AI Model: "Test sorting"
@@ -60,7 +60,7 @@ In the worktree app on port 3000 (`npm run dev` in `web/`). The database is up t
 
 **Setup** (optional): its two AI screens need an empty data folder. Ask Claude to prepare one.
 
-**After the first round (2026-12-26):** the user tried the list and sent nine points. All are fixed except one that is open: whether "Ready to apply" should stay, because its jobs are also in Matches. What to try again: Find new jobs (time left, and why it stopped), the thumbs up, the goals, the planning screen's buttons, and the whole phone list.
+**After the first round (2026-12-26):** the user tried the list and sent nine points. All are fixed. "Ready to apply" is now Interested (decision 26). What to try again: the Interested tab, Find new jobs (time left, and why it stopped), the thumbs up, the goals, the planning screen's buttons, and the whole phone list.
 
 ## What is left
 

@@ -35,7 +35,7 @@ export default function MoveCard({ job, moving, onMove, large = false }: { job: 
         }`}
       >
         {moving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <ListPlus className="size-3.5" aria-hidden />}
-        {to === "list" ? "Add to my list" : "Move to Maybe"}
+        {to === "list" ? "Add to Matches" : "Move to Maybe"}
       </button>
     </section>
   );

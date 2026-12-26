@@ -33,6 +33,7 @@ import MatchCard from "./MatchCard";
 import MoveCard from "../MoveCard";
 import { useMoveJob } from "../useMoveJob";
 import { isMaybe } from "@/lib/jobs/maybe";
+import { listOf } from "@/lib/jobs/lists";
 import { useExplanation } from "./useExplanation";
 import { useResumeStatus } from "./useResumeStatus";
 import PhoneJobView from "@/components/phone/job/PhoneJobView";
@@ -51,7 +52,7 @@ export interface JobDetailViewProps {
   /** Pane only: the job was marked applied / passed on (the list removes it). */
   onApplied?: (job: Job) => void;
   onPassed?: (job: Job) => void;
-  /** Pane only: the job went to the list or to Maybe, or back with Undo. */
+  /** Pane only: the job went to another list, or back with Undo. */
   onMoved?: (job: Job) => void;
   /** Pane only: an Undo brought the job back. */
   onRestored?: (job: Job) => void;
@@ -124,7 +125,7 @@ export default function JobDetailView({
   const backLabel = useMemo(() => {
     if (!source) return "Back";
     if (source.includes("/applied")) return "Back to Applications";
-    if (/\/jobs\/(matches|maybe|tailored)/.test(source)) return "Back to Jobs";
+    if (/\/jobs\/(matches|interested|maybe|tailored)/.test(source)) return "Back to Jobs";
     return "Back";
   }, [source]);
 
@@ -178,7 +179,9 @@ export default function JobDetailView({
       const data = await tailorResume(job.job_id);
       markJobMutated(job.job_id);
       setJob((prev) => withTailoredResume(prev, data));
-      toast.success("Resume tailored", { description: "Open it to review, then apply." });
+      toast.success("Resume tailored", {
+        description: job.is_interested ? "Open it to review, then apply." : "Open it to review, then apply. The job is in Interested now.",
+      });
       refreshPage();
     } catch (err: any) {
       console.error("Error generating resume:", err);
@@ -255,6 +258,36 @@ export default function JobDetailView({
     }
   };
 
+  /** Says which list a job went to after a thumbs up, or after taking it back. */
+  const announceInterest = (before: Job, { title, description, see }: { title: string; description?: string; see?: () => void }) => {
+    toast.success(title, {
+      description,
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          markJobMutated(before.job_id);
+          const res = await fetch(`/api/jobs/${before.job_id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_interested: before.is_interested ?? null }),
+          }).catch(() => null);
+          if (!res?.ok) {
+            toast.error("Couldn't undo that. Check your connection and try again.");
+            return;
+          }
+          const back = { ...before, ...((await res.json()) as Job) };
+          setGoneFromList(before.job_id, before.is_interested === false);
+          updateRememberedJob(before.job_id, back);
+          setJob(back);
+          onMoved?.(back);
+          refreshPage();
+        },
+      },
+      cancel: see && { label: "See it", onClick: see },
+      duration: 8000,
+    });
+  };
+
   const handleSetInterest = async (newInterestValue: boolean | null) => {
     setIsUpdatingInterest(true);
     markJobMutated(job.job_id);
@@ -279,10 +312,20 @@ export default function JobDetailView({
       const updatedJob: Job = await response.json();
       setGoneFromList(job.job_id, finalInterestValue === false);
       setJob((prev) => ({ ...prev, ...updatedJob }));
-      if (isMaybe(job) && !isMaybe(updatedJob)) {
-        updateRememberedJob(job.job_id, updatedJob);
-        onMoved?.({ ...job, ...updatedJob });
-        announce(job, "list");
+      const saved = { ...job, ...updatedJob };
+      const list = listOf(saved);
+      if (list && list !== listOf(job)) {
+        updateRememberedJob(job.job_id, saved);
+        onMoved?.(saved);
+        const liked = list === "interested";
+        const text = {
+          title: liked ? "Moved to Interested" : list === "matches" ? "Back in Matches" : "Back in Maybe",
+          description: liked && !saved.customized_resume_id ? "You can follow its resume there." : undefined,
+          // The pane goes on to the next job. On its own page the job stays open.
+          see: liked && isPane ? () => router.push(`/jobs/interested?selectedJobId=${encodeURIComponent(job.job_id)}`) : undefined,
+        };
+        if (isMaybe(job) && !isMaybe(saved)) announce(job, "list", text);
+        else announceInterest(job, text);
         refreshPage();
         return;
       }
@@ -298,7 +341,10 @@ export default function JobDetailView({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ is_interested: job.is_interested ?? null }),
               });
-              if (res.ok) onRestored?.({ ...job });
+              if (res.ok) {
+                setGoneFromList(job.job_id, false);
+                onRestored?.({ ...job });
+              }
               else toast.error("Couldn't undo");
             },
           },
@@ -517,7 +563,7 @@ export default function JobDetailView({
             icon: <CircleHelp className="size-4" />,
             title: "Move to Maybe",
             short: "Maybe",
-            hint: "Keep it apart from your list for two weeks",
+            hint: "Keep it apart from your matches for two weeks",
             onClick: () => void move(job, "maybe"),
           },
         ]

@@ -3,7 +3,7 @@
 export type PhoneTab = "home" | "jobs" | "applied" | "more";
 
 /** First path parts under /jobs that are lists, not a job's id. */
-const JOB_LISTS = new Set(["matches", "maybe", "new", "top-matches", "tailored", "applied"]);
+const JOB_LISTS = new Set(["matches", "interested", "maybe", "new", "top-matches", "tailored", "applied"]);
 
 export function isSetupPath(pathname: string): boolean {
   return pathname === "/setup" || pathname.startsWith("/setup/");

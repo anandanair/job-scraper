@@ -62,7 +62,8 @@ export async function tailorJob(
   if (options.onlyIfWaiting && !waitsForResume(await loadJob(supabase, jobId))) return null;
 
   const saved = await saveResume(supabase, tailored, options.regenerate ? job.customized_resume_id : null);
-  const updates: Partial<Job> = { customized_resume_id: saved.id };
+  // Asking for a resume means the user wants the job. By itself it only happens for jobs they liked.
+  const updates: Partial<Job> = { customized_resume_id: saved.id, ...(options.onlyIfWaiting ? {} : { is_interested: true }) };
   try {
     const score = await scoreTailoredResume({ ...(await loadScoringSettings(supabase)), resume: { ...resume, ...tailored } as Resume }, job);
     updates.resume_score = score;

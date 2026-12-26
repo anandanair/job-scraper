@@ -81,7 +81,7 @@ describe("a job in Maybe", () => {
     const q = await import("@/lib/supabase/queries");
     await saveCheckedJob(supabase, post("1"), score("maybe", 95));
     expect(await q.getJobList("matches", {}, 0, 10)).toEqual([]);
-    expect(await q.getJobList("tailored", {}, 0, 10)).toEqual([]);
+    expect(await q.getJobList("interested", {}, 0, 10)).toEqual([]);
     const { maybeCount, ...others } = await q.getJobsTabCounts();
     expect(maybeCount).toBe(1);
     const counts = [others, await q.getDashboardStats("2026-12-26")];

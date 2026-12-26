@@ -24,7 +24,7 @@ describe("isPhoneFullScreen", () => {
     }
   });
   it("keeps the bars on lists and other pages", () => {
-    for (const p of ["/", "/jobs", "/jobs/matches", "/jobs/maybe", "/jobs/tailored", "/jobs/applied", "/settings"]) {
+    for (const p of ["/", "/jobs", "/jobs/matches", "/jobs/maybe", "/jobs/interested", "/jobs/tailored", "/jobs/applied", "/settings"]) {
       expect(isPhoneFullScreen(p)).toBe(false);
     }
   });

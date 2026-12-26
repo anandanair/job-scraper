@@ -55,6 +55,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Your name stays out of scoring — The AI that checks and explains jobs no longer gets your name or contact details.
 - Languages from your resume — The plan uses the languages you speak, and asks if your resume doesn't say. Jobs that need another one no longer count as good matches.
 - One Matches tab — Best matches and New are now one list. Sort it by best match or newest.
+- Interested tab — Jobs you give a thumbs up move here, and you can see when each resume is being written and when it's ready. It replaces Ready to apply.
 - Simpler setup — Connect Google, choose your main AI, add your resume and plan your search. One Gemini key can do both AI jobs.
 - A cost estimate that fits — It counts what your main AI does now: explaining jobs you open, writing resumes, and sorting if you let it.
 - Time left while it looks for jobs — You see about how long a search still takes, and why it stopped early if a job site slowed it down.

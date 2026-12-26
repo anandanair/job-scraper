@@ -4,11 +4,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, CircleHelp, FileCheck2, Inbox, Loader2, Plus, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CircleHelp, Inbox, Loader2, Plus, Sparkles, Star, ThumbsUp } from "lucide-react";
 import type { Job } from "@/types";
 import type { JobsTabCounts } from "@/lib/supabase/queries";
 import type { JobListSort, JobListTab } from "@/lib/jobs-list";
-import { isMaybe } from "@/lib/jobs/maybe";
+import { changeCounts, listOf } from "@/lib/jobs/lists";
 import { listKey, recallList, rememberList } from "@/lib/jobs-list-memory";
 import { useRealtimeJobs } from "@/components/providers/RealtimeJobsProvider";
 import SearchComponent from "../SearchComponent";
@@ -17,6 +17,7 @@ import RefreshButton from "../RefreshButton";
 import { JobImportModal } from "../JobImportModal";
 import JobDetailView from "../details/JobDetailView";
 import JobRow from "./JobRow";
+import { useResumeStages } from "./useResumeStages";
 import { useMoveJob } from "@/components/jobs/useMoveJob";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import FindJobsButton from "@/components/phone/FindJobsButton";
@@ -27,24 +28,21 @@ import { AppSelect } from "@/components/ui/app-select";
 const TABS: {
   id: JobListTab;
   label: string;
-  /** Fits three lists next to each other on a phone. */
-  short: string;
   href: string;
   icon: typeof Star;
   count: (c: JobsTabCounts) => number;
   fresh?: (c: JobsTabCounts) => number | undefined;
 }[] = [
-  { id: "tailored", label: "Ready to apply", short: "Ready", href: "/jobs/tailored", icon: FileCheck2, count: (c) => c.tailoredCount },
   {
     id: "matches",
     label: "Matches",
-    short: "Matches",
     href: "/jobs/matches",
     icon: Star,
     count: (c) => c.matchesCount,
     fresh: (c) => c.matchesTodayCount,
   },
-  { id: "maybe", label: "Maybe", short: "Maybe", href: "/jobs/maybe", icon: CircleHelp, count: (c) => c.maybeCount },
+  { id: "interested", label: "Interested", href: "/jobs/interested", icon: ThumbsUp, count: (c) => c.interestedCount },
+  { id: "maybe", label: "Maybe", href: "/jobs/maybe", icon: CircleHelp, count: (c) => c.maybeCount },
 ];
 
 const SORTS: { id: JobListSort; label: string }[] = [
@@ -55,15 +53,15 @@ const SORTS: { id: JobListSort; label: string }[] = [
 ];
 
 const EMPTY: Record<JobListTab, { title: string; body: string; cta?: { label: string; href: string } }> = {
-  tailored: {
-    title: "No resumes ready yet",
-    body: "Tailor a resume for one of your matches and it shows up here, ready to send.",
-    cta: { label: "See matches", href: "/jobs/matches" },
-  },
   matches: {
-    title: "No matches yet",
+    title: "No matches to decide on",
     body: "Good matches appear here as they are found. You can also add a job you found yourself.",
     cta: { label: "See Maybe", href: "/jobs/maybe" },
+  },
+  interested: {
+    title: "Nothing here yet",
+    body: "Give a job a thumbs up and it moves here, with a resume written for it.",
+    cta: { label: "See matches", href: "/jobs/matches" },
   },
   maybe: {
     title: "Nothing in Maybe",
@@ -110,6 +108,9 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     if (recalled && listRef.current) listRef.current.scrollTop = recalled.scrollTop;
   }, [recalled]);
 
+  /** Jobs changed here, as they are now. Also the ones that left the list, so Undo can count them back. */
+  const lastKnown = useRef(new Map<string, Job>());
+
   // Fresh server data (filters changed, refresh, new jobs found): start over from it.
   const shownData = useRef(initialJobs);
   useEffect(() => {
@@ -118,6 +119,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     setJobs(initialJobs);
     setTotal(initialTotal);
     setCounts(tabCounts);
+    lastKnown.current.clear();
     setSelectedId((prev) =>
       prev && initialJobs.some((j) => j.job_id === prev) ? prev : searchParams.get("selectedJobId") ?? initialJobs[0]?.job_id ?? null,
     );
@@ -200,52 +202,72 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
   // Remove a job (applied / passed) and move on to the next one.
   const jobsRef = useRef(jobs);
   jobsRef.current = jobs;
+  const placeOf = useRef(new Map<string, number>());
+  /** Keeps the numbers on the tabs right, wherever the job went. */
+  const track = useCallback((job: Job) => {
+    const before = lastKnown.current.get(job.job_id) ?? jobsRef.current.find((j) => j.job_id === job.job_id);
+    if (!before) return;
+    const after = { ...before, ...job };
+    lastKnown.current.set(job.job_id, after);
+    setCounts((c) => changeCounts(c, before, after));
+  }, []);
+
+  /** Takes a job off this list. `job` is how it is now. */
   const removeJob = useCallback((job: Job) => {
+    track(job);
     const prev = jobsRef.current;
     const idx = prev.findIndex((j) => j.job_id === job.job_id);
     if (idx === -1) return;
+    placeOf.current.set(job.job_id, idx);
     const next = prev.filter((j) => j.job_id !== job.job_id);
     setJobs(next);
     setSelectedId((cur) => (cur === job.job_id ? next[Math.min(idx, next.length - 1)]?.job_id ?? null : cur));
     setTotal((t) => Math.max(0, t - 1));
-  }, []);
+  }, [track]);
 
-  const restoreJob = useCallback((job: Job, index?: number) => {
-    setJobs((prev) => {
-      if (prev.some((j) => j.job_id === job.job_id)) return prev;
-      const next = [...prev];
-      next.splice(Math.min(index ?? 0, next.length), 0, job);
-      return next;
-    });
+  const restoreJob = useCallback((job: Job) => {
+    track(job);
+    const prev = jobsRef.current;
+    if (prev.some((j) => j.job_id === job.job_id)) {
+      setJobs(prev.map((j) => (j.job_id === job.job_id ? { ...j, ...job } : j)));
+      return;
+    }
+    const next = [...prev];
+    next.splice(Math.min(placeOf.current.get(job.job_id) ?? 0, next.length), 0, job);
+    setJobs(next);
     setTotal((t) => t + 1);
     setSelectedId(job.job_id);
-  }, []);
+  }, [track]);
 
   const updateJob = useCallback((job: Job) => {
+    track(job);
     setJobs((prev) => prev.map((j) => (j.job_id === job.job_id ? { ...j, ...job } : j)));
+  }, [track]);
+  const resumeStages = useResumeStages(jobs, updateJob);
+
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
-  /** A job went to the other list, or came back from it with Undo. */
+  /** A job went to another list, or came back from it with Undo. */
   const onMoved = useCallback(
     (job: Job) => {
-      const toMaybe = isMaybe(job);
-      if (toMaybe === (tab === "maybe")) restoreJob(job);
+      const known = lastKnown.current.has(job.job_id) || jobsRef.current.some((j) => j.job_id === job.job_id);
+      // Undone after another list opened, or after this one was loaded again: ask for it fresh.
+      if (!mounted.current || !known) router.refresh();
+      else if (listOf(job) === tab) restoreJob(job);
       else removeJob(job);
-      const step = toMaybe ? 1 : -1;
-      setCounts((c) => ({
-        ...c,
-        maybeCount: Math.max(0, c.maybeCount + step),
-        matchesCount: Math.max(0, c.matchesCount - step),
-        tailoredCount: job.customized_resume_id ? Math.max(0, c.tailoredCount - step) : c.tailoredCount,
-      }));
     },
-    [tab, removeJob, restoreJob],
+    [tab, removeJob, restoreJob, router],
   );
   const { move } = useMoveJob(onMoved);
 
   const quickPass = async (job: Job) => {
-    const index = jobs.findIndex((j) => j.job_id === job.job_id);
-    removeJob(job);
+    removeJob({ ...job, is_interested: false });
     markJobMutated(job.job_id);
     try {
       const res = await fetch(`/api/jobs/${job.job_id}`, {
@@ -264,7 +286,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ is_interested: job.is_interested ?? null }),
             });
-            if (undo.ok) restoreJob(job, index);
+            if (undo.ok) onMoved(job);
             else toast.error("Couldn't undo");
           },
         },
@@ -272,7 +294,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
         duration: 8000,
       });
     } catch {
-      restoreJob(job, index);
+      restoreJob(job);
       toast.error("Couldn't hide that job");
     }
   };
@@ -301,7 +323,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     const params = new URLSearchParams(searchParams.toString());
     params.delete("selectedJobId");
     params.delete("page");
-    if (href === "/jobs/tailored") params.delete("sort");
+    if (href === "/jobs/interested") params.delete("interest");
     const qs = params.toString();
     return qs ? `${href}?${qs}` : href;
   };
@@ -316,11 +338,12 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
 
   const headline = useMemo(() => {
     if (tab === "maybe") return "Close to what you want, but not quite. Each job leaves after two weeks.";
-    if (counts.tailoredCount > 0)
-      return `${counts.tailoredCount} ${counts.tailoredCount === 1 ? "resume is" : "resumes are"} ready. Each one takes about 10 minutes to send.`;
+    if (counts.readyCount > 0)
+      return `${counts.readyCount} ${counts.readyCount === 1 ? "resume is" : "resumes are"} ready. Each one takes about 10 minutes to send.`;
     if ((counts.matchesTodayCount ?? 0) > 0)
       return `${counts.matchesTodayCount} new ${counts.matchesTodayCount === 1 ? "match" : "matches"} since yesterday.`;
-    return "Pick a job you like and get it ready to send.";
+    if (tab === "interested") return "The jobs you liked. Each one gets its own resume.";
+    return "Give a thumbs up to the jobs you like. They move to Interested.";
   }, [counts, tab]);
 
   const empty = EMPTY[tab];
@@ -370,8 +393,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                 }`}
               >
                 <Icon className={`size-4 max-md:hidden ${active ? "text-primary" : ""}`} />
-                <span className="md:hidden">{t.short}</span>
-                <span className="max-md:hidden">{t.label}</span>
+                {t.label}
                 <span className="rounded-full bg-surface-raised px-1.5 text-[11px] max-md:text-xs font-bold tabular-nums text-muted-foreground">
                   {t.count(counts)}
                 </span>
@@ -394,22 +416,17 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
               {total} {total === 1 ? "job" : "jobs"}
               {filtered && <span className="font-normal"> · filtered</span>}
             </span>
-            {tab !== "tailored" && (
-              <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:text-sm">
-                Sort
-                <AppSelect
-                  size="sm"
-                  value={sort}
-                  onValueChange={(v) => setSort(v as JobListSort)}
-                  aria-label="Sort"
-                  className="h-7 min-w-36 rounded-full text-xs font-semibold max-md:h-11 max-md:text-sm"
-                  options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
-                />
-              </label>
-            )}
-            {tab === "tailored" && (
-              <span className="hidden text-[11px] text-subtle-foreground lg:inline">↑ ↓ to move</span>
-            )}
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:text-sm">
+              Sort
+              <AppSelect
+                size="sm"
+                value={sort}
+                onValueChange={(v) => setSort(v as JobListSort)}
+                aria-label="Sort"
+                className="h-7 min-w-36 rounded-full text-xs font-semibold max-md:h-11 max-md:text-sm"
+                options={SORTS.map((s) => ({ value: s.id, label: s.label }))}
+              />
+            </label>
           </div>
 
           <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-2 max-md:overscroll-contain max-md:p-1">
@@ -453,6 +470,7 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
                       }}
                       job={job}
                       selected={job.job_id === selectedId}
+                      resumeStage={job.is_interested && job.status === "new" ? resumeStages.get(job.job_id) : undefined}
                       onSelect={() => select(job)}
                       onPass={() => void quickPass(job)}
                       onAdd={() => void move(job, "list")}
@@ -497,16 +515,10 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
               initialJob={selected}
               variant="pane"
               onJobChange={updateJob}
-              onApplied={(job) => {
-                removeJob(job);
-                setCounts((c) => ({
-                  ...c,
-                  tailoredCount: job.customized_resume_id ? Math.max(0, c.tailoredCount - 1) : c.tailoredCount,
-                }));
-              }}
+              onApplied={removeJob}
               onPassed={removeJob}
               onMoved={onMoved}
-              onRestored={(job) => restoreJob(job, jobs.findIndex((j) => j.job_id === selectedId) + 1)}
+              onRestored={onMoved}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center p-10 text-center text-sm text-muted-foreground">

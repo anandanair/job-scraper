@@ -166,7 +166,7 @@ export default async function AnalyticsPage() {
                 stats={stats}
                 matchesCount={tabCounts?.matchesCount ?? stats.totalNewJobs}
                 maybeCount={tabCounts?.maybeCount ?? 0}
-                tailoredCount={tabCounts?.tailoredCount ?? stats.customResumeJobsCount}
+                interestedCount={tabCounts?.interestedCount ?? 0}
               />
             </div>
           </div>

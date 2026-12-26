@@ -63,16 +63,16 @@ async function handleResponse({
 
 // --- Query Functions ---
 
-/** The job lists. A job is on exactly one of Matches and Maybe; Tailored is the part of Matches with a resume. */
-export type JobListName = "tailored" | "matches" | "maybe";
+/** The job lists. A job is on exactly one of them; lib/jobs/lists.ts has the same rule for one job. */
+export type JobListName = "matches" | "interested" | "maybe";
 export type JobListSort = "total" | "newest" | "dream" | "ats";
 
 export interface JobListFilters {
   provider?: string;
   minScore?: number;
   maxScore?: number;
-  /** Null: not marked yet. Undefined: everything but the jobs passed on. */
-  interest?: boolean | null;
+  /** False: the jobs passed on. Undefined: what belongs on the list. Interested has only liked jobs, whatever this says. */
+  interest?: false;
   query?: string;
   sort?: JobListSort;
 }
@@ -97,8 +97,6 @@ function jobListQuery(supabase: SupabaseClient, list: JobListName, filters: JobL
     .in("status", ACTIVE_UNAPPLIED_STATUSES)
     .eq("job_state", list === "maybe" ? "maybe" : "new");
 
-  if (list === "tailored") query = query.not("customized_resume_id", "is", null);
-
   // Jobs scored before there were two parts only have a resume score.
   const range = (column: string) =>
     [minScore !== undefined && `${column}.gte.${minScore}`, maxScore !== undefined && maxScore < 100 && `${column}.lte.${maxScore}`].filter(Boolean);
@@ -106,7 +104,7 @@ function jobListQuery(supabase: SupabaseClient, list: JobListName, filters: JobL
     query = query.or(`and(${range("total_score").join(",")}),and(total_score.is.null,${range("resume_score").join(",")})`);
   }
   if (provider) query = query.eq("provider", provider);
-  query = interest === undefined ? query.or("is_interested.is.null,is_interested.eq.true") : query.is("is_interested", interest);
+  query = query.is("is_interested", list === "interested" ? true : interest === false ? false : null);
   if (text) query = query.or(`job_title.ilike.%${text}%,company.ilike.%${text}%`);
   return query;
 }
@@ -126,8 +124,10 @@ export async function getJobListCount(list: JobListName, filters: JobListFilters
 
 export interface JobsTabCounts {
   matchesCount: number;
+  interestedCount: number;
+  /** Jobs in Interested whose resume is there. */
+  readyCount: number;
   maybeCount: number;
-  tailoredCount: number;
   /** Found in the last 24 hours. */
   matchesTodayCount?: number;
 }
@@ -136,13 +136,14 @@ export interface JobsTabCounts {
 export async function getJobsTabCounts(): Promise<JobsTabCounts> {
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const supabase = await createSupabaseServerClient();
-  const [matchesCount, maybeCount, tailoredCount, today] = await Promise.all([
+  const [matchesCount, interestedCount, maybeCount, ready, today] = await Promise.all([
     getJobListCount("matches"),
+    getJobListCount("interested"),
     getJobListCount("maybe"),
-    getJobListCount("tailored"),
+    jobListQuery(supabase, "interested", {}, true).not("customized_resume_id", "is", null),
     jobListQuery(supabase, "matches", {}, true).gte("scraped_at", dayAgo),
   ]);
-  return { matchesCount, maybeCount, tailoredCount, matchesTodayCount: today.count ?? 0 };
+  return { matchesCount, interestedCount, readyCount: ready.count ?? 0, maybeCount, matchesTodayCount: today.count ?? 0 };
 }
 
 /** Columns the Applied tracker needs (no job description, to keep the list light). */

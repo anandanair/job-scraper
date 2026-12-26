@@ -1,13 +1,15 @@
 "use client";
 
 import { forwardRef } from "react";
-import { FileCheck2, ListPlus, Mail, ThumbsDown } from "lucide-react";
+import { FileCheck2, ListPlus, Loader2, Mail, ThumbsDown } from "lucide-react";
 import type { Job } from "@/types";
 import { realValue, shortSalary } from "@/lib/job-format";
 import { isMaybe, leavesText } from "@/lib/jobs/maybe";
 import { getCompanyAvatarClass, getCompanyInitials } from "@/lib/applied-status";
+import { isBeingWritten, type ResumeStage } from "@/lib/tailoring/stage";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const foundToday = (job: Job) => Boolean(job.scraped_at) && Date.now() - new Date(job.scraped_at).getTime() < DAY_MS;
 
 function scoreTone(score: number) {
   if (score >= 80) return "bg-success-soft text-success-soft-foreground";
@@ -19,6 +21,8 @@ function scoreTone(score: number) {
 interface JobRowProps {
   job: Job;
   selected: boolean;
+  /** How the resume of a liked job is coming along. Undefined: not known, or it isn't waiting for one. */
+  resumeStage?: ResumeStage | null;
   onSelect: () => void;
   onPass: () => void;
   /** Moves a job in Maybe to the list. */
@@ -26,9 +30,9 @@ interface JobRowProps {
 }
 
 /** One job in the list: who, what, where, match score, and a quick "Not for me". */
-const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, selected, onSelect, onPass, onAdd }, ref) {
+const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, selected, resumeStage, onSelect, onPass, onAdd }, ref) {
   const score = job.total_score ?? job.resume_score;
-  const isNew = job.scraped_at && Date.now() - new Date(job.scraped_at).getTime() < DAY_MS;
+  const isNew = foundToday(job);
   const hasResume = Boolean(job.customized_resume_id || job.customized_resumes);
   const hasLetter = Array.isArray(job.cover_letters) ? job.cover_letters.length > 0 : Boolean(job.cover_letters?.id);
   const salary = shortSalary(job);
@@ -86,10 +90,11 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
               <span className="rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{salary}</span>
             )}
             {hasResume && (
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 py-0.5 text-[10px] font-semibold text-success-soft-foreground" title="Tailored resume ready">
-                <FileCheck2 className="size-3" /> Resume
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-success-soft px-1.5 py-0.5 text-[10px] font-semibold text-success-soft-foreground">
+                <FileCheck2 className="size-3" aria-hidden /> Resume ready
               </span>
             )}
+            {!hasResume && resumeStage !== undefined && <ResumeChip stage={resumeStage} />}
             {hasLetter && (
               <span className="inline-flex items-center gap-0.5 rounded-full bg-surface-raised px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground" title="Cover letter written">
                 <Mail className="size-3" /> Letter
@@ -109,10 +114,10 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
         <button
           type="button"
           onClick={onAdd}
-          aria-label={`Add to my list: ${job.job_title}`}
+          aria-label={`Add to Matches: ${job.job_title}`}
           className="absolute bottom-3 left-16 inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground hover:bg-surface-raised cursor-pointer max-md:h-11 max-md:px-4 max-md:text-sm"
         >
-          <ListPlus className="size-3.5" aria-hidden /> Add to my list
+          <ListPlus className="size-3.5" aria-hidden /> Add to Matches
         </button>
       )}
       <button
@@ -127,5 +132,22 @@ const JobRow = forwardRef<HTMLLIElement, JobRowProps>(function JobRow({ job, sel
     </li>
   );
 });
+
+function ResumeChip({ stage }: { stage: ResumeStage | null }) {
+  const chip = "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold";
+  if (isBeingWritten(stage)) {
+    return (
+      <span className={`${chip} bg-primary-soft text-primary-soft-foreground`}>
+        <Loader2 className="size-3 animate-spin" aria-hidden /> Writing resume
+      </span>
+    );
+  }
+  if (stage === "failed") return <span className={`${chip} bg-warning-soft text-warning-soft-foreground`}>Resume didn&apos;t work</span>;
+  return (
+    <span className={`${chip} bg-surface-raised text-muted-foreground`} title="It is written the next time Shortlisted looks for jobs, within your daily limit">
+      Resume comes later
+    </span>
+  );
+}
 
 export default JobRow;

@@ -42,6 +42,11 @@ describe("tailoring a job", () => {
     expect(await job()).toMatchObject({ customized_resume_id: expect.any(String), resume_score: 90, dream_score: 70, total_score: 80, resume_score_stage: "custom" });
   });
 
+  it("asked for by hand, marks the job as interested", async () => {
+    await tailorJob(supabase, "2");
+    expect(await job("2")).toMatchObject({ customized_resume_id: expect.any(String), is_interested: true });
+  });
+
   it("keeps the old score when the sorter isn't available", async () => {
     score.mockRejectedValue(new Error("down"));
     await tailorJob(supabase, "1");

@@ -5,7 +5,7 @@ export type { JobListFilters, JobListSort };
 export type JobListTab = JobListName;
 
 /** The job lists, in the order the Jobs page shows them. */
-export const JOB_LIST_TABS: JobListTab[] = ["tailored", "matches", "maybe"];
+export const JOB_LIST_TABS: JobListTab[] = ["matches", "interested", "maybe"];
 const SORTS: JobListSort[] = ["total", "newest", "dream", "ats"];
 
 export const JOB_LIST_PAGE_SIZE = 20;
@@ -29,20 +29,20 @@ export function parseJobListFilters(params: Params): JobListFilters & { sort: Jo
     provider: provider && provider !== "all" ? provider : undefined,
     minScore: min ? parseInt(min, 10) || undefined : undefined,
     maxScore: max ? parseInt(max, 10) || undefined : undefined,
-    interest: interest === "true" ? true : interest === "false" ? false : interest === "null" ? null : undefined,
+    interest: interest === "false" ? false : undefined,
     query: read(params, "query") || undefined,
     sort: SORTS.includes(sort) ? sort : "total",
   };
 }
 
-/** The Matches tab with the filters of an old address. */
-export function matchesHref(params: Record<string, string | string[] | undefined>): string {
+/** A list with the filters of an old address. */
+export function listHref(list: JobListTab, params: Record<string, string | string[] | undefined>): string {
   const qs = new URLSearchParams();
   for (const key of Object.keys(params)) {
     const value = read(params, key);
     if (value && key !== "page") qs.set(key, value);
   }
-  return `/jobs/matches${qs.size > 0 ? `?${qs}` : ""}`;
+  return `/jobs/${list}${qs.size > 0 ? `?${qs}` : ""}`;
 }
 
 /** Jobs from a position on. The list loses jobs as you apply or pass, so it asks by position, not by page. */

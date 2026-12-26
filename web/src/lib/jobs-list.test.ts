@@ -2,7 +2,7 @@ import type { PGlite } from "@electric-sql/pglite";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { openTestDb } from "@/lib/queue/test-db";
-import { JOB_LIST_TABS, fetchJobList, matchesHref, parseJobListFilters } from "./jobs-list";
+import { JOB_LIST_TABS, fetchJobList, listHref, parseJobListFilters } from "./jobs-list";
 import { getJobsTabCounts } from "./supabase/queries";
 
 let db: PGlite;
@@ -28,39 +28,40 @@ const ids = async (tab: (typeof JOB_LIST_TABS)[number], params = "") =>
   (await fetchJobList(tab, 0, parseJobListFilters(new URLSearchParams(params)))).jobs.map((j) => j.job_id);
 
 describe("the job lists", () => {
-  it("shows every job on the list in Matches, with low and unscored ones last", async () => {
-    expect(await ids("matches")).toEqual(["best", "ready", "low", "old", "import"]);
+  it("shows each job in one list, with low and unscored ones last", async () => {
+    expect(await ids("matches")).toEqual(["best", "low", "old", "import"]);
     expect(await ids("maybe")).toEqual(["maybe"]);
-    expect(await ids("tailored")).toEqual(["ready"]);
+    expect(await ids("interested")).toEqual(["ready"]);
+    expect(await ids("interested", "interest=false")).toEqual(["ready"]);
   });
 
   it("sorts", async () => {
-    expect(await ids("matches", "sort=newest")).toEqual(["import", "low", "ready", "best", "old"]);
-    expect((await ids("matches", "sort=dream")).slice(0, 2)).toEqual(["best", "ready"]);
-    expect((await ids("matches", "sort=ats")).slice(0, 2)).toEqual(["ready", "best"]);
+    expect(await ids("matches", "sort=newest")).toEqual(["import", "low", "best", "old"]);
+    expect((await ids("matches", "sort=dream")).slice(0, 2)).toEqual(["best", "low"]);
+    expect((await ids("matches", "sort=ats")).slice(0, 2)).toEqual(["best", "old"]);
   });
 
   it("filters by score, falling back to the resume score, by source, words and interest", async () => {
-    expect(await ids("matches", "minScore=50")).toEqual(["best", "ready", "old"]);
-    expect(await ids("matches", "minScore=50&maxScore=85")).toEqual(["ready", "old"]);
+    expect(await ids("matches", "minScore=50")).toEqual(["best", "old"]);
+    expect(await ids("matches", "minScore=50&maxScore=85")).toEqual(["old"]);
+    expect(await ids("interested", "minScore=85")).toEqual([]);
     expect(await ids("matches", "maxScore=60")).toEqual(["low", "old"]);
     expect(await ids("matches", "provider=lever")).toEqual(["old"]);
     expect(await ids("matches", "query=nurse")).toEqual(["best", "old", "import"]);
     expect(await ids("matches", "interest=false")).toEqual(["passed"]);
-    expect(await ids("matches", "interest=true")).toEqual(["ready"]);
   });
 
   it("counts what the lists show", async () => {
     const counts = await getJobsTabCounts();
-    expect(counts).toEqual({ matchesCount: 5, maybeCount: 1, tailoredCount: 1, matchesTodayCount: 2 });
-    expect((await fetchJobList("matches", 4, { sort: "total" }, 20)).jobs.map((j) => j.job_id)).toEqual(["import"]);
-    expect((await fetchJobList("matches", 0, {}, 2)).total).toBe(5);
+    expect(counts).toEqual({ matchesCount: 4, interestedCount: 1, readyCount: 1, maybeCount: 1, matchesTodayCount: 2 });
+    expect((await fetchJobList("matches", 3, { sort: "total" }, 20)).jobs.map((j) => j.job_id)).toEqual(["import"]);
+    expect((await fetchJobList("matches", 0, {}, 2)).total).toBe(4);
   });
 });
 
 describe("old addresses", () => {
-  it("open Matches with their filters", () => {
-    expect(matchesHref({})).toBe("/jobs/matches");
-    expect(matchesHref({ sort: "newest", query: "nurse", page: "2", selectedJobId: "1" })).toBe("/jobs/matches?sort=newest&query=nurse&selectedJobId=1");
+  it("open the new list with their filters", () => {
+    expect(listHref("interested", {})).toBe("/jobs/interested");
+    expect(listHref("matches", { sort: "newest", query: "nurse", page: "2", selectedJobId: "1" })).toBe("/jobs/matches?sort=newest&query=nurse&selectedJobId=1");
   });
 });

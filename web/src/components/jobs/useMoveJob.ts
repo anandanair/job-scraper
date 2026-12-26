@@ -26,12 +26,14 @@ export function useMoveJob(onMoved: (job: Job) => void) {
 
   /** Says where the job went. Also for a job that moved because the user is interested in it. */
   const announce = useCallback(
-    (before: Job, to: JobMove) => {
-      toast.success(to === "list" ? "Added to your list" : "Moved to Maybe", {
+    (before: Job, to: JobMove, text?: { title: string; description?: string; see?: () => void }) => {
+      toast.success(text?.title ?? (to === "list" ? "Added to Matches" : "Moved to Maybe"), {
+        description: text?.description,
         action: {
           label: "Undo",
           onClick: () => void save(before, to === "list" ? "maybe" : "list", before).catch(() => toast.error("Couldn't undo that. Check your connection and try again.")),
         },
+        cancel: text?.see && { label: "See it", onClick: text.see },
         duration: 8000,
       });
     },
