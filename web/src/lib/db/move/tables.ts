@@ -29,6 +29,7 @@ export const MOVE_TABLES: readonly MoveTable[] = [
   { table: "search_plans", pk: "id" },
   { table: "search_term_runs", pk: "id" },
   { table: "plan_interviews", pk: "id" },
+  { table: "job_queue", pk: "id" },
 ];
 
 /**

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { JOB_QUEUE_SQL } from "./sql/job-queue";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
 import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
 import { SEARCH_PLANS_SQL } from "./sql/search-plans";
@@ -999,6 +1000,17 @@ ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_api_key" te
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261226_01_sorter_settings')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_02_job_queue",
+    title: "Job Queue",
+    description:
+      "Adds job_queue, where every job a site shows waits until it is read and compared with your plan, and the function that adds jobs to it.",
+    sql: `${JOB_QUEUE_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_02_job_queue')
 ON CONFLICT DO NOTHING;`,
   },
 ];

@@ -14,6 +14,11 @@ describe("prepareInitSqlForLocal", () => {
   });
 });
 
+it("init.sql records every migration, so a new Supabase project doesn't ask for updates", () => {
+  const initSql = getFullInitSql();
+  expect(ALL_MIGRATIONS.filter((m) => !initSql.includes(`('${m.id}')`)).map((m) => m.id)).toEqual([]);
+});
+
 describe("bootstrapLocalDatabase (real init.sql on PGlite)", () => {
   let db: PGlite;
 
