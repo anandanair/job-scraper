@@ -48,6 +48,6 @@ export function loadSorter(settings: SorterSettings, { tryAgain = true }: { tryA
   return mainAiSorter({ ...main, delayMs: (settings.llm_request_delay_seconds ?? 8) * 1000 }, tryAgain ? {} : { call: (o) => callLLM({ ...o, timeoutMs: 60_000 }, 1) });
 }
 
-export { personText } from "./person";
+export { personText, whereText } from "./person";
 export { postQuestions } from "./questions";
 export * from "./types";

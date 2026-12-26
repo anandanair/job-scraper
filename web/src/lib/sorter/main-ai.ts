@@ -3,12 +3,13 @@ import { parseJson } from "@/lib/plan/interview/engine";
 import { inBatches } from "./batches";
 import { readProviderError } from "./errors";
 import { realClock, type Clock } from "./pacing";
-import { postText, titleQuestion } from "./questions";
+import { placeQuestion, postText, titleQuestion } from "./questions";
 import { SorterError, type Sorter, type SorterAnswer, type SorterAnswers, type SorterQuestion, type SorterQuestions } from "./types";
 
 /** The same questions, answered by the user's main AI. For people without a Google key. */
 
-const TITLES_PER_REQUEST = 40;
+/** Titles or places. */
+const CARDS_PER_REQUEST = 40;
 const POSTS_PER_REQUEST = 5;
 /** Long, because nobody is waiting and a request that is given up still counts for the daily limit. */
 const TIMEOUT_MS = 240_000;
@@ -109,15 +110,20 @@ export function mainAiSorter(
     return done;
   }
 
+  /** One yes/no question about each card, many cards per request. */
+  const rate = <C extends { id: string }>(input: string, cards: C[], question: (card: C) => SorterQuestion) =>
+    inBatches(cards, CARDS_PER_REQUEST, async (batch) => {
+      const jobs = batch.map((card, i) => `${i + 1}. ${question(card).ask}`).join("\n");
+      const answers = await ask(input, jobs, batch.map((card) => card.id), {
+        fit: { kind: "yesno", ask: "The question next to the job's number." },
+      });
+      return new Map([...answers].flatMap(([id, { fit }]) => (fit.kind === "yesno" ? [[id, fit.yes] as const] : [])));
+    });
+
   return {
     id: "main",
-    sortTitles: (person, titles) =>
-      inBatches(titles, TITLES_PER_REQUEST, async (batch) => {
-        const jobs = batch.map((card, i) => `${i + 1}. ${titleQuestion(card).ask}`).join("\n");
-        const question: SorterQuestion = { kind: "yesno", ask: "The question next to the job's number." };
-        const answers = await ask(person, jobs, batch.map((card) => card.id), { fit: question });
-        return new Map([...answers].flatMap(([id, { fit }]) => (fit.kind === "yesno" ? [[id, fit.yes] as const] : [])));
-      }),
+    sortTitles: (person, titles) => rate(person, titles, titleQuestion),
+    sortPlaces: (where, places) => rate(where, places, placeQuestion),
     checkPosts: (person, posts, questions) =>
       inBatches(posts, POSTS_PER_REQUEST, (batch) =>
         ask(person, batch.map((post, i) => `=== JOB ${i + 1} ===\n${postText(post)}`).join("\n\n"), batch.map((post) => post.id), questions)

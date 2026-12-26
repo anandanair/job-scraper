@@ -72,6 +72,8 @@ describe("both versions", () => {
     for (const sorter of [google(googleAnswers), main(mainAnswers)]) {
       const sorted = await sorter.sortTitles("PERSON", titles(3));
       expect([...sorted.done]).toEqual([["job-1", 0.75], ["job-2", 0.75], ["job-3", 0.75]]);
+      const places = await sorter.sortPlaces("WHERE", [{ id: "a", place: "US Only" }, { id: "b", place: "Leeds" }]);
+      expect([...places.done]).toEqual([["a", 0.75], ["b", 0.75]]);
       const checked = await sorter.checkPosts("PERSON", posts(2), questions);
       expect(checked.stopped).toBeNull();
       expect(checked.done.size).toBe(2);

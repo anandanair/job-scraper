@@ -1,4 +1,4 @@
-import { enabledDirections, type PlanSeniority, type SearchPlan } from "@/lib/plan/types";
+import { enabledDirections, NO_VISA_NEEDED, type PlanSeniority, type SearchPlan, type WorkMode } from "@/lib/plan/types";
 import { parseFuzzyYear } from "@/lib/resume-tailor-guardrails";
 import type { Experience, Resume } from "@/types";
 
@@ -101,6 +101,24 @@ export function personText(resume: Partial<Resume> | null, plan: SearchPlan): st
   ]
     .filter((l, i, all) => l || (i > 0 && all[i - 1] !== ""))
     .join("\n");
+  assertNoPrivateDetails(text, own);
+  return text;
+}
+
+const WORK_MODES: Record<WorkMode, string> = {
+  remote: "working from home",
+  hybrid: "partly at home, partly at the workplace",
+  onsite: "at the workplace",
+};
+
+/** Where the person wants to work, for the question about places. From the plan only, never their own address. */
+export function whereText(resume: Partial<Resume> | null, plan: SearchPlan): string {
+  const own = resume ?? {};
+  const text = [
+    "WHERE THIS PERSON WANTS TO WORK",
+    ...plan.locations.map((l) => `- ${clean(l.name, own)}${l.workModes.length ? `: ${l.workModes.map((m) => WORK_MODES[m]).join(", or ")}` : ""}`),
+    ...(plan.workAuthorization && plan.workAuthorization !== NO_VISA_NEEDED ? [`Permission to work: ${clean(plan.workAuthorization, own)}`] : []),
+  ].join("\n");
   assertNoPrivateDetails(text, own);
   return text;
 }

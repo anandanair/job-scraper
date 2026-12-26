@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyPlan, type SearchPlan } from "@/lib/plan/types";
 import type { Resume } from "@/types";
-import { assertNoPrivateDetails, personText, yearsOfWork } from "./person";
+import { assertNoPrivateDetails, personText, whereText, yearsOfWork } from "./person";
 
 const plan: SearchPlan = {
   ...emptyPlan(),
@@ -32,6 +32,20 @@ const resume = {
   languages: ["English"],
   links: { portfolio: "https://www.miranurse.example.com/work" },
 } as unknown as Partial<Resume>;
+
+describe("where the person wants to work", () => {
+  const at = (name: string) => whereText(resume, { ...plan, locations: [{ name, geoId: "", workModes: ["onsite", "remote"] }], workAuthorization: "British citizen" });
+
+  it("comes from the plan", () => {
+    expect(at("Leeds, United Kingdom")).toBe(
+      "WHERE THIS PERSON WANTS TO WORK\n- Leeds, United Kingdom: at the workplace, or working from home\nPermission to work: British citizen"
+    );
+  });
+
+  it("never holds their address, also when it is in the plan", () => {
+    expect(at("12 Elm Street, Leeds")).not.toContain("Elm");
+  });
+});
 
 describe("the profile the sorter sees", () => {
   const text = personText(resume, plan);

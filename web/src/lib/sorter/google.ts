@@ -2,13 +2,14 @@ import { GoogleGenAI, type Decisions } from "@google/genai";
 import { inBatches } from "./batches";
 import { nextGoogleReset, readProviderError } from "./errors";
 import { estimateTokens, GOOGLE_PACE, Pacer, realClock, type Clock } from "./pacing";
-import { postText, titleQuestion } from "./questions";
+import { placeQuestion, postText, titleQuestion } from "./questions";
 import { SorterError, type Sorter, type SorterAnswer, type SorterAnswers, type SorterQuestion, type SorterQuestions } from "./types";
 
 /** Google's decision model. This is the only file that knows its format. */
 
 const MODEL = "gemini-decision-2";
-const TITLES_PER_REQUEST = 100;
+/** Titles or places. */
+const CARDS_PER_REQUEST = 100;
 const TIMEOUT_MS = 60_000;
 /** Together a little over two minutes, so a limit per minute has passed by then. */
 const LIMIT_WAITS_MS = [5_000, 10_000, 20_000, 40_000, 60_000];
@@ -92,19 +93,23 @@ export function googleSorter(
     }
   }
 
+  /** One yes/no question about each card, many cards per request. */
+  const rate = <C extends { id: string }>(input: string, cards: C[], question: (card: C) => SorterQuestion) =>
+    inBatches(cards, CARDS_PER_REQUEST, async (batch) => {
+      const answers = await ask(input, Object.fromEntries(batch.map((card, i) => [`t${i + 1}`, question(card)])));
+      const done = new Map<string, number>();
+      batch.forEach(({ id }, i) => {
+        const answer = answers[`t${i + 1}`];
+        if (answer?.kind === "yesno") done.set(id, answer.yes);
+      });
+      if (done.size === 0) throw new SorterError("bad_answer", "None of Google's answers can be read.");
+      return done;
+    });
+
   return {
     id: "google",
-    sortTitles: (person, titles) =>
-      inBatches(titles, TITLES_PER_REQUEST, async (batch) => {
-        const answers = await ask(person, Object.fromEntries(batch.map((card, i) => [`t${i + 1}`, titleQuestion(card)])));
-        const done = new Map<string, number>();
-        batch.forEach(({ id }, i) => {
-          const answer = answers[`t${i + 1}`];
-          if (answer?.kind === "yesno") done.set(id, answer.yes);
-        });
-        if (done.size === 0) throw new SorterError("bad_answer", "Google's answers about the titles can't be read.");
-        return done;
-      }),
+    sortTitles: (person, titles) => rate(person, titles, titleQuestion),
+    sortPlaces: (where, places) => rate(where, places, placeQuestion),
     checkPosts: (person, posts, questions) =>
       inBatches(posts, 1, async ([post]) => {
         const answers = await ask(`${person}\n\n${postText(post)}`, questions);

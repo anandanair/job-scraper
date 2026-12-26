@@ -1,7 +1,7 @@
 import type { SearchPlan } from "@/lib/plan/types";
 import { planLimits } from "@/lib/scoring/limits";
 import { numberedDirections } from "@/lib/scoring/prompt";
-import type { JobPost, SorterQuestion, SorterQuestions, TitleCard } from "./types";
+import type { JobPost, PlaceCard, SorterQuestion, SorterQuestions, TitleCard } from "./types";
 
 /** Titles and companies come from the web: one short line, without quotes that end ours. */
 const inline = (text: string | null | undefined, max = 150) => (text ?? "").replace(/["“”\s]+/g, " ").trim().slice(0, max);
@@ -11,6 +11,14 @@ export function titleQuestion({ title, company }: TitleCard): SorterQuestion {
   return {
     kind: "yesno",
     ask: `Would a job titled "${inline(title)}"${at ? ` at "${at}"` : ""} likely be one of the kinds of work this person wants, at a level they could get?`,
+  };
+}
+
+/** Tested on real place names (docs/phase-2-job-queue.md, step 3). */
+export function placeQuestion({ place }: PlaceCard): SorterQuestion {
+  return {
+    kind: "yesno",
+    ask: `A job post gives its place as "${inline(place)}". Could this person do that job from where they want to work, or by traveling there each day?`,
   };
 }
 

@@ -27,6 +27,12 @@ export interface TitleCard {
   company?: string | null;
 }
 
+/** Where a job is, as its site writes it, e.g. "US Only". */
+export interface PlaceCard {
+  id: string;
+  place: string;
+}
+
 export interface JobPost extends TitleCard {
   level?: string | null;
   description: string;
@@ -74,5 +80,7 @@ export interface Sorter {
   id: "google" | "main";
   /** How promising each title is, 0 to 1. */
   sortTitles(person: string, titles: TitleCard[]): Promise<SorterResult<number>>;
+  /** How likely it is that the person can take a job in each place, 0 to 1. `where` comes from whereText. */
+  sortPlaces(where: string, places: PlaceCard[]): Promise<SorterResult<number>>;
   checkPosts(person: string, posts: JobPost[], questions: SorterQuestions): Promise<SorterResult<SorterAnswers>>;
 }
