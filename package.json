@@ -18,6 +18,7 @@
     "get-scrape-matrix": "npm --prefix web run get-scrape-matrix --",
     "migrate": "npm --prefix web run migrate --",
     "pipeline": "npm --prefix web run pipeline --",
+    "visit": "npm --prefix web run visit --",
     "test:scraper": "npm --prefix web run test:scraper --",
     "test:tailor": "npm --prefix web run test:tailor --",
     "score": "npm --prefix web run score --",

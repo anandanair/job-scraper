@@ -3,9 +3,9 @@ import fs from "fs";
 import path from "path";
 import { spawnSync } from "child_process";
 
-import { getDataDir, getWebDir } from "../src/lib/paths";
+import { getWebDir } from "../src/lib/paths";
 import { appEnv } from "../src/lib/env-compat";
-import { getMetaDir } from "../src/lib/meta-dir";
+import { acquirePipelineLock, releasePipelineLock } from "../src/lib/system/pipeline-lock";
 import { shouldUseCompiledWorker } from "../src/lib/system/compiled-worker";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 import { evaluateSchedule } from "../src/lib/schedule-utils";
@@ -14,57 +14,6 @@ import { isPausedForPlan } from "../src/lib/plan/gate";
 import { AppSettings } from "../src/types";
 
 const webDir = getWebDir();
-const dataDir = getDataDir();
-
-interface LockPayload {
-  pid: number;
-  startedAt: string;
-}
-
-function isPidAlive(pid: number): boolean {
-  if (!pid || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function acquireLock(lockPath: string): boolean {
-  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  if (fs.existsSync(lockPath)) {
-    try {
-      const existing = JSON.parse(fs.readFileSync(lockPath, "utf-8")) as LockPayload;
-      const ageMs = Date.now() - new Date(existing.startedAt).getTime();
-      if (isPidAlive(existing.pid) && ageMs < 2 * 60 * 60 * 1000) {
-        return false;
-      }
-    } catch {
-      // Stale/corrupted lock -> overwrite
-    }
-  }
-
-  fs.writeFileSync(
-    lockPath,
-    JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
-    "utf-8"
-  );
-  return true;
-}
-
-function releaseLock(lockPath: string) {
-  try {
-    if (fs.existsSync(lockPath)) {
-      const data = JSON.parse(fs.readFileSync(lockPath, "utf-8")) as LockPayload;
-      if (data.pid === process.pid) {
-        fs.unlinkSync(lockPath);
-      }
-    }
-  } catch {
-    // ignore
-  }
-}
 
 function runWorkerScript(scriptRelPath: string, args: string[], triggerType: string): number {
   const baseName = path.basename(scriptRelPath, path.extname(scriptRelPath));
@@ -123,8 +72,7 @@ async function main() {
     return;
   }
 
-  const lockPath = path.join(getMetaDir(dataDir), "pipeline.lock");
-  if (!acquireLock(lockPath)) {
+  if (!acquirePipelineLock()) {
     console.log("[Pipeline] Another pipeline instance is already running. Exiting.");
     return;
   }
@@ -217,7 +165,7 @@ async function main() {
 
     console.log("\n[Pipeline] Local automated pipeline finished.");
   } finally {
-    releaseLock(lockPath);
+    releasePipelineLock();
   }
 }
 

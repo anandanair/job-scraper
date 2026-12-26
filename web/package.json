@@ -21,6 +21,7 @@
     "get-scrape-matrix": "tsx scripts/get-scrape-matrix.ts",
     "migrate": "tsx scripts/migrate.ts",
     "pipeline": "tsx scripts/run-scheduled-pipeline.ts",
+    "visit": "tsx scripts/visit.ts",
     "test:scraper": "tsx scripts/test-scraper.ts",
     "test:tailor": "tsx scripts/test-resume-tailor.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
