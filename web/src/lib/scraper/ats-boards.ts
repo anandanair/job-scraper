@@ -142,6 +142,18 @@ function recordBoardSkip(
   recorder?.skip({ listingId, source, title, company, url }, reason);
 }
 
+/** Greenhouse sends its HTML escaped ("&lt;p&gt;"), which would leave the tags in the text. */
+function greenhouseHtml(content: string | null | undefined): string {
+  const html = content || "";
+  if (!html.includes("&lt;") || !html.includes("&gt;")) return html;
+  return html
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'");
+}
+
 /**
  * 1. Fetch public jobs directly from a company's Greenhouse job board.
  * E.g. companySlug: "stripe", "figma", "airbnb", "grab", "carousell"
@@ -186,8 +198,7 @@ export async function fetchGreenhouseCompanyJobs(
         continue;
       }
 
-      const rawHtml = item.content || "";
-      const markdown = convertHtmlToMarkdown(rawHtml);
+      const markdown = convertHtmlToMarkdown(greenhouseHtml(item.content));
       if (!markdown || !markdown.trim()) {
         recordBoardSkip(recorder, "greenhouse", listingId, title, company, listingUrl, "read_failed");
         continue;
@@ -510,16 +521,7 @@ export async function fetchGreenhouseJobDetails(
     const title = item.title?.trim() || "";
     if (!title) return null;
 
-    let rawHtml = item.content || "";
-    if (rawHtml.includes("&lt;") && rawHtml.includes("&gt;")) {
-      rawHtml = rawHtml
-        .replaceAll("&lt;", "<")
-        .replaceAll("&gt;", ">")
-        .replaceAll("&amp;", "&")
-        .replaceAll("&quot;", '"')
-        .replaceAll("&#39;", "'");
-    }
-    const markdown = convertHtmlToMarkdown(rawHtml) || `${title} at ${slug}`;
+    const markdown = convertHtmlToMarkdown(greenhouseHtml(item.content)) || `${title} at ${slug}`;
     const loc = item.location?.name?.trim() || "Not specified";
 
     const descLower = (title + " " + loc + " " + markdown.slice(0, 1000)).toLowerCase();

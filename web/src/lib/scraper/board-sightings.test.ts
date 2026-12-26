@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SightingRecorder } from "../sightings/recorder";
-import { keywordMatch, scrapeTargetCompanies } from "./ats-boards";
+import { fetchGreenhouseCompanyJobs, keywordMatch, scrapeTargetCompanies } from "./ats-boards";
 import { fetchRemoteOkJobs } from "./remote-feeds";
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -52,6 +52,15 @@ describe("scrapeTargetCompanies sightings", () => {
     expect(stage("gh_acme_3")).toMatchObject({ stage: "skipped", skipReason: "non_tech" });
     expect(stage("gh_acme_4")).toMatchObject({ stage: "skipped", skipReason: "keyword_mismatch" });
     expect(stage("gh_acme_5")).toMatchObject({ stage: "known", matchedJobId: "gh_acme_5" });
+  });
+});
+
+describe("Greenhouse descriptions", () => {
+  it("have no HTML tags left, though Greenhouse sends them escaped", async () => {
+    const content = "&lt;h2&gt;Who we are&lt;/h2&gt;&lt;p&gt;Nurses &amp;amp; carers&lt;/p&gt;";
+    vi.stubGlobal("fetch", vi.fn(async () => json({ jobs: [{ id: 1, title: "Ward Nurse", content }] })));
+    const [job] = await fetchGreenhouseCompanyJobs("acme");
+    expect(job.description).toBe("## Who we are\n\nNurses & carers");
   });
 });
 
