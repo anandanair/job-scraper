@@ -347,6 +347,15 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **7. Real use.** *Skipped before the release: on 2026-12-27 the user decided to release first and test it in daily use.* What to watch then: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, and requests used. Also look through the jobs in "no" for good ones, and try plans of made-up people in other kinds of work, such as a nurse and an accountant.
 
+*Made-up people, 2026-12-27.* A nurse and an accountant, each with an AI-made plan, three visits and only MyCareersFuture on. The main AI wrote the plans, Google's small AI sorted.
+
+| | Found | Read | Good | Maybe | No |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Nurse (no night shifts, no aesthetic clinics) | 383 | 30 | 23 | 7 | 0 |
+| Accountant (no audit, tax or sales) | 706 | 30 | 19 | 9 | 2 |
+
+All good ones are the right kind of work: home care, clinic and nursing home nurses, and accountants and assistant finance managers. Maybe held the night shifts and the jobs that pay too little. The only two in "no" were sales jobs, read as random low-ranked picks. Aesthetic clinics, therapists and sales jobs were at the bottom of the waiting list. So sorting works outside software too.
+
 **Tests that matter most:** private details never sent; two visits never read the same job; nothing is dropped when the sorter is down; goals add up to 30 or less; the daily limit counts across installs; Maybe jobs stay out of every list and count; turns are shared between kinds of work; a pass because of place, pay or company never counts against a kind of work; no suggestion changes the plan without the user.
 
 The user tests the screens by hand. Automated checks stop at typecheck, lint, tests and build.
