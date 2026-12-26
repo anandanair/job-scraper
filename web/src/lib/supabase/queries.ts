@@ -561,8 +561,23 @@ export async function updateJobById(
     console.error("Supabase update error:", error);
     throw new Error(error.message);
   }
-  return data as Job | null; // Cast to Job or null
+  const job = data as Job | null;
+  if (job?.job_state !== "maybe" || !choosesJob(updates)) return job;
+
+  // The user picked a job from Maybe, so it belongs on the list now.
+  const { data: moved, error: moveError } = await supabase
+    .from("jobs")
+    .update({ job_state: "new", moved_to_list_at: new Date().toISOString() })
+    .eq("job_id", job_id)
+    .select()
+    .single();
+  if (moveError) throw new Error(moveError.message);
+  return moved as Job;
 }
+
+/** Marking a job as interested, applying to it, or tailoring a resume for it. */
+const choosesJob = (updates: Partial<Job>): boolean =>
+  updates.is_interested === true || Boolean(updates.customized_resume_id) || Boolean(updates.status && updates.status !== "new");
 
 /**
  * Retrieves a specific customized resume by its ID.
@@ -830,7 +845,8 @@ export async function getNoCustomResumeJobsCount(): Promise<number> {
     .from("jobs")
     .select("*", { count: "exact", head: true })
     .is("customized_resume_id", null)
-    .eq("is_active", true); // Assuming active jobs
+    .eq("job_state", "new")
+    .eq("is_active", true);
 
   if (error) {
     console.error("Supabase count error (no custom resume jobs):", error);
@@ -1024,6 +1040,7 @@ export async function getDashboardStats(
       .from("jobs")
       .select("*", { count: "exact", head: true })
       .is("customized_resume_id", null)
+      .eq("job_state", "new")
       .eq("is_active", true),
     supabase
       .from("jobs")

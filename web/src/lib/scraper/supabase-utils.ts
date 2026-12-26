@@ -364,6 +364,29 @@ export async function countScrapedToday(
   }
 }
 
+/** A found job as a row of the `jobs` table. */
+export function jobRow(j: ScrapedJob, foundAt: Date) {
+  const at = foundAt.toISOString();
+  return {
+    job_id: String(j.job_id),
+    company: j.company,
+    job_title: j.job_title,
+    level: j.level,
+    location: j.location,
+    description: j.description,
+    provider: j.provider,
+    posted_at: j.posted_at || null,
+    salary_min: j.salary_min ?? null,
+    salary_max: j.salary_max ?? null,
+    salary_currency: j.salary_currency ?? null,
+    salary_period: j.salary_period ?? null,
+    workplace_type: j.workplace_type ?? null,
+    application_url: j.application_url ?? null,
+    scraped_at: at,
+    last_checked: at,
+  };
+}
+
 /**
  * Saves a list of scraped jobs into the Supabase `jobs` table using upsert.
  */
@@ -393,28 +416,8 @@ export async function saveJobsToSupabase(
 
   try {
     const baseMs = Date.now();
-    const payload = validJobs.map((j, idx) => {
-      // Preserve batch priority order with distinct 1ms timestamps so pagination stays deterministic
-      const ts = new Date(baseMs - idx).toISOString();
-      return {
-        job_id: String(j.job_id),
-        company: j.company,
-        job_title: j.job_title,
-        level: j.level,
-        location: j.location,
-        description: j.description,
-        provider: j.provider,
-        posted_at: j.posted_at || null,
-        salary_min: j.salary_min ?? null,
-        salary_max: j.salary_max ?? null,
-        salary_currency: j.salary_currency ?? null,
-        salary_period: j.salary_period ?? null,
-        workplace_type: j.workplace_type ?? null,
-        application_url: j.application_url ?? null,
-        scraped_at: ts,
-        last_checked: ts,
-      };
-    });
+    // Preserve batch priority order with distinct 1ms timestamps so pagination stays deterministic
+    const payload = validJobs.map((j, idx) => jobRow(j, new Date(baseMs - idx)));
 
     // ignoreDuplicates prevents re-scraped existing rows from overwriting their original scraped_at timestamp
     const { data, error } = await supabase

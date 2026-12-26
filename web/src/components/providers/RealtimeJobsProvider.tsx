@@ -126,6 +126,9 @@ export function RealtimeJobsProvider({ children }: RealtimeJobsProviderProps) {
           return;
         }
 
+        // Jobs in Maybe aren't on any list this refreshes.
+        if (newRow?.job_state === "maybe") return;
+
         let matchedBackgroundEvent = false;
 
         if (payload.eventType === "INSERT") {

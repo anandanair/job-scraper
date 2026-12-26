@@ -8,18 +8,19 @@ import { scoreFromAnswers } from "@/lib/scoring/from-answers";
 import { withLinkedInPause } from "@/lib/scraper/linkedin-pause";
 import type { LinkedInRunGuard } from "@/lib/scraper/linkedin-transport";
 import { loadBaseResumeForScraper, loadScraperSettings, type LoadedScraperSettings } from "@/lib/scraper/supabase-utils";
-import type { LinkedInBlockInfo } from "@/lib/scraper/types";
-import { loadSorter, personText, postQuestions, SorterError, type Sorter, type SorterQuestions, type SorterSettings } from "@/lib/sorter";
+import type { LinkedInBlockInfo, ScrapedJob } from "@/lib/scraper/types";
+import { loadSorter, personText, postQuestions, SorterError, type Sorter, type SorterSettings } from "@/lib/sorter";
 import type { Resume } from "@/types";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists, type FindContext, type FindResult } from "./find";
 import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext } from "./next";
-import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, TEXTS_PER_VISIT } from "./pace";
+import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, TEXTS_PER_VISIT, UNSCORED_PER_VISIT } from "./pace";
 import { readPost } from "./read";
 import { SITE_SOURCES } from "./sites";
 import { sortWaiting } from "./sort";
 import { getSorterPause, pauseSorter } from "./sorter-pause";
 import { claimJob, countToday, failJob, finishJob, listWaiting, recheckOldResults, releaseJob, savePost, tidyQueue } from "./store";
+import { clearOldMaybes, listUnscored, noteFailedScore, saveCheckedJob, saveScore } from "./to-jobs";
 import type { ClaimedJob } from "./types";
 
 /**
@@ -62,6 +63,8 @@ export interface VisitSummary {
   sorted: number;
   wrongPlace: number;
   reads: Partial<Record<PlanSourceId, SiteReads>>;
+  /** Jobs on the list that had no score yet. */
+  scored: number;
   /** What didn't work, in plain words. */
   problems: string[];
 }
@@ -100,7 +103,7 @@ async function loadContext(supabase: SupabaseClient): Promise<Context> {
 }
 
 class Visit {
-  private readonly summary: VisitSummary = { searches: {}, sorted: 0, wrongPlace: 0, reads: {}, problems: [] };
+  private readonly summary: VisitSummary = { searches: {}, sorted: 0, wrongPlace: 0, reads: {}, scored: 0, problems: [] };
   private readonly now: () => Date;
   private readonly hurry: boolean;
   private readonly startedAt: number;
@@ -134,10 +137,12 @@ class Visit {
 
   async run(): Promise<VisitSummary> {
     await tidyQueue(this.supabase, this.now());
+    await clearOldMaybes(this.supabase, this.now());
     await recheckOldResults(this.supabase, this.context.planVersion);
     await this.searchEasySites();
     if (this.sites.includes("linkedin")) await this.searchLinkedIn();
     await this.sort();
+    await this.scoreList();
     for (const site of this.sites) if (site !== "linkedin") await this.readEasySite(site);
     if (this.sites.includes("linkedin")) await this.readLinkedIn();
     return this.summary;
@@ -283,7 +288,7 @@ class Visit {
   /** Reads and checks up to `jobs` jobs of one site, the most promising first. */
   private async read(site: PlanSourceId, { jobs, only, guard }: { jobs: number; only?: "texts" | "pages"; guard?: LinkedInRunGuard }): Promise<void> {
     if (!this.sorter) return;
-    const { plan, resume, settings } = this.context;
+    const { plan, settings } = this.context;
     const goal = dailyGoals(this.sites).get(site)!;
     const priorities = new Map(enabledDirections(plan).map((d) => [d.id, d.priority] as const));
     const today = await this.today(site);
@@ -292,8 +297,6 @@ class Visit {
 
     const count = (this.summary.reads[site] ??= { opened: 0, good: 0, maybe: 0, no: 0, closed: 0, failed: 0, putBack: 0 });
     const goodBefore = count.good;
-    const person = personText(resume, plan);
-    const questions = postQuestions(plan);
     const batchSize = POSTS_AT_ONCE[this.sorter.id];
     let batch: ClaimedJob[] = [];
 
@@ -335,40 +338,77 @@ class Visit {
       }
       batch.push(job);
       if (batch.length >= batchSize) {
-        await this.check(batch, person, questions, count);
+        await this.check(batch, count);
         batch = [];
       }
     }
-    if (batch.length > 0) await this.check(batch, person, questions, count);
+    if (batch.length > 0) await this.check(batch, count);
+  }
+
+  /** Asks the sorter about posts. The answers of those that worked become scores. */
+  private async ask(posts: { id: string; post: ScrapedJob }[]) {
+    const { plan, planVersion, resume } = this.context;
+    const sorter = this.sorter!;
+    const cards = posts.map(({ id, post }) => ({
+      id,
+      title: post.job_title ?? "",
+      company: post.company,
+      level: post.level,
+      description: post.description ?? "",
+    }));
+    const { done, failed, stopped } = await sorter.checkPosts(personText(resume, plan), cards, postQuestions(plan));
+    if (stopped) await this.sorterStopped(stopped);
+    return posts.map(({ id, post }) => {
+      const answers = done.get(id) ?? null;
+      return {
+        answers,
+        score: answers && scoreFromAnswers(plan, answers, post, { sorter: sorter.id, planVersion }),
+        error: failed.get(id)?.message ?? null,
+        sorter: sorter.id,
+      };
+    });
   }
 
   /** Compares jobs with the plan and stores the results. Jobs that weren't checked are put back. */
-  private async check(jobs: ClaimedJob[], person: string, questions: SorterQuestions, count: SiteReads): Promise<void> {
-    const { plan, planVersion } = this.context;
-    const sorter = this.sorter!;
+  private async check(jobs: ClaimedJob[], count: SiteReads): Promise<void> {
+    const { planVersion } = this.context;
     const posts = jobs.map((job) => ({
       id: job.id,
-      title: job.post?.job_title || job.title,
-      company: job.post?.company ?? job.company,
-      level: job.post?.level,
-      description: job.post?.description ?? "",
+      post: { ...job.post!, job_title: job.post!.job_title || job.title, company: job.post!.company ?? job.company },
     }));
-    const { done, failed, stopped } = await sorter.checkPosts(person, posts, questions);
-    for (const job of jobs) {
-      const answers = done.get(job.id);
-      const error = failed.get(job.id);
-      if (answers) {
-        const { verdict, reason, total_score: score } = scoreFromAnswers(plan, answers, job.post!, { sorter: sorter.id, planVersion });
-        count[verdict]++;
-        await finishJob(this.supabase, job, { status: verdict, score, reason, answers, sorter: sorter.id, planVersion });
+    const results = await this.ask(posts);
+    for (const [i, job] of jobs.entries()) {
+      const { answers, score, error, sorter } = results[i];
+      if (answers && score) {
+        count[score.verdict]++;
+        // First into the app: if the visit stops in between, the job is checked again and nothing is lost.
+        await saveCheckedJob(this.supabase, posts[i].post, score, this.now());
+        await finishJob(this.supabase, job, { status: score.verdict, score: score.total_score, reason: score.reason, answers, sorter, planVersion });
       } else if (error) {
         count.failed++;
-        await failJob(this.supabase, job, `Couldn't be checked: ${error.message}`, this.now());
+        await failJob(this.supabase, job, `Couldn't be checked: ${error}`, this.now());
       } else {
         count.putBack++;
         await releaseJob(this.supabase, job);
       }
     }
-    if (stopped) await this.sorterStopped(stopped);
+  }
+
+  /** Scores jobs that are on the list without one, such as an import while the sorter wasn't available. */
+  private async scoreList(): Promise<void> {
+    if (!this.sorter) return;
+    const jobs = await listUnscored(this.supabase, UNSCORED_PER_VISIT);
+    const batchSize = POSTS_AT_ONCE[this.sorter.id];
+    for (let i = 0; i < jobs.length && this.sorter && this.timeLeft; i += batchSize) {
+      const batch = jobs.slice(i, i + batchSize);
+      const results = await this.ask(batch.map((post) => ({ id: String(post.job_id), post })));
+      for (const [k, job] of batch.entries()) {
+        const { score, error } = results[k];
+        if (score) {
+          await saveScore(this.supabase, String(job.job_id), score, this.now());
+          this.summary.scored++;
+        } else if (error) await noteFailedScore(this.supabase, job, error);
+      }
+    }
   }
 }

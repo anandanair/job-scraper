@@ -283,6 +283,27 @@ describe("the other sites", () => {
   });
 });
 
+describe("jobs in the app", () => {
+  const listed = async () => (await db.query<{ job_id: string; job_state: string }>("SELECT job_id, job_state FROM jobs ORDER BY job_id")).rows;
+
+  it("get their score straight away, and a job isn't saved twice when a visit stopped halfway", async () => {
+    await visit(20, fakeSorter({ fit: 1 }));
+    expect((await listed()).map((j) => j.job_id)).toEqual((await rows("status = 'good'")).map((r) => r.listing_id));
+    expect(await listed()).toHaveLength(10);
+    // The app got the job, but the visit ended before the queue knew.
+    await db.exec("UPDATE job_queue SET status = 'waiting', claim_id = NULL WHERE status = 'good'");
+    await db.exec("UPDATE jobs SET is_interested = false");
+    await visit(21, fakeSorter({ fit: 1 }));
+    expect((await db.query("SELECT 1 FROM jobs WHERE is_interested = false")).rows).toHaveLength(10);
+  });
+
+  it("without a score are scored, and stay on the list", async () => {
+    await db.exec("INSERT INTO jobs (job_id, job_title, description) VALUES ('mine', 'Added by me', 'Care')");
+    expect((await visit(0)).scored).toBe(1);
+    expect((await db.query("SELECT job_state, total_score FROM jobs WHERE job_id = 'mine'")).rows).toEqual([{ job_state: "new", total_score: 14 }]);
+  });
+});
+
 describe("after a plan change", () => {
   it("titles are sorted again, and kept texts are checked again without opening a page", async () => {
     await visit(20);

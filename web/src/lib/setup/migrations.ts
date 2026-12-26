@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { JOB_QUEUE_SQL } from "./sql/job-queue";
+import { MAYBE_JOBS_SQL } from "./sql/maybe-jobs";
 import { QUEUE_VISITS_SQL } from "./sql/queue-visits";
 import { JOB_SIGHTINGS_SQL } from "./sql/job-sightings";
 import { PLAN_INTERVIEWS_SQL } from "./sql/plan-interviews";
@@ -1023,6 +1024,16 @@ ON CONFLICT DO NOTHING;`,
 
 INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261226_03_queue_visits')
+ON CONFLICT DO NOTHING;`,
+  },
+  {
+    id: "20261226_04_maybe_jobs",
+    title: "Maybe Jobs",
+    description: "Keeps jobs that are close to what you want apart from your list, with the reason, and remembers when you move one to it.",
+    sql: `${MAYBE_JOBS_SQL}
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_04_maybe_jobs')
 ON CONFLICT DO NOTHING;`,
   },
 ];

@@ -10,6 +10,8 @@ export const LINKEDIN_POSTS = { visit: 5, behind: 10 };
 export const EASY_POSTS = { perDay: 40, visit: 10 };
 /** Jobs whose text is here already cost no page, only a question to the sorter. */
 export const TEXTS_PER_VISIT = 10;
+/** Jobs on the list that have no score yet. */
+export const UNSCORED_PER_VISIT = 10;
 
 /** LinkedIn's work is spread over the day up to this hour. */
 const SPREAD_HOURS = 16;

@@ -45,6 +45,10 @@ export interface Job {
   last_surfaced_at?: string | null;
   /** Optional reason given when passing on the job (see lib/sightings/codes.ts PASS_REASONS). */
   pass_reason?: string | null;
+  /** Why the job is only a maybe (job_state "maybe"), in plain words. */
+  maybe_reason?: string | null;
+  /** When the user moved the job from Maybe to the list. */
+  moved_to_list_at?: string | null;
   /** Set when a filter skipped the job and a check found it was a good match. */
   rescued_by?: "spot_check" | "manual_check" | null;
 }
