@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getZonedParts, normalizeTimezone } from "@/lib/schedule-utils";
 import { cooldownKey } from "@/lib/scraper/cooldowns";
 
 /**
@@ -19,6 +20,12 @@ export interface LimitState {
   pushed_back: boolean;
 }
 
+/** The date in the user's time zone, e.g. "2026-12-27". */
+export function localDay(timezone: string | null | undefined, now: Date = new Date()): string {
+  const { year, month, day } = getZonedParts(now, normalizeTimezone(timezone || "UTC"));
+  return [year, month, day].map((n) => String(n).padStart(2, "0")).join("-");
+}
+
 /** Pure rule for the first visit of a new day. */
 export function limitForNewDay({ read_limit, pushed_back }: LimitState): number {
   const last = read_limit ?? LINKEDIN_POSTS_PER_DAY;
@@ -37,6 +44,13 @@ export async function linkedInLimitFor(supabase: SupabaseClient, day: string): P
   const saved = await supabase.from(TABLE).upsert({ key, read_limit: limit, limit_day: day, pushed_back: false }, { onConflict: "key" });
   if (saved.error) throw new Error(`Couldn't save LinkedIn's daily limit (${saved.error.message}).`);
   return limit;
+}
+
+/** Whether LinkedIn told us to slow down or blocked us on this day. */
+export async function linkedInPushedBackOn(supabase: SupabaseClient, day: string): Promise<boolean> {
+  const { data, error } = await supabase.from(TABLE).select("limit_day, pushed_back").eq("key", cooldownKey("linkedin")).maybeSingle();
+  if (error) throw new Error(`Couldn't read LinkedIn's daily limit (${error.message}).`);
+  return data?.limit_day === day && data.pushed_back === true;
 }
 
 /** LinkedIn told us to slow down or blocked us today. */

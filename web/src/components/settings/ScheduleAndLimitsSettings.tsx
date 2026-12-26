@@ -89,6 +89,14 @@ const COMMON_TIMEZONES = [
   { value: "Australia/Sydney", label: "Sydney (AEST)" },
 ];
 
+/** What runs on this computer. */
+const TASKS: { workflowId: AutomationWorkflowId; name: string; description: string }[] = [
+  { workflowId: "visit", name: "Find new jobs", description: "Looks for jobs now and checks them against your plan, within the day's limits." },
+  { workflowId: "customize_resumes", name: "Tailor resumes", description: "Writes resumes for the jobs you marked as interested." },
+  { workflowId: "job_manager", name: "Clean up expired jobs", description: "Checks older jobs and hides the ones that closed." },
+];
+
+/** The workflows on GitHub, which still do one big search a day. */
 const WORKFLOWS: {
   id: string;
   workflowId: AutomationWorkflowId;
@@ -115,7 +123,7 @@ const WORKFLOWS: {
     workflowId: "customize_resumes",
     name: "Tailor resumes",
     cron: "47 */4 * * *",
-    description: "Creates tailored resume versions for your top matches.",
+    description: "Creates tailored resume versions for jobs you marked as interested.",
   },
   {
     id: "job_manager.yml",
@@ -1218,15 +1226,15 @@ export function ScheduleAndLimitsSettings({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {WORKFLOWS.map((wf) => {
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {TASKS.map((wf) => {
             const runningRec = runningWorkflows.find((r) => r.workflow_id === wf.workflowId);
             const isRunning = Boolean(runningRec);
             const isLoading = actionLoadingId === wf.workflowId;
 
             return (
               <div
-                key={wf.id}
+                key={wf.workflowId}
                 className={`flex flex-col justify-between rounded-xl border p-3.5 transition-all ${
                   isRunning
                     ? "border-success bg-success-soft/30 ring-1 ring-success/20"

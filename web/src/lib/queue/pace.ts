@@ -10,6 +10,9 @@ export const LINKEDIN_POSTS = { visit: 5, behind: 10 };
 export const EASY_POSTS = { perDay: 40, visit: 10 };
 /** Jobs whose text is here already cost no page, only a question to the sorter. */
 export const TEXTS_PER_VISIT = 10;
+/** The first search after setup is short, for each site, so the first jobs are there in a few minutes. */
+export const QUICK_WORDS = 2;
+export const QUICK_POSTS = 5;
 /** Jobs on the list that have no score yet. */
 export const UNSCORED_PER_VISIT = 10;
 

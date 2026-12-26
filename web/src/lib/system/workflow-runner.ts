@@ -12,7 +12,7 @@ import { resolveWorkerCommand } from "./worker-command";
  */
 
 export interface WorkflowOptions {
-  /** Skip today's limits. */
+  /** Skip today's limits. For a visit: don't wait for the right hour, but keep to the limits. */
   force?: boolean;
   dryRun?: boolean;
   source?: string;
@@ -85,6 +85,7 @@ export const recentCompleted =
   (globalForWorkflows.recentCompletedWorkflows = new Map<AutomationWorkflowId, CompletedWorkflowRecord>());
 
 export const SCRIPT_MAP: Record<AutomationWorkflowId, string> = {
+  visit: "scripts/visit.ts",
   scrape_jobs: "scripts/scrape-jobs.ts",
   score_jobs: "scripts/score-jobs.ts",
   customize_resumes: "scripts/customize-resumes.ts",
@@ -203,6 +204,10 @@ function reportExit(record: RunningWorkflowRecord) {
 export function startWorkflow(workflowId: AutomationWorkflowId, options: WorkflowOptions = {}): RunningWorkflowRecord {
   if (isMoveInProgress()) {
     throw new WorkflowError("Your data is being moved. Try again in a minute.", 409);
+  }
+
+  if (workflowId === "visit" && options.dryRun) {
+    throw new WorkflowError("Looking for jobs can't be tried without saving. Switch off the dry run.", 400);
   }
 
   const existing = runningProcesses.get(workflowId);

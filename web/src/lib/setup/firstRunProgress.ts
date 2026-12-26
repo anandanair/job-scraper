@@ -15,6 +15,8 @@ export interface SiteProgress {
   state: FirstRunSiteState;
   /** Plain-language line for what the site is doing now, e.g. 'Searching "Data Engineer" (2 of 3)'. */
   detail?: string | null;
+  /** What the site gave, in one line, once it is done. */
+  summary?: string | null;
   /** New jobs saved from this site. */
   found: number;
   /** Plain-language reason when state is "failed" or "skipped". */
@@ -41,6 +43,8 @@ export interface FirstRunProgress {
   saved: number;
   /** Jobs scored so far. */
   scored: number;
+  /** Jobs compared with the plan. Only searches since the job queue have it. */
+  checked?: number;
   /** Jobs whose scoring failed. */
   scoreFailed: number;
   /** Plain-language reason when scoring stopped (bad key, usage limit, daily limit). */

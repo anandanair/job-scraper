@@ -3,13 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   packagedMode: vi.fn(),
   trigger: vi.fn(),
-  evaluate: vi.fn(),
   loadSettings: vi.fn(),
   resumePhone: vi.fn(),
 }));
 
 vi.mock("@/lib/paths", () => ({ getPackagedMode: mocks.packagedMode }));
-vi.mock("@/lib/schedule-utils", () => ({ evaluateSchedule: mocks.evaluate }));
 vi.mock("@/lib/system/local-scheduler", () => ({ triggerPipelineBackground: mocks.trigger }));
 vi.mock("@/lib/phone-access/service", () => ({ resumePhoneAccessOnStartup: mocks.resumePhone }));
 vi.mock("@/utils/supabase/server", () => {
@@ -38,7 +36,6 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   mocks.packagedMode.mockReturnValue(null);
   mocks.trigger.mockReturnValue({ started: true, pid: 1 });
-  mocks.evaluate.mockReturnValue({ shouldRun: true });
   mocks.loadSettings.mockResolvedValue({ data: due });
 });
 
@@ -56,7 +53,7 @@ describe("scheduleMissedRunCatchUp", () => {
     expect(mocks.trigger).not.toHaveBeenCalled();
   });
 
-  it.each([null, "portable"])("waits, then runs a missed search once (mode %s)", async (mode) => {
+  it.each([null, "portable"])("waits, then looks for jobs once (mode %s)", async (mode) => {
     mocks.packagedMode.mockReturnValue(mode);
     scheduleMissedRunCatchUp();
     await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS - 1);
@@ -75,14 +72,6 @@ describe("scheduleMissedRunCatchUp", () => {
     scheduleMissedRunCatchUp();
     await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS);
     expect(mocks.loadSettings).toHaveBeenCalled();
-    expect(mocks.trigger).not.toHaveBeenCalled();
-  });
-
-  it("doesn't run when no search is due", async () => {
-    mocks.evaluate.mockReturnValue({ shouldRun: false });
-    scheduleMissedRunCatchUp();
-    await vi.advanceTimersByTimeAsync(CATCH_UP_DELAY_MS);
-    expect(mocks.evaluate).toHaveBeenCalled();
     expect(mocks.trigger).not.toHaveBeenCalled();
   });
 

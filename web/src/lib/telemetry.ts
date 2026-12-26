@@ -10,6 +10,8 @@ export interface TelemetryContext {
   setMetrics: (metrics: Record<string, any>) => void;
   recordWarning: (warning: string) => void;
   recordError: (error: string | Error) => void;
+  /** Keep nothing of this run in the history, because it did nothing. A run that fails is always kept. */
+  discard: () => void;
 }
 
 export interface WithTelemetryOptions {
@@ -66,6 +68,8 @@ export async function withTelemetry<T>(
   let metricsDirty = false;
   let warningCount = 0;
   let errorCount = 0;
+
+  let discarded = false;
 
   const logLines: string[] = [];
   const maxStoredLogLines = 2000; // Safeguard against gigantic log outputs
@@ -174,6 +178,9 @@ export async function withTelemetry<T>(
       if (errorsList.length < 20 && !errorsList.includes(msg)) {
         errorsList.push(`[ERROR] ${msg.slice(0, 200)}`);
       }
+    },
+    discard: () => {
+      discarded = true;
     },
   };
 
@@ -296,7 +303,10 @@ export async function withTelemetry<T>(
     finalStatus = "warning";
   }
 
-  if (supabase) {
+  if (supabase && discarded && !executionError) {
+    const { error } = await supabase.from("automation_runs").delete().eq("id", plannedRunId);
+    if (error) originalWarn("[Telemetry] Could not remove an empty run:", error.message);
+  } else if (supabase) {
     try {
       const updatePayload = {
         status: finalStatus,

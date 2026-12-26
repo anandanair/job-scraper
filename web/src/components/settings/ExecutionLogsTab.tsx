@@ -34,7 +34,8 @@ interface StatsData {
 const WORKFLOW_FILTERS: { id: string; label: string; workflowId?: AutomationWorkflowId }[] = [
   { id: "all", label: "All tasks" },
   { id: "first_run", label: "First search", workflowId: "first_run" },
-  { id: "scrape_jobs", label: "Find jobs", workflowId: "scrape_jobs" },
+  { id: "visit", label: "Find jobs", workflowId: "visit" },
+  { id: "scrape_jobs", label: "Daily search", workflowId: "scrape_jobs" },
   { id: "score_jobs", label: "Score jobs", workflowId: "score_jobs" },
   { id: "customize_resumes", label: "Tailor resumes", workflowId: "customize_resumes" },
   { id: "job_manager", label: "Cleanup", workflowId: "job_manager" },
@@ -226,8 +227,7 @@ export function ExecutionLogsTab() {
                 <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-border bg-popover py-1.5 text-xs shadow-xl">
                   {(
                     [
-                      { id: "scrape_jobs", name: "Find new jobs", dot: "bg-primary" },
-                      { id: "score_jobs", name: "Score new jobs", dot: "bg-success" },
+                      { id: "visit", name: "Find new jobs", dot: "bg-primary" },
                       { id: "customize_resumes", name: "Tailor resumes", dot: "bg-warning" },
                       { id: "job_manager", name: "Clean up expired jobs", dot: "bg-info" },
                     ] as const

@@ -8,6 +8,7 @@ import { createStepReporter } from "../src/lib/activity/stepProgress";
 import { IMPIT_FIX_HINT, ImpersonationUnavailableError } from "../src/lib/impit-client";
 import { LinkedInRunGuard, guardedLinkedInFetch } from "../src/lib/scraper/linkedin-transport";
 import { getCooldown } from "../src/lib/scraper/cooldowns";
+import { linkedInPushedBackOn, localDay } from "../src/lib/queue/linkedin-limit";
 
 const INACTIVE_KEYWORDS = [
   "this job is no longer available",
@@ -196,6 +197,13 @@ async function runJobManager(ctx?: TelemetryContext) {
   if (paused) {
     linkedin.disabledReason = `paused until ${paused.until.toISOString()} after an earlier ${paused.state}`;
     console.log(`[LinkedIn] Skipping LinkedIn checks this run: ${linkedin.disabledReason}.`);
+  } else {
+    const { data: settings } = await supabase.from("app_settings").select("schedule_timezone").order("updated_at", { ascending: false }).limit(1).maybeSingle();
+    // Looking for new jobs comes first on a day LinkedIn is already strict.
+    if (await linkedInPushedBackOn(supabase, localDay(settings?.schedule_timezone)).catch(() => false)) {
+      linkedin.disabledReason = "it slowed us down today";
+      console.log("[LinkedIn] Skipping LinkedIn checks this run: it slowed us down today.");
+    }
   }
   let activeCount = 0;
   let closedCount = 0;

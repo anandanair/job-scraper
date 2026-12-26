@@ -32,10 +32,11 @@ export async function GET(req: Request) {
         .gte("started_at", since)
         .order("started_at", { ascending: false })
         .limit(20),
-      supabase.from("jobs").select("job_id", { count: "exact", head: true }).gte("scraped_at", since),
+      supabase.from("jobs").select("job_id", { count: "exact", head: true }).eq("job_state", "new").gte("scraped_at", since),
       supabase
         .from("jobs")
         .select("job_id", { count: "exact", head: true })
+        .eq("job_state", "new")
         .gte("scraped_at", since)
         .not("resume_score", "is", null),
       supabase
@@ -47,6 +48,7 @@ export async function GET(req: Request) {
       supabase
         .from("jobs")
         .select("job_id, job_title, company, provider, total_score")
+        .eq("job_state", "new")
         .gte("scraped_at", since)
         .order("scraped_at", { ascending: false })
         .limit(FEED_SIZE),

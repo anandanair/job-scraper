@@ -222,12 +222,11 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
   const sites = status?.sites ?? [];
   const jobs = status?.jobs ?? [];
   const lookingFurther = Boolean(status?.lookingFurther);
-  const pct = Math.max(
-    4,
-    Math.min(95, Math.round(((Math.min(found, target) + Math.min(scored, target)) / (2 * target)) * 100))
-  );
+  const checked = status?.checked ?? null;
+  const done = checked === null ? (Math.min(found, target) + Math.min(scored, target)) / 2 : Math.min(checked, target);
+  const pct = Math.max(4, Math.min(95, Math.round((done / target) * 100)));
   const activity = describeActivity(status, sites, lookingFurther);
-  const timeTile = lookingFurther ? "A while" : remainingMs === null ? "Working it out" : formatTimeLeftShort(remainingMs);
+  const timeTile = lookingFurther ? "A while" : remainingMs === null ? (checked === null ? "Working it out" : "A few minutes") : formatTimeLeftShort(remainingMs);
 
   return (
     <SetupStepLayout
@@ -260,8 +259,17 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
           </div>
 
           <dl className="relative mt-5 grid grid-cols-3 gap-2 sm:gap-3">
-            <StatTile label="Jobs found" value={String(found)} hint={found < target ? `aiming for ${target}` : undefined} />
-            <StatTile label="Scored" value={String(scored)} hint={status?.scoringError ? "paused" : undefined} />
+            {checked === null ? (
+              <>
+                <StatTile label="Jobs found" value={String(found)} hint={found < target ? `aiming for ${target}` : undefined} />
+                <StatTile label="Scored" value={String(scored)} hint={status?.scoringError ? "paused" : undefined} />
+              </>
+            ) : (
+              <>
+                <StatTile label="Checked" value={String(checked)} hint={checked < target ? `up to ${target}` : undefined} />
+                <StatTile label="Good matches" value={String(found)} hint={status?.scoringError ? "paused" : undefined} />
+              </>
+            )}
             <StatTile label="Time left" value={timeTile} />
           </dl>
 
@@ -284,7 +292,7 @@ export function FirstRunScreen({ since: initialSince, onBroaden }: FirstRunScree
         {/* Jobs as they come in */}
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-foreground">Jobs found so far</h2>
+            <h2 className="text-sm font-semibold text-foreground">{checked === null ? "Jobs found so far" : "Good matches so far"}</h2>
             {jobs.length > 0 && (
               <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tabular-nums text-foreground-secondary">
                 {found}

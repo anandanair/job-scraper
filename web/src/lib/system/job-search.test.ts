@@ -52,30 +52,29 @@ beforeEach(async () => {
 });
 
 describe("job search", () => {
-  it("finds jobs, then scores them, without skipping the limits", async () => {
+  it("is one visit, straight away", async () => {
     await startJobSearch();
-    expect(started()).toEqual(["scrape_jobs"]);
-    exit("scrape_jobs");
-    expect(started()).toEqual(["scrape_jobs", "score_jobs"]);
+    expect(started()).toEqual(["visit"]);
+    expect(runner.start.mock.calls[0][1]).toMatchObject({ force: true });
     expect(getJobSearch()).not.toBeNull();
-    exit("score_jobs");
+    exit("visit");
+    expect(started()).toEqual(["visit"]);
     expect(getJobSearch()).toBeNull();
-    for (const [, options] of runner.start.mock.calls) expect(Object.keys(options)).toEqual(["onExit"]);
   });
 
-  it("stops the whole search, not just the current step", async () => {
+  it("can be stopped", async () => {
     await startJobSearch();
     expect(await stopJobSearch()).toBe(true);
-    expect(runner.stop).toHaveBeenCalledWith("scrape_jobs");
-    expect(started()).toEqual(["scrape_jobs"]);
+    expect(runner.stop).toHaveBeenCalledWith("visit");
+    expect(started()).toEqual(["visit"]);
     expect(getJobSearch()).toBeNull();
     expect(await stopJobSearch()).toBe(false);
   });
 
   it("ends when the step was stopped on the computer", async () => {
     await startJobSearch();
-    exit("scrape_jobs", true);
-    expect(started()).toEqual(["scrape_jobs"]);
+    exit("visit", true);
+    expect(started()).toEqual(["visit"]);
     expect(getJobSearch()).toBeNull();
   });
 
@@ -89,7 +88,7 @@ describe("job search", () => {
   it("starts only one search for two quick taps", async () => {
     const results = await Promise.allSettled([startJobSearch(), startJobSearch()]);
     expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected"]);
-    expect(started()).toEqual(["scrape_jobs"]);
+    expect(started()).toEqual(["visit"]);
   });
 
   it("refuses while anything else is running", async () => {

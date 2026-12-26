@@ -171,3 +171,27 @@ describe("shouldShowFirstRunBanner", () => {
     expect(shouldShowFirstRunBanner(since, t0, { ...working, stillWorking: false })).toBe(false);
   });
 });
+
+describe("deriveFirstRunStatus with visits", () => {
+  const first = (over: object, status = "success"): FirstRunRun => ({
+    workflow_id: "first_run",
+    status,
+    metrics: { progress: { phase: "done", target: 10, saved: 0, scored: 5, checked: 5, scoreFailed: 0, scoringError: null, etaAt: null, updatedAt: since, sites: [], items: [], ...over } },
+  });
+
+  it("looks further with a visit when the quick one found nothing, then says so", () => {
+    expect(deriveFirstRunStatus({ ...base, runs: [first({})] })).toMatchObject({ stage: "searching", lookingFurther: true, checked: 5 });
+    expect(deriveFirstRunStatus({ ...base, runs: [run("visit", "running"), first({})] }).lookingFurther).toBe(true);
+    expect(deriveFirstRunStatus({ ...base, runs: [run("visit", "success"), first({})] }).stage).toBe("no_jobs");
+  });
+
+  it("is ready with the jobs of the quick visit, and done after the visit that follows", () => {
+    const found = { ...base, found: 2, scored: 2 };
+    expect(deriveFirstRunStatus({ ...found, runs: [run("visit", "running"), first({})] })).toMatchObject({ stage: "ready", stillWorking: true });
+    expect(deriveFirstRunStatus({ ...found, runs: [run("visit", "success"), first({})] })).toMatchObject({ stage: "ready", stillWorking: false });
+  });
+
+  it("explains it when the AI couldn't check anything", () => {
+    expect(deriveFirstRunStatus({ ...base, runs: [first({ scoringError: "No AI key." })] })).toMatchObject({ stage: "failed", reason: "No AI key." });
+  });
+});

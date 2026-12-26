@@ -46,8 +46,8 @@ async function recordPause(supabase: SupabaseClient, now: number): Promise<boole
     if ((data || []).some((r) => r.summary === PLAN_PAUSED_MESSAGE)) return false;
     const at = new Date(now).toISOString();
     const { error: insertError } = await supabase.from("automation_runs").insert({
-      workflow_name: "Daily Job Scraper",
-      workflow_id: "scrape_jobs" satisfies AutomationWorkflowId,
+      workflow_name: "Look for jobs",
+      workflow_id: "visit" satisfies AutomationWorkflowId,
       status: "skipped",
       trigger_type: "schedule",
       started_at: at,

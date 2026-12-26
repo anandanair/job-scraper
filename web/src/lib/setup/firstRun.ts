@@ -66,6 +66,8 @@ export interface FirstRunStatus {
   etaAt: string | null;
   /** How many jobs the quick batch aims for. */
   batchTarget: number | null;
+  /** Jobs compared with the plan so far. Null for runs before the job queue. */
+  checked: number | null;
   /** The quick batch found nothing and the full search is now looking further. */
   lookingFurther: boolean;
   /** Plain-language reason scoring stopped, when it did. */
@@ -123,12 +125,14 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
   const jobs = input.jobs ?? [];
 
   const firstBatch = latestRun(input.runs, "first_run");
-  const scrape = latestRun(input.runs, "scrape_jobs");
+  // What follows the quick batch: a visit, or the big search in versions before the job queue.
+  const visit = latestRun(input.runs, "visit");
+  const scrape = visit ?? latestRun(input.runs, "scrape_jobs");
   const score = latestRun(input.runs, "score_jobs");
   const manager = latestRun(input.runs, "job_manager");
   const progress: FirstRunProgress | null = readFirstRunProgress(firstBatch?.metrics);
   const elapsed = input.now - new Date(input.since).getTime();
-  const pipelineDone = Boolean(manager && FINISHED.has(manager.status));
+  const pipelineDone = [manager, visit].some((run) => run && FINISHED.has(run.status));
 
   const base = {
     found,
@@ -137,6 +141,7 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
     sites: progress?.sites ?? [],
     etaAt: null as string | null,
     batchTarget: progress?.target ?? null,
+    checked: progress?.checked ?? null,
     lookingFurther: false,
     scoringError: progress?.scoringError ?? null,
     jobs,
@@ -163,6 +168,8 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
 
   if (found === 0) {
     if (lead.status === "failed") return failed(friendlyRunError(runText(lead)));
+    // Without the AI nothing can be checked, and looking further wouldn't help.
+    if (progress?.scoringError) return failed(progress.scoringError);
     // The quick batch came back empty; the full search runs next and looks further.
     if (firstBatch && !(scrape && FINISHED.has(scrape.status)) && !pipelineDone) {
       return { ...base, stage: "searching", stillWorking: true, lookingFurther: true };

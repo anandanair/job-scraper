@@ -7,11 +7,11 @@ import { isServerlessEnvironment } from "./local-scheduler";
 import { pruneDeadProcesses, runningProcesses, startWorkflow, stopWorkflow, WorkflowError } from "./workflow-runner";
 
 /**
- * "Find new jobs": looks for jobs, then scores them, within today's saved limits. It takes no
+ * "Find new jobs": one visit to the job sites straight away, within the day's limits. It takes no
  * options on purpose: this is what a paired phone may start, and a phone must not be able to choose
  * which task runs or go past the limits.
  */
-const STEPS: AutomationWorkflowId[] = ["scrape_jobs", "score_jobs"];
+const STEPS: AutomationWorkflowId[] = ["visit"];
 
 interface JobSearch {
   startedAt: string;
@@ -71,7 +71,8 @@ export async function startJobSearch(): Promise<{ startedAt: string }> {
 function runStep(search: JobSearch, index: number) {
   search.step = STEPS[index];
   startWorkflow(STEPS[index], {
-    // Like the scheduled run, scoring still happens when a search had trouble: jobs are saved as they're found.
+    // Only skips waiting for the right hour. A visit always keeps to the day's limits.
+    force: true,
     onExit: ({ stopped }) => {
       if (stopped || search.stopped || index + 1 >= STEPS.length) return finish(search);
       try {

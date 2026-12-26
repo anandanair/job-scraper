@@ -704,7 +704,7 @@ export interface AppSettings {
 // --- Automation Runs & Telemetry Interfaces ---
 
 export type AutomationRunStatus = "running" | "success" | "warning" | "failed" | "skipped" | "stopped";
-export type AutomationWorkflowId = "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager" | "first_run";
+export type AutomationWorkflowId = "visit" | "scrape_jobs" | "score_jobs" | "customize_resumes" | "job_manager" | "first_run";
 
 export interface AutomationRun {
   id: string;

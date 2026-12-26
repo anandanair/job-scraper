@@ -1,5 +1,4 @@
 import { getPackagedMode } from "@/lib/paths";
-import { evaluateSchedule } from "@/lib/schedule-utils";
 import { triggerPipelineBackground } from "@/lib/system/local-scheduler";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "@/utils/supabase/server";
 
@@ -25,36 +24,33 @@ export function resumePhoneAccessInBackground(): void {
   });
 }
 
-/** Starts the pipeline if a scheduled search was missed while the computer was off. */
-async function runMissedSchedule(): Promise<void> {
+/** Looks for jobs once after start, because the computer may have been off for a while. */
+async function runStartVisit(): Promise<void> {
   if (!isSupabaseConfigured()) return;
   const { data: settings } = await createSupabaseStaticClient()
     .from("app_settings")
-    .select(
-      "automation_mode, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at, setup_completed"
-    )
+    .select("automation_mode, setup_completed")
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
   if (!settings?.setup_completed || settings.automation_mode !== "local") return;
-  if (!evaluateSchedule(settings, "schedule").shouldRun) return;
 
   const triggered = triggerPipelineBackground(false);
   if (triggered.started) {
-    console.log(`[Shortlisted] Started missed-schedule catch-up pipeline (PID ${triggered.pid}).`);
+    console.log(`[Shortlisted] Started looking for jobs (PID ${triggered.pid}).`);
   }
 }
 
 /**
- * Checks for a missed search a while after start: a search running while the app opens competes
+ * Looks for jobs a while after start: a search running while the app opens competes
  * with the first page for the CPU, the disk and the local database. The desktop app has its own
  * check, which also respects the tray's on/off switch, so the server leaves it to that.
  */
 export function scheduleMissedRunCatchUp(): void {
   if (getPackagedMode() === "electron") return;
   const timer = setTimeout(() => {
-    runMissedSchedule().catch((err) => {
+    runStartVisit().catch((err) => {
       console.warn("[Shortlisted] Startup schedule catch-up skipped:", errorText(err));
     });
   }, CATCH_UP_DELAY_MS);

@@ -12,9 +12,10 @@ import type { LinkedInBlockInfo, ScrapedJob } from "@/lib/scraper/types";
 import { loadSorter, personText, postQuestions, SorterError, type Sorter, type SorterSettings } from "@/lib/sorter";
 import type { Resume } from "@/types";
 import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists, type FindContext, type FindResult } from "./find";
-import { linkedInLimitFor, noteLinkedInPushBack } from "./linkedin-limit";
+import { linkedInLimitFor, localDay, noteLinkedInPushBack } from "./linkedin-limit";
 import { pickNext } from "./next";
-import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, TEXTS_PER_VISIT, UNSCORED_PER_VISIT } from "./pace";
+import { amountDue, dailyGoals, EASY_POSTS, LINKEDIN_POSTS, LINKEDIN_WORDS, QUICK_POSTS, QUICK_WORDS, TEXTS_PER_VISIT, UNSCORED_PER_VISIT } from "./pace";
+import { VisitTracker, type VisitProgress } from "./progress";
 import { readPost } from "./read";
 import { SITE_SOURCES } from "./sites";
 import { sortWaiting } from "./sort";
@@ -41,6 +42,11 @@ const POSTS_AT_ONCE = { google: 1, main: 5 };
 export interface VisitOptions {
   /** The user asked for it: do as much as a visit may, whatever the hour. */
   hurry?: boolean;
+  /** The first search after setup: a few search words and jobs per site. */
+  quick?: boolean;
+  /** Straight after a quick visit. Leaves LinkedIn alone when there are other sites. */
+  afterQuick?: boolean;
+  onProgress?: (progress: VisitProgress) => void;
   now?: () => Date;
   random?: () => number;
   makeSorter?: (settings: SorterSettings) => Sorter;
@@ -67,7 +73,15 @@ export interface VisitSummary {
   scored: number;
   /** What didn't work, in plain words. */
   problems: string[];
+  /** Why jobs couldn't be sorted or checked, when that happened. Also in `problems`. */
+  sorterProblem: string | null;
+  /** The same visit in counts, per site and in total. */
+  progress: VisitProgress;
 }
+
+/** The visit found nothing new and checked nothing. */
+export const didNothing = ({ progress, sorted, scored }: VisitSummary): boolean =>
+  progress.found + progress.checked + progress.failed + sorted + scored === 0;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -103,7 +117,9 @@ async function loadContext(supabase: SupabaseClient): Promise<Context> {
 }
 
 class Visit {
-  private readonly summary: VisitSummary = { searches: {}, sorted: 0, wrongPlace: 0, reads: {}, scored: 0, problems: [] };
+  private readonly summary: Omit<VisitSummary, "progress"> = { searches: {}, sorted: 0, wrongPlace: 0, reads: {}, scored: 0, problems: [], sorterProblem: null };
+  private readonly tracker: VisitTracker;
+  private readonly quick: boolean;
   private readonly now: () => Date;
   private readonly hurry: boolean;
   private readonly startedAt: number;
@@ -117,6 +133,7 @@ class Visit {
   private sorter: Sorter | null = null;
   /** LinkedIn told us to stop or slow down in this visit. */
   private linkedInDone = false;
+  private linkedInProblem: string | null = null;
 
   constructor(
     private readonly supabase: SupabaseClient,
@@ -124,14 +141,17 @@ class Visit {
     private readonly options: VisitOptions
   ) {
     this.now = options.now ?? (() => new Date());
-    this.hurry = options.hurry ?? false;
+    this.quick = options.quick ?? false;
+    this.hurry = options.hurry ?? this.quick;
     const now = this.now();
     this.startedAt = now.getTime();
     this.dayStart = Date.parse(startOfTodayIso(context.timezone, now));
-    const parts = getZonedParts(now, context.timezone);
-    this.hour = parts.hour;
-    this.day = [parts.year, parts.month, parts.day].map((n) => String(n).padStart(2, "0")).join("-");
-    this.sites = context.settings.scrapingSources as PlanSourceId[];
+    this.hour = getZonedParts(now, context.timezone).hour;
+    this.day = localDay(context.timezone, now);
+    const sites = context.settings.scrapingSources as PlanSourceId[];
+    // LinkedIn was just searched, and asking for more straight away makes it slow us down.
+    this.sites = options.afterQuick && sites.length > 1 ? sites.filter((site) => site !== "linkedin") : sites;
+    this.tracker = new VisitTracker(this.sites, this.quick ? this.sites.length * QUICK_POSTS : 0, options.onProgress);
     this.find = { supabase, plan: context.plan };
   }
 
@@ -143,9 +163,16 @@ class Visit {
     if (this.sites.includes("linkedin")) await this.searchLinkedIn();
     await this.sort();
     await this.scoreList();
-    for (const site of this.sites) if (site !== "linkedin") await this.readEasySite(site);
-    if (this.sites.includes("linkedin")) await this.readLinkedIn();
-    return this.summary;
+    for (const site of this.sites) {
+      if (site === "linkedin") continue;
+      await this.readEasySite(site);
+      this.tracker.done(site, this.summary.searches[site]?.unfinished.length ? "Not every search worked. They run again later." : undefined);
+    }
+    if (this.sites.includes("linkedin")) {
+      await this.readLinkedIn();
+      this.tracker.done("linkedin", this.linkedInProblem ?? undefined);
+    }
+    return { ...this.summary, progress: this.tracker.snapshot() };
   }
 
   private get timeLeft(): boolean {
@@ -166,7 +193,7 @@ class Visit {
     const search: Partial<Record<PlanSourceId, () => Promise<FindResult | null>>> = {
       careers_future: async () => {
         const { due } = wordsDueToday(plan, await this.termRuns("careers_future"), this.dayStart);
-        return due.length ? findCareersFuture(this.find, due, settings.careersFutureConfig) : null;
+        return due.length ? findCareersFuture(this.find, this.quick ? due.slice(0, QUICK_WORDS) : due, settings.careersFutureConfig) : null;
       },
       remote_ok: async () => {
         const due = notToday(await this.termRuns("remote_ok"), [...remoteOkLists(plan).keys()]);
@@ -178,8 +205,12 @@ class Visit {
       },
     };
     for (const site of this.sites) {
-      const result = this.timeLeft ? await search[site]?.() : null;
-      if (result) this.summary.searches[site] = result;
+      if (site === "linkedin" || !this.timeLeft) continue;
+      this.tracker.working(site, "Looking for new jobs");
+      const result = await search[site]?.();
+      if (!result) continue;
+      this.summary.searches[site] = result;
+      this.tracker.found(site, result.added);
     }
   }
 
@@ -187,8 +218,10 @@ class Visit {
     const { plan, settings } = this.context;
     const runs = await this.termRuns("linkedin");
     const { due, ran } = wordsDueToday(plan, runs, this.dayStart);
-    const words = due.slice(0, amountDue({ ...LINKEDIN_WORDS, done: ran, hour: this.hour, hurry: this.hurry }));
+    const amount = amountDue({ ...LINKEDIN_WORDS, done: ran, hour: this.hour, hurry: this.hurry });
+    const words = due.slice(0, this.quick ? Math.min(amount, QUICK_WORDS) : amount);
     if (words.length === 0) return;
+    this.tracker.working("linkedin", `Searching ${words.map((word) => `"${word}"`).join(", ")}`);
 
     const { linkedinConfig: config } = settings;
     const lookbacks = Object.fromEntries(
@@ -196,7 +229,9 @@ class Visit {
     );
     await linkedInLimitFor(this.supabase, this.day); // starts the day, so that a push back counts for today
     const result = await this.onLinkedIn((guard) => findLinkedIn(this.find, words, { config, lookbacks, guard }));
-    if (result) this.summary.searches.linkedin = result;
+    if (!result) return;
+    this.summary.searches.linkedin = result;
+    this.tracker.found("linkedin", result.added);
   }
 
   /** Runs `work` against LinkedIn, within its pause, and remembers when LinkedIn pushed back. */
@@ -214,13 +249,17 @@ class Visit {
       },
       LINKEDIN_WAIT_MS
     );
-    if (slowed) await noteLinkedInPushBack(this.supabase);
+    if (slowed) {
+      await noteLinkedInPushBack(this.supabase);
+      this.tracker.slowedDown("linkedin");
+    }
     if (slowed || blocked) this.linkedInDone = true;
     if (blocked) this.noteBlock(blocked);
     return value;
   }
 
   private noteBlock({ message }: LinkedInBlockInfo): void {
+    this.linkedInProblem = message;
     if (!this.summary.problems.includes(message)) this.summary.problems.push(message);
   }
 
@@ -232,12 +271,12 @@ class Visit {
       sorter = (this.options.makeSorter ?? loadSorter)(this.context.sorterSettings);
     } catch (err) {
       if (!(err instanceof SorterError)) throw err;
-      this.summary.problems.push(`Jobs can't be sorted: ${err.message}`);
+      this.noteSorter(`Jobs can't be sorted: ${err.message}`);
       return;
     }
     const pause = this.hurry ? null : await getSorterPause(this.supabase, sorter.id, this.now());
     if (pause) {
-      this.summary.problems.push("The AI's daily limit is used up. Jobs wait until it starts again.");
+      this.noteSorter("The AI's daily limit is used up. Jobs wait until it starts again.");
       return;
     }
     this.sorter = sorter;
@@ -252,14 +291,19 @@ class Visit {
   private async sorterStopped(error: SorterError): Promise<void> {
     if (error.kind === "daily_limit" && this.sorter) await pauseSorter(this.supabase, this.sorter.id, error.until, this.now());
     this.sorter = null;
-    this.summary.problems.push(`The AI that sorts jobs stopped, so the rest waits: ${error.message}`);
+    this.noteSorter(`The AI that sorts jobs stopped, so the rest waits: ${error.message}`);
+  }
+
+  private noteSorter(problem: string): void {
+    this.summary.sorterProblem = problem;
+    this.summary.problems.push(problem);
   }
 
   // ---- Reading ----
 
   private async readEasySite(site: PlanSourceId): Promise<void> {
     const { taken } = await this.today(site);
-    const left = Math.min(EASY_POSTS.visit, EASY_POSTS.perDay - taken);
+    const left = Math.min(this.quick ? QUICK_POSTS : EASY_POSTS.visit, EASY_POSTS.perDay - taken);
     if (left > 0) await this.read(site, { jobs: left });
   }
 
@@ -271,7 +315,8 @@ class Visit {
     const waiting = (await this.waiting("linkedin")).filter((job) => !job.hasText);
     if (waiting.length === 0) return;
     const [perDay, { opened }] = await Promise.all([linkedInLimitFor(this.supabase, this.day), this.today("linkedin")]);
-    const jobs = amountDue({ perDay, ...LINKEDIN_POSTS, done: opened, hour: this.hour, hurry: this.hurry });
+    const due = amountDue({ perDay, ...LINKEDIN_POSTS, done: opened, hour: this.hour, hurry: this.hurry });
+    const jobs = this.quick ? Math.min(due, QUICK_POSTS) : due;
     if (jobs > 0) await this.onLinkedIn((guard) => this.read("linkedin", { jobs, only: "pages", guard }));
   }
 
@@ -313,6 +358,7 @@ class Visit {
       if (!job) continue; // another computer was faster
       left--;
       today.byDirection.set(job.direction, (today.byDirection.get(job.direction) ?? 0) + 1);
+      this.tracker.reading(site, job);
 
       if (!job.post) {
         if (site !== "linkedin" && count.opened > 0) await sleep(PAGE_PAUSE_MS);
@@ -330,6 +376,7 @@ class Visit {
         }
         if (result.kind === "failed") {
           count.failed++;
+          this.tracker.failed(site);
           await failJob(this.supabase, job, result.reason, this.now());
           continue;
         }
@@ -338,11 +385,11 @@ class Visit {
       }
       batch.push(job);
       if (batch.length >= batchSize) {
-        await this.check(batch, count);
+        await this.check(site, batch, count);
         batch = [];
       }
     }
-    if (batch.length > 0) await this.check(batch, count);
+    if (batch.length > 0) await this.check(site, batch, count);
   }
 
   /** Asks the sorter about posts. The answers of those that worked become scores. */
@@ -370,7 +417,7 @@ class Visit {
   }
 
   /** Compares jobs with the plan and stores the results. Jobs that weren't checked are put back. */
-  private async check(jobs: ClaimedJob[], count: SiteReads): Promise<void> {
+  private async check(site: PlanSourceId, jobs: ClaimedJob[], count: SiteReads): Promise<void> {
     const { planVersion } = this.context;
     const posts = jobs.map((job) => ({
       id: job.id,
@@ -384,8 +431,10 @@ class Visit {
         // First into the app: if the visit stops in between, the job is checked again and nothing is lost.
         await saveCheckedJob(this.supabase, posts[i].post, score, this.now());
         await finishJob(this.supabase, job, { status: score.verdict, score: score.total_score, reason: score.reason, answers, sorter, planVersion });
+        this.tracker.checked(site, job, score);
       } else if (error) {
         count.failed++;
+        this.tracker.failed(site);
         await failJob(this.supabase, job, `Couldn't be checked: ${error}`, this.now());
       } else {
         count.putBack++;

@@ -8,7 +8,8 @@ import { appEnv } from "../src/lib/env-compat";
 import { acquirePipelineLock, releasePipelineLock } from "../src/lib/system/pipeline-lock";
 import { shouldUseCompiledWorker } from "../src/lib/system/compiled-worker";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
-import { evaluateSchedule } from "../src/lib/schedule-utils";
+import { isRunAlive, STALE_RUNNING_MS } from "../src/lib/activity/runHealth";
+import { closedJobsCheckDue, tailoringDue } from "../src/lib/system/after-visit";
 import { isMoveInProgress } from "../src/lib/db/move/lock";
 import { isPausedForPlan } from "../src/lib/plan/gate";
 import { AppSettings } from "../src/types";
@@ -53,8 +54,7 @@ function runWorkerScript(scriptRelPath: string, args: string[], triggerType: str
 async function main() {
   const args = process.argv.slice(2);
   const isForced = args.includes("--force") || args.includes("-f");
-  const forceScrape = args.includes("--force-scrape");
-  // Right after setup: a quick first batch (all sites at once, small limits) before the normal run.
+  // Right after setup: a short first visit, so the first jobs are there in a few minutes.
   const firstRun = args.includes("--first-run");
   const triggerType = isForced ? "local_web" : "schedule";
 
@@ -82,7 +82,7 @@ async function main() {
     const { data: settingsData, error } = await supabase
       .from("app_settings")
       .select(
-        "automation_mode, github_repo_owner, schedule_timezone, schedule_hour, schedule_minute, last_scraped_at, setup_completed"
+        "automation_mode, schedule_timezone, setup_completed"
       )
       .order("updated_at", { ascending: false })
       .limit(1)
@@ -113,16 +113,17 @@ async function main() {
     // database (e.g. an old Git install's OS schedule next to the Desktop app's tray
     // scheduler) has its own lock, so also skip when the database shows a run in flight.
     if (!isForced) {
-      const since = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
-      const { data: running, error: runningErr } = await supabase
+      const since = new Date(Date.now() - STALE_RUNNING_MS).toISOString();
+      const { data, error: runningErr } = await supabase
         .from("automation_runs")
-        .select("id, workflow_name, started_at")
+        .select("workflow_name, status, started_at, metrics")
         .eq("status", "running")
-        .gte("started_at", since)
-        .limit(1);
-      if (!runningErr && running && running.length > 0) {
+        .gte("started_at", since);
+      // A run that crashed is still marked as running, but no longer says it is alive.
+      const running = runningErr ? undefined : data.find((run) => isRunAlive(run, Date.now()));
+      if (running) {
         console.log(
-          `[Pipeline] '${running[0].workflow_name}' is already running (started ${running[0].started_at}), ` +
+          `[Pipeline] '${running.workflow_name}' is already running (started ${running.started_at}), ` +
             "possibly from another Shortlisted install on this database. Skipping this run."
         );
         return;
@@ -132,18 +133,6 @@ async function main() {
     // 1. Apply any pending DB migrations before touching tables
     runWorkerScript("scripts/migrate.ts", [], triggerType);
 
-    // 2. Evaluate schedule window (supports missed-window catch-up)
-    const evaluation = evaluateSchedule(
-      settings,
-      isForced ? "workflow_dispatch" : "schedule"
-    );
-    console.log(`[Pipeline] Schedule evaluation: ${evaluation.reason}`);
-
-    if (!evaluation.shouldRun && !isForced) {
-      console.log("[Pipeline] Not within scheduled scrape window yet. Exiting cleanly.");
-      return;
-    }
-
     // Nothing searches, scores or tailors until the plan is approved. Closed jobs are still
     // checked, once a day (this runs hourly while it waits).
     const pause = await isPausedForPlan(supabase);
@@ -152,16 +141,18 @@ async function main() {
       return;
     }
 
-    // 3. (First run only) quick first batch, then Scrape -> Score -> Customize -> Manage.
-    //    The normal scrape then fills in the rest of today's allowance, skipping jobs already found.
+    // 2. One visit: look for jobs and check them. It does a little every hour, so there is no set time.
+    const visit = (...flags: string[]) => runWorkerScript("scripts/visit.ts", ["--in-pipeline", ...flags], triggerType);
     if (firstRun) {
-      runWorkerScript("scripts/first-run.ts", [], triggerType);
+      visit("--first-run");
+      visit("--after-first-run");
+    } else {
+      visit(...(isForced ? ["--now"] : []));
     }
-    const scrapeArgs = forceScrape ? ["--force"] : [];
-    runWorkerScript("scripts/scrape-jobs.ts", scrapeArgs, triggerType);
-    runWorkerScript("scripts/score-jobs.ts", [], triggerType);
-    runWorkerScript("scripts/customize-resumes.ts", [], triggerType);
-    runWorkerScript("scripts/job-manager.ts", [], triggerType);
+
+    // 3. Resumes for jobs the user marked as interested, and a daily look at older jobs.
+    if (await tailoringDue(supabase)) runWorkerScript("scripts/customize-resumes.ts", [], triggerType);
+    if (await closedJobsCheckDue(supabase, settings.schedule_timezone)) runWorkerScript("scripts/job-manager.ts", [], triggerType);
 
     console.log("\n[Pipeline] Local automated pipeline finished.");
   } finally {

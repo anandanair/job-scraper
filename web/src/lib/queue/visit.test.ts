@@ -12,7 +12,8 @@ import { companyPageId } from "./read";
 import { NO_PLACE } from "./sort";
 import { openTestDb } from "./test-db";
 import type { QueueRow } from "./types";
-import { runVisit, type VisitOptions } from "./visit";
+import type { VisitProgress } from "./progress";
+import { didNothing, runVisit, type VisitOptions } from "./visit";
 
 let db: PGlite;
 let supabase: SupabaseClient;
@@ -326,4 +327,56 @@ it("knows when a site gives no place", () => {
 it("finds the company and the job in a company page's id", () => {
   expect(companyPageId("gh_big_co_123")).toEqual({ slug: "big_co", id: "123" });
   expect(companyPageId("lever_x_6ed76ce8-4156-4b60-b120-403538bd66cd")?.id).toBe("6ed76ce8-4156-4b60-b120-403538bd66cd");
+});
+
+describe("the first search after setup", () => {
+  it("is short, and the visit after it leaves LinkedIn alone when there are other sites", async () => {
+    await activatePlan(supabase, makePlan(onlySites("linkedin", "ats")), "setup");
+    await visit(20, { quick: true });
+    expect(new Set(searches.map((s) => s.split(" ")[0])).size).toBe(2);
+    expect(opened).toHaveLength(5);
+    const before = [searches.length, opened.length];
+    await visit(20, { afterQuick: true });
+    expect([searches.length, opened.length]).toEqual(before);
+  });
+
+  it("goes on with LinkedIn when that is the only site", async () => {
+    await visit(20, { quick: true });
+    await visit(20, { afterQuick: true });
+    expect(opened.length).toBeGreaterThan(5);
+  });
+});
+
+describe("progress", () => {
+  it("shows each job being read, and adds up to what was stored", async () => {
+    const seen: VisitProgress[] = [];
+    const { progress } = await visit(20, { quick: true, onProgress: (p) => seen.push(p), makeSorter: fakeSorter({ fit: 1 }).makeSorter });
+    expect(seen[0].sites).toMatchObject([{ id: "linkedin", state: "queued", found: 0 }]);
+    expect(seen.some((p) => p.current?.state === "working")).toBe(true);
+    expect(progress.sites[0]).toMatchObject({ state: "done", found: progress.found });
+    expect(progress.current).toBeNull();
+    expect(progress.planned).toBe(5);
+
+    const stored = await rows();
+    expect(progress.found).toBe(stored.length);
+    expect(progress.checked).toBe(5);
+    expect(progress.good).toBe(stored.filter((r) => r.status === "good").length);
+    expect(progress.maybe).toBe(stored.filter((r) => r.status === "maybe").length);
+    expect(progress.good + progress.maybe).toBe(progress.items.length);
+    expect(progress.items.length).toBeGreaterThan(0);
+  });
+
+  it("says why a site stopped, and knows a visit with nothing to do", async () => {
+    linkedInAnswer = () => 999;
+    const blocked = await visit(20);
+    expect(blocked.progress.sites[0]).toMatchObject({ state: "failed", error: blocked.problems[0] });
+    // LinkedIn is paused now, so the next visit has nothing to do.
+    expect(didNothing(await visit(21))).toBe(true);
+  });
+
+  it("keeps the reason jobs couldn't be checked", async () => {
+    const summary = await visit(20, { makeSorter: () => { throw new SorterError("no_key" as never, "no key"); } });
+    expect(summary.sorterProblem).toContain("can't be sorted");
+    expect(summary.problems).toContain(summary.sorterProblem);
+  });
 });
