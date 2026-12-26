@@ -32,7 +32,7 @@ export function aboutTime(iso: string, timeZone?: string): string {
 
 function nextText(next: NextCheck, now: number, timeZone?: string): string {
   if (next.kind === "manual") return "looks for jobs when you ask";
-  if (next.kind === "github") return "runs on GitHub";
+  if (next.kind === "github") return "GitHub looks every hour";
   // Overdue: the computer was off or asleep, and the next hourly check picks it up.
   return next.at && Date.parse(next.at) > now + 60_000 ? `next check around ${aboutTime(next.at, timeZone)}` : "next check within the hour";
 }

@@ -1,50 +1,16 @@
 import "./load-env";
 import fs from "fs";
-
+import { workflowFlags, workflowJobForVisit } from "../src/lib/system/github-visit";
 import { createSupabaseStaticClient } from "../src/utils/supabase/server";
-import { loadScraperSettings } from "../src/lib/scraper";
 
-/**
- * Scrape Matrix Resolver
- *
- * Reads the active scraping sources and queries from Supabase `app_settings` and emits
- * `include_*` flags that `.github/workflows/scrape_jobs.yml` uses to decide which
- * per-source scraper jobs to launch.
- *
- * Writes `key=value` lines to `$GITHUB_OUTPUT` on CI, or to stdout when run locally.
- *
- * Run it via `npm run get-scrape-matrix` (cwd = `web/`). tsx only reads `tsconfig.json`
- * from the current working directory, so launching it from the repo root (e.g. `npx tsx -e`)
- * leaves the `@/*` path alias used throughout `src/lib` unresolved.
- */
+/** Tells the workflow on GitHub (scrape_jobs.yml) which one of its jobs makes the visit. */
 async function main() {
-  const supabase = createSupabaseStaticClient();
-  const settings = await loadScraperSettings(supabase);
-
-  const hasLinkedin =
-    settings.scrapingSources.includes("linkedin") && settings.linkedinQueries.length > 0;
-  const hasCf =
-    settings.scrapingSources.includes("careers_future") &&
-    (settings.careersFutureQueries.length > 0 || settings.linkedinQueries.length > 0);
-  const hasAts =
-    settings.scrapingSources.includes("ats") && (settings.targetAtsCompanies || []).length > 0;
-  const hasRemoteOk = settings.scrapingSources.includes("remote_ok");
-
-  const out = [
-    `include_linkedin=${hasLinkedin}`,
-    `include_careers_future=${hasCf}`,
-    `include_ats=${hasAts}`,
-    `include_remote_ok=${hasRemoteOk}`,
-  ].join("\n");
-
-  if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, out + "\n");
-  } else {
-    console.log(out);
-  }
+  const flags = workflowFlags(await workflowJobForVisit(createSupabaseStaticClient())).join("\n");
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${flags}\n`);
+  else console.log(flags);
 }
 
 main().catch((err) => {
-  console.error("[ERROR] Failed to resolve scrape matrix:", err);
+  console.error("[ERROR] Couldn't read your search plan:", err);
   process.exit(1);
 });

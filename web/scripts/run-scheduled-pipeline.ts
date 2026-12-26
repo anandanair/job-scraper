@@ -8,7 +8,7 @@ import { appEnv } from "../src/lib/env-compat";
 import { acquirePipelineLock, releasePipelineLock } from "../src/lib/system/pipeline-lock";
 import { shouldUseCompiledWorker } from "../src/lib/system/compiled-worker";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
-import { isRunAlive, STALE_RUNNING_MS } from "../src/lib/activity/runHealth";
+import { findRunInFlight } from "../src/lib/system/run-in-flight";
 import { closedJobsCheckDue, tailoringDue } from "../src/lib/system/after-visit";
 import { isMoveInProgress } from "../src/lib/db/move/lock";
 import { isPausedForPlan } from "../src/lib/plan/gate";
@@ -113,14 +113,7 @@ async function main() {
     // database (e.g. an old Git install's OS schedule next to the Desktop app's tray
     // scheduler) has its own lock, so also skip when the database shows a run in flight.
     if (!isForced) {
-      const since = new Date(Date.now() - STALE_RUNNING_MS).toISOString();
-      const { data, error: runningErr } = await supabase
-        .from("automation_runs")
-        .select("workflow_name, status, started_at, metrics")
-        .eq("status", "running")
-        .gte("started_at", since);
-      // A run that crashed is still marked as running, but no longer says it is alive.
-      const running = runningErr ? undefined : data.find((run) => isRunAlive(run, Date.now()));
+      const running = await findRunInFlight(supabase);
       if (running) {
         console.log(
           `[Pipeline] '${running.workflow_name}' is already running (started ${running.started_at}), ` +

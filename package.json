@@ -12,8 +12,6 @@
     "start": "npm --prefix web run start",
     "install:web": "npm --prefix web install",
     "scrape": "npm --prefix web run scrape --",
-    "scrape:force": "npm --prefix web run scrape -- --force",
-    "score:force": "npm --prefix web run score -- --force",
     "check-schedule": "npm --prefix web run check-schedule --",
     "get-scrape-matrix": "npm --prefix web run get-scrape-matrix --",
     "migrate": "npm --prefix web run migrate --",

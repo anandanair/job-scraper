@@ -5,24 +5,28 @@ import { countsLine, firstRunProgress, stepProgress } from "../src/lib/queue/pro
 import { didNothing, runVisit, type VisitSummary } from "../src/lib/queue/visit";
 import { runPendingMigrations } from "../src/lib/setup/runMigrations";
 import { alreadyReported } from "../src/lib/system/after-visit";
-import { isDataMovedAway } from "../src/lib/system/cloudGate";
+import { isDataMovedAway, isGithubActions } from "../src/lib/system/cloudGate";
+import { decideGithubVisit } from "../src/lib/system/github-visit";
 import { acquirePipelineLock, releasePipelineLock } from "../src/lib/system/pipeline-lock";
 import { withTelemetry, type TelemetryContext } from "../src/lib/telemetry";
 import { createSupabaseStaticClient, isSupabaseConfigured } from "../src/utils/supabase/server";
 
 /**
- * One visit to the job sites. The hourly task and "Find new jobs" both run this.
+ * One visit to the job sites. The hourly task, "Find new jobs" and GitHub (as `npm run scrape`) run this.
  * - `--now` (or `--force`): the user asked for it, so do as much as a visit may, whatever the hour.
  * - `--first-run`: the short first search after setup. `--after-first-run`: the visit straight after it.
  * - `--in-pipeline`: the hourly task started it and holds the lock.
  */
 const has = (...flags: string[]) => flags.some((flag) => process.argv.includes(flag));
 const firstRun = has("--first-run");
+/** Started by hand on GitHub's page, or by setup when it connects GitHub. */
+const byHandOnGithub = process.env.GITHUB_EVENT_NAME === "workflow_dispatch";
+const onSchedule = process.env.TRIGGER_TYPE === "schedule" || process.env.GITHUB_EVENT_NAME === "schedule";
 
 async function visit(ctx: TelemetryContext): Promise<void> {
   const supabase = createSupabaseStaticClient();
   const summary = await runVisit(supabase, {
-    hurry: has("--now", "--force"),
+    hurry: has("--now", "--force") || byHandOnGithub,
     quick: firstRun,
     afterQuick: has("--after-first-run"),
     onProgress: (p) => ctx.setMetrics({ progress: firstRun ? firstRunProgress(p, false) : stepProgress(p) }),
@@ -54,7 +58,7 @@ async function report(ctx: TelemetryContext, summary: VisitSummary): Promise<voi
   }
 
   // An hourly visit with nothing to do isn't worth a line in the history. One the user started is.
-  const quiet = process.env.TRIGGER_TYPE === "schedule" && didNothing(summary);
+  const quiet = onSchedule && didNothing(summary);
   if (quiet && (await alreadyReported(supabase, summary.problems, settings?.schedule_timezone))) ctx.discard();
 }
 
@@ -68,7 +72,11 @@ async function main() {
     if (await isDataMovedAway(supabase)) return;
     const migrated = await runPendingMigrations(supabase, true);
     if (!migrated.ok) throw new Error(`The database isn't up to date${migrated.reason ? `: ${migrated.reason}` : "."}`);
-    if ((await isPausedForPlan(supabase)).paused) return;
+    if (isGithubActions()) {
+      // Asked before as well, but installing took a few minutes and another visit may have started.
+      const { run, reason } = await decideGithubVisit(supabase, { byHand: byHandOnGithub });
+      if (!run) return console.log(`[Visit] Skipping this visit: ${reason}`);
+    } else if ((await isPausedForPlan(supabase)).paused) return;
     await withTelemetry(firstRun ? { workflowName: "First search", workflowId: "first_run" } : { workflowName: "Look for jobs", workflowId: "visit" }, visit);
   } finally {
     if (ownLock) releasePipelineLock();

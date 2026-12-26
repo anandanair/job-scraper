@@ -93,7 +93,7 @@ describe("the line", () => {
     expect(line()).toBe("12 promising jobs waiting · 6 good matches today · next check around 3 PM");
     expect(line({ waiting: 1, goodToday: 0, next: { kind: "manual" } })).toBe("1 promising job waiting · No good matches today · looks for jobs when you ask");
     expect(line({ next: { kind: "hourly", at: "2026-12-26T09:00:00Z" } })).toContain("next check within the hour");
-    expect(line({ next: { kind: "github" } })).toContain("runs on GitHub");
+    expect(line({ next: { kind: "github" } })).toContain("GitHub looks every hour");
     expect(line({}, true)).toContain("looking for jobs now");
   });
   it("says what is wrong instead, and until when", () => {
