@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
-> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0, 0b, 1 and 2** (nothing uses the queue yet). Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read this file, then start at [Build steps](#build-steps), step 3.
+> Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0, 0b, 1, 2 and 3** (visits run only with `npm run visit`; the app still does its daily search). Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
+> **To resume:** read this file, then start at [Build steps](#build-steps), step 4.
 
 ## In short
 
@@ -117,6 +117,7 @@ This is at most about 24 search pages and 40 posts a day on LinkedIn, spread ove
 - After a site's goal is reached, only strong titles are opened.
 - About 1 in 10 reads is a random low-ranked title. This replaces the Phase 1 spot check and shows how many good jobs the title sort misses.
 - A job not opened after 14 days leaves the queue and is counted as "not opened" in the report.
+- **A job in the wrong place is never opened** (decided by the user, 2026-12-26). RemoteOK and company pages list jobs from everywhere, so the sorter is asked once per place whether the person can work there. An unclear place is read after equally promising titles in a clear place. Only the plan's place, work setup and work permission are sent.
 
 ### Certain no's (free, before any AI)
 
@@ -260,10 +261,18 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *How far a search looks: LinkedIn 3 pages, MyCareersFuture the 200 newest, RemoteOK the newest jobs and up to 8 of the plan's tags (30 days back at most). LinkedIn and MyCareersFuture stop at a page with nothing new.*
 - *Checked on the real sites with the user's plan: LinkedIn 30 jobs from one search word, MyCareersFuture 20 from two, RemoteOK 169. A second run added nothing.*
 
-**3. Visits.** The hourly visit, reading order, goals, LinkedIn safety limit, "Find jobs now", and the first run after setup.
+**3. Visits.** The hourly visit, reading order, goals and LinkedIn safety limit.
 
-- *Company pages and RemoteOK list jobs from all over the world (most RemoteOK jobs are "US Only"), and the title question doesn't mention the place. Jobs in another country must wait behind the others.*
-- *RemoteOK's tags are loose: "support" also gives "Senior UX Researcher". The title order has to deal with that.*
+*Built 2026-12-26 in `web/src/lib/queue/` (migration `20261226_03_queue_visits`), started only with `npm run visit` (`--now` ignores the pace, not the limits).*
+- *Moved to the end of step 4, all together: the hourly task, "Find jobs now", the first run after setup, run history, tailoring and the daily check for closed jobs. Good jobs can only reach the list once they have a score, and the user's check on new jobs comes first.*
+- *Pace: LinkedIn's work is due bit by bit until 4 PM local time. A computer that is always on opens 5 posts about every second hour, and one that was off opens 10 per visit. Without this, all 40 would be opened before 8 AM.*
+- *Easy sites: 10 posts per site and visit, 40 a day.*
+- *Title cut-offs, from the 40 marked jobs: "promising" from 0.40 (all 9 good jobs), "strong" from 0.70 (8 of 9).*
+- *Place question, tested on about 80 places for four made-up people (Singapore remote, Leeds on site, Chicago office, Berlin hybrid): with Google, every place that fits scored 0.76 or more and every wrong one 0.22 or less. The main AI separated them just as well. The first wording ruled out suburbs; "or by traveling there each day" fixed that. Below 0.3 is never opened, below 0.6 is unclear.*
+- *After a "slow down" that clears within 8 minutes, the visit still leaves LinkedIn alone until the next one.*
+- *First real visit (asked for with `--now`, the user's plan plus RemoteOK and Stripe's page): 974 jobs queued, 752 of them in the wrong place and never opened. LinkedIn said "slow down" after 12 search pages and 2 posts, went on after one minute, and the visit left it alone as planned. So searches and posts count together, and 4 words plus 10 posts in one visit may be too much. Step 7 has to watch this.*
+- *That visit also changed two rules: a promising title in an unclear place ("Asia") now goes before weak titles, and "N/A" counts as no place.*
+- *Good, maybe or no uses step 0's simple formula. The sorter's answers are stored, so step 4 can work out the full score without asking again.*
 
 **4. Scores and explanations.** Sorter answers into `scoring.ts`, tiers, explanation on opening, tailoring on interest, the company research button, and rescoring, importing and tailoring using the same sorter. **Before this goes live**, the user marks about 20 new jobs with the cut-offs fixed beforehand. The two rules from step 0 must both pass.
 
