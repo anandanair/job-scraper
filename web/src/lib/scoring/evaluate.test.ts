@@ -9,7 +9,7 @@ vi.mock("@/lib/llm/gateway", async (original) => ({
   },
 }));
 
-import { evaluateJobFit, scoreJobWithResume } from "@/lib/llm";
+import { evaluateJobFit, scoreJobWithResume, triageLinkedInCandidatesWithLLM } from "@/lib/llm";
 import { sanitizePlan } from "@/lib/plan/validate";
 import type { CompanyProfile } from "@/types";
 import { checkLimits, planLimits, quoteInPosting } from "./limits";
@@ -69,6 +69,16 @@ describe("evaluateJobFit with a plan", () => {
     }
     expect(prompt).not.toContain("hidden word");
     expect(prompt).not.toMatch(/tech stack|github|engineer/i);
+  });
+
+  it("tells scoring and the title check which work they don't want", async () => {
+    const avoiding = { ...plan, avoidWork: ["Agency shifts"] };
+    await evaluateJobFit("RESUME TEXT", job, avoiding, null);
+    ai.answer = { keep: ["1"] };
+    const card = { job_id: "1", job_title: "Nurse", company: "Agency", location: null, matchedQueries: [] };
+    expect(await triageLinkedInCandidatesWithLLM([card], { queries: [], plan: avoiding })).toEqual(["1"]);
+    for (const prompt of ai.prompts) expect(prompt).toMatch(/work they don't want: Agency shifts/i);
+    expect(ai.prompts).toHaveLength(2);
   });
 
   it("counts a broken limit only when its line is in the posting", async () => {

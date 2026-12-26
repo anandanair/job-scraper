@@ -112,6 +112,7 @@ export function planChanges(before: SearchPlan, after: SearchPlan): PlanChanges 
     list("Limits", "Deal-breakers", before.dealbreakers, after.dealbreakers),
     list("Limits", "Languages", before.languages, after.languages),
     value("Limits", "Permission to work", before.workAuthorization, after.workAuthorization),
+    list("Limits", "Work you don't want", before.avoidWork, after.avoidWork),
     list("Limits", "Skills to avoid", before.avoidSkills, after.avoidSkills),
     list("Limits", "Companies to skip", before.blockedCompanies, after.blockedCompanies),
     list("Job sites", "Searching", sites(before), sites(after)),

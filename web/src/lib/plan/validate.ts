@@ -168,6 +168,7 @@ export function sanitizePlan(raw: unknown): SearchPlan {
     languages: cleanList(p.languages),
     workAuthorization: cleanText(p.workAuthorization, 300),
     dealbreakers: cleanList(p.dealbreakers, undefined, 200),
+    avoidWork: cleanList(p.avoidWork),
     avoidSkills: cleanList(p.avoidSkills),
     blockedCompanies: cleanList(p.blockedCompanies, 100),
     likes: Array.isArray(p.likes) ? sanitizeLikes(p.likes) : likesFromLists(p.favouriteSkills, p.culture),

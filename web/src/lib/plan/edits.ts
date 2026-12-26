@@ -14,6 +14,7 @@ import { cleanList, cleanTerms, cleanText, record, sanitizePlan, slugId } from "
 /** List fields an edit can add to or remove from. */
 export const LIST_FIELDS = [
   "dealbreakers",
+  "avoidWork",
   "avoidSkills",
   "blockedCompanies",
   "languages",
@@ -229,7 +230,7 @@ export const EDITS_SCHEMA = {
 export const EDIT_RULES = `Each edit is one small change of the details:
 - add_direction: "name" (2-4 words), "priority" ("main" for a main goal, "fine" for work that is fine for now), "terms" (4-8 plain job titles as employers write them, best first).
 - remove_direction; set_priority ("priority"); switch_direction ("on"); add_terms and remove_terms ("terms"). All use "direction", the id from the plan.
-- add_items, remove_items: "field" and "items". Fields: ${LIST_FIELDS.join(", ")}. For seniority use ${PLAN_SENIORITIES.join(", ")}; for jobTypes ${JOB_TYPES.join(", ")}; for workModes ${WORK_MODES.join(", ")}. A deal-breaker is a short phrase that can be checked in a job post, such as "No night shifts".
+- add_items, remove_items: "field" and "items". Fields: ${LIST_FIELDS.join(", ")}. For seniority use ${PLAN_SENIORITIES.join(", ")}; for jobTypes ${JOB_TYPES.join(", ")}; for workModes ${WORK_MODES.join(", ")}. A deal-breaker is a short phrase that can be checked in a job post, such as "No night shifts". "avoidWork" is for kinds of work they don't want, each 1-4 words, such as "Pre-sales" or "Telemarketing". When you add one, also remove the search words that mostly find that work, and add better ones when a direction has few left.
 - set_likes: "likes" to add, or to give another weight. Each is one thing a job post or company page could show, 1-6 words. "weight" is "important" or "nice"; "about" is "skill" (used in the work), "company" (what the employer is like) or "job" (the rest). remove_likes: "items".
 - set_salary: the lowest pay, with "amount", "currency" (three letters) and "period". Amount 0 takes the limit away.
 - set_place: "text" is the city or country. set_work_permission: "text", for example "Need a visa sponsor".
@@ -238,13 +239,13 @@ Never add a limit they didn't ask for. Something they'd like is a like, not a li
 
 /** The plan as the AI sees it when it makes edits. */
 export function planForEdits(plan: SearchPlan): string {
-  const { directions, locations, jobTypes, seniority, salaryFloor, workAuthorization, languages, dealbreakers, avoidSkills, blockedCompanies, likes } = plan;
+  const { directions, locations, jobTypes, seniority, salaryFloor, workAuthorization, languages, dealbreakers, avoidWork, avoidSkills, blockedCompanies, likes } = plan;
   return JSON.stringify(
     {
       directions: directions.map(({ id, name, priority, enabled, terms }) => ({ id, name, priority, on: enabled, terms })),
       place: locations[0]?.name ?? "",
       workModes: locations[0]?.workModes ?? [],
-      jobTypes, seniority, salaryFloor, workAuthorization, languages, dealbreakers, avoidSkills, blockedCompanies,
+      jobTypes, seniority, salaryFloor, workAuthorization, languages, dealbreakers, avoidWork, avoidSkills, blockedCompanies,
       likes: likes.map(({ text, about, weight }) => ({ text, about, weight })),
     },
     null,

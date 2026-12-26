@@ -43,7 +43,7 @@ const STEP_SCHEMA: Record<string, unknown> = {
 
 export const QUESTION_RULES = `- "reaction": one short, plain sentence, at most 20 words, that shows you understood their latest answer and what it means for the search, for example "So no nights, but a weekend now and then is fine." Don't praise, thank or judge, don't repeat their words back, and don't add anything they didn't say. Use "" when they haven't answered a question yet or had no preference.
 - "text": one short, friendly question about one thing, in everyday words. No jargon.
-- "options": 2 to 5 short, clearly different answers that fit this person. Don't mark one as better, and don't add "No preference" or "Something else": the screen always shows those. Use an empty list only when options would be silly.
+- "options": 2 to 5 short, clearly different answers that fit this person. Don't mark one as better, and don't add "No preference" or "Something else": the screen always shows those. An option that names a kind of work also says in a few plain words what they'd do there. Use an empty list only when options would be silly.
 - "multiple": true when more than one can be true at once.
 - "help": one short sentence when it helps to know why you ask or what an answer means. Otherwise "".`;
 
@@ -70,6 +70,7 @@ export function planDetailsText(plan: SearchPlan): string {
     line("Level", plan.seniority),
     line("Deal-breakers", plan.dealbreakers),
     line("Languages", plan.languages),
+    line("Work they don't want", plan.avoidWork),
     line("Skills to avoid", plan.avoidSkills),
     line("Companies to skip", plan.blockedCompanies),
     line("Likes", plan.likes.map((l) => `${l.text} (${l.weight === "important" ? "important" : "nice to have"})`)),
@@ -115,6 +116,8 @@ HOW TO INTERVIEW
 - Let each answer lead to the next question. When an answer is vague, surprising or doesn't fit an earlier one, ask about that first.
 - Never ask what the resume, the basics or an earlier answer already tells you, and never ask the same thing in other words. You may build on the basics, for example whether they'd take less pay for the right job.
 - A resume shows what someone did, not what they want. Find out what they want to keep doing and what they want to leave behind.
+- One name can cover very different jobs. When a kind of work they want, or a common job title for it, often means something they may not expect, ask which of those jobs they want before you give the recap. For example, a "solutions engineer" may set systems up or give sales demos, and a "care coordinator" may work with patients or only plan rosters.
+- The search words in use now may be the app's own suggestions. They don't show that the person wants that work.
 - Things that usually matter: the kind of work and level they want next, work they'd only take for now, what would make them turn a job down, what they'd love and how much each thing matters, and what they'd give up for what. Choose what fits this person. This is not a list to work through.
 - Don't push them towards an answer, and don't judge what they want.
 - Write in the language they answer in. Use English until you know.

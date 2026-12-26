@@ -227,6 +227,7 @@ graph TD
 
 13. **`search_plans`, `search_term_runs`, `plan_interviews`** (migrations `20261223_01_search_plans` and `20261224_01_plan_interviews`, DDL in `web/src/lib/setup/sql/`):
    - `search_plans`: one `active` row, at most one `draft` and `superseded` history. `plan` (JSONB) is a `SearchPlan` (`web/src/lib/plan/types.ts`), always read through `sanitizePlan`. Its `brief` (what the user wants, in plain words) and its details must say the same. A draft next to an active plan is a whole suggested plan; activating any plan clears it. `resume_fp` notices a changed resume. Activated by the `activate_search_plan` function (local mode has no multi-statement transactions).
+   - `avoidWork` lists kinds of work the user doesn't want (e.g. "Pre-sales"). It isn't a limit: a job that is mainly this gets few direction points. It comes only from what the user said, or their own edit.
    - `getPlanState` (`lib/plan/store.ts`) returns `active` | `draft` | `none` | `update_pending` | `error`; the last two never count as "no plan".
    - `search_term_runs`: when each search word last ran per site. `pickTerms` (`lib/plan/rotation.ts`) picks up to `SEARCHES_PER_RUN` (8) words a run, main goals 3:1 over "fine for now"; `lookbackFor` reaches back to a word's last run (at most 7 days).
    - `job_sightings.plan_version` / `direction` say which plan and direction found a listing. The skip fingerprint covers the whole plan, not the words of one run.

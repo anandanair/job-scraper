@@ -101,6 +101,7 @@ describe("sanitizePlan", () => {
     expect(plan.brief).toBe("Quiet work\nNear a park");
     expect(plan.likes.map((l) => [l.text, l.about, l.weight])).toEqual([["Pastry", "skill", "nice"], ["Kind people", "company", "nice"]]);
     expect(plan).not.toHaveProperty("ownWords");
+    expect(plan.avoidWork).toEqual([]);
     expect(sanitizePlan(plan)).toEqual(plan);
   });
 

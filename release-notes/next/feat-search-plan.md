@@ -21,6 +21,9 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 <!-- icon: shield -->
 - Limits that count — Set your lowest pay and your deal-breakers. A job that breaks one is never shown as a good match, and you see the line in the post that breaks it.
 
+<!-- icon: route -->
+- Say which work you don't want — One job title can mean very different jobs, so the AI asks which ones you mean. Work you don't want goes on its own list in your plan, and jobs like that score low.
+
 <!-- icon: sparkles -->
 - Change your mind any time — Say what should be different and see your new plan, with everything that's new or goes away marked. Nothing changes until you apply it, and you can go back to an earlier version.
 

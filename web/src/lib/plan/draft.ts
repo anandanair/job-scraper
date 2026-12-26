@@ -22,6 +22,7 @@ const sourced = { type: "array", items: object({ text: { type: "string" }, from:
 /** The limits the AI fills in. Each one has to come from something the user said. */
 const LIMIT_FIELDS = {
   dealbreakers: "dealbreakers",
+  avoidWork: "avoid_work",
   avoidSkills: "avoid_skills",
   blockedCompanies: "blocked_companies",
   languages: "languages",
@@ -42,6 +43,7 @@ const DRAFT_SCHEMA = object({
   },
   seniority: { type: "array", items: { type: "string", enum: [...PLAN_SENIORITIES] } },
   dealbreakers: sourced,
+  avoid_work: sourced,
   avoid_skills: sourced,
   blocked_companies: sourced,
   languages: sourced,
@@ -91,14 +93,15 @@ DIRECTIONS: the kinds of work to look for.
 - Make one direction per kind of work they want, usually 1-3. What they want decides the direction; the resume decides which level and wording is realistic. If they said nothing about it, make one direction from their recent work.
 - "priority": "main" for what they really want, "fine" for work they'd only take for now.
 - "name": a short everyday name for the work, 2-4 words.
-- "terms": 4-8 plain search words, best first: job titles as employers in their field and country write them, 1-4 words each. The first one is searched every day, so make it the clearest match. Leave out titles that mostly find a different kind of work. No places, companies, "remote", levels on every term, quotes or OR.
-${existing ? '- Keep search words they use now when they still fit.\n' : ""}- "remote_tags": up to 3 single lowercase words for this work on an international remote job board, or an empty list.
+- "terms": 4-8 plain search words, best first: job titles as employers in their field and country write them, 1-4 words each. The first one is searched every day, so make it the clearest match. Leave out titles that mostly find a different kind of work, or work in "avoid_work". No places, companies, "remote", levels on every term, quotes or OR.
+${existing ? '- Keep search words they use now when they still fit. The app suggested some of them, so drop any that mostly find work they do not want.\n' : ""}- "remote_tags": up to 3 single lowercase words for this work on an international remote job board, or an empty list.
 - You may add up to ${MAX_SUGGESTED_DIRECTIONS} more directions they didn't ask for but could realistically get and might like. Mark those "suggested": true and say why in "reason", one short sentence to them. Otherwise "suggested" is false and "reason" is "".
 - "seniority": the levels they want. Keep the levels in their plan until now unless they said otherwise. Empty when neither says.
 
 LIMITS: things that rule a job out. A wrong limit hides good jobs, so only add what they clearly said, never something from the resume.
 - Each has "from": the number of the answer it came from (3 for A3). A limit without a real answer is thrown away.
 - "dealbreakers": things they won't accept, each a short phrase that can be checked in a job post, such as "No night shifts". Leave out pay, place, visas, languages, companies and skills.
+- "avoid_work": kinds of work they don't want, each 1-4 words, such as "Pre-sales" or "Telemarketing". Include work they turned down in an answer, also when they only picked the other option.
 - "avoid_skills": skills or tools they don't want to work with. "blocked_companies": companies they don't want. "languages": all languages they can work in, only when they said so.
 - A strong wish is not a limit: put it in the likes as "important".
 - Limits in their plan until now stay by themselves. "no_longer": the ones that what they said now goes against, word for word. Usually empty.
@@ -161,6 +164,7 @@ export function planFromDraft(answer: Record<string, unknown> | null, input: Dra
     })),
     seniority: answer?.seniority,
     dealbreakers: limits("dealbreakers"),
+    avoidWork: limits("avoidWork"),
     avoidSkills: limits("avoidSkills"),
     blockedCompanies: limits("blockedCompanies"),
     languages: limits("languages"),

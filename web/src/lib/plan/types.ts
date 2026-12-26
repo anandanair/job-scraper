@@ -82,6 +82,8 @@ export interface SearchPlan {
   languages: string[];
   workAuthorization: string;
   dealbreakers: string[];
+  /** Kinds of work they don't want, e.g. "Pre-sales". A job that is mainly this scores low. */
+  avoidWork: string[];
   /** Tools or skills to avoid: a job naming one in its title is skipped. */
   avoidSkills: string[];
   blockedCompanies: string[];
@@ -119,6 +121,7 @@ export function emptyPlan(): SearchPlan {
     languages: [],
     workAuthorization: "",
     dealbreakers: [],
+    avoidWork: [],
     avoidSkills: [],
     blockedCompanies: [],
     likes: [],

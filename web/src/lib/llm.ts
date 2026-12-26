@@ -1681,6 +1681,9 @@ export async function triageLinkedInCandidatesWithLLM(
   if (options.dreamJobProfile?.favorite_tech_stack?.length) {
     profileParts.push(`Favourite skills: ${options.dreamJobProfile.favorite_tech_stack.join(", ")}`);
   }
+  if (options.plan?.avoidWork.length) {
+    profileParts.push(`Kinds of work they don't want: ${options.plan.avoidWork.join(", ")}`);
+  }
   if (options.dreamJobProfile?.dealbreaker_tech_stack?.length) {
     profileParts.push(`Skills to avoid: ${options.dreamJobProfile.dealbreaker_tech_stack.join(", ")}`);
   }
@@ -1716,7 +1719,7 @@ ${strictnessGuidance}
 --- RULES ---
 1. Do not miss good jobs: keep direct matches and closely related roles that the same person could do, including different names for the same work (the user may be in any occupation, in any country).
 2. What the user is looking for decides which kinds of work are acceptable, even when it is a change from their past jobs. Use the resume to drop titles that clearly need a different profession, licence or specialism.
-3. Drop titles from another kind of work that match only on a common word or on company text.
+3. Drop titles that clearly are a kind of work they don't want, and titles from another kind of work that match only on a common word or on company text.
 4. Drop levels far from the user's (for example internships, or director and above) unless the user asked for them. Titles don't always state a level: when it's unclear, keep the job.
 5. Output ONLY the exact job_id strings to keep (no sorting needed).
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { diffPlans, diffText, planChanges } from "./diff";
-import { applyPlanEdits } from "./edits";
+import { applyPlanEdits, planForEdits } from "./edits";
 import { emptyPlan } from "./types";
 import { sanitizePlan } from "./validate";
 
@@ -60,6 +60,15 @@ describe("applyPlanEdits", () => {
       ])
     ).toEqual(plan);
     expect(applyPlanEdits(plan, "nonsense")).toEqual(plan);
+  });
+
+  it("keeps a list of work to avoid, and shows it before and after", () => {
+    const next = applyPlanEdits(plan, [{ op: "add_items", field: "avoidWork", items: ["Agency work", "agency work"] }]);
+    expect(next.avoidWork).toEqual(["Agency work"]);
+    expect(planForEdits(next)).toContain("Agency work");
+    expect(planChanges(plan, next).facts).toMatchObject([{ label: "Work you don't want", added: ["Agency work"], removed: [] }]);
+    expect(applyPlanEdits(next, [{ op: "remove_items", field: "avoidWork", items: ["agency work"] }])).toEqual(plan);
+    expect(applyPlanEdits(next, [{ op: "remove_items", field: "avoidWork", items: ["Agency work"] }], (f) => f === "avoidWork")).toEqual(next);
   });
 
   it("never touches a protected part", () => {

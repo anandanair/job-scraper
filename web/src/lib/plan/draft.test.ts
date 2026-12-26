@@ -30,7 +30,7 @@ const answer = (over: Record<string, unknown> = {}) => ({
     { name: "Head chef", priority: "main", suggested: false, reason: "ignored", terms: ["Head Chef", "Kitchen Manager"], remote_tags: [] },
     { name: "Cooking teacher", priority: "fine", suggested: true, reason: "You train new cooks.", terms: ["Culinary Instructor"], remote_tags: [] },
   ],
-  seniority: [], dealbreakers: [], avoid_skills: [], blocked_companies: [], languages: [], no_longer: [], likes: [],
+  seniority: [], dealbreakers: [], avoid_work: [], avoid_skills: [], blocked_companies: [], languages: [], no_longer: [], likes: [],
   remote_job_board_fits: false,
   ...over,
 });
@@ -63,8 +63,9 @@ describe("planFromDraft", () => {
     const plan = draft({
       dealbreakers: [{ text: "No weekends", from: 1 }, { text: "No nights", from: 9 }, { text: "No travel", from: 0 }, { text: "No uniform" }],
       languages: [{ text: "French", from: 2 }], // that question was skipped
+      avoid_work: [{ text: "Catering sales", from: 1 }, { text: "Fast food", from: 0 }],
     });
-    expect(plan).toMatchObject({ dealbreakers: ["No weekends"], languages: [] });
+    expect(plan).toMatchObject({ dealbreakers: ["No weekends"], languages: [], avoidWork: ["Catering sales"] });
   });
 
   it("marks likes that nobody said as guesses", () => {

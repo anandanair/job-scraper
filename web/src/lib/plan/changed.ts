@@ -13,6 +13,7 @@ const PARTS: Record<PlanField, (plan: SearchPlan) => unknown> = {
   workAuthorization: (p) => p.workAuthorization,
   languages: (p) => p.languages,
   dealbreakers: (p) => p.dealbreakers,
+  avoidWork: (p) => p.avoidWork,
   avoidSkills: (p) => p.avoidSkills,
   blockedCompanies: (p) => p.blockedCompanies,
   likes: (p) => p.likes.map((l) => [l.text, l.weight]),

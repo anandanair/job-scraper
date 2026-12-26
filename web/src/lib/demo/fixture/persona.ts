@@ -206,6 +206,7 @@ export const DEMO_PLAN: SearchPlan = {
   salaryFloor: { amount: 9000, currency: "SGD", period: "month" },
   languages: ["English"],
   dealbreakers: ["No on-call work"],
+  avoidWork: ["Agency work"],
   avoidSkills: ["jQuery"],
   likes: [
     { text: "Time for engineering quality", about: "job", weight: "important", guessed: false },

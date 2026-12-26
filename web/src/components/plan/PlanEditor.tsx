@@ -164,6 +164,14 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
           />
           <WorkPermissionField value={plan.workAuthorization} onChange={(workAuthorization) => update({ workAuthorization })} />
           <ListField
+            label="Work you don't want"
+            hint="Jobs that are mainly this get a low score, whatever their title says."
+            items={plan.avoidWork}
+            onChange={(avoidWork) => update({ avoidWork })}
+            placeholder="e.g. Pre-sales"
+            tone="danger"
+          />
+          <ListField
             label="Skills or tools to avoid"
             hint="Jobs with one of these in the title are skipped."
             items={plan.avoidSkills}
