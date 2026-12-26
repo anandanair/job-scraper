@@ -21,7 +21,6 @@ export async function POST(req: Request) {
       tier = "free",
       maxRpm = 4,
       requestDelaySeconds = 15,
-      jobsPerDay,
       resumesPerDay,
     } = body;
 
@@ -68,28 +67,14 @@ export async function POST(req: Request) {
       llm_request_delay_seconds: Number(requestDelaySeconds) || 15,
     };
 
-    if (jobsPerDay !== undefined && jobsPerDay !== null) {
-      const jpd = Number(jobsPerDay);
+    // Gemini's key also works for Google's free sorter, so the main AI doesn't have to sort.
+    if (validated.provider === "gemini" && existingSettings?.sorter_provider === "main") payload.sorter_provider = null;
+
+    const resumes = Math.floor(Number(resumesPerDay));
+    if (resumes >= 1) {
       // Older GitHub forks still read a per-run batch; current workers use the daily number.
-      payload.jobs_to_score_per_run = legacyPerRunBatch(jpd);
-    }
-
-    if (resumesPerDay !== undefined && resumesPerDay !== null) {
-      const rpd = Number(resumesPerDay);
-      payload.jobs_to_customize_per_run = legacyPerRunBatch(rpd);
-    }
-
-    if (jobsPerDay !== undefined || resumesPerDay !== undefined) {
-      const updatedMaxJobs = {
-        ...(existingSettings?.max_jobs_per_search || {}),
-      };
-      if (jobsPerDay !== undefined && jobsPerDay !== null) {
-        updatedMaxJobs.daily_jobs = Number(jobsPerDay);
-      }
-      if (resumesPerDay !== undefined && resumesPerDay !== null) {
-        updatedMaxJobs.daily_resumes = Number(resumesPerDay);
-      }
-      payload.max_jobs_per_search = updatedMaxJobs;
+      payload.jobs_to_customize_per_run = legacyPerRunBatch(resumes);
+      payload.max_jobs_per_search = { ...(existingSettings?.max_jobs_per_search || {}), daily_resumes: resumes };
     }
 
     if (isSupabaseConfigured()) {

@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { DemoLock } from "@/components/demo/DemoLock";
 import { legacyPerRunBatch, resolveDailyLimits } from "@/lib/daily-limits";
 import type { PlanUsage } from "@/lib/plan/usage";
+import { resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
+import { sorterInUse } from "@/lib/sorter/choice";
 import type { AppSettings } from "@/types";
 import AppUpdatesCard from "./finding/AppUpdatesCard";
 import CostCard from "./finding/CostCard";
@@ -98,7 +100,13 @@ export function FindingJobsSettings({ settings, planUsage, onChange, onNavigateT
               onChange("jobs_to_customize_per_run", legacyPerRunBatch(value));
             }}
           />
-          <CostCard settings={settings} sites={planUsage.sources.length} resumes={resumes} />
+          <CostCard
+            model={resolveModelCatalogEntry(settings.llm_provider, settings.llm_model)}
+            tier={settings.llm_tier}
+            sorts={sorterInUse(settings) === "main"}
+            sites={planUsage.sources.length}
+            resumes={resumes}
+          />
         </div>
 
         <RunTasks repoInfo={repoInfo} onGitHub={settings.automation_mode === "github"} canRunAll={Boolean(localSched?.supported)} />

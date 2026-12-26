@@ -33,9 +33,9 @@ type IconType = React.ComponentType<{ className?: string }>;
 
 export const SETUP_STEPS: { step: SetupStep; title: string; hint: string; icon: IconType }[] = [
   { step: 1, title: "Your data", hint: "Where your jobs and resume are kept", icon: Database },
-  { step: 2, title: "AI", hint: "Scores jobs and tailors resumes", icon: Cpu },
+  { step: 2, title: "AI", hint: "Sorts jobs and writes resumes", icon: Cpu },
   { step: 3, title: "Resume", hint: "So we know what you're great at", icon: FileText },
-  { step: 4, title: "What to look for", hint: "Your search plan and schedule", icon: Search },
+  { step: 4, title: "What to look for", hint: "Your search plan", icon: Search },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -70,7 +70,7 @@ function Logo() {
 export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStepClick }: ProgressProps) {
   const items = [
     ...SETUP_STEPS,
-    { step: 5 as const, title: "Your first jobs", hint: "We find and score them for you", icon: Rocket },
+    { step: 5 as const, title: "Your first jobs", hint: "We find and check them for you", icon: Rocket },
   ];
 
   return (
@@ -91,7 +91,7 @@ export function SetupSidebar({ currentStep, finishing, maxAccessibleStep, onStep
         <p className="mt-2 text-sm leading-relaxed text-foreground-secondary">
           {finishing
             ? "Your setup is saved. We're looking for your first jobs now."
-            : "Setup takes about five minutes. Then Shortlisted finds jobs every day and scores each one against your resume."}
+            : "Setup takes about five minutes. Then Shortlisted looks for jobs through the day and compares each one with your resume and plan."}
         </p>
       </div>
 

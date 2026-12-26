@@ -4,11 +4,12 @@ import React, { useState, useEffect } from "react";
 import { SetupMobileHeader, SetupSidebar } from "./SetupLayout";
 import { Step1Database } from "./Step1Database";
 import { Step2AiEngine } from "./Step2AiEngine";
+import type { MainAiConfig } from "./Step2MainAi";
 import { Step3Resume } from "./Step3Resume";
 import { Step4LookFor } from "./Step4LookFor";
 import { FirstRunScreen } from "./FirstRunScreen";
 import { AppSettings } from "@/types";
-import { DEFAULT_DAILY_JOBS, DEFAULT_DAILY_RESUMES, SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
+import { SetupStep, clampSetupStep } from "@/lib/setup/setupSteps";
 
 interface SetupWizardProps {
   initialStep?: SetupStep;
@@ -58,17 +59,7 @@ export default function SetupWizard({
   const [savedSettings, setSavedSettings] = useState<AppSettings | null>(initialSettings);
 
   // AI Configuration from Step 2
-  const [aiConfig, setAiConfig] = useState<{
-    apiKey: string;
-    model: string;
-    provider: string;
-    baseUrl?: string;
-    tier: "free" | "paid";
-    maxRpm: number;
-    requestDelaySeconds: number;
-    jobsPerDay: number;
-    resumesPerDay: number;
-  }>({
+  const [aiConfig, setAiConfig] = useState<MainAiConfig>({
     apiKey: initialAiApiKey || "",
     model: initialAiModel || "gemini-3.8-flash",
     provider: initialAiProvider || "gemini",
@@ -76,9 +67,8 @@ export default function SetupWizard({
     tier: initialAiTier || "free",
     maxRpm: 4,
     requestDelaySeconds: 15,
-    // Only a daily volume the user picked counts; per-run defaults from the database would show as 60 / 12.
-    jobsPerDay: (initialSettings?.max_jobs_per_search?.daily_jobs as number) || DEFAULT_DAILY_JOBS,
-    resumesPerDay: (initialSettings?.max_jobs_per_search?.daily_resumes as number) || DEFAULT_DAILY_RESUMES,
+    // Only a number the user picked counts; the per-run default from the database would show as 12.
+    resumesPerDay: initialSettings?.max_jobs_per_search?.daily_resumes || null,
   });
 
   const [resumeReady, setResumeReady] = useState(initialStep >= 4);
@@ -130,10 +120,6 @@ export default function SetupWizard({
               tier: s.llm_tier || prev.tier,
               maxRpm: s.llm_max_rpm || prev.maxRpm,
               requestDelaySeconds: s.llm_request_delay_seconds || prev.requestDelaySeconds,
-              jobsPerDay:
-                typeof s.max_jobs_per_search?.daily_jobs === "number"
-                  ? s.max_jobs_per_search.daily_jobs
-                  : prev.jobsPerDay,
               resumesPerDay:
                 typeof s.max_jobs_per_search?.daily_resumes === "number"
                   ? s.max_jobs_per_search.daily_resumes
@@ -219,15 +205,10 @@ export default function SetupWizard({
 
           {!firstRunSince && currentStep === 2 && (
             <Step2AiEngine
-              supabaseConnected={supabaseConnected}
-              connectedSupabaseUrl={connectedSupabaseUrl}
+              settings={savedSettings}
               aiConnected={aiConnected}
-              savedModel={aiConfig.model}
-              savedProvider={aiConfig.provider}
-              savedBaseUrl={aiConfig.baseUrl}
-              savedTier={aiConfig.tier}
-              savedJobsPerDay={aiConfig.jobsPerDay}
-              savedResumesPerDay={aiConfig.resumesPerDay}
+              config={aiConfig}
+              onSettings={setSavedSettings}
               onBack={() => setCurrentStep(1)}
               onNextStep={() => handleStepTransition(3)}
               onSuccess={(data) => {
@@ -266,8 +247,7 @@ export default function SetupWizard({
                     llmModel: aiConfig.model,
                     llmTier: aiConfig.tier,
                     llmProvider: aiConfig.provider,
-                    initialJobsPerDay: aiConfig.jobsPerDay,
-                    initialResumesPerDay: aiConfig.resumesPerDay,
+                    initialResumesPerDay: aiConfig.resumesPerDay ?? undefined,
                   }}
                 />
               )}

@@ -38,7 +38,14 @@ describe("resolveStoredApiKey", () => {
     expect(
       resolveStoredApiKey({ submittedKey: "", stored, provider: "openai_compatible", baseUrl: "https://evil.test/v1" })
     ).toBe("");
-    expect(resolveStoredApiKey({ submittedKey: "", stored, provider: "gemini" })).toBe("");
+    expect(resolveStoredApiKey({ submittedKey: "", stored, provider: "openai" })).toBe("");
+  });
+
+  it("uses the Google key for sorting only for Gemini", () => {
+    expect(resolveStoredApiKey({ submittedKey: "", stored, provider: "gemini" })).toBe("AIza-secret-4321");
+    expect(resolveStoredApiKey({ submittedKey: "", stored: { ...stored, sorter_api_key: null }, provider: "gemini" })).toBe("");
+    const gemini = { ...stored, llm_provider: "gemini", llm_api_key: "own" } as AppSettings;
+    expect(resolveStoredApiKey({ submittedKey: "", stored: gemini, provider: "gemini" })).toBe("own");
   });
 
   it("isSameLLMTarget ignores base URL for first-party providers", () => {

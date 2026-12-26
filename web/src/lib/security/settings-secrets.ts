@@ -69,17 +69,19 @@ export function isSameLLMTarget(
 /**
  * Returns the API key to use for `target`: the submitted key when one was typed, otherwise
  * the stored key only if it belongs to the same provider/endpoint, otherwise "".
+ * Gemini can also use the Google key saved for sorting jobs.
  */
 export function resolveStoredApiKey(args: {
   submittedKey: unknown;
-  stored: Pick<AppSettings, "llm_provider" | "llm_base_url" | "llm_api_key"> | null | undefined;
+  stored: Pick<AppSettings, "llm_provider" | "llm_base_url" | "llm_api_key" | "sorter_api_key"> | null | undefined;
   provider: unknown;
   baseUrl?: string | null;
 }): string {
   const submitted = typeof args.submittedKey === "string" ? args.submittedKey.trim() : "";
   if (submitted) return submitted;
   if (isSameLLMTarget(args.stored, { provider: args.provider, baseUrl: args.baseUrl })) {
-    return (args.stored?.llm_api_key || "").trim();
+    const own = (args.stored?.llm_api_key || "").trim();
+    if (own) return own;
   }
-  return "";
+  return normalizeProvider(args.provider) === "gemini" ? (args.stored?.sorter_api_key || "").trim() : "";
 }

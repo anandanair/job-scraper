@@ -179,6 +179,12 @@ describe("deriveFirstRunStatus with visits", () => {
     metrics: { progress: { phase: "done", target: 10, saved: 0, scored: 5, checked: 5, scoreFailed: 0, scoringError: null, etaAt: null, updatedAt: since, sites: [], items: [], ...over } },
   });
 
+  it("shows Maybe jobs instead of saying nothing was found, once it stopped looking further", () => {
+    const maybe = { ...base, maybe: 4 };
+    expect(deriveFirstRunStatus({ ...maybe, runs: [run("visit", "running"), first({})] })).toMatchObject({ stage: "searching", lookingFurther: true });
+    expect(deriveFirstRunStatus({ ...maybe, runs: [run("visit", "success"), first({})] })).toMatchObject({ stage: "only_maybe", maybe: 4, stillWorking: false });
+  });
+
   it("looks further with a visit when the quick one found nothing, then says so", () => {
     expect(deriveFirstRunStatus({ ...base, runs: [first({})] })).toMatchObject({ stage: "searching", lookingFurther: true, checked: 5 });
     expect(deriveFirstRunStatus({ ...base, runs: [run("visit", "running"), first({})] }).lookingFurther).toBe(true);

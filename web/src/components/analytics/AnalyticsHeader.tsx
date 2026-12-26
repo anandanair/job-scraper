@@ -37,7 +37,7 @@ export default function AnalyticsHeader({
             ? `Job list updated ${relativeTime(lastScrapedAt, now)}`
             : "No job search has run yet"}
           <Link
-            href="/settings?tab=cloud"
+            href="/settings?tab=schedule"
             className="inline-flex h-6 items-center rounded-full bg-card px-2.5 font-semibold text-foreground-secondary transition-colors hover:bg-surface-raised"
           >
             Find new jobs

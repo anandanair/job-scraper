@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAppSettings, updateAppSettings } from "@/lib/supabase/queries";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
 import { validateLLMSettings } from "@/lib/llm/gateway";
-import { isSameLLMTarget, redactAppSettings } from "@/lib/security/settings-secrets";
+import { isSameLLMTarget, resolveStoredApiKey, redactAppSettings } from "@/lib/security/settings-secrets";
 import { isValidTimezone } from "@/lib/schedule-utils";
 import { clampDailyApplyGoal, sanitizeScreeningVault } from "@/lib/daily-sprint";
 import { AppSettings } from "@/types";
@@ -123,7 +123,7 @@ export async function POST(request: Request) {
         body.llm_api_key = submittedKey;
       } else if (!sameTarget) {
         // Provider or endpoint changed without a new key: never carry the old key to a new target.
-        body.llm_api_key = null;
+        body.llm_api_key = resolveStoredApiKey({ submittedKey: "", stored: current, provider: validated.provider, baseUrl }) || null;
       }
     }
 

@@ -24,7 +24,7 @@ import { usePlanDraftSaving } from "./usePlanDraftSaving";
 import { usePlanSync } from "./usePlanSync";
 
 const DESCRIPTIONS: Record<PlanView["status"], string> = {
-  review: "Look this over and change anything that's wrong. Daily searches wait until you approve it.",
+  review: "Look this over and change anything that's wrong. Shortlisted looks for jobs once you approve it.",
   active: "Every search and every score follows this plan.",
   update_pending: "Your plan shows up here once your database is updated.",
   error: "Your plan couldn't be loaded.",
@@ -233,7 +233,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   if (choosing) {
     return frame(
       embedded ? "Search plan" : "Let's plan your search",
-      "Every search and every score follows one plan. Daily searches wait until you approve yours.",
+      "Every search and every score follows one plan. Shortlisted looks for jobs once you approve yours.",
       <SettingsCard className="mx-auto max-w-2xl space-y-5">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -275,7 +275,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
             <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
             <div>
               <p className="text-sm font-semibold text-foreground">Your plan is approved</p>
-              <p className="text-sm text-muted-foreground">Daily searches use it from now on. You can also look for jobs right away.</p>
+              <p className="text-sm text-muted-foreground">Shortlisted follows it from now on. You can also look for jobs right away.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

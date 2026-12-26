@@ -1,15 +1,25 @@
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
-import { calculateMainAiCost, resolveModelCatalogEntry } from "@/lib/setup/modelCatalog";
-import { sorterInUse } from "@/lib/sorter/choice";
-import type { AppSettings } from "@/types";
+import { calculateMainAiCost, type ModelDefinition } from "@/lib/setup/modelCatalog";
+import type { LLMTier } from "@/types";
 import { SettingsCard, SettingsDisclosure } from "../SettingsPrimitives";
 
 /** What the main AI costs a month, for what it does now. */
-export default function CostCard({ settings, sites, resumes }: { settings: AppSettings; sites: number; resumes: number }) {
-  const model = resolveModelCatalogEntry(settings.llm_provider, settings.llm_model);
-  const free = settings.llm_tier === "free" && model.supportsFreeTier;
-  const sorts = sorterInUse(settings) === "main";
-  const cost = calculateMainAiCost(model, settings.llm_tier, { resumesPerDay: resumes, sites, sorts });
+export default function CostCard({
+  model,
+  tier,
+  sorts,
+  sites,
+  resumes,
+}: {
+  model: ModelDefinition;
+  tier: LLMTier;
+  /** The main AI sorts jobs too. */
+  sorts: boolean;
+  sites: number;
+  resumes: number;
+}) {
+  const free = tier === "free" && model.supportsFreeTier;
+  const cost = calculateMainAiCost(model, tier, { resumesPerDay: resumes, sites, sorts });
   const rows = [
     { label: "Explaining jobs you open", calls: cost.explainingCalls },
     { label: "Writing resumes", calls: cost.tailoringCalls },
@@ -55,7 +65,7 @@ export default function CostCard({ settings, sites, resumes }: { settings: AppSe
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             {cost.isOverRpdQuota ? "More than the free plan allows in a day. " : "Close to what the free plan allows in a day. "}
-            {sorts ? "Let Google's free sorter sort the jobs, in Settings → AI model." : "Write fewer resumes a day, or use a paid key."}
+            {sorts ? "Let Google's free AI sort the jobs instead." : "Write fewer resumes a day, or use a paid key."}
           </span>
         </p>
       ) : (

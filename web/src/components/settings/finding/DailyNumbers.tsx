@@ -5,7 +5,7 @@ import type { PlanSourceId } from "@/lib/plan/types";
 import { changeGoal, dailyGoals, goalKey, GOOD_JOBS_PER_DAY } from "@/lib/queue/goals";
 import { SettingsCard } from "../SettingsPrimitives";
 
-const RESUMES = { most: 12, recommended: 2 };
+const MOST_RESUMES = 12;
 
 /** Good matches wanted from each site, and resumes written, a day. */
 export default function DailyNumbers({
@@ -51,17 +51,17 @@ export default function DailyNumbers({
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {sites.map((site) => (
-            <Slider key={site} label={FIRST_RUN_SITE_LABELS[site]} value={goals.get(site)!} max={most} onChange={(goal) => change(site, goal)} />
+            <NumberSlider key={site} label={FIRST_RUN_SITE_LABELS[site]} value={goals.get(site)!} max={most} onChange={(goal) => change(site, goal)} />
           ))}
         </div>
       )}
 
       <div className="border-t border-border pt-4">
-        <Slider
+        <NumberSlider
           label="Resumes written a day"
-          hint={`For jobs you marked as interested. ${RESUMES.recommended} is a good start.`}
+          hint="For jobs you mark as interested."
           value={resumes}
-          max={RESUMES.most}
+          max={MOST_RESUMES}
           onChange={onResumes}
         />
       </div>
@@ -69,7 +69,7 @@ export default function DailyNumbers({
   );
 }
 
-function Slider({ label, hint, value, max, onChange }: { label: string; hint?: string; value: number; max: number; onChange: (value: number) => void }) {
+export function NumberSlider({ label, hint, value, max, onChange }: { label: string; hint?: string; value: number; max: number; onChange: (value: number) => void }) {
   return (
     <label className="block space-y-2 rounded-xl border border-border bg-muted/40 p-3.5">
       <span className="flex items-center justify-between gap-2 text-xs font-semibold">

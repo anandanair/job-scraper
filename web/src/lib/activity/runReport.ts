@@ -158,7 +158,7 @@ function liveHeadline(id: RunWorkflowId, p: StepProgress | null, fr: FirstRunPro
     case "visit":
       return searchingLine(p?.sites ?? []) || "Getting ready to look for jobs.";
     case "first_run":
-      return searchingLine(fr?.sites ?? []) || "Scoring the jobs we found against your resume.";
+      return searchingLine(fr?.sites ?? []) || "Comparing the jobs we found with your resume and plan.";
     case "scrape_jobs":
       return searchingLine(p?.sites ?? []) || "Getting ready to search.";
     case "score_jobs":

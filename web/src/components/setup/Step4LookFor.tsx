@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Clock, GitFork, Loader2, Lock, MessagesSquare, Rocket } from "lucide-react";
 import { AppSettings } from "@/types";
 import { resolveGeoLocation } from "@/lib/setup/geoLocations";
-import { getAllowedExecutionTimes, getDefaultScheduleTime, isValidTimezone } from "@/lib/schedule-utils";
+import { getDefaultScheduleTime, isValidTimezone } from "@/lib/schedule-utils";
 import { basicsFromPlan, type Interview } from "@/lib/plan/interview/types";
 import { preparePlan } from "@/lib/plan/prepare";
 import type { PlanView } from "@/lib/plan/service";
@@ -16,7 +16,6 @@ import { PlanInterview } from "@/components/plan/interview/PlanInterview";
 import { PlanEditor } from "@/components/plan/PlanEditor";
 import { usePlanDraftSaving } from "@/components/plan/usePlanDraftSaving";
 import { usePlanSync } from "@/components/plan/usePlanSync";
-import { AppSelect } from "@/components/ui/app-select";
 import { GitHubAutomationDialog } from "./GitHubAutomationDialog";
 import { SetupStepLayout, setupCard, setupGhostButton, setupPrimaryButton, setupSecondaryButton, stepEyebrow } from "./SetupLayout";
 
@@ -29,7 +28,6 @@ interface GitHubDialogProps {
   llmModel?: string;
   llmTier?: "free" | "paid";
   llmProvider?: string;
-  initialJobsPerDay?: number;
   initialResumesPerDay?: number;
 }
 
@@ -148,17 +146,8 @@ export function Step4LookFor({
   const hasDirections = Boolean(plan?.directions.length);
   const settleDraft = usePlanDraftSaving(plan ?? savedPlan, savedPlan, version === null && !interviewing && !isSaving);
 
-  // --- Schedule ---
-  const [timezone, setTimezone] = useState(() => detectTimezone(initialSettings?.schedule_timezone));
-  const defaultTime = useMemo(() => getDefaultScheduleTime(timezone), [timezone]);
-  const [scheduleHour, setScheduleHour] = useState<number>(
-    typeof initialSettings?.schedule_hour === "number" ? initialSettings.schedule_hour : defaultTime.hour
-  );
-  const [scheduleMinute, setScheduleMinute] = useState<number>(
-    typeof initialSettings?.schedule_minute === "number" ? initialSettings.schedule_minute : defaultTime.minute
-  );
-  const allowedTimes = useMemo(() => getAllowedExecutionTimes(timezone), [timezone]);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  // --- Where it runs ---
+  const [timezone] = useState(() => detectTimezone(initialSettings?.schedule_timezone));
   const [localSupported, setLocalSupported] = useState(true);
   const [githubConnected, setGithubConnected] = useState(initialSettings?.automation_mode === "github");
   const [githubOpen, setGithubOpen] = useState(false);
@@ -175,10 +164,6 @@ export function Step4LookFor({
       alive = false;
     };
   }, []);
-
-  const timeLabel =
-    allowedTimes.find((t) => t.hour24 === scheduleHour && t.minute === scheduleMinute)?.label ||
-    `${String(scheduleHour).padStart(2, "0")}:${String(scheduleMinute).padStart(2, "0")}`;
 
   const handleFinish = async () => {
     if (!plan) return;
@@ -207,11 +192,13 @@ export function Step4LookFor({
       setPlan(saved.plan);
       setSavedPlan(saved.plan);
 
+      const time = getDefaultScheduleTime(timezone);
       const automationMode: FinishedAutomationMode = githubConnected ? "github" : localSupported ? "local" : "manual";
       await postJson("/api/settings", {
         schedule_timezone: timezone,
-        schedule_hour: scheduleHour,
-        schedule_minute: scheduleMinute,
+        // Only the search on GitHub starts at one time a day.
+        schedule_hour: initialSettings?.schedule_hour ?? time.hour,
+        schedule_minute: initialSettings?.schedule_minute ?? time.minute,
         automation_mode: automationMode,
       });
 
@@ -219,8 +206,8 @@ export function Step4LookFor({
         try {
           await postJson("/api/system/local-schedule", { action: "enable" });
         } catch {
-          toast.warning("Daily runs aren't on yet", {
-            description: "You can turn them on in Settings → Schedule.",
+          toast.warning("Shortlisted can't look for jobs by itself yet", {
+            description: "You can turn that on in Settings → Finding Jobs.",
           });
         }
       }
@@ -283,7 +270,7 @@ export function Step4LookFor({
           <button
             type="button"
             onClick={handleFinish}
-            disabled={isSaving || !hasDirections || !isValidTimezone(timezone)}
+            disabled={isSaving || !hasDirections}
             className={`${setupPrimaryButton} ml-auto`}
           >
             {isSaving ? (
@@ -322,7 +309,7 @@ export function Step4LookFor({
           </div>
         )}
 
-        {/* Schedule */}
+        {/* Where it runs */}
         {hasDirections && (
           <section className="rounded-2xl border border-hero-primary-border bg-linear-to-r from-hero-primary-start via-hero-primary-mid to-hero-primary-end px-5 py-4">
             {githubConnected ? (
@@ -330,84 +317,36 @@ export function Step4LookFor({
                 <span className="flex size-8 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
                   <GitFork className="size-4" />
                 </span>
-                Runs every day in the cloud with GitHub.
+                Finds jobs once a day on GitHub, also when this computer is off.
               </p>
             ) : localSupported ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="flex items-center gap-2.5 text-sm text-foreground-secondary">
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
-                      <Clock className="size-4" />
-                    </span>
-                    <span>
-                      Runs daily at <strong className="font-semibold text-foreground">{timeLabel}</strong> on this computer
-                      <button
-                        type="button"
-                        onClick={() => setScheduleOpen((v) => !v)}
-                        className="ml-1.5 font-semibold text-primary hover:text-primary-soft-foreground"
-                      >
-                        {scheduleOpen ? "Done" : "Change"}
-                      </button>
-                    </span>
-                  </p>
-                  {localDatabase ? (
-                    <span
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground/80"
-                      title="Running in the cloud with GitHub needs your data in the cloud."
-                    >
-                      <Lock className="size-3" /> Run in the cloud with GitHub · Needs your data in the cloud
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => setGithubOpen(true)}
-                      className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-                    >
-                      Run in the cloud with GitHub instead
-                    </button>
-                  )}
-                </div>
-                {scheduleOpen && (
-                  <div className="grid gap-3 animate-card-enter sm:grid-cols-2">
-                    <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
-                      <span>Time</span>
-                      <AppSelect
-                        value={`${scheduleHour}:${scheduleMinute}`}
-                        onValueChange={(v) => {
-                          const [h, m] = v.split(":").map(Number);
-                          setScheduleHour(h);
-                          setScheduleMinute(m);
-                        }}
-                        aria-label="Time"
-                        options={allowedTimes.map((slot) => ({
-                          value: `${slot.hour24}:${slot.minute}`,
-                          label: `${slot.label}${slot.isRecommended ? " (recommended)" : ""}`,
-                        }))}
-                      />
-                    </label>
-                    <label className="space-y-1 text-xs font-semibold text-foreground-secondary">
-                      <span>Time zone</span>
-                      <input
-                        value={timezone}
-                        onChange={(e) => {
-                          const tz = e.target.value;
-                          setTimezone(tz);
-                          if (isValidTimezone(tz)) {
-                            const def = getDefaultScheduleTime(tz);
-                            setScheduleHour(def.hour);
-                            setScheduleMinute(def.minute);
-                          }
-                        }}
-                        aria-invalid={!isValidTimezone(timezone)}
-                        className="h-10 w-full rounded-xl border border-input bg-card px-3 text-sm font-normal text-foreground"
-                      />
-                    </label>
-                  </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2.5 text-sm text-foreground-secondary">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-card text-primary shadow-xs">
+                    <Clock className="size-4" />
+                  </span>
+                  Finds jobs through the day while this computer is on.
+                </p>
+                {localDatabase ? (
+                  <span
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground/80"
+                    title="Running on GitHub needs your data in the cloud."
+                  >
+                    <Lock className="size-3" /> Run on GitHub · Needs your data in the cloud
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setGithubOpen(true)}
+                    className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  >
+                    Run on GitHub instead
+                  </button>
                 )}
               </div>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-foreground-secondary">Automatic daily runs aren&apos;t available here.</p>
+                <p className="text-sm text-foreground-secondary">Shortlisted can&apos;t look for jobs by itself here.</p>
                 <button
                   type="button"
                   onClick={() => setGithubOpen(true)}

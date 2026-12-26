@@ -21,7 +21,7 @@ export const BANNER_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 /** How many top matches the ready screen shows. */
 export const TOP_MATCHES_SHOWN = 3;
 
-export type FirstRunStage = "searching" | "scoring" | "ready" | "no_jobs" | "failed";
+export type FirstRunStage = "searching" | "scoring" | "ready" | "only_maybe" | "no_jobs" | "failed";
 
 export interface FirstRunRun {
   workflow_id: string;
@@ -47,6 +47,8 @@ export interface FirstRunInput {
   runs: FirstRunRun[];
   found: number;
   scored: number;
+  /** Jobs saved to Maybe since the run started. */
+  maybe?: number;
   scoreLimit?: number | null;
   jobs?: FirstRunJob[];
 }
@@ -55,6 +57,7 @@ export interface FirstRunStatus {
   stage: FirstRunStage;
   found: number;
   scored: number;
+  maybe: number;
   scoreTarget: number;
   /** True while later pipeline steps (scoring the rest, tailoring, cleanup) are still going. */
   stillWorking: boolean;
@@ -137,6 +140,7 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
   const base = {
     found,
     scored,
+    maybe: Math.max(0, input.maybe ?? 0),
     scoreTarget,
     sites: progress?.sites ?? [],
     etaAt: null as string | null,
@@ -174,7 +178,7 @@ export function deriveFirstRunStatus(input: FirstRunInput): FirstRunStatus {
     if (firstBatch && !(scrape && FINISHED.has(scrape.status)) && !pipelineDone) {
       return { ...base, stage: "searching", stillWorking: true, lookingFurther: true };
     }
-    return { ...base, stage: "no_jobs", stillWorking: false };
+    return { ...base, stage: base.maybe > 0 ? "only_maybe" : "no_jobs", stillWorking: false };
   }
 
   if (firstBatch) {
@@ -201,5 +205,5 @@ export function shouldShowFirstRunBanner(since: string | null, now: number, stat
   const startedAt = new Date(since).getTime();
   if (!Number.isFinite(startedAt) || now - startedAt > BANNER_MAX_AGE_MS) return false;
   if (!status) return true;
-  return status.stillWorking && status.stage !== "failed" && status.stage !== "no_jobs";
+  return status.stillWorking && status.stage !== "failed";
 }

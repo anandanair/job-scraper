@@ -301,8 +301,8 @@ export function MoveDataDialog({ open, direction, onOpenChange }: MoveDataDialog
                 )}
                 {!toSupabase && check.automationMode === "github" && (
                   <p className="text-xs text-muted-foreground">
-                    Your daily runs happen on GitHub, which can&apos;t reach this computer. They&apos;ll run here
-                    instead, at the same time.
+                    Shortlisted looks for jobs on GitHub, which can&apos;t reach this computer. It will look from here
+                    instead, a little every hour.
                   </p>
                 )}
                 {startError && <p className="text-sm text-danger">{startError}</p>}

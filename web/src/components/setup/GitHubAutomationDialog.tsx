@@ -22,7 +22,7 @@ interface GitHubAutomationDialogProps {
 
 /**
  * Guided "run in the cloud with GitHub" flow (fork the repo, push secrets), shared by
- * setup step 4 and Settings → Schedule.
+ * setup step 4 and Settings → Finding Jobs.
  */
 export function GitHubAutomationDialog({
   open,
@@ -34,7 +34,7 @@ export function GitHubAutomationDialog({
     <AppDialog open={open} onOpenChange={onOpenChange} size="2xl">
       <AppDialogHeader
         title="Run Shortlisted in the cloud with GitHub"
-        description="Daily runs happen on GitHub's servers, even when this computer is off. You need a free GitHub account."
+        description="Shortlisted looks for jobs once a day on GitHub's servers, even when this computer is off. You need a free GitHub account."
         icon={<GitFork className="size-5" />}
         tone="brand"
       />

@@ -37,7 +37,7 @@ describe("what the main AI costs", () => {
 
   it("counts sorting only when the main AI does it, for each site", () => {
     expect(cost({}).sortingCalls).toBe(0);
-    expect(cost({}).dailyCalls).toBe(17); // 10 explanations and 2 resumes
+    expect(cost({}).dailyCalls).toBe(15); // 8 explanations and 2 resumes
     expect(cost({ sorts: true }).sortingCalls).toBe(44);
     expect(cost({ sorts: true, sites: 1 }).sortingCalls).toBe(11);
     expect(cost({ sorts: true }).estimatedCost).toBeGreaterThan(cost({}).estimatedCost);

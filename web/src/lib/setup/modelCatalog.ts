@@ -1171,7 +1171,7 @@ function priceUse(model: ModelDefinition, tier: "free" | "paid", use: DailyUse):
 const TAILORING_TOKENS = { input: 7500, output: 2200 };
 
 /** Jobs a person opens a day. The main AI explains each one once, with the whole resume and post. */
-const EXPLAINED_PER_DAY = 10;
+const EXPLAINED_PER_DAY = 8;
 const EXPLAINING_TOKENS = { input: 7000, output: 700 };
 /** When the main AI sorts too: posts read a day on each site, and new titles found. Rounded up. */
 const POSTS_PER_SITE = 40;
