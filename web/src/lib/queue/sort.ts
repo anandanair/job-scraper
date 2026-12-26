@@ -13,6 +13,9 @@ const CHUNK = 400;
 /** These sites are searched in the user's own place. The others list jobs from everywhere. */
 const SEARCHED_BY_PLACE = new Set<WaitingJob["source"]>(["linkedin", "careers_future"]);
 
+/** What sites write when they give no place. */
+export const NO_PLACE = /^[\s.–—-]*(n[/.]?a|none|tbd|tba|unknown|not (specified|available|applicable))?[\s.–—-]*$/i;
+
 /**
  * Asks the sorter about jobs that are new or were sorted under an older plan: first whether the
  * person can work there, then how promising the title is. Titles in a wrong place aren't asked about.
@@ -37,7 +40,7 @@ export async function sortWaiting({
   if (jobs.length === 0) return result;
 
   // Hundreds of jobs share a few places, so each place is asked about once.
-  const placeName = (job: WaitingJob) => (SEARCHED_BY_PLACE.has(job.source) ? "" : (job.location?.trim() ?? ""));
+  const placeName = (job: WaitingJob) => (SEARCHED_BY_PLACE.has(job.source) || NO_PLACE.test(job.location ?? "") ? "" : job.location!.trim());
   const names = [...new Set(jobs.map(placeName).filter(Boolean))];
   const places = names.length ? await sorter.sortPlaces(whereText(resume, plan), names.map((place) => ({ id: place, place }))) : null;
   if (places?.stopped) return { ...result, stopped: places.stopped };

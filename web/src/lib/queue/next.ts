@@ -11,7 +11,7 @@ export const PROMISING_TITLE = 0.4;
 export const STRONG_TITLE = 0.7;
 /** Below this the person clearly can't take a job there, so it is never opened. */
 export const WRONG_PLACE = 0.3;
-/** Below this the place is unclear, and the job waits behind the others. */
+/** Below this the place is unclear, and the job waits behind equally promising ones. */
 export const CLEAR_PLACE = 0.6;
 /** Counts for a title the sorter couldn't judge, and for a place that isn't given. */
 const UNKNOWN_TITLE = 0.3;
@@ -48,8 +48,12 @@ const age = (job: Candidate) => Date.parse(job.posted_at ?? job.found_at) || 0;
 
 export const inWrongPlace = (job: Pick<Candidate, "place_fit">): boolean => job.place_fit !== null && job.place_fit < WRONG_PLACE;
 
+const isPromising = (job: Candidate) => title(job) >= PROMISING_TITLE;
+const isClear = (job: Candidate) => place(job) >= CLEAR_PLACE;
+
+/** Promising titles first, and within each half the clear places first. */
 const bestFirst = (a: Candidate, b: Candidate) =>
-  Number(place(b) >= CLEAR_PLACE) - Number(place(a) >= CLEAR_PLACE) || step(b) - step(a) || age(b) - age(a);
+  Number(isPromising(b)) - Number(isPromising(a)) || Number(isClear(b)) - Number(isClear(a)) || step(b) - step(a) || age(b) - age(a);
 
 export function pickNext<J extends Candidate>(
   jobs: J[],
@@ -61,15 +65,16 @@ export function pickNext<J extends Candidate>(
     return strong.length ? { job: strong[0], randomPick: false } : null;
   }
 
-  const promising = open.filter((job) => title(job) >= PROMISING_TITLE && place(job) >= CLEAR_PLACE).sort(bestFirst);
+  const promising = open.filter(isPromising).sort(bestFirst);
   if (promising.length > 0) {
-    const low = open.filter((job) => title(job) < PROMISING_TITLE);
+    const low = open.filter((job) => !isPromising(job));
     if (low.length > 0 && random() < RANDOM_READS) {
       return { job: low[Math.min(low.length - 1, Math.floor(random() * low.length))], randomPick: true };
     }
     // The next read goes to whichever kind of work is furthest below its share.
     const turn = (job: J) => ((reads.get(job.direction) ?? 0) + 1) / WEIGHT[priorities.get(job.direction ?? "") ?? "main"];
-    const best = promising.reduce((a, b) => (turn(b) < turn(a) ? b : a));
+    const group = promising.filter((job) => isClear(job) === isClear(promising[0]));
+    const best = group.reduce((a, b) => (turn(b) < turn(a) ? b : a));
     return { job: best, randomPick: false };
   }
   const rest = open.sort(bestFirst);

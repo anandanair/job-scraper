@@ -10,6 +10,7 @@ import { getExistingJobsCache } from "@/lib/scraper/supabase-utils";
 import { SorterError, type Sorter, type SorterAnswers, type SorterQuestions } from "@/lib/sorter";
 import { judge } from "./judge";
 import { companyPageId } from "./read";
+import { NO_PLACE } from "./sort";
 import { openTestDb } from "./test-db";
 import type { QueueRow } from "./types";
 import { runVisit, type VisitOptions } from "./visit";
@@ -243,7 +244,7 @@ describe("the other sites", () => {
   const board = [
     { id: 1, title: "Ward Nurse", location: { name: "Leeds" } },
     { id: 2, title: "Ward Nurse", location: { name: "Dublin" } },
-    { id: 3, title: "Night Nurse", location: { name: "" } },
+    { id: 3, title: "Night Nurse", location: { name: "N/A" } },
   ];
 
   it("company pages are read once a day, and jobs in the wrong place are never opened", async () => {
@@ -258,7 +259,8 @@ describe("the other sites", () => {
     const { log, makeSorter } = fakeSorter({ place: (p) => (p === "Leeds" ? 0.95 : 0.05) });
     const first = await visit(9, { makeSorter });
     expect(first).toMatchObject({ wrongPlace: 1, sorted: 2 });
-    expect(log.places).toEqual(["WHERE THIS PERSON WANTS TO WORK\n- Leeds, United Kingdom: at the workplace", "Leeds", "Dublin"]);
+    expect(log.places[0]).toBe("WHERE THIS PERSON WANTS TO WORK\n- Leeds, United Kingdom: at the workplace");
+    expect(log.places.slice(1).sort()).toEqual(["Dublin", "Leeds"]);
     expect(log.titles.sort()).toEqual(["Night Nurse", "Ward Nurse"]);
     await visit(10, { makeSorter });
     expect(pages).toEqual(["list", "1", "3"]);
@@ -321,6 +323,11 @@ describe("the verdict", () => {
     expect(verdict(1, 1, { pay: 2000 })).toMatchObject({ status: "maybe", reason: "Pays less than you want" });
     expect(verdict(1, 1, { pay: 4000 })).toMatchObject({ status: "good" });
   });
+});
+
+it("knows when a site gives no place", () => {
+  for (const none of ["", " ", "-", "N/A", "n.a.", "na", "Not specified"]) expect(NO_PLACE.test(none), none).toBe(true);
+  for (const place of ["Nara", "Remote", "Naples", "東京", "Київ", "دبي"]) expect(NO_PLACE.test(place), place).toBe(false);
 });
 
 it("finds the company and the job in a company page's id", () => {

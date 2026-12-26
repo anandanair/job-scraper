@@ -77,10 +77,10 @@ describe("which job is next", () => {
     expect(pickNext([job(0.6)], { ...base, goalReached: true })).toBeNull();
   });
 
-  it("is never in the wrong place, and in an unclear one only after the others", () => {
-    const [wrong, unclear, weak] = [job(0.99, { place_fit: 0.1 }), job(0.9, { place_fit: 0.5 }), job(0.2)];
-    expect(pickNext([wrong, unclear, weak], base)?.job).toBe(weak);
-    expect(pickNext([wrong, unclear], base)?.job).toBe(unclear);
+  it("is never in the wrong place, and in an unclear one only after other promising titles", () => {
+    const [wrong, unclear, clear, weak] = [job(0.99, { place_fit: 0.1 }), job(0.9, { place_fit: 0.5, direction: "clinic" }), job(0.5), job(0.2)];
+    expect(pickNext([wrong, unclear, clear, weak], { ...base, reads: new Map([["ward", 30]]) })?.job).toBe(clear);
+    expect(pickNext([wrong, unclear, weak], base)?.job).toBe(unclear);
     for (const random of [0, 0.05, 0.99]) expect(pickNext([wrong], { ...base, random: () => random })).toBeNull();
   });
 });
