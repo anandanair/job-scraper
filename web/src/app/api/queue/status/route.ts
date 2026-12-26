@@ -5,11 +5,12 @@ import { createSupabaseServerClient, isSupabaseConfigured } from "@/utils/supaba
 
 export const dynamic = "force-dynamic";
 
-/** The status line on Home and Jobs. Null in the demo, which has no queue yet. */
+/** The status line on Home and Jobs. */
 export async function GET() {
-  if (!isSupabaseConfigured() || (await isDemoRequest())) return NextResponse.json({ status: null });
+  const sample = await isDemoRequest();
+  if (!sample && !isSupabaseConfigured()) return NextResponse.json({ status: null });
   try {
-    return NextResponse.json({ status: await getQueueStatus(await createSupabaseServerClient()) });
+    return NextResponse.json({ status: await getQueueStatus(await createSupabaseServerClient(), { sample }) });
   } catch (err) {
     console.error("[QueueStatus] Failed:", err);
     return NextResponse.json({ error: "Couldn't check what is waiting." }, { status: 500 });

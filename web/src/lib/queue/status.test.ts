@@ -38,21 +38,21 @@ describe("what waits and what today brought", () => {
       ('remote_ok', '5', 'a', 'waiting', 0.9, 0.9, NULL), ('linkedin', '6', 'a', 'waiting', NULL, NULL, NULL),
       ('linkedin', '7', 'a', 'good', 0.9, 0.9, '2026-12-26T09:00:00Z'), ('linkedin', '8', 'a', 'good', 0.9, 0.9, '2026-12-25T23:00:00Z'),
       ('linkedin', '9', 'a', 'maybe', 0.9, 0.9, '2026-12-26T09:00:00Z')`);
-    expect(await getQueueStatus(supabase, now)).toEqual({ waiting: 2, goodToday: 1, next: { kind: "hourly", at: "2026-12-26T14:30:00.000Z" }, problem: null });
+    expect(await getQueueStatus(supabase, { now })).toEqual({ waiting: 2, goodToday: 1, next: { kind: "hourly", at: "2026-12-26T14:30:00.000Z" }, problem: null });
     await settings("schedule_timezone = 'Asia/Singapore'"); // its day began at 16:00 UTC yesterday
-    expect((await getQueueStatus(supabase, now)).goodToday).toBe(2);
+    expect((await getQueueStatus(supabase, { now })).goodToday).toBe(2);
   });
 
   it("follows where the search runs", async () => {
     await settings("automation_mode = 'github'");
-    expect((await getQueueStatus(supabase, now)).next).toEqual({ kind: "github" });
+    expect((await getQueueStatus(supabase, { now })).next).toEqual({ kind: "github" });
     await settings("automation_mode = 'manual'");
-    expect((await getQueueStatus(supabase, now)).next).toEqual({ kind: "manual" });
+    expect((await getQueueStatus(supabase, { now })).next).toEqual({ kind: "manual" });
   });
 });
 
 describe("what is wrong", () => {
-  const problem = async () => (await getQueueStatus(supabase, now)).problem;
+  const problem = async () => (await getQueueStatus(supabase, { now })).problem;
 
   it("asks for the plan first", async () => {
     await db.exec("DELETE FROM search_plans; UPDATE app_settings SET sorter_api_key = NULL");

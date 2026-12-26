@@ -4,6 +4,7 @@ import type { CurationPlan, Resume } from "@/types";
 import { planFromSettings } from "@/lib/plan/from-settings";
 import { basicsFromPlan } from "@/lib/plan/interview/types";
 import { resumeFingerprint } from "@/lib/plan/resume-fp";
+import { buildQueue, buildVisits } from "./queue";
 import { DEMO_TIMEZONE, demoUuid, makeDemoClock, type DemoClock } from "./clock";
 import { buildCompanyProfileRow, DEMO_COMPANIES } from "./companies";
 import { buildFillerJobs, buildHeroJobs, type DemoJobRow } from "./jobs";
@@ -34,6 +35,7 @@ export const DEMO_SEED_TABLES = [
   "automation_runs",
   "search_plans",
   "plan_interviews",
+  "job_queue",
 ] as const;
 
 export type DemoSeedTable = (typeof DEMO_SEED_TABLES)[number];
@@ -280,32 +282,29 @@ function screeningRows(clock: DemoClock): { library: Row[]; questions: Row[] } {
   return { library, questions };
 }
 
-function automationRuns(clock: DemoClock): Row[] {
-  const run = (n: number, workflow_id: string, workflow_name: string, hoursAgo: number, seconds: number, summary: string, metrics: Row, status = "success") => ({
+function automationRuns(clock: DemoClock, queue: Row[]): Row[] {
+  const run = (n: number, workflow_id: string, workflow_name: string, hoursAgo: number, seconds: number, summary: string, metrics: Row) => ({
     id: demoUuid("run", n),
     workflow_name,
     workflow_id,
-    status,
-    trigger_type: "local_cli",
+    status: "success",
+    trigger_type: "schedule",
     started_at: clock.hoursAgo(hoursAgo),
     completed_at: clock.hoursAgo(hoursAgo - seconds / 3600),
     duration_seconds: seconds,
     summary,
     metrics,
     error_count: 0,
-    warning_count: status === "warning" ? 2 : 0,
+    warning_count: 0,
     error_message: null,
     errors_list: [],
     log_output: null,
     created_at: clock.hoursAgo(hoursAgo),
   });
   return [
-    run(1, "scrape_jobs", "Daily Job Scraper", 6, 214, "Saved 23 new jobs from 4 sources.", { jobs_saved: 23, sources: ["linkedin", "careers_future", "remote_ok", "ats"] }),
-    run(2, "score_jobs", "AI Job Scorer", 5.5, 388, "Scored 18 jobs.", { jobs_scored: 18, successful_scores: 18, failed_scores: 0 }),
+    ...buildVisits(clock, queue).map(({ hoursAgo, seconds, summary, metrics }, i) => run(100 + i, "visit", "Look for jobs", hoursAgo, seconds, summary, metrics)),
     run(3, "customize_resumes", "ATS Resume Tailor", 5, 241, "Tailored 2 resumes.", { resumes_tailored: 2, failed_count: 0 }),
     run(4, "job_manager", "Job Expiration Manager", 4.8, 96, "Checked 40 jobs; 3 have closed.", { jobs_checked: 40, jobs_closed: 3 }),
-    run(5, "scrape_jobs", "Daily Job Scraper", 30, 198, "Saved 19 new jobs from 4 sources.", { jobs_saved: 19, sources: ["linkedin", "careers_future", "remote_ok", "ats"] }, "warning"),
-    run(6, "score_jobs", "AI Job Scorer", 29.5, 352, "Scored 15 jobs.", { jobs_scored: 15, successful_scores: 15, failed_scores: 0 }),
   ];
 }
 
@@ -377,6 +376,7 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
   }));
 
   const { library, questions } = screeningRows(clock);
+  const queue = buildQueue(clock, jobs);
 
   // Applied today counts toward the daily goal (1 of 3); the streak ran through yesterday.
   const habitState = {
@@ -406,9 +406,7 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
     careers_future_search_queries: ["Senior Frontend Engineer", "React Developer"],
     scraping_sources: ["linkedin", "careers_future", "remote_ok", "ats"],
     schedule_timezone: DEMO_TIMEZONE,
-    schedule_hour: 8,
-    schedule_minute: 0,
-    last_scraped_at: clock.hoursAgo(6),
+    last_scraped_at: clock.hoursAgo(0.4),
     dream_job_profile: DEMO_DREAM_PROFILE,
     search_locations: DEMO_SEARCH_LOCATIONS,
     job_search_mode: "dream_hunter",
@@ -457,7 +455,7 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
       interviewPrepRow("demo-gh-4417021", 2, "Harborline Pay", clock),
     ],
     company_profiles: companyProfiles,
-    automation_runs: automationRuns(clock),
+    automation_runs: automationRuns(clock, queue),
     search_plans: planRows(clock, appSettings, base as unknown as Resume),
     plan_interviews: [
       {
@@ -473,5 +471,6 @@ export function buildDemoFixture(now: Date = new Date()): DemoFixture {
         updated_at: clock.daysAgo(1),
       },
     ],
+    job_queue: queue,
   };
 }

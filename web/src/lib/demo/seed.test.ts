@@ -9,6 +9,10 @@ import { cleanCompanyName } from "@/lib/company-intel/validators";
 import { getPlanView } from "@/lib/plan/service";
 import { diffPlans } from "@/lib/plan/diff";
 import { planProblems } from "@/lib/plan/validate";
+import { startOfTodayIso } from "@/lib/daily-limits";
+import { getDayReport, getReportList, REPORT_DAYS } from "@/lib/queue/report";
+import { getQueueStatus } from "@/lib/queue/status";
+import { DEMO_TIMEZONE } from "./fixture/clock";
 import { buildDemoFixture, DEMO_SEED_TABLES } from "./fixture";
 import { seedDemoDatabase } from "./seed";
 
@@ -113,6 +117,55 @@ describe("demo fixture", () => {
       const { count: n } = await supabase.from("jobs").select("job_id", { count: "exact", head: true }).eq("provider", provider);
       expect(n, provider).toBeGreaterThan(0);
     }
+  });
+
+  it("has jobs in Maybe, and liked jobs with and without a resume", async () => {
+    const { data: maybes } = await supabase.from("jobs").select("job_id, maybe_reason").eq("job_state", "maybe").eq("is_active", true);
+    expect(maybes!.length).toBeGreaterThanOrEqual(8);
+    expect(maybes!.every((job) => job.maybe_reason)).toBe(true);
+
+    const { data: liked } = await supabase.from("jobs").select("customized_resume_id").eq("is_interested", true).eq("status", "new").eq("job_state", "new").eq("is_active", true);
+    expect(liked!.filter((job) => job.customized_resume_id).length).toBeGreaterThanOrEqual(2);
+    expect(liked!.filter((job) => !job.customized_resume_id).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("fills the status line, without asking for an AI key", async () => {
+    const status = await getQueueStatus(supabase, { now: NOW, sample: true });
+    expect(status.waiting).toBeGreaterThanOrEqual(5);
+    expect(status.goodToday).toBeGreaterThanOrEqual(3);
+    expect(status.next.kind).toBe("hourly");
+    expect(status.problem).toBeNull();
+  });
+
+  it("has a report for every day, and it agrees with the run history", async () => {
+    const kinds = fixture.search_plans[1].plan as { directions: { id: string; name: string }[] };
+    const reports = [];
+    for (let back = 0; back < REPORT_DAYS; back++) {
+      const report = await getDayReport(supabase, { back, timezone: DEMO_TIMEZONE, kinds: kinds.directions, now: NOW });
+      expect(report.counts.found, report.day).toBeGreaterThan(5);
+      expect(report.counts.good + report.counts.maybe, report.day).toBeGreaterThan(0);
+      expect(report.counts.no, report.day).toBeGreaterThan(0);
+      reports.push(report);
+    }
+    expect(reports.some((r) => r.problems.length > 0)).toBe(true);
+    expect(reports.some((r) => r.test.read > 0)).toBe(true);
+
+    const sum = (key: "found" | "good" | "maybe") => reports.reduce((n, r) => n + r.counts[key], 0);
+    const visits = fixture.automation_runs.filter((r) => r.workflow_id === "visit").map((r) => (r.metrics as { visit: Record<string, number> }).visit);
+    for (const key of ["found", "good", "maybe"] as const) expect(visits.reduce((n, v) => n + v[key], 0), key).toBe(sum(key));
+
+    for (const list of ["left_out", "waiting"] as const) {
+      expect((await getReportList(supabase, { list, back: 1, offset: 0, timezone: DEMO_TIMEZONE, now: NOW })).total, list).toBeGreaterThan(3);
+    }
+  });
+
+  it("has good jobs today even when it is filled just after midnight", () => {
+    const midnight = new Date("2026-12-20T16:03:00Z"); // 00:03 in Singapore
+    const { job_queue, jobs, automation_runs } = buildDemoFixture(midnight);
+    const today = startOfTodayIso(DEMO_TIMEZONE, midnight);
+    expect(job_queue.filter((r) => r.status === "good" && String(r.claimed_at) >= today).length).toBeGreaterThanOrEqual(3);
+    const times = [...job_queue.flatMap((r) => [r.found_at, r.claimed_at]), ...jobs.map((j) => j.scraped_at), ...automation_runs.map((r) => r.completed_at)];
+    expect(times.filter((t) => t && String(t) > midnight.toISOString())).toEqual([]);
   });
 
   it("has company intel for every hero company under the key company-intel looks up", async () => {

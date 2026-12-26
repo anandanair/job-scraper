@@ -61,7 +61,10 @@ async function findProblem(supabase: SupabaseClient, settings: StatusSettings, s
   return null;
 }
 
-export async function getQueueStatus(supabase: SupabaseClient, now: Date = new Date()): Promise<QueueStatusInfo> {
+export async function getQueueStatus(
+  supabase: SupabaseClient,
+  { now = new Date(), sample = false }: { now?: Date; /** The demo never looks for jobs, so nothing can hold it up. */ sample?: boolean } = {}
+): Promise<QueueStatusInfo> {
   const [{ data, error }, state] = await Promise.all([
     supabase.from("app_settings").select("*").order("updated_at", { ascending: false }).limit(1).maybeSingle(),
     getPlanState(supabase),
@@ -74,7 +77,7 @@ export async function getQueueStatus(supabase: SupabaseClient, now: Date = new D
   const [waiting, good, problem] = await Promise.all([
     count().eq("status", "waiting").in("source", sources).gte("title_score", STRONG_TITLE).or(`place_fit.is.null,place_fit.gte.${WRONG_PLACE}`),
     count().eq("status", "good").gte("claimed_at", startOfTodayIso(settings.schedule_timezone, now)),
-    findProblem(supabase, settings, state, now),
+    sample ? null : findProblem(supabase, settings, state, now),
   ]);
   if (waiting.error || good.error) throw new Error(`Couldn't read the job queue: ${(waiting.error ?? good.error)!.message}`);
   return { waiting: waiting.count ?? 0, goodToday: good.count ?? 0, next: nextCheck(settings), problem };

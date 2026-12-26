@@ -1,3 +1,4 @@
+import { startOfTodayIso } from "@/lib/daily-limits";
 import { getLocalDateKey } from "@/lib/daily-sprint";
 
 /** The demo persona's time zone (Singapore). */
@@ -17,6 +18,10 @@ export interface DemoClock {
   daysAgo(d: number, hourOfDay?: number): string;
   hoursFromNow(h: number): string;
   daysFromNow(d: number, hourOfDay?: number): string;
+  /** A time today in the demo time zone: 0 is midnight, 1 is now. */
+  today(share: number): string;
+  /** An hour of an earlier day in the demo time zone. */
+  dayAt(daysAgo: number, hour: number): string;
   /** YYYY-MM-DD in the demo time zone, `d` days ago (0 = today). */
   dateKey(daysAgo?: number): string;
 }
@@ -28,6 +33,7 @@ export function makeDemoClock(now: Date = new Date()): DemoClock {
     if (hourOfDay !== undefined) date.setUTCHours(hourOfDay, 0, 0, 0);
     return date.toISOString();
   };
+  const midnight = Date.parse(startOfTodayIso(DEMO_TIMEZONE, now));
   return {
     now,
     iso: () => now.toISOString(),
@@ -35,12 +41,14 @@ export function makeDemoClock(now: Date = new Date()): DemoClock {
     daysAgo: (d, hourOfDay) => shiftDays(-d, hourOfDay),
     hoursFromNow: (h) => at(now.getTime() + h * HOUR),
     daysFromNow: (d, hourOfDay) => shiftDays(d, hourOfDay),
+    today: (share) => at(midnight + (now.getTime() - midnight) * share),
+    dayAt: (d, hour) => at(midnight - d * DAY + hour * HOUR),
     dateKey: (daysAgo = 0) => getLocalDateKey(new Date(now.getTime() - daysAgo * DAY), DEMO_TIMEZONE),
   };
 }
 
 /** Stable UUIDs for demo rows, so links between tables are fixed and readable in tests. */
-export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "cover" | "prep" | "question" | "answer" | "run" | "plan" | "interview", n: number): string {
+export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "cover" | "prep" | "question" | "answer" | "run" | "plan" | "interview" | "queue", n: number): string {
   const prefix: Record<typeof kind, string> = {
     settings: "1",
     resume: "2",
@@ -53,6 +61,7 @@ export function demoUuid(kind: "settings" | "resume" | "style" | "tailored" | "c
     run: "9",
     plan: "a",
     interview: "b",
+    queue: "c",
   };
   return `de300000-0000-4000-8000-${prefix[kind]}${n.toString(16).padStart(11, "0")}`;
 }
