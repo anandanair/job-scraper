@@ -102,11 +102,11 @@ describe("AI settings in demo mode", () => {
   });
 
   it("has no key when there are no real settings", () => {
-    expect(withRealAiSettings({ llm_api_key: "leftover" }, null)).toEqual({ llm_api_key: null });
+    expect(withRealAiSettings({ llm_api_key: "leftover", sorter_api_key: "leftover" }, null)).toEqual({ llm_api_key: null, sorter_api_key: null });
   });
 
   it("drops AI settings from demo writes", () => {
-    expect(withoutAiSettings({ llm_api_key: "k", llm_provider: "openai", daily_apply_goal: 4 })).toEqual({ daily_apply_goal: 4 });
+    expect(withoutAiSettings({ llm_api_key: "k", sorter_api_key: "s", sorter_provider: "google", llm_provider: "openai", daily_apply_goal: 4 })).toEqual({ daily_apply_goal: 4 });
   });
 });
 

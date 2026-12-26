@@ -38,7 +38,8 @@ function fromGoogle(question: SorterQuestion, answer: Decisions.Answer | undefin
 }
 
 function sendWith(apiKey: string): SendDecision {
-  const client = new GoogleGenAI({ apiKey });
+  // Without a version the library uses v1, where decisions don't exist yet (404).
+  const client = new GoogleGenAI({ apiKey, apiVersion: "v1beta" });
   // Waiting and trying again happens below, where the limits are known.
   return (request) => client.decisions.create(request, { timeout_ms: TIMEOUT_MS, retries: { strategy: "none" } });
 }
@@ -48,7 +49,12 @@ const sharedPacer = new Pacer(GOOGLE_PACE);
 
 export function googleSorter(
   apiKey: string,
-  { send = sendWith(apiKey), pacer = sharedPacer, clock = realClock }: { send?: SendDecision; pacer?: Pacer; clock?: Clock } = {}
+  {
+    send = sendWith(apiKey),
+    pacer = sharedPacer,
+    clock = realClock,
+    tryAgain = true,
+  }: { send?: SendDecision; pacer?: Pacer; clock?: Clock; tryAgain?: boolean } = {}
 ): Sorter {
   async function ask(input: string, questions: SorterQuestions): Promise<Record<string, SorterAnswer | null>> {
     const request: Request = {
@@ -67,13 +73,13 @@ export function googleSorter(
       } catch (err) {
         const { error, retry, limitNamed } = readProviderError(err, { google: true, now: new Date(clock.now()) });
         const isLimit = error.kind === "minute_limit";
-        const wait = !retry ? undefined : isLimit ? LIMIT_WAITS_MS[limitWaits++] : OUTAGE_WAITS_MS[outageWaits++];
+        const wait = !retry || !tryAgain ? undefined : isLimit ? LIMIT_WAITS_MS[limitWaits++] : OUTAGE_WAITS_MS[outageWaits++];
         if (wait !== undefined) {
           await clock.sleep(wait + Math.random() * 1000);
           continue;
         }
         // Google doesn't always say which limit it was. After two minutes it can't be the one per minute.
-        if (isLimit && !limitNamed) throw new SorterError("daily_limit", error.message, nextGoogleReset(new Date(clock.now())));
+        if (isLimit && !limitNamed && tryAgain) throw new SorterError("daily_limit", error.message, nextGoogleReset(new Date(clock.now())));
         throw error;
       }
       settle(response.usage?.total_input_tokens ?? 0);

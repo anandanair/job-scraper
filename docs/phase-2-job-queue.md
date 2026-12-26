@@ -245,6 +245,11 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 
 **1. Sorter.** Shared interface, Google version, main AI version, private-details filter, request pacing, daily-limit handling, key storage and key test.
 
+*Built 2026-12-26 in `web/src/lib/sorter/`.*
+- *Google version, on the same 40 marked jobs with "no pre-sales" in the plan and all questions asked: 0 of 9 good jobs in "no", 15 of 18 "no" jobs kept away. These are the jobs the idea came from, so the check on new jobs in step 4 still counts.*
+- *Six extra words in one answer option were enough to push a good job into "no". The tested wording is back.*
+- ***Still open:** the main AI version sorted 5 real titles, but has not answered about posts yet. Gemini timed out or was overloaded (503) on every try. Check it before step 4.*
+
 **2. Queue.** Migration, queue functions (add, claim, finish, expire), and the search half of each site writing to the queue.
 
 **3. Visits.** The hourly visit, reading order, goals, LinkedIn safety limit, "Find jobs now", and the first run after setup.

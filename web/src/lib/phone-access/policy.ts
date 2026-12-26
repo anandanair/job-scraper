@@ -19,6 +19,8 @@ export const PROTECTED_PHONE_SETTINGS_KEYS = new Set([
   "llm_max_rpm",
   "llm_request_delay_seconds",
   "llm_daily_request_budget",
+  "sorter_provider",
+  "sorter_api_key",
   "github_repo_owner",
   "github_repo_name",
   "automation_mode",
@@ -50,8 +52,8 @@ export function isPhoneRouteBlocked(method: string, pathname: string): boolean {
     return !(m === "GET" && p === "/api/setup/locations");
   }
 
-  // LLM connection test uses stored API keys.
-  if (p === "/api/settings/test-llm") return true;
+  // Connection tests use stored API keys.
+  if (p === "/api/settings/test-llm" || p === "/api/settings/test-sorter") return true;
 
   // Host updates, fork sync, OS schedule, updater status.
   if (

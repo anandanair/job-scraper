@@ -686,6 +686,9 @@ export interface AppSettings {
   llm_api_key_set?: boolean;
   /** Response-only (never stored): masked hint of the saved key, e.g. "••••abcd". */
   llm_api_key_hint?: string | null;
+  /** Response-only (never stored): the same two for the sorter's own key. */
+  sorter_api_key_set?: boolean;
+  sorter_api_key_hint?: string | null;
 }
 
 // --- Automation Runs & Telemetry Interfaces ---

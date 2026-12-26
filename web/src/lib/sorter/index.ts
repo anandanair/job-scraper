@@ -1,4 +1,4 @@
-import { validateLLMSettings } from "@/lib/llm/gateway";
+import { callLLM, validateLLMSettings } from "@/lib/llm/gateway";
 import type { AppSettings } from "@/types";
 import { googleSorter } from "./google";
 import { mainAiSorter } from "./main-ai";
@@ -24,12 +24,15 @@ export function sorterGoogleKey(settings: SorterSettings): string {
   return settings.llm_provider?.trim().toLowerCase() === "gemini" ? (settings.llm_api_key ?? "").trim() : "";
 }
 
-/** The sorter the user chose. Without a choice: Google when there is a key for it, otherwise the main AI. */
-export function loadSorter(settings: SorterSettings): Sorter {
+/**
+ * The sorter the user chose. Without a choice: Google when there is a key for it, otherwise the main AI.
+ * A key check doesn't try again: it should report problems right away.
+ */
+export function loadSorter(settings: SorterSettings, { tryAgain = true }: { tryAgain?: boolean } = {}): Sorter {
   const googleKey = sorterGoogleKey(settings);
   if (settings.sorter_provider === "google" || (settings.sorter_provider !== "main" && googleKey)) {
     if (!googleKey) throw new SorterError("bad_key", "The fast sorter needs a Google Gemini key.");
-    return googleSorter(googleKey);
+    return googleSorter(googleKey, { tryAgain });
   }
   let main: ReturnType<typeof validateLLMSettings>;
   try {
@@ -42,7 +45,7 @@ export function loadSorter(settings: SorterSettings): Sorter {
   } catch (err) {
     throw new SorterError("bad_key", (err as Error).message);
   }
-  return mainAiSorter({ ...main, delayMs: (settings.llm_request_delay_seconds ?? 8) * 1000 });
+  return mainAiSorter({ ...main, delayMs: (settings.llm_request_delay_seconds ?? 8) * 1000 }, tryAgain ? {} : { call: (o) => callLLM({ ...o, timeoutMs: 60_000 }, 1) });
 }
 
 export { personText } from "./person";

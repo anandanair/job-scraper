@@ -25,6 +25,8 @@ const PROTECTED_KEYS = [
   "last_scraped_at",
   "llm_api_key_set",
   "llm_api_key_hint",
+  "sorter_api_key_set",
+  "sorter_api_key_hint",
   "appearance_palette",
   "appearance_mode",
 ] as const;
@@ -56,12 +58,12 @@ export async function POST(request: Request) {
     // Paired phones may not modify AI credentials, GitHub link, or automation mode.
     if (isPhoneRequest(request.headers)) {
       const current = await getAppSettings();
-      const submittedKey = typeof body.llm_api_key === "string" ? body.llm_api_key.trim() : "";
-      if (submittedKey.length > 0) {
+      const hasText = (value: unknown) => typeof value === "string" && value.trim().length > 0;
+      if (hasText(body.llm_api_key) || hasText(body.sorter_api_key) || body.sorter_api_key === null) {
         return NextResponse.json({ error: PHONE_BLOCKED_MESSAGE, phoneBlocked: true }, { status: 403 });
       }
       for (const key of PROTECTED_PHONE_SETTINGS_KEYS) {
-        if (key === "llm_api_key") continue;
+        if (key === "llm_api_key" || key === "sorter_api_key") continue; // blank here: keeps the saved key
         if (body[key] !== undefined) {
           const prevVal = current ? (current as unknown as Record<string, unknown>)[key] : undefined;
           if (JSON.stringify(body[key]) !== JSON.stringify(prevVal)) {
@@ -123,6 +125,16 @@ export async function POST(request: Request) {
         // Provider or endpoint changed without a new key: never carry the old key to a new target.
         body.llm_api_key = null;
       }
+    }
+
+    // --- Sorter: a blank key keeps the saved one, null removes it.
+    if (body.sorter_api_key !== undefined && body.sorter_api_key !== null) {
+      const sorterKey = typeof body.sorter_api_key === "string" ? body.sorter_api_key.trim() : "";
+      if (sorterKey) body.sorter_api_key = sorterKey;
+      else delete body.sorter_api_key;
+    }
+    if (body.sorter_provider !== undefined && body.sorter_provider !== null && !["google", "main"].includes(body.sorter_provider)) {
+      return NextResponse.json({ error: "Unknown choice for the fast sorter." }, { status: 400 });
     }
 
     if (body.schedule_timezone !== undefined && (typeof body.schedule_timezone !== "string" || !isValidTimezone(body.schedule_timezone))) {

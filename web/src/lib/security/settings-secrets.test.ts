@@ -6,6 +6,7 @@ const stored = {
   llm_provider: "openai_compatible",
   llm_base_url: "https://api.example.com/v1/",
   llm_api_key: "sk-secret-1234567890",
+  sorter_api_key: "AIza-secret-4321",
 } as unknown as AppSettings;
 
 describe("redactAppSettings", () => {
@@ -14,7 +15,8 @@ describe("redactAppSettings", () => {
     expect(out.llm_api_key).toBe("");
     expect(out.llm_api_key_set).toBe(true);
     expect(out.llm_api_key_hint).toBe("••••7890");
-    expect(JSON.stringify(out)).not.toContain("sk-secret");
+    expect(out).toMatchObject({ sorter_api_key: "", sorter_api_key_set: true, sorter_api_key_hint: "••••4321" });
+    expect(JSON.stringify(out)).not.toMatch(/sk-secret|AIza/);
   });
 
   it("handles null and empty keys", () => {

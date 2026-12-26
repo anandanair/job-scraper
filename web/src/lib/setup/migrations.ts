@@ -990,6 +990,17 @@ INSERT INTO "public"."schema_migrations" ("version")
 VALUES ('20261225_01_appearance_settings')
 ON CONFLICT DO NOTHING;`,
   },
+  {
+    id: "20261226_01_sorter_settings",
+    title: "Fast Sorter Settings",
+    description: "Adds the choice of AI that sorts new jobs, and a place for its own key.",
+    sql: `ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_provider" text DEFAULT NULL;
+ALTER TABLE "public"."app_settings" ADD COLUMN IF NOT EXISTS "sorter_api_key" text DEFAULT NULL;
+
+INSERT INTO "public"."schema_migrations" ("version")
+VALUES ('20261226_01_sorter_settings')
+ON CONFLICT DO NOTHING;`,
+  },
 ];
 
 /**

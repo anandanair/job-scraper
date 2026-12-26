@@ -38,7 +38,11 @@ const askedLimits = (plan: SearchPlan) => planLimits(plan).filter((l) => l.kind 
 export const likeKey = (index: number) => `like_${index + 1}`;
 export const limitKey = (limitId: string) => `limit_${limitId}`;
 
-/** Everything asked about one post. The keys are ours; the AI only sees the questions. */
+/**
+ * Everything asked about one post. The keys are ours; the AI only sees the questions.
+ * The wording was tested on real jobs, and a few words more or less move the answers. Change it only
+ * together with a new test (docs/phase-2-job-queue.md, step 0).
+ */
 export function postQuestions(plan: SearchPlan): SorterQuestions {
   const directions = numberedDirections(plan);
   return {
@@ -78,7 +82,7 @@ export function postQuestions(plan: SearchPlan): SorterQuestions {
       kind: "scale",
       ask: "How well does the day-to-day work in this job match the kinds of work the person wants?",
       levels: [
-        "Different kind of work, or work they don't want",
+        "Different kind of work",
         "Shares a few tasks only",
         "Closely related work",
         "It is one of the kinds of work they want",
