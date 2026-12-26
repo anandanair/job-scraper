@@ -48,9 +48,9 @@ In the worktree app on port 3000 (`npm run dev` in `web/`). The database is up t
 - [ ] Jobs: Matches and Maybe. Move a job each way, and press Undo
 - [ ] Status line on Home: open the day's report, and press "Add anyway" on a job
 - [ ] Open a job that has a score: the explanation appears. Try "Score again" and "Research this company"
-- [ ] Mark a job as interested: its resume starts after about 10 seconds
+- [ ] Mark a job as interested: the button changes at once, and the page shows the resume being written
 - [ ] Add a job from a link
-- [ ] Settings → Finding Jobs: with more than one job site on, raising one goal lowers the others
+- [ ] Settings → Finding Jobs: with more than one job site on, a goal stops when all 30 are given out, and the others stay as they are
 - [ ] Settings → AI Model: "Test sorting"
 - [ ] Home card about a free Google key: either answer removes it
 - [ ] Search plan → Plan again: the basics show your languages
@@ -59,6 +59,8 @@ In the worktree app on port 3000 (`npm run dev` in `web/`). The database is up t
 - [ ] The three Jobs tabs, moving a job, the status line and the report
 
 **Setup** (optional): its two AI screens need an empty data folder. Ask Claude to prepare one.
+
+**After the first round (2026-12-26):** the user tried the list and sent nine points. All are fixed except one that is open: whether "Ready to apply" should stay, because its jobs are also in Matches. What to try again: Find new jobs (time left, and why it stopped), the thumbs up, the goals, the planning screen's buttons, and the whole phone list.
 
 ## What is left
 

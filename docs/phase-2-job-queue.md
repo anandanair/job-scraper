@@ -122,7 +122,7 @@ The app already wakes every hour, both on the computer (OS task or desktop app) 
 
 1. Apply database updates. Stop if the plan isn't approved, data is being moved, or job finding is paused.
 2. **Easy sites** (MyCareersFuture, RemoteOK, company pages), on the first visit of the day: find and sort until the jobs are ones already known, then read and check the best titles, up to a limit per visit. MyCareersFuture has no page limit today: `fetchCareersFutureJobs` follows every page, 100 results each, for each search word.
-3. **LinkedIn searches:** up to 2 search words that haven't run today, up to 3 pages each. When the day is behind, such as on a laptop that was off, up to 4 words. The 8 words a day are chosen by today's rotation (`rotation.ts`).
+3. **LinkedIn searches:** up to 2 search words that haven't run today, up to 3 pages each. When the day is behind, such as on a laptop that was off, up to 4 words. A visit the user asked for takes 2, so that LinkedIn still lets it read. The 8 words a day are chosen by today's rotation (`rotation.ts`).
 4. **Sort** titles that are new, or were sorted under an older plan.
 5. **Read** up to 5 LinkedIn posts, or 10 when the day is behind, within the daily safety limit, and check each one straight away. LinkedIn answered "slow down" after 19 posts in a row, so 10 isn't proven safe.
 6. Tailor resumes that the user asked for but that are still waiting (daily limit reached, or a failed try). Check for closed jobs once a day.
@@ -322,7 +322,10 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *Matches shows every job on the list, best first. Old links to New and Best matches open it. "Add to my list" only moves a job; "Move to Maybe" gives it a full 14 days. Both have Undo, and a visit never moves such a job back.*
 - *When the main AI sees a limit differently, the job page shows the line from the post and the button to move the job.*
 - *Status line on Home and Jobs. The daily report goes back 14 days, by site and by kind of work, with the jobs left out and "Add anyway". If the post's text isn't saved, the page is opened first, and that counts toward the site's daily limit.*
-- *Goals are kept in `max_jobs_per_search` as `goal_<site>`. Sites without a choice share what is left of the 30. Raising one lowers the highest of the others.*
+- *Goals are kept in `max_jobs_per_search` as `goal_<site>`. Sites without a choice share what is left of the 30. A slider stops when the 30 are given out and never moves another one (changed after the user's test).*
+- *The user's test on 2026-12-26: a visit with 4 words found 109 jobs and read none, because LinkedIn slowed us down on the fourth word. Visits the user asks for now search 2 words, and a visit that stops early says why. The time left is worked out from the pauses (`eta.ts`).*
+- *After "Interested", the job page shows that the resume is being written, that it didn't work, or that today's limit is reached (`resume-status` route, kept in memory).*
+- *Phone: the link now passes on Next's live updates while developing. Without them no page could be clicked. A phone that lands on setup is told to finish it on the computer.*
 - *"Schedule & Limits" is now "Finding Jobs". The time picker, jobs scored a day and limits per site are gone from the screen. GitHub keeps using the saved numbers until step 6.*
 - *The cost estimate counts explanations (8 a day), resumes, and sorting only when the main AI does it.*
 - *The Google key for sorting has its own card under AI Model. People without one see a card on Home once: add a free key, or keep the main AI.*

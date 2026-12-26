@@ -49,7 +49,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 
 - One match score — Half is whether you can get the job, half is whether it's what you want. This replaces "Get hired fast" and "Find my dream job".
 - More search words — Up to 8 searches per site in each run, taking turns through all your search words.
-- Resumes for the jobs you choose — Mark a job as interested and its resume is tailored a few seconds later, within your daily limit. Shortlisted no longer tailors jobs you haven't chosen.
+- Resumes for the jobs you choose — Mark a job as interested and its resume is tailored a few seconds later, within your daily limit. The job page shows it being written. Shortlisted no longer tailors jobs you haven't chosen.
 - Explanations when you open a job — You see the score at once, and the AI explains it while you read. If your AI limit is used up, the score stays and you can try again later.
 - Research a company when you want to — A button on the job page looks up reviews and news. This replaces Dream mode, and it no longer changes the score.
 - Your name stays out of scoring — The AI that checks and explains jobs no longer gets your name or contact details.
@@ -57,6 +57,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - One Matches tab — Best matches and New are now one list. Sort it by best match or newest.
 - Simpler setup — Connect Google, choose your main AI, add your resume and plan your search. One Gemini key can do both AI jobs.
 - A cost estimate that fits — It counts what your main AI does now: explaining jobs you open, writing resumes, and sorting if you let it.
+- Time left while it looks for jobs — You see about how long a search still takes, and why it stopped early if a job site slowed it down.
 - Clearer run history — Each look for jobs shows what was new, checked and good on every site.
 - Works for any kind of job — Title filters and scoring no longer assume you work in software.
 
