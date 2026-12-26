@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
 > Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 5.** The app finds jobs through visits, and every screen shows them. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read this file, then start at [Build steps](#build-steps), step 6.
+> **To resume:** read [phase-2-handoff.md](phase-2-handoff.md) first, then this file, and start at [Build steps](#build-steps), step 6.
 
 ## In short
 
