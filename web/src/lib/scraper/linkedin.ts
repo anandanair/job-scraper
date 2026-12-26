@@ -218,7 +218,9 @@ export async function fetchLinkedInJobDetails(
   jobId: string,
   candidateFallback?: CandidateJob,
   config?: LinkedInConfig,
-  guard: LinkedInRunGuard = new LinkedInRunGuard({ waitBudgetMs: 0 })
+  guard: LinkedInRunGuard = new LinkedInRunGuard({ waitBudgetMs: 0 }),
+  /** Called when the job is gone or takes no more applications. */
+  onGone?: () => void
 ): Promise<ScrapedJob | null> {
   if (guard.stopped) return null;
   const minDelay = config?.detailFetchMinDelay ?? 12.0;
@@ -242,10 +244,12 @@ export async function fetchLinkedInJobDetails(
   }
   if (result.state === "not_found") {
     console.log(`[LinkedIn] Job ID ${jobId} is no longer on LinkedIn (HTTP ${result.status}).`);
+    onGone?.();
     return null;
   }
 
   const responseText = result.html;
+  if (/no longer accepting applications/i.test(responseText)) onGone?.();
   const postedAt = candidateFallback?.posted_at || new Date().toISOString();
 
   try {

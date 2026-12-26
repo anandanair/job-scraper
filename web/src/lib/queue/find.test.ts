@@ -10,7 +10,7 @@ import { setLinkedInClientForTests } from "@/lib/scraper/linkedin-transport";
 import { DEFAULT_CAREERS_FUTURE_CONFIG, DEFAULT_LINKEDIN_CONFIG, getExistingJobsCache } from "@/lib/scraper/supabase-utils";
 import { SightingRecorder } from "@/lib/sightings/recorder";
 import { certainNo } from "./certain-no";
-import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk } from "./find";
+import { findCareersFuture, findCompanyPages, findLinkedIn, findRemoteOk, remoteOkLists } from "./find";
 import { openTestDb } from "./test-db";
 
 let db: PGlite;
@@ -210,7 +210,7 @@ it("RemoteOK: reads the newest jobs and the plan's tags, with their text", async
     calls.push(tag);
     return lists[tag] ? json(lists[tag]) : json({}, 429);
   });
-  const result = await findRemoteOk({ supabase, plan });
+  const result = await findRemoteOk({ supabase, plan }, [...remoteOkLists(plan).keys()]);
   expect(calls).toEqual(["", "medical", "clinic", "health"]);
   expect(result).toMatchObject({ added: 2, inQueue: 1, finished: ["newest", "medical", "health"], unfinished: ["clinic"] });
   expect(await rows()).toMatchObject([
@@ -225,7 +225,7 @@ it("company pages: queues every job without its text", async () => {
       ? json(Array.from({ length: 450 }, (_, i) => ({ id: `x${i}`, text: `Office Cook ${i}`, categories: { location: "Leeds" }, description: "<p>Long</p>" })))
       : json({}, 404)
   );
-  expect(await findCompanyPages({ supabase, plan })).toMatchObject({ added: 450, finished: ["bigco"], unfinished: ["nobody"] });
+  expect(await findCompanyPages({ supabase, plan }, plan.companies)).toMatchObject({ added: 450, finished: ["bigco"], unfinished: ["nobody"] });
   const stored = await rows();
   expect(stored).toHaveLength(450);
   expect(stored[0]).toMatchObject({ listing_id: "lever_bigco_x0", source: "lever", search_words: [], has_text: false });

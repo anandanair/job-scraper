@@ -20,7 +20,9 @@ function messageTimeZone(): string | undefined {
 export async function withLinkedInPause<T>(
   supabase: SupabaseClient | null | undefined,
   onProgress: ((event: SourceProgressEvent) => void) | undefined,
-  work: (guard: LinkedInRunGuard) => Promise<T>
+  work: (guard: LinkedInRunGuard) => Promise<T>,
+  /** How long to wait in total when LinkedIn says to slow down. Default 45 minutes. */
+  waitBudgetMs?: number
 ): Promise<{ value: T | null; blocked: LinkedInBlockInfo | null }> {
   const announce = (blocked: LinkedInBlockInfo) => {
     onProgress?.({ kind: "blocked", reason: blocked.reason, until: blocked.until, message: blocked.message });
@@ -41,6 +43,7 @@ export async function withLinkedInPause<T>(
   }
 
   const guard = new LinkedInRunGuard({
+    waitBudgetMs,
     onCooldown: (seconds, attempt) => onProgress?.({ kind: "cooling_down", seconds, attempt }),
   });
 

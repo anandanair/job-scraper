@@ -187,7 +187,9 @@ export async function searchCareersFuture(
  */
 export async function fetchCareersFutureJobDetails(
   jobId: string,
-  timeoutMs: number = 30000
+  timeoutMs: number = 30000,
+  /** Called when the job is gone. */
+  onGone?: () => void
 ): Promise<ScrapedJob | null> {
   if (!jobId || !jobId.trim()) return null;
 
@@ -206,6 +208,7 @@ export async function fetchCareersFutureJobDetails(
     if (!res.ok) {
       if (res.status === 404) {
         console.warn(`[CareersFuture] Job details not found (404) for ID: ${jobId}`);
+        onGone?.();
       } else {
         console.error(`[CareersFuture] Job details fetch returned ${res.status} for ID: ${jobId}`);
       }

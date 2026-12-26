@@ -106,7 +106,8 @@ export async function findLinkedIn(
   const result = emptyResult();
   const directions = termDirections(ctx.plan);
   for (const [i, word] of words.entries()) {
-    if (guard.stopped) {
+    // After a "slow down" the other words wait for the next visit.
+    if (guard.stopped || guard.slowed) {
       result.unfinished.push(word);
       continue;
     }
@@ -189,26 +190,35 @@ export async function findCareersFuture(ctx: FindContext, words: string[], confi
   return result;
 }
 
-async function finishWord(ctx: FindContext, source: QueueSource, word: string, ok: boolean, result: FindResult): Promise<void> {
+async function finishWord(ctx: FindContext, source: QueueSource | "ats", word: string, ok: boolean, result: FindResult): Promise<void> {
   (ok ? result.finished : result.unfinished).push(word);
   if (ok) await markTermsRun(ctx.supabase, source, [word]);
 }
 
-/** RemoteOK's newest jobs, and the lists for the plan's tags. It sends the text along. */
-export async function findRemoteOk(ctx: FindContext): Promise<FindResult> {
-  const result = emptyResult();
+/** RemoteOK's list of the newest jobs of all kinds. */
+const NEWEST = "newest";
+
+/** The RemoteOK lists to read, with the kind of work each belongs to. */
+export function remoteOkLists(plan: SearchPlan): Map<string, string | null> {
   // Turns between kinds of work, so the limit doesn't leave the last ones out.
-  const tags = new Map<string, string>();
-  const directions = enabledDirections(ctx.plan);
+  const lists = new Map<string, string | null>([[NEWEST, null]]);
+  const directions = enabledDirections(plan);
   const longest = Math.max(0, ...directions.map((d) => d.remoteTags.length));
   for (let i = 0; i < longest; i++) {
     for (const d of directions) {
       const tag = d.remoteTags[i];
-      if (tag && !tags.has(tag) && tags.size < REMOTE_OK_TAGS) tags.set(tag, d.id);
+      if (tag && !lists.has(tag) && lists.size <= REMOTE_OK_TAGS) lists.set(tag, d.id);
     }
   }
+  return lists;
+}
 
-  const store = (jobs: ScrapedJob[], tag: string | null) =>
+/** Jobs from these RemoteOK lists (names from remoteOkLists). RemoteOK sends the text along. */
+export async function findRemoteOk(ctx: FindContext, names: string[]): Promise<FindResult> {
+  const result = emptyResult();
+  const lists = remoteOkLists(ctx.plan);
+
+  const store = (jobs: ScrapedJob[], name: string) =>
     storePage(
       ctx,
       "remote_ok",
@@ -219,25 +229,25 @@ export async function findRemoteOk(ctx: FindContext): Promise<FindResult> {
         location: job.location,
         url: job.application_url ?? null,
         postedAt: job.posted_at ?? null,
-        searchWord: tag,
-        direction: tag ? (tags.get(tag) ?? null) : null,
+        searchWord: name === NEWEST ? null : name,
+        direction: lists.get(name) ?? null,
         post: job,
       })),
       result
     );
 
-  for (const tag of [null, ...tags.keys()]) {
-    const jobs = await fetchRemoteOkList(tag);
-    if (jobs) await store(jobs, tag);
-    (jobs ? result.finished : result.unfinished).push(tag ?? "newest");
+  for (const name of names) {
+    const jobs = await fetchRemoteOkList(name === NEWEST ? null : name);
+    if (jobs) await store(jobs, name);
+    await finishWord(ctx, "remote_ok", name, jobs !== null, result);
   }
   return result;
 }
 
-/** Every job on the pages of the plan's companies, without the text. */
-export async function findCompanyPages(ctx: FindContext): Promise<FindResult> {
+/** Every job on these companies' pages, without the text. */
+export async function findCompanyPages(ctx: FindContext, companies: string[]): Promise<FindResult> {
   const result = emptyResult();
-  for (const company of ctx.plan.companies) {
+  for (const company of companies) {
     const page = await listCompanyJobs(company);
     if (page) {
       await storePage(
@@ -256,7 +266,7 @@ export async function findCompanyPages(ctx: FindContext): Promise<FindResult> {
         result
       );
     }
-    (page ? result.finished : result.unfinished).push(company);
+    await finishWord(ctx, "ats", company, page !== null, result);
   }
   return result;
 }

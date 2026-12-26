@@ -519,6 +519,7 @@ export async function scrapeTargetCompanies(
   return kept;
 }
 
+/** The functions below call `onGone` when the job isn't on the page any more. */
 export interface SingleAtsJobDetails {
   job_id: string;
   title: string;
@@ -536,7 +537,8 @@ export interface SingleAtsJobDetails {
  */
 export async function fetchAshbyJobDetails(
   companySlug: string,
-  jobId: string
+  jobId: string,
+  onGone?: () => void
 ): Promise<SingleAtsJobDetails | null> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://api.ashbyhq.com/posting-api/job-board/${slug}?includeCompensation=true`;
@@ -547,13 +549,17 @@ export async function fetchAshbyJobDetails(
       signal: AbortSignal.timeout(15000),
     });
 
+    if (res.status === 404) onGone?.();
     if (!res.ok) return null;
     const data = await res.json();
     const rawJobs: AshbyJobItem[] = Array.isArray(data.jobs) ? data.jobs : [];
     const item = rawJobs.find(
       (j) => j.id === jobId || String(j.id).toLowerCase() === jobId.toLowerCase()
     );
-    if (!item) return null;
+    if (!item) {
+      onGone?.();
+      return null;
+    }
 
     const title = item.title?.trim() || "";
     const rawHtml = item.descriptionHtml || "";
@@ -592,7 +598,8 @@ export async function fetchAshbyJobDetails(
  */
 export async function fetchGreenhouseJobDetails(
   companySlug: string,
-  jobId: string
+  jobId: string,
+  onGone?: () => void
 ): Promise<SingleAtsJobDetails | null> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://boards-api.greenhouse.io/v1/boards/${slug}/jobs/${jobId}`;
@@ -603,6 +610,7 @@ export async function fetchGreenhouseJobDetails(
       signal: AbortSignal.timeout(15000),
     });
 
+    if (res.status === 404) onGone?.();
     if (!res.ok) return null;
     const item = await res.json();
     const title = item.title?.trim() || "";
@@ -643,7 +651,8 @@ export async function fetchGreenhouseJobDetails(
  */
 export async function fetchLeverJobDetails(
   companySlug: string,
-  jobId: string
+  jobId: string,
+  onGone?: () => void
 ): Promise<SingleAtsJobDetails | null> {
   const slug = companySlug.trim().toLowerCase();
   const url = `https://api.lever.co/v0/postings/${slug}/${jobId}`;
@@ -654,6 +663,7 @@ export async function fetchLeverJobDetails(
       signal: AbortSignal.timeout(15000),
     });
 
+    if (res.status === 404) onGone?.();
     if (!res.ok) return null;
     const item = await res.json();
     const title = item.text?.trim() || "";
