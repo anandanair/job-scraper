@@ -34,6 +34,7 @@ import MoveCard from "../MoveCard";
 import { useMoveJob } from "../useMoveJob";
 import { isMaybe } from "@/lib/jobs/maybe";
 import { useExplanation } from "./useExplanation";
+import { useResumeStatus } from "./useResumeStatus";
 import PhoneJobView from "@/components/phone/job/PhoneJobView";
 import { segmentItem, segmentTrack } from "@/components/shared/surfaces";
 import { APPLIED_STATUSES, getCompanyAvatarClass, getCompanyInitials, type AppliedStatus } from "@/lib/applied-status";
@@ -91,6 +92,11 @@ export default function JobDetailView({
   const [isUpdatingInterest, setIsUpdatingInterest] = useState(false);
   const tellUsWhy = useTellUsWhy();
   const [isGeneratingResume, setIsGeneratingResume] = useState(false);
+  const resumeStage = useResumeStatus(job, isUpdatingInterest, (resume) => {
+    setJob((prev) => withTailoredResume(prev, resume));
+    toast.success("Your resume is ready", { description: `${job.job_title} at ${job.company}` });
+    refreshPage();
+  });
   const [isRescoring, setIsRescoring] = useState(false);
   const [isOutreachOpen, setIsOutreachOpen] = useState(false);
   const [isInterviewPrepOpen, setIsInterviewPrepOpen] = useState(false);
@@ -258,6 +264,8 @@ export default function JobDetailView({
     } else {
       finalInterestValue = newInterestValue;
     }
+    // The button answers at once. If it can't be saved, it goes back.
+    setJob((prev) => ({ ...prev, is_interested: finalInterestValue }));
     try {
       const response = await fetch(`/api/jobs/${job.job_id}`, {
         method: "PATCH",
@@ -308,6 +316,7 @@ export default function JobDetailView({
       toast.success(message);
       refreshPage();
     } catch (error) {
+      setJob((prev) => ({ ...prev, is_interested: job.is_interested }));
       console.error("Error setting job interest:", error);
       const message = error instanceof Error ? error.message : "An unknown error occurred.";
       toast.error(message);
@@ -455,6 +464,7 @@ export default function JobDetailView({
       hasResume={hasCustomResume}
       hasCoverLetter={hasCoverLetter}
       isTailoring={isGeneratingResume}
+      resumeStage={resumeStage}
       isMarking={isUpdating}
       onTailor={handleGenerateCustomResume}
       onViewResume={() =>
@@ -625,6 +635,7 @@ export default function JobDetailView({
         foundLine={foundLine}
         tools={phoneTools}
         explanation={explanation}
+        resumeStage={resumeStage}
         savingInterest={isUpdatingInterest}
         moveCard={<MoveCard job={job} moving={moving} onMove={(to) => void move(job, to)} large />}
         onToggleKeep={() => handleSetInterest(true)}

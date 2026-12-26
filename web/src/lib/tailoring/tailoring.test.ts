@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { openTestDb } from "@/lib/queue/test-db";
 import type { Job } from "@/types";
-import { tailorSoon, UNDO_MS } from "./soon";
+import { resumeStage, tailorSoon, UNDO_MS } from "./soon";
 import { listWaitingForResume, resumesLeftToday, tailorJob } from "./tailor-job";
 
 let db: PGlite;
@@ -86,8 +86,25 @@ describe("after marking a job as interested", () => {
     tailorSoon(supabase, "1");
     await vi.advanceTimersByTimeAsync(UNDO_MS - 1);
     expect(write).not.toHaveBeenCalled();
+    expect(resumeStage("1")).toBe("soon");
+    write.mockImplementation(async () => {
+      expect(resumeStage("1")).toBe("writing");
+      return { name: "Mira Holt", email: "m@example.com" };
+    });
     await later(1);
     expect(write).toHaveBeenCalledTimes(1);
+    expect((await job()).customized_resume_id).toBeTruthy();
+    expect(resumeStage("1")).toBeNull();
+  });
+
+  it("says when it didn't work, and can be asked again", async () => {
+    write.mockRejectedValueOnce(new Error("busy"));
+    tailorSoon(supabase, "1");
+    await later(UNDO_MS);
+    expect(resumeStage("1")).toBe("failed");
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    tailorSoon(supabase, "1");
+    await later(UNDO_MS);
     expect((await job()).customized_resume_id).toBeTruthy();
   });
 
@@ -106,5 +123,6 @@ describe("after marking a job as interested", () => {
     tailorSoon(supabase, "1");
     await later(UNDO_MS);
     expect(write).not.toHaveBeenCalled();
+    expect(resumeStage("1")).toBe("limit");
   });
 });

@@ -107,6 +107,8 @@ export default function MatchCard({ job, explanation, isRescoring, onRescore, on
         </button>
       </div>
 
+      <ExplanationNote explanation={explanation} className="mt-3" />
+
       {(breakdown?.direction_name || breakdown?.want_summary) && (
         <p className="mt-3 text-[11px] leading-relaxed text-foreground-secondary">
           {breakdown.direction_name && (
@@ -120,7 +122,6 @@ export default function MatchCard({ job, explanation, isRescoring, onRescore, on
         </p>
       )}
 
-      <ExplanationNote explanation={explanation} className="mt-3" />
       {needsExplanation(job) && (
         <ul className="mt-3 space-y-1 text-[11px] leading-relaxed text-foreground-secondary">
           {reasonsFor(job).map((point) => (

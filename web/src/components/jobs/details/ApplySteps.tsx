@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Download, ExternalLink, FileText, Loader2, Mail, Send, Sparkles } from "lucide-react";
 import type { Job } from "@/types";
 import { getStatusMeta, isAppliedStatus } from "@/lib/applied-status";
+import { isBeingWritten, type ResumeStage } from "@/lib/tailoring/stage";
 
 interface ApplyStepsProps {
   job: Job;
@@ -11,6 +12,8 @@ interface ApplyStepsProps {
   hasResume: boolean;
   hasCoverLetter: boolean;
   isTailoring: boolean;
+  /** The resume that starts by itself after "Interested". */
+  resumeStage: ResumeStage | null;
   isMarking: boolean;
   onTailor: () => void;
   onViewResume: () => void;
@@ -32,6 +35,7 @@ export default function ApplySteps({
   hasResume,
   hasCoverLetter,
   isTailoring,
+  resumeStage,
   isMarking,
   onTailor,
   onViewResume,
@@ -74,6 +78,7 @@ export default function ApplySteps({
   }
 
   const excluded = job.is_interested === false;
+  const writing = isTailoring || isBeingWritten(resumeStage);
   const done: Record<StepId, boolean> = {
     resume: hasResume,
     letter: hasCoverLetter,
@@ -92,8 +97,18 @@ export default function ApplySteps({
   }[] = [
     {
       id: "resume",
-      title: hasResume ? "Resume tailored" : "Tailor your resume",
-      hint: hasResume ? "Download it or open to edit" : excluded ? "Off for jobs you passed on" : "AI fits your resume to this job",
+      title: hasResume ? "Resume tailored" : writing ? "Writing your resume" : "Tailor your resume",
+      hint: hasResume
+        ? "Download it or open to edit"
+        : excluded
+          ? "Off for jobs you passed on"
+          : writing
+            ? "Takes about a minute. You can carry on."
+            : resumeStage === "failed"
+              ? "That didn't work. Try again."
+              : resumeStage === "limit"
+                ? "Today's limit is reached"
+                : "AI fits your resume to this job",
       action: hasResume ? (
         // One split pill: "Open" to edit, plus a download icon. Compact, so the title never wraps.
         <span className="inline-flex h-8 shrink-0 items-stretch overflow-hidden rounded-full border border-border/70 bg-card text-xs font-semibold text-foreground-secondary shadow-xs">
@@ -121,10 +136,10 @@ export default function ApplySteps({
         <StepButton
           primary={next === "resume"}
           onClick={onTailor}
-          disabled={isTailoring || excluded}
-          icon={isTailoring ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+          disabled={writing || excluded}
+          icon={writing ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
         >
-          {isTailoring ? "Tailoring…" : "Tailor"}
+          {writing ? "Writing…" : "Tailor"}
         </StepButton>
       ),
     },
@@ -207,7 +222,9 @@ export default function ApplySteps({
                     <span className="ml-1.5 text-[10px] font-medium text-subtle-foreground">optional</span>
                   )}
                 </span>
-                <span className="block truncate text-[11px] text-muted-foreground">{step.hint}</span>
+                <span className="block truncate text-[11px] text-muted-foreground" role={step.id === "resume" ? "status" : undefined}>
+                  {step.hint}
+                </span>
               </span>
               {step.action}
             </li>
