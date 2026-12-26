@@ -99,7 +99,6 @@ export function planFromSettings(settings: SettingsLike): SearchPlan {
       profile.favorite_tech_stack,
       (profile.culture_priorities || []).map((id) => CULTURE_NAMES[id] || id)
     ),
-    dreamMode: settings.job_search_mode === "dream_hunter",
     sources: PLAN_SOURCES.map((id) => ({
       id,
       enabled: savedSources.size ? savedSources.has(id) : id === "linkedin",

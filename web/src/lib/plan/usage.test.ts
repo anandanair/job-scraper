@@ -16,6 +16,6 @@ it("counts the searches one run makes, not every search word", () => {
       { id: "remote_ok" as const, enabled: false, reason: "" },
     ],
   };
-  expect(planUsage(plan)).toEqual({ sources: ["linkedin"], searches: 3, dreamMode: false });
+  expect(planUsage(plan)).toEqual({ sources: ["linkedin"], searches: 3 });
   expect(planUsage({ ...plan, directions: [direction("a", words("nurse", 9)), direction("b", words("carer", 9))] }).searches).toBe(8);
 });

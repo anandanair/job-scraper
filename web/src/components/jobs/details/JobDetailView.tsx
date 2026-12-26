@@ -197,7 +197,7 @@ export default function JobDetailView({
         resume_score_stage: data.resume_score_stage,
       }));
       toast.success(`Match score: ${data.total_score ?? data.resume_score}%`, {
-        description: "Scored again with the latest company info.",
+        description: "Checked again against your resume and plan.",
       });
       refreshPage();
     } catch (err: any) {
@@ -480,8 +480,8 @@ export default function JobDetailView({
     },
     {
       icon: <BuildingIcon className="size-4" />,
-      title: `About ${job.company}`,
-      short: "Company",
+      title: "Research this company",
+      short: "Research company",
       hint: rating ? `Rated ${rating.toFixed(1)} by employees · news and reviews` : "News, reviews and what it's like to work there",
       onClick: () => setIsCompanyIntelOpen(true),
     },
@@ -504,8 +504,6 @@ export default function JobDetailView({
         job={job}
         isOpen={isCompanyIntelOpen}
         onClose={() => setIsCompanyIntelOpen(false)}
-        onRescore={handleRescore}
-        isRescoring={isRescoring}
       />
     </>
   );
@@ -584,7 +582,7 @@ export default function JobDetailView({
     {
       icon: <RefreshCw className="size-4" />,
       title: job.total_score == null && job.resume_score == null ? "Score this job" : "Score it again",
-      hint: "How well it fits you, with the latest company info",
+      hint: "How well it fits your resume and plan",
       onClick: handleRescore,
       busy: isRescoring,
     },

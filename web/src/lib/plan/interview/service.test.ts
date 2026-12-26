@@ -78,12 +78,12 @@ describe("planning interview", () => {
     ({ interview } = await interviewAction(supabase, { action: "answer", revision: interview!.revision, answer: yes }, ai(recap())));
     expect(interview?.recap?.brief).toBe("You want to bake.");
 
-    const done = await interviewAction(supabase, { action: "create", revision: interview!.revision, dreamMode: true }, ai(draft));
+    const done = await interviewAction(supabase, { action: "create", revision: interview!.revision }, ai(draft));
     expect(done).toEqual({ interview: null });
     expect(await view()).toMatchObject({
       status: "review", origin: "interview", interview: null,
       plan: {
-        brief: "You want to bake.", salaryFloor: basics.salaryFloor, dreamMode: true,
+        brief: "You want to bake.", salaryFloor: basics.salaryFloor,
         directions: [{ name: "Baker" }], dealbreakers: ["No nights"], likes: [{ text: "Bread", guessed: false }],
       },
     });

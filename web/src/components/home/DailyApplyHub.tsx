@@ -146,7 +146,6 @@ export function DailyApplyHub({
   const [isKitOpen, setIsKitOpen] = useState(false);
   const [tailoringJobId, setTailoringJobId] = useState<string | null>(null);
   const [applyingJobId, setApplyingJobId] = useState<string | null>(null);
-  const [isRescoringIntel, setIsRescoringIntel] = useState(false);
 
   const tellUsWhy = useTellUsWhy();
 
@@ -397,37 +396,6 @@ export function DailyApplyHub({
       toast.error(err instanceof Error ? err.message : "Failed to mark applied");
     } finally {
       setApplyingJobId(null);
-    }
-  };
-
-  const handleRescoreIntel = async () => {
-    if (!intelJob || isRescoringIntel) return;
-    setIsRescoringIntel(true);
-    markJobMutated(intelJob.job_id);
-    try {
-      const res = await fetch(`/api/jobs/${intelJob.job_id}/rescore`, {
-        method: "POST",
-      });
-      markJobMutated(intelJob.job_id);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to rescore");
-
-      const patch = (j: Job): Job =>
-        j.job_id === intelJob.job_id
-          ? {
-              ...j,
-              resume_score: data.resume_score ?? j.resume_score,
-              dream_score: data.dream_score ?? j.dream_score,
-              total_score: data.total_score ?? j.total_score,
-              score_breakdown: data.score_breakdown ?? j.score_breakdown,
-            }
-          : j;
-
-      setSprintJobs((prev) => prev.map(patch));
-      setTriageJobs((prev) => prev.map(patch));
-      setIntelJob((prev) => (prev ? patch(prev) : null));
-    } finally {
-      setIsRescoringIntel(false);
     }
   };
 
@@ -705,8 +673,6 @@ export function DailyApplyHub({
         job={intelJob}
         isOpen={Boolean(intelJob)}
         onClose={() => setIntelJob(null)}
-        onRescore={handleRescoreIntel}
-        isRescoring={isRescoringIntel}
       />
 
       {/* Post-Apply Outreach Copilot Drawer */}

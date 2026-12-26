@@ -192,22 +192,13 @@ export function PlanEditor({ plan, onChange }: { plan: SearchPlan; onChange: (pl
 
       <section className="space-y-3">
         <SectionTitle title="What you'd like" text="Every job is checked for these. They change its score but never rule it out." />
-        <SettingsCard className="space-y-6">
+        <SettingsCard className="space-y-4">
           <LikesField likes={plan.likes} onChange={(likes) => update({ likes })} />
-
-          <div className="space-y-2">
-            <ToggleRow
-              checked={plan.dreamMode}
-              onChange={(dreamMode) => update({ dreamMode })}
-              label="Dream mode"
-              hint="Also looks up each company's reviews and news before scoring. Takes longer and uses a little more AI."
-            />
-            {!plan.dreamMode && plan.likes.some((l) => l.about === "company") && (
-              <p className="text-xs text-muted-foreground">
-                Dream mode would help here: job posts rarely say what a company is really like.
-              </p>
-            )}
-          </div>
+          {plan.likes.some((l) => l.about === "company") && (
+            <p className="text-xs text-muted-foreground">
+              Job posts rarely say what a company is really like. Use “Research this company” on a job&apos;s page to find out.
+            </p>
+          )}
         </SettingsCard>
       </section>
 

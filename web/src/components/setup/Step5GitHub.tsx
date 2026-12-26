@@ -166,9 +166,8 @@ export function Step5GitHub({
           }
           if (view) {
             // The plan decides how much there is to search and score.
-            const { sources, searches, dreamMode } = planUsage(view.plan);
+            const { sources, searches } = planUsage(view.plan);
             setCostOptions({
-              dreamMode,
               triage: {
                 linkedinActive: sources.includes("linkedin"),
                 linkedinDailyScrape: s.max_jobs_per_search?.daily_scrape_linkedin ?? 15,

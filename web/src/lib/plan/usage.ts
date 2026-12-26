@@ -7,13 +7,11 @@ export interface PlanUsage {
   sources: PlanSourceId[];
   /** Searches per run on each site that takes one search word at a time. */
   searches: number;
-  dreamMode: boolean;
 }
 
 export function planUsage(plan: SearchPlan): PlanUsage {
   return {
     sources: plan.sources.filter((s) => s.enabled).map((s) => s.id),
     searches: Math.min(SEARCHES_PER_RUN, planTerms(plan).length),
-    dreamMode: plan.dreamMode,
   };
 }

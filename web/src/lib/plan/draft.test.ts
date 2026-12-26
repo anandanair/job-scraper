@@ -84,11 +84,11 @@ describe("planFromDraft", () => {
   it("keeps what the user already had, except what they took back", () => {
     const current = sanitizePlan({
       directions: [{ id: "old-id", name: "Head Chef", terms: ["chef"] }],
-      dealbreakers: ["No nights", "No travel"], blockedCompanies: ["Acme"], dreamMode: true,
+      dealbreakers: ["No nights", "No travel"], blockedCompanies: ["Acme"],
       sources: [{ id: "linkedin", enabled: false }],
     });
     const plan = draft({ dealbreakers: [{ text: "No weekends", from: 1 }], no_longer: ["no travel"] }, { current });
-    expect(plan).toMatchObject({ dealbreakers: ["No nights", "No weekends"], blockedCompanies: ["Acme"], dreamMode: true });
+    expect(plan).toMatchObject({ dealbreakers: ["No nights", "No weekends"], blockedCompanies: ["Acme"] });
     expect(plan.directions[0].id).toBe("old-id");
     expect(plan.sources.find((s) => s.id === "linkedin")?.enabled).toBe(false);
   });

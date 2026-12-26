@@ -216,7 +216,6 @@ export const DEMO_PLAN: SearchPlan = {
     { text: "React", about: "skill", weight: "nice", guessed: true },
     { text: "GraphQL", about: "skill", weight: "nice", guessed: true },
   ],
-  dreamMode: true,
   sources: [
     { id: "linkedin", enabled: true, reason: "The largest choice of jobs in most places" },
     { id: "careers_future", enabled: true, reason: "Singapore's national job site" },

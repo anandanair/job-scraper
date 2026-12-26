@@ -70,7 +70,7 @@ export interface JobLikeCheck {
   /** yes and no always have a quote. unknown: nothing was said about it. */
   status: "yes" | "no" | "unknown";
   quote: string | null;
-  /** The quote is from the company research (dream mode), not the posting. */
+  /** The quote is from the company research, not the posting. */
   source?: "company";
 }
 

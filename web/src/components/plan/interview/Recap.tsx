@@ -2,7 +2,6 @@
 
 import { AlertTriangle, Plus } from "lucide-react";
 import type { InterviewRecap } from "@/lib/plan/interview/types";
-import { ToggleRow } from "../fields";
 import { plainButton } from "../buttons";
 
 /** What the AI understood, for the user to check. */
@@ -10,15 +9,10 @@ export function Recap({
   recap,
   onChangeBasics,
   onAskAbout,
-  dreamMode,
-  onDreamMode,
 }: {
   recap: InterviewRecap;
   onChangeBasics: () => void;
   onAskAbout: (topic: string) => void;
-  /** Undefined when it's already on, or wouldn't help. */
-  dreamMode?: boolean;
-  onDreamMode: (on: boolean) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -52,13 +46,10 @@ export function Recap({
           </div>
         </div>
       )}
-      {dreamMode !== undefined && (
-        <ToggleRow
-          checked={dreamMode}
-          onChange={onDreamMode}
-          label="Also look up each company"
-          hint="You care about what the employer is like, and job posts rarely say. This checks reviews and news before scoring. It takes longer and uses a little more AI."
-        />
+      {recap.companyMatters && (
+        <p className="text-sm text-muted-foreground">
+          You care about what the employer is like, and job posts rarely say. “Research this company” on a job&apos;s page looks up reviews and news.
+        </p>
       )}
     </div>
   );

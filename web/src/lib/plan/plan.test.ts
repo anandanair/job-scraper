@@ -24,11 +24,10 @@ describe("planFromSettings", () => {
     expect(plan.locations).toEqual([{ name: "Singapore", geoId: "102454443", workModes: ["hybrid", "onsite"] }]);
     expect(plan.jobTypes).toEqual(["full_time", "part_time"]);
     expect(plan.sources.filter((s) => s.enabled).map((s) => s.id)).toEqual(["linkedin", "careers_future"]);
-    expect(plan.dreamMode).toBe(false);
     expect(planProblems(plan)).toEqual([]);
   });
 
-  it("keeps a dream user's limits, wishes and company research", () => {
+  it("keeps a dream user's limits and wishes", () => {
     const plan = planFromSettings(
       settings({
         job_search_mode: "dream_hunter",
@@ -49,7 +48,6 @@ describe("planFromSettings", () => {
       })
     );
     expect(plan).toMatchObject({
-      dreamMode: true,
       brief: "Work with customers\nOpen to relocating: Tokyo",
       seniority: ["senior"],
       salaryFloor: { amount: 8000, currency: "SGD", period: "month" },
@@ -154,4 +152,8 @@ describe("planToProfile", () => {
   it("credits a shared word to the main direction", () => {
     expect(Object.fromEntries(termDirections(plan))).toEqual({ chef: "main", "sous chef": "main", barista: "fine" });
   });
+});
+
+it("still opens a plan from when there was a dream mode", () => {
+  expect(sanitizePlan({ brief: "Ward work", dreamMode: true })).toEqual({ ...sanitizePlan({ brief: "Ward work" }) });
 });

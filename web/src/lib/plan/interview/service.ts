@@ -112,7 +112,7 @@ async function askNext(supabase: SupabaseClient, interview: Interview, llm: Sugg
 }
 
 /** Makes the plan and shows it for review: as the draft, or next to the plan in use. */
-async function finish(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM | null, dreamMode: boolean): Promise<InterviewResult> {
+async function finish(supabase: SupabaseClient, interview: Interview, llm: SuggestionLLM | null): Promise<InterviewResult> {
   const state = await usableState(supabase);
   const { plan, source } = await draftPlan(
     {
@@ -128,7 +128,7 @@ async function finish(supabase: SupabaseClient, interview: Interview, llm: Sugge
   // Claim it first: a plan made in another tab in the meantime must not be replaced.
   await save(supabase, interview, {});
   const origin = state.status === "draft" && state.draft.origin === "setup" ? "setup" : "interview";
-  await saveDraft(supabase, { plan: dreamMode ? { ...plan, dreamMode } : plan, origin });
+  await saveDraft(supabase, { plan, origin });
   await closeInterview(supabase, "done");
   return { interview: null };
 }
@@ -180,9 +180,9 @@ export async function interviewAction(supabase: SupabaseClient, body: Record<str
       return go({ basics: sanitizeBasics(body.basics), ...(interview.recap ? { recap: null, nextStep: "recap" as const } : {}) });
     case "create":
       if (!interview.recap) throw new PlanError(CHANGED_ELSEWHERE, 409);
-      return once("create", interview, () => finish(supabase, interview, llm, body.dreamMode === true));
+      return once("create", interview, () => finish(supabase, interview, llm));
     case "simple":
-      return finish(supabase, interview, null, false);
+      return finish(supabase, interview, null);
     default:
       throw new PlanError("Unknown step.", 400);
   }

@@ -53,7 +53,7 @@ describe("applyPlanEdits", () => {
         { op: "add_terms", direction: "plumber", terms: ["plumber"] },
         { op: "add_direction", name: "Nurse", terms: ["nurse x"] },
         { op: "remove_terms", direction: "carer", terms: ["carer"] },
-        { op: "add_items", field: "dreamMode", items: ["yes"] },
+        { op: "add_items", field: "sources", items: ["yes"] },
         { op: "add_items", field: "constructor", items: ["yes"] },
         { op: "delete_everything" },
         null,
@@ -115,13 +115,13 @@ it("shows the brief sentence by sentence", () => {
 
 it("tells which kinds of work stay, and what a value was before", () => {
   const work = (name: string, terms: string[], priority: "main" | "fine" = "main") => ({ id: name, name, terms, priority, enabled: true, reason: "", remoteTags: [] });
-  const before = { ...emptyPlan(), directions: [work("Nursing", ["nurse"]), work("Care", ["carer"]), work("Admin", ["clerk"])], dreamMode: false };
-  const after = { ...before, directions: [work("Nursing", ["nurse"]), work("Care", ["carer", "care aide"], "fine")], dreamMode: true };
+  const before = { ...emptyPlan(), directions: [work("Nursing", ["nurse"]), work("Care", ["carer"]), work("Admin", ["clerk"])], companies: ["acme"] };
+  const after = { ...before, directions: [work("Nursing", ["nurse"]), work("Care", ["carer", "care aide"], "fine")], companies: ["globex"] };
   const changes = planChanges(before, after);
   expect(changes.kept.map((d) => d.name)).toEqual(["Nursing"]);
   expect(changes.directions).toMatchObject([
     { kind: "changed", direction: { name: "Care", priority: "fine" }, was: { priority: "main" }, addedTerms: ["care aide"], removedTerms: [] },
     { kind: "removed", direction: { name: "Admin" } },
   ]);
-  expect(changes.facts).toEqual([{ section: "Job sites", label: "Dream mode", single: true, added: ["on"], removed: ["off"] }]);
+  expect(changes.facts).toEqual([{ section: "Job sites", label: "Companies to check", single: false, added: ["globex"], removed: ["acme"] }]);
 });

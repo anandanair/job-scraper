@@ -193,7 +193,6 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
       <PlanInterview
         initial={openInterview}
         initialBasics={basicsFromPlan(plan)}
-        dreamModeOn={plan.dreamMode}
         onFinished={async () => {
           await reload();
           setInterviewing(false);

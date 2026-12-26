@@ -27,7 +27,7 @@ import {
 import LikeNotes from "@/components/jobs/LikeNotes";
 import LimitNotes from "@/components/jobs/LimitNotes";
 import { CAN_GET_IT, WHAT_YOU_WANT } from "@/lib/plan/labels";
-import { WANT_SUBSCORE_MAX } from "@/lib/scoring";
+import { SORTER_WANT_MAX, WANT_SUBSCORE_MAX } from "@/lib/scoring";
 import { CompanyProfile, Job, ScoreBreakdown } from "@/types";
 import {
   AppDialog,
@@ -41,8 +41,6 @@ interface CompanyIntelModalProps {
   job: Job | null;
   isOpen: boolean;
   onClose: () => void;
-  onRescore?: () => Promise<void>;
-  isRescoring?: boolean;
 }
 
 /** The parts of "what you want", each shown against its maximum. Jobs scored before search plans had other parts and maximums. */
@@ -56,13 +54,16 @@ function readWantParts(b: ScoreBreakdown | undefined) {
     company: { icon: Flame, text: "text-warning", bar: "bg-warning" },
   };
   if (b.want_direction_score !== undefined) {
-    return [
-      { label: "Kind of work", value: b.want_direction_score, max: WANT_SUBSCORE_MAX.want_direction_score, ...style.work },
-      { label: "What you'd like", value: b.want_likes_score, max: WANT_SUBSCORE_MAX.want_likes_score, ...style.likes },
-      { label: "Level", value: b.want_level_score, max: WANT_SUBSCORE_MAX.want_level_score, ...style.level },
-      { label: "Place, setup and pay", value: b.want_setup_score, max: WANT_SUBSCORE_MAX.want_setup_score, ...style.setup },
-      { label: "Company", value: b.want_company_score, max: WANT_SUBSCORE_MAX.want_company_score, ...style.company },
+    const most = { ...WANT_SUBSCORE_MAX, ...(b.scored_by === "sorter" ? SORTER_WANT_MAX : {}) };
+    const parts = [
+      { label: "Kind of work", value: b.want_direction_score, max: most.want_direction_score, ...style.work },
+      { label: "What you'd like", value: b.want_likes_score, max: most.want_likes_score, ...style.likes },
+      { label: "Level", value: b.want_level_score, max: most.want_level_score, ...style.level },
+      { label: "Place, setup and pay", value: b.want_setup_score, max: most.want_setup_score, ...style.setup },
+      { label: "Company", value: b.want_company_score, max: most.want_company_score, ...style.company },
     ];
+    // The sorter doesn't look at the company, so it has no points.
+    return b.scored_by === "sorter" ? parts.filter((p) => p.value !== undefined) : parts;
   }
   if (b.dream_craft_score === undefined) return [];
   return [
@@ -77,8 +78,6 @@ export function CompanyIntelModal({
   job,
   isOpen,
   onClose,
-  onRescore,
-  isRescoring = false,
 }: CompanyIntelModalProps) {
   const [deepProfile, setDeepProfile] = useState<CompanyProfile | null>(null);
   const [isLoadingDeep, setIsLoadingDeep] = useState(false);
@@ -239,18 +238,6 @@ export function CompanyIntelModal({
             <RefreshCw className={`size-3.5 ${isRefreshingDeep ? "animate-spin" : ""}`} />
             {isRefreshingDeep ? "Updating…" : "Update news"}
           </button>
-          {onRescore && (
-            <button
-              type="button"
-              onClick={onRescore}
-              disabled={isRescoring}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-inverse px-3 py-1.5 text-xs font-semibold text-inverse-foreground shadow-2xs transition-colors hover:bg-inverse-hover disabled:opacity-50 cursor-pointer"
-              title="Look up fresh reviews and news, then score this job again"
-            >
-              <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
-              {isRescoring ? "Scoring…" : "Update and re-score"}
-            </button>
-          )}
         </div>
       </AppDialogSubHeader>
 

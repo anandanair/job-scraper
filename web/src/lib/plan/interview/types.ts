@@ -42,7 +42,7 @@ export interface InterviewRecap {
   missing: string[];
   /** Answers that don't agree with the basics, each as one sentence. */
   clashes: string[];
-  /** What the employer is like matters to them, so looking companies up (dream mode) would help. */
+  /** What the employer is like matters to them, and job posts rarely say it. */
   companyMatters: boolean;
 }
 

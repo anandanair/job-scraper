@@ -241,13 +241,11 @@ export function ScheduleAndLimitsSettings({
   const costCalc = useMemo(
     () =>
       calculateMonthlyCost(activeModel, settings.llm_tier, dailyJobs, dailyResumes, {
-        dreamMode: planUsage.dreamMode,
         triage: triageConfig,
       }),
     [
       activeModel,
       settings.llm_tier,
-      planUsage.dreamMode,
       dailyJobs,
       dailyResumes,
       triageConfig,

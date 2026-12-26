@@ -35,7 +35,6 @@ const part = "scroll-mt-4 scroll-mb-24 outline-none";
 export function PlanInterview({
   initial,
   initialBasics,
-  dreamModeOn,
   setup = false,
   onFinished,
   onLeave,
@@ -45,7 +44,6 @@ export function PlanInterview({
   /** An interview to go on with, or null to start one. */
   initial: Interview | null;
   initialBasics: PlanBasics;
-  dreamModeOn: boolean;
   setup?: boolean;
   /** The plan is made and waits for review. */
   onFinished: () => Promise<void>;
@@ -64,7 +62,6 @@ export function PlanInterview({
   const [sent, setSent] = useState<InterviewTurn[] | null>(null);
   const [answer, setAnswer] = useAnswerDraft(interview);
   const [correction, setCorrection] = useState<string | null>(null);
-  const [dreamMode, setDreamMode] = useState(false);
   /** The step that failed, for trying it again. Making the plan is not an answer that is saved. */
   const [failed, setFailed] = useState<"next" | "create" | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -327,7 +324,7 @@ export function PlanInterview({
               {failed ? "The AI didn't answer. It may be busy, or your key may have reached its limit." : "Ready to go on where you stopped."}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <button type="button" className={primaryButton} onClick={() => void act(failed === "create" ? "create" : "next", { dreamMode })}>
+              <button type="button" className={primaryButton} onClick={() => void act(failed === "create" ? "create" : "next")}>
                 <RefreshCw className="size-4" aria-hidden /> {failed ? "Try again" : "Continue"}
               </button>
               {failed && (
@@ -353,8 +350,6 @@ export function PlanInterview({
             recap={interview.recap}
             onChangeBasics={() => setShowBasics(true)}
             onAskAbout={(topic) => void act("more", { topic }, [...turns, said(askAbout(topic))])}
-            dreamMode={interview.recap.companyMatters && !dreamModeOn ? dreamMode : undefined}
-            onDreamMode={setDreamMode}
           />
           {correction !== null && (
             <form
@@ -396,7 +391,7 @@ export function PlanInterview({
           <button type="button" className={plainButton} onClick={() => void act("more", {}, [...turns, said(ASK_MORE)])}>
             Ask me more
           </button>
-          <button type="button" className={`${primaryButton} ml-auto`} onClick={() => void act("create", { dreamMode })}>
+          <button type="button" className={`${primaryButton} ml-auto`} onClick={() => void act("create")}>
             <Sparkles className="size-4" aria-hidden /> Create my plan
           </button>
         </>

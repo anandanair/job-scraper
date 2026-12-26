@@ -236,7 +236,6 @@ export function Step4LookFor({
       <PlanInterview
         initial={interview}
         initialBasics={basicsFromPlan(plan)}
-        dreamModeOn={plan.dreamMode}
         setup
         onFinished={async () => {
           showPlan(await loadPlanView());

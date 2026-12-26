@@ -17,7 +17,7 @@ const ai = (answer: object) => {
 };
 
 it("needs no AI when nothing the brief talks about changed", async () => {
-  const words = { ...plan, directions: [{ ...plan.directions[0], terms: ["staff nurse"], enabled: false }], companies: ["nhs"], dreamMode: true };
+  const words = { ...plan, directions: [{ ...plan.directions[0], terms: ["staff nurse"], enabled: false }], companies: ["nhs"] };
   expect(needsSync(plan, words)).toBe(false);
   expect(needsSync(plan, { ...plan, brief: "", salaryFloor: null })).toBe(false);
   const { llm, prompts } = ai({});

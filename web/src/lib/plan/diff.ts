@@ -117,7 +117,6 @@ export function planChanges(before: SearchPlan, after: SearchPlan): PlanChanges 
     list("Limits", "Companies to skip", before.blockedCompanies, after.blockedCompanies),
     list("Job sites", "Searching", sites(before), sites(after)),
     list("Job sites", "Companies to check", before.companies, after.companies),
-    value("Job sites", "Dream mode", before.dreamMode ? "on" : "off", after.dreamMode ? "on" : "off"),
   ];
   return {
     ...directionChanges(before.directions, after.directions),

@@ -172,7 +172,6 @@ export function sanitizePlan(raw: unknown): SearchPlan {
     avoidSkills: cleanList(p.avoidSkills),
     blockedCompanies: cleanList(p.blockedCompanies, 100),
     likes: Array.isArray(p.likes) ? sanitizeLikes(p.likes) : likesFromLists(p.favouriteSkills, p.culture),
-    dreamMode: p.dreamMode === true,
     sources: sanitizeSources(p.sources),
     companies: cleanList(p.companies, 100),
   };

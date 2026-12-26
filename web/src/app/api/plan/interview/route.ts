@@ -12,7 +12,7 @@ export const maxDuration = 180;
  * `next` and `drop` names the revision it was made from.
  * start { basics, setup? } · answer { answer } · change { turn, answer } · finish { answer? } ·
  * correct { text } · more { topic? } · basics { basics } · next (go on, or try again) ·
- * create { dreamMode? } · simple (without AI) · drop
+ * create · simple (without AI) · drop
  */
 export async function POST(req: Request) {
   try {

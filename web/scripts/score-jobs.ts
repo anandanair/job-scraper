@@ -95,7 +95,7 @@ async function runJobScorer(ctx?: TelemetryContext) {
 
   console.log(
     `✓ Using AI Engine: ${scoringSettings.provider} / "${activeModel}" from Supabase app_settings ` +
-    `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s, Dream mode: ${plan.dreamMode ? "on" : "off"}).`
+    `(Batch limit: ${batchLimit} jobs, Delay: ${delayMs / 1000}s).`
   );
 
   // 2. Fetch base resume

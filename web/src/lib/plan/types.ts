@@ -88,8 +88,6 @@ export interface SearchPlan {
   avoidSkills: string[];
   blockedCompanies: string[];
   likes: PlanLike[];
-  /** Also research each company before scoring. */
-  dreamMode: boolean;
   sources: PlanSource[];
   /** Company career pages to check (board names, e.g. "stripe"). */
   companies: string[];
@@ -125,7 +123,6 @@ export function emptyPlan(): SearchPlan {
     avoidSkills: [],
     blockedCompanies: [],
     likes: [],
-    dreamMode: false,
     sources: [],
     companies: [],
   };

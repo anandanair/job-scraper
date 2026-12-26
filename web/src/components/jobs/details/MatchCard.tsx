@@ -100,7 +100,7 @@ export default function MatchCard({ job, explanation, isRescoring, onRescore, on
           onClick={onRescore}
           disabled={isRescoring}
           className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-surface-raised hover:text-foreground disabled:opacity-50 cursor-pointer"
-          title="Score again with the latest company info"
+          title="Score again with your current resume and plan"
           aria-label="Score again"
         >
           <RefreshCw className={`size-3.5 ${isRescoring ? "animate-spin" : ""}`} />
