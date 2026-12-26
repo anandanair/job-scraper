@@ -26,11 +26,20 @@
 
 | Measure | Today | Target |
 | :--- | :--- | :--- |
-| Good-match rate (scored jobs with 50 or more) | ~19% | 50% or more |
+| Good-match rate (scored jobs with 70 or more; this said 50 by mistake) | 18% (143 of 800) | 50% or more |
 | Missed good jobs (skipped jobs that score 70 or more in the spot check) | unknown | under 5% |
 | AI calls per good match | ~5+ | under 2 |
-| Good matches per week | baseline in Phase 1 | up |
+| Good matches per day with a search (70 or more) | about 5 (0 to 13) | up |
 | Readable sources for the user's country | 4–5 hard-coded | picked from the index |
+
+**Baseline, 2026-11-10 to 2026-12-23** (one user, the old search, scores from the main AI):
+
+- 989 jobs saved, 800 scored. 579 (72%) got 50 or more and 143 (18%) got 70 or more.
+- The last 14 days with a search saved about 24 to 35 jobs each. Jobs with 70 or more per day: 13, 11, 1, 1, 5, 4, 5, 0, 0, 8, 7, 10, 2, 1.
+- Listings seen on 12-21, 12-22 and 12-23: 2,729, 112 and 124. Skipped: 2,304, 84 and 82. Saved: 22, 21 and 28.
+- Spot check of skipped jobs: 8 read, 4 got 50 or more, 2 got 70 or more. Too few to say how many good jobs were missed.
+
+The new scores come from the sorter, so they can't be compared one to one with these.
 
 ---
 
@@ -58,7 +67,7 @@ Without this, nothing later can be tuned or proven.
 - [x] Per-search and per-source totals for each run: seen, read, scored, good matches
 - [x] Spot check: each run, fully score a small random sample of skipped jobs
 - [x] Run Report: "How we searched today" funnel, with skip reasons, examples and a "show me these anyway" button (A4)
-- [ ] Write down baseline numbers for the table above (daily runs from 2026-12-21; write them down around 2027-01-04)
+- [x] Write down baseline numbers for the table above (written down 2026-12-27; full measurements exist for three days only, 2026-12-21 to 2026-12-23)
 
 **Done when:** for any run we can say which searches and sources produced the good matches, and how many good jobs the filters threw away.
 
@@ -79,7 +88,7 @@ Without this, nothing later can be tuned or proven.
 13. Baseline: Phase 1 slice (a) lands first on the feature branch, then about 2 weeks of daily runs on the local database, and only then the Phase 0 commits.
 14. Slices: (a) sightings, skip codes, run-report funnel → (b) spot check, rescued jobs, "Check this job" → (c) Pass reasons, Analytics card, share button.
 
-Each phase gets its own branch from `main` and its own PR, and is released when it works (changed 2026-12-23; Phase 1 ships in 3.8.0 from `feat/job-finding`). Phase 0 waits until the baseline numbers are written down (around 2027-01-04). Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
+Each phase gets its own branch from `main` and its own PR, and is released when it works (changed 2026-12-23; Phase 1 ships in 3.8.0 from `feat/job-finding`). Changed 2026-12-27: Phase 2 is released first, and Phase 0 follows as a small update. Development uses the local database (a restored copy of real data), so the live Supabase project is never touched by branch migrations.
 
 ## Phase 2: Search Plan v1
 
@@ -120,7 +129,7 @@ Replace the 5 fixed titles with a plan built from the resume and what the user s
 
 **Changed 2026-12-25:** [phase-2-job-queue.md](phase-2-job-queue.md) replaces how jobs are chosen, read and scored. It brings forward Phase 5's cheap check and per-run budget, and replaces the Phase 1 spot check and remembered skips. Decisions 8 (searches per run), 10 (dream mode) and 11 (quoted limits) change with it.
 
-Phase 2 is built on `feat/search-plan` in its own worktree with its own data folder (`SHORTLISTED_DATA_DIR`), so daily baseline runs on `main` stay untouched. It does not merge until the baseline is written down and Phase 0 has landed.
+Phase 2 is built on `feat/search-plan` in its own worktree with its own data folder (`SHORTLISTED_DATA_DIR`), so daily baseline runs on `main` stay untouched. It was meant to wait for two weeks of baseline and for Phase 0. On 2026-12-27 the user decided to release it now, and to do Phase 0 afterwards.
 
 ## Phase 3: Sources as data (in the app)
 

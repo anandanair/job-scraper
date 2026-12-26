@@ -1,7 +1,7 @@
 # Phase 2, part two: find, sort, read, show
 
 > Design agreed 2026-12-25, extended 2026-12-26 (decisions 16 to 21, step 0 result). **Built so far: steps 0 to 6.** The app and GitHub find jobs through visits, every screen shows them, and the old search is gone. Builds on the finished search plan ([phase-2-search-plan.md](phase-2-search-plan.md)), and wins where that document describes searching, choosing jobs or scoring.
-> **To resume:** read [phase-2-handoff.md](phase-2-handoff.md) first, then this file, and start at [Build steps](#build-steps), step 7.
+> **To resume:** read [phase-2-handoff.md](phase-2-handoff.md) first, then this file, and see [Build steps](#build-steps).
 
 ## In short
 
@@ -241,7 +241,7 @@ Each step adds its own migration to `ALL_MIGRATIONS` and `init.sql`, and new tab
 ## Screens
 
 - **Jobs:** three tabs, Matches (to decide), Interested (thumbs up, with how the resume is coming along) and Maybe. A job is in one tab only. Maybe shows the reason on each job, when it leaves, and "Add to Matches". Asking for a resume by hand also marks the job as interested.
-- **Status line:** "12 promising jobs waiting, 6 good matches today, next check around 3 PM". It counts promising titles only: up to 240 LinkedIn listings a day come in and 40 are opened, so the whole queue would only grow.
+- **Report button** on Home and Jobs. It says something only when the user has to act, such as "Check your AI key". The report itself starts with "12 promising jobs waiting, next check around 3 PM" (until 2026-12-27 this was a line on the page; the user found it too much text). It counts promising titles only: up to 240 LinkedIn listings a day come in and 40 are opened, so the whole queue would only grow.
 - **Job page:** score and yes/no answers at once; the explanation appears when the main AI finishes. If its limit is spent, the page says so and offers Try again. When it disagrees about a deal-breaker: the line from the post, and "Move to Maybe" or "Add to Matches". Also a "Research this company" button.
 - **Plan suggestions:** one card at a time, on Jobs and on the plan page: the pattern, the jobs behind it, "See the change" and "Not now".
 - **First 10 jobs:** one job at a time with Good, Maybe and No, and Skip.
@@ -345,7 +345,7 @@ Each step is one commit or more, with tests, on `feat/search-plan`.
 - *The demo has 12 Maybe jobs, two weeks of queue rows, and visits that agree with the daily reports. "Add anyway" stays off there.*
 - *Checked on a copy of the user's database, without LinkedIn: `check-schedule` said yes, one visit found 164 new jobs and checked 10 (3 good, 5 maybe), and with "this computer" chosen the hour was skipped. A real run on GitHub can only be checked after the merge.*
 
-**7. Real use.** Run it for 3 days and check: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, and requests used. Also look through the jobs in "no" for good ones, and try plans of made-up people in other kinds of work, such as a nurse and an accountant.
+**7. Real use.** *Skipped before the release: on 2026-12-27 the user decided to release first and test it in daily use.* What to watch then: LinkedIn pauses, good matches per day, good jobs found among the random low-ranked reads, and requests used. Also look through the jobs in "no" for good ones, and try plans of made-up people in other kinds of work, such as a nurse and an accountant.
 
 **Tests that matter most:** private details never sent; two visits never read the same job; nothing is dropped when the sorter is down; goals add up to 30 or less; the daily limit counts across installs; Maybe jobs stay out of every list and count; turns are shared between kinds of work; a pass because of place, pay or company never counts against a kind of work; no suggestion changes the plan without the user.
 
@@ -367,5 +367,5 @@ The user tests the screens by hand. Automated checks stop at typecheck, lint, te
 
 ## Before merging
 
-- Phase 2 still waits for the baseline (around 2027-01-04) and Phase 0. Step 6 already did Phase 0's non-tech filter item.
-- **Check the baseline figure.** The roadmap says 19% of jobs scored 50 or more. In the backup from 2026-12-21, 73% of 732 scored jobs were 50 or more, and 19% were 70 or more.
+- The baseline is written down in [the roadmap](job-finding-roadmap.md). Phase 0 comes after the release (user, 2026-12-27). Step 6 already did its non-tech filter item.
+- **The baseline figure is corrected.** 19% was the share of scored jobs with 70 or more. 72% had 50 or more.
