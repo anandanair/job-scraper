@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Flame, Layers, Sparkles } from "lucide-react";
 import { useLiveActivity } from "@/components/activity/LiveActivity";
+import { HideDuringFirstRun } from "@/components/home/SetupFollowUp";
+import ReportButton from "@/components/queue/ReportButton";
 import FindJobsButton from "@/components/phone/FindJobsButton";
 import { fetchApplyStatus } from "@/lib/apply/actions";
 import {
@@ -139,8 +141,8 @@ function GoalCard({ goal, appliedToday, streak }: { goal: number; appliedToday: 
   const done = appliedToday >= goal;
   return (
     <section aria-label="Today" className="px-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight text-foreground">
+      <div className="flex min-h-11 items-center gap-2">
+        <h1 className="min-w-0 flex-1 text-xl font-bold tracking-tight text-foreground">
           {done ? "Daily goal done!" : `${appliedToday} of ${goal} applied today`}
         </h1>
         {streak > 0 && (
@@ -149,8 +151,11 @@ function GoalCard({ goal, appliedToday, streak }: { goal: number; appliedToday: 
             {streak} {streak === 1 ? "day" : "days"}
           </span>
         )}
+        <HideDuringFirstRun>
+          <ReportButton look="phone" />
+        </HideDuringFirstRun>
       </div>
-      <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div
           className={`h-full rounded-full transition-[width] duration-500 ${done ? "bg-success" : "bg-primary"}`}
           style={{ width: `${Math.min(100, goal > 0 ? (appliedToday / goal) * 100 : 0)}%` }}

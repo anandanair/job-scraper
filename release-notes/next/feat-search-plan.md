@@ -37,7 +37,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - A Maybe tab — Jobs that are close but may break one of your limits wait here for two weeks, each with the reason. Add one to your list with a tap.
 
 <!-- icon: calendar -->
-- See what happened each day — Home and Jobs show how many promising jobs are waiting and when Shortlisted looks next. Open the report to see what was found, what was left out and why, and add any job anyway.
+- See what happened each day — Open the report on Home or Jobs to see what was found, what was left out and why, and when Shortlisted looks next. You can add any job anyway.
 
 <!-- icon: target -->
 - Daily goals — Choose how many good matches you want from each job site, up to 30 a day in all.
@@ -62,6 +62,7 @@ summary: Shortlisted asks what you want next, then makes one plan that every sea
 - Clearer run history — Each look for jobs shows what was new, checked and good on every site.
 - GitHub looks every hour too — If your searches run on GitHub, it now does the same small visit every hour, and follows your plan and daily goals. You don't need to change anything there.
 - Search results you can compare — "How your searches did" in Analytics shows how many jobs each search found, how many were checked and how many were good.
+- Less text, more room — The explanations under page titles are gone, so your jobs get the space.
 - A fuller demo — The demo now has Maybe jobs, a daily report and a run history.
 - Works for any kind of job — Title filters and scoring no longer assume you work in software.
 

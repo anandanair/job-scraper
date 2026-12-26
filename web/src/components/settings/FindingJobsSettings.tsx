@@ -69,7 +69,6 @@ export function FindingJobsSettings({ settings, planUsage, onChange, onNavigateT
       <div className="space-y-5">
         <SettingsSectionHeader
           title="Finding jobs"
-          description="When Shortlisted looks for jobs, and how many good matches you want."
           action={
             onNavigateToLogs ? (
               <button

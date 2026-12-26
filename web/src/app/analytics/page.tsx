@@ -107,19 +107,9 @@ export default async function AnalyticsPage() {
   const totalApplied = tracker ? counts.active + counts.closed : stats.totalAppliedJobs;
   const upcomingSteps = jobs.filter((j) => isActiveStatus(j.status) && getUpcomingStep(j, nowMs)).length;
 
-  const left = dailyGoal - appliedToday;
-  const greeting =
-    left <= 0
-      ? "You hit today's goal. Nice work."
-      : appliedToday > 0
-        ? `${left} more ${left === 1 ? "application" : "applications"} to reach today's goal.`
-        : habitState.current_streak > 0
-          ? `Apply to one job today to keep your ${habitState.current_streak} day streak going.`
-          : "Apply to one job today to start a streak.";
-
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col px-1 sm:px-3">
-      <AnalyticsHeader lastScrapedAt={lastScrapedAt} greeting={greeting} />
+      <AnalyticsHeader lastScrapedAt={lastScrapedAt} />
 
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-4">
         <div className="space-y-4" style={{ animation: "var(--animate-card-enter)" }}>

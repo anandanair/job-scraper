@@ -23,12 +23,7 @@ import { SearchOptions, type SearchOptionValues } from "./SearchOptions";
 import { usePlanDraftSaving } from "./usePlanDraftSaving";
 import { usePlanSync } from "./usePlanSync";
 
-const DESCRIPTIONS: Record<PlanView["status"], string> = {
-  review: "Look this over and change anything that's wrong. Shortlisted looks for jobs once you approve it.",
-  active: "Every search and every score follows this plan.",
-  update_pending: "Your plan shows up here once your database is updated.",
-  error: "Your plan couldn't be loaded.",
-};
+const NOT_APPROVED = "Shortlisted looks for jobs once you approve your plan.";
 
 interface PlanScreenProps {
   initialView: PlanView;
@@ -166,14 +161,14 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
 
   if (belongsInSettings) return null;
 
-  const frame = (title: string, description: string, body: ReactNode, footer: ReactNode, padded = false) => (
+  const frame = (title: string, description: string | undefined, body: ReactNode, footer: ReactNode, padded = false) => (
     <div ref={top} className={embedded ? "space-y-4" : "mx-auto flex h-full min-h-0 w-full max-w-4xl flex-col px-1 sm:px-3"}>
       {embedded ? (
         <SettingsSectionHeader title={title} description={description} />
       ) : (
         <header className="shrink-0 border-b border-border/70 pb-3.5 sm:pt-1">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </header>
       )}
       <div className={`${embedded ? "" : "min-h-0 flex-1 overflow-y-auto overscroll-contain py-4"} ${padded ? "pb-24" : embedded ? "pb-4" : ""}`}>{body}</div>
@@ -219,7 +214,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   if (view.status !== "review" && view.status !== "active") {
     return frame(
       title,
-      DESCRIPTIONS[view.status],
+      undefined,
       <SettingsCard className="mx-auto max-w-lg space-y-4 text-center">
         <p className="text-sm text-foreground-secondary">
           {view.status === "update_pending"
@@ -237,7 +232,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
   if (choosing) {
     return frame(
       embedded ? "Search plan" : "Let's plan your search",
-      "Every search and every score follows one plan. Shortlisted looks for jobs once you approve yours.",
+      view.status === "active" ? undefined : NOT_APPROVED,
       <SettingsCard className="mx-auto max-w-2xl space-y-5">
         <div className="flex items-start gap-3">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
@@ -271,7 +266,7 @@ export default function PlanScreen({ initialView, searchOptions, onSearchOptions
 
   return frame(
     title,
-    DESCRIPTIONS[view.status],
+    reviewing ? NOT_APPROVED : undefined,
     <div className="space-y-5">
       {justApproved && (
         <SettingsCard className="flex flex-wrap items-center justify-between gap-4 border-success-border bg-success-soft/50">

@@ -1,18 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { RUN_SHEET_CLASS, RunNotes } from "@/components/activity/RunParts";
 import { ScoreBadge, Spinner } from "@/components/setup/FirstRunParts";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { problemText, statusParts, type QueueStatusInfo } from "@/lib/queue/status-text";
 import type { DayCounts, DayReport as Report, ReportList, ReportRow } from "@/lib/queue/report";
 
 /** What one day brought: what was found and read, and the jobs that were left out. */
-export default function DayReport({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function DayReport({
+  open,
+  onClose,
+  status = null,
+  running = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** What waits and what comes next, when the caller knows it. */
+  status?: QueueStatusInfo | null;
+  running?: boolean;
+}) {
   const [back, setBack] = useState(0);
   return (
     <Sheet
@@ -24,7 +36,7 @@ export default function DayReport({ open, onClose }: { open: boolean; onClose: (
       }}
     >
       <SheetContent side="right" className={RUN_SHEET_CLASS}>
-        {open && <DayBody key={back} back={back} onBack={setBack} />}
+        {open && <DayBody key={back} back={back} onBack={setBack} now={back === 0 && status ? <NowLine status={status} running={running} /> : null} />}
       </SheetContent>
     </Sheet>
   );
@@ -45,7 +57,25 @@ const TILES: { key: keyof DayCounts; label: string }[] = [
   { key: "closed", label: "Closed already" },
 ];
 
-function DayBody({ back, onBack }: { back: number; onBack: (back: number) => void }) {
+/** What waits and what comes next, or what is wrong and where to fix it. */
+function NowLine({ status, running }: { status: QueueStatusInfo; running: boolean }) {
+  const { problem } = status;
+  if (!problem || running) return <p className="text-xs text-muted-foreground max-md:text-sm">{statusParts(status, { running }).join(" · ")}</p>;
+  const text = problemText(problem);
+  return (
+    <div className="flex items-start gap-2 rounded-2xl border border-warning-border bg-warning-soft px-3.5 py-2.5 text-sm text-warning-soft-foreground">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <p className="min-w-0 flex-1 text-pretty">{text.charAt(0).toUpperCase() + text.slice(1)}.</p>
+      {problem.href && (
+        <Link href={problem.href} className="shrink-0 font-semibold text-primary hover:underline">
+          {problem.kind === "plan" ? "Review it" : "Open AI settings"}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function DayBody({ back, onBack, now }: { back: number; onBack: (back: number) => void; now: ReactNode }) {
   const [data, setData] = useState<{ report: Report; days: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -67,7 +97,7 @@ function DayBody({ back, onBack }: { back: number; onBack: (back: number) => voi
     <>
       <SheetHeader className="border-b border-border/70 px-5 py-4">
         <SheetTitle className="text-base font-semibold">What was found</SheetTitle>
-        <SheetDescription>Every job the sites showed, and what became of it.</SheetDescription>
+        <SheetDescription className="sr-only">Every job the sites showed, and what became of it.</SheetDescription>
         <div className="mt-2 flex items-center justify-between gap-3">
           <button type="button" onClick={() => onBack(back + 1)} disabled={!data || back + 1 >= data.days} aria-label="The day before" className={step}>
             <ChevronLeft className="size-4" aria-hidden />
@@ -90,6 +120,7 @@ function DayBody({ back, onBack }: { back: number; onBack: (back: number) => voi
         )}
         {report && (
           <>
+            {now}
             <dl className="grid grid-cols-3 gap-2">
               {TILES.map(({ key, label }) => (
                 <div key={key} className="rounded-2xl border border-border/70 bg-card px-3 py-2.5">

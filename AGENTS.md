@@ -68,6 +68,7 @@ Every AI assistant working in this repository MUST follow these three operationa
 7. **Plain, Human UI Copy**:
    - Across the entire app, write headings, labels, subtitles, buttons, and empty states in plain, everyday language that normal humans immediately understand.
    - Never use AI-sounding buzzwords, inflated phrasing, or marketing jargon; keep UI copy direct, simple, and consistent with existing tab and page names.
+   - **As little text as possible.** No sentence under a page, tab or card title that explains what it is, and no status sentences on a page. Show a number, a chip or an icon button (with a `title` and `aria-label`), and put the details behind a tap, like `ReportButton` and its report. Words are only for problems the user has to fix, choices with consequences, and empty states.
 8. **User Feedback = Sonner Toasts Only**:
    - Every short-lived message to the user (success, error, info, warning, undo, progress) **must** use `toast` from `sonner` (`import { toast } from "sonner"`). It renders through the single `<Toaster />` in `web/src/app/layout.tsx` (configured in `web/src/components/ui/sonner.tsx`). Never mount a second `<Toaster />`.
    - Do **not** build custom toast or notification components, `useState` message banners (`saveStatus`, `feedback`, `xxxError` text that only reports an action result), `setTimeout` auto-hide banners, or `window.alert`.

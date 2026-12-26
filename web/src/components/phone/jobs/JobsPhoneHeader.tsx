@@ -6,6 +6,7 @@ import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { AppDialog, AppDialogBody, AppDialogFooter, AppDialogHeader } from "@/components/ui/app-dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import FilterFields from "@/components/jobs/FilterFields";
+import ReportButton from "@/components/queue/ReportButton";
 import RefreshButton from "@/components/jobs/RefreshButton";
 import { useJobFilters } from "@/components/jobs/useJobFilters";
 import { phonePrimary, phoneSecondary } from "@/components/phone/PhoneHeader";
@@ -39,6 +40,7 @@ export default function JobsPhoneHeader({ onAddJob }: { onAddJob: () => void }) 
         <h1 className="text-xl font-bold tracking-tight text-foreground">Jobs</h1>
         <div className="flex items-center">
           <RefreshButton currentPage={1} compact />
+          <ReportButton look="phone" />
           <button type="button" onClick={() => setOpen("search")} aria-label="Search jobs" className={iconButton}>
             <Search className="size-5" aria-hidden />
             {query && activeDot}

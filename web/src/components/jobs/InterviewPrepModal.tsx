@@ -371,9 +371,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {/* Tab 1: Technical Questions */}
             {activeTab === "technical" && (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Questions you are likely to get, based on the tools and duties in this job.
-                </p>
                 {(prep.technical_questions || []).map((tq, idx) => {
                   const isExpanded = expandedTechIdx === idx;
                   return (
@@ -420,9 +417,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {/* Tab 2: Behavioral STAR Answers */}
             {activeTab === "behavioral" && (
               <div className="space-y-4">
-                <p className="text-xs text-muted-foreground">
-                  Questions about past work, with answers from the projects on your resume.
-                </p>
                 {(prep.behavioral_star || []).map((b, idx) => (
                   <div
                     key={idx}
@@ -460,9 +454,6 @@ export function InterviewPrepModal({ job, isOpen, onClose }: InterviewPrepModalP
             {/* Tab 3: Questions to ask */}
             {activeTab === "reverse" && (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  Questions to ask them, so you can tell if the team is a good fit.
-                </p>
                 {(prep.reverse_questions || []).map((rq, idx) => (
                   <div
                     key={idx}

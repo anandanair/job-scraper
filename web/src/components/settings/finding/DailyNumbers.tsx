@@ -38,7 +38,7 @@ export default function DailyNumbers({
           </span>
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground text-pretty">
-          A goal, not a cap. After the goal, only the most promising jobs are opened. How many good matches there really are depends on your plan.
+          A goal, not a cap.
         </p>
       </div>
 

@@ -55,17 +55,9 @@ export function AppearanceSettings() {
 
   return (
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="Appearance"
-        description="Choose a color theme and light or dark mode. Changes apply right away and stay in sync across your browsers and devices."
-      />
+      <SettingsSectionHeader title="Appearance" />
       <section className="bg-card rounded-2xl shadow-xs border border-border p-5 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Color theme</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Pick the colors you enjoy opening every day. Each one works in light and dark.
-          </p>
-        </div>
+        <h2 className="text-base font-semibold text-foreground">Color theme</h2>
 
         <div role="radiogroup" aria-label="Color theme" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {PALETTES.map((p) => {
@@ -103,12 +95,7 @@ export function AppearanceSettings() {
       </section>
 
       <section className="bg-card rounded-2xl shadow-xs border border-border p-5 sm:p-6 space-y-4">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">Light or dark</h2>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            System follows your device setting. You can also flip it with the sun/moon button in the top bar.
-          </p>
-        </div>
+        <h2 className="text-base font-semibold text-foreground">Light or dark</h2>
 
         <div role="radiogroup" aria-label="Light or dark" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => {

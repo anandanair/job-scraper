@@ -362,10 +362,7 @@ export function PhoneAccessSettings() {
   if (loading) {
     return (
       <div className="space-y-5">
-        <SettingsSectionHeader
-          title="Phone Access"
-          description="Use Shortlisted from your phone while this computer is on."
-        />
+        <SettingsSectionHeader title="Phone Access" />
         <SettingsCard className="flex items-center gap-2.5 text-sm text-muted-foreground">
           <Loader2 className="size-4 animate-spin text-primary" />
           Loading phone settings...
@@ -377,10 +374,7 @@ export function PhoneAccessSettings() {
   if (phoneBlocked) {
     return (
       <div className="space-y-5">
-        <SettingsSectionHeader
-          title="Phone Access"
-          description="Manage which phones can open Shortlisted."
-        />
+        <SettingsSectionHeader title="Phone Access" />
         <SettingsCard className="flex items-start gap-3">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info">
             <ShieldCheck className="size-4" />
@@ -399,10 +393,7 @@ export function PhoneAccessSettings() {
   if (!status?.supported) {
     return (
       <div className="space-y-5">
-        <SettingsSectionHeader
-          title="Phone Access"
-          description="Use Shortlisted from your phone while this computer is on."
-        />
+        <SettingsSectionHeader title="Phone Access" />
         <SettingsCard>
           <p className="text-sm text-muted-foreground">
             Phone Access is only available when Shortlisted runs on your own computer. On a cloud deployment, open the site&apos;s web address directly on your phone.
@@ -422,10 +413,7 @@ export function PhoneAccessSettings() {
 
   return (
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="Phone Access"
-        description="Open Shortlisted on your phone by scanning a QR code — no extra apps or accounts needed."
-      />
+      <SettingsSectionHeader title="Phone Access" />
 
       {error && (
         <div className="rounded-xl border border-danger-border bg-danger-soft px-4 py-3 text-sm text-danger-soft-foreground">
@@ -795,7 +783,7 @@ export function PhoneAccessSettings() {
               <div>
                 <h3 className="text-sm font-semibold text-foreground">Paired phones</h3>
                 <p className="text-xs text-muted-foreground">
-                  Phones stay signed in for 30 days after their last visit. Phones on an Anywhere link are removed when it closes. Remove one anytime to lock it out right away.
+                  Signed out after 30 days without a visit, or when an Anywhere link closes.
                 </p>
               </div>
             </div>

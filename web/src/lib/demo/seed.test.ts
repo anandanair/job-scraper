@@ -129,10 +129,9 @@ describe("demo fixture", () => {
     expect(liked!.filter((job) => !job.customized_resume_id).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("fills the status line, without asking for an AI key", async () => {
+  it("says what waits, without asking for an AI key", async () => {
     const status = await getQueueStatus(supabase, { now: NOW, sample: true });
     expect(status.waiting).toBeGreaterThanOrEqual(5);
-    expect(status.goodToday).toBeGreaterThanOrEqual(3);
     expect(status.next.kind).toBe("hourly");
     expect(status.problem).toBeNull();
   });

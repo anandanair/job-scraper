@@ -12,23 +12,14 @@ function relativeTime(iso: string, now: Date): string {
   return `${Math.floor(days / 7)}w ago`;
 }
 
-export default function AnalyticsHeader({
-  lastScrapedAt,
-  greeting,
-}: {
-  lastScrapedAt: string | null;
-  greeting: string;
-}) {
+export default function AnalyticsHeader({ lastScrapedAt }: { lastScrapedAt: string | null }) {
   const now = new Date();
   const stale =
     !lastScrapedAt || (now.getTime() - new Date(lastScrapedAt).getTime()) / 3_600_000 >= 24;
 
   return (
-    <header className="flex shrink-0 flex-col gap-3 pb-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Analytics</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{greeting}</p>
-      </div>
+    <header className="flex shrink-0 flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <h1 className="text-2xl font-bold tracking-tight text-foreground">Analytics</h1>
 
       {stale ? (
         <div className="inline-flex items-center gap-2 self-start rounded-full border border-warning-border/70 bg-warning-soft/60 py-1 pl-3 pr-1 text-xs text-warning-soft-foreground sm:self-auto">

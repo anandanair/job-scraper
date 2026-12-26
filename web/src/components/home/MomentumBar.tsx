@@ -15,6 +15,8 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
+import ReportButton from "@/components/queue/ReportButton";
+import { HideDuringFirstRun } from "@/components/home/SetupFollowUp";
 import type { HabitState, Job } from "@/types";
 import type { AppliedTodaySummaryItem } from "@/lib/supabase/queries";
 import { clampDailyApplyGoal } from "@/lib/daily-sprint";
@@ -130,6 +132,9 @@ export function MomentumBar({
           isSavingGoal={isSavingGoal}
         />
         <StreakDetails habitState={habitState} dailyApplyGoal={dailyApplyGoal} />
+        <HideDuringFirstRun>
+          <ReportButton look="icon" />
+        </HideDuringFirstRun>
 
         {upcomingInterviewsCount > 0 && (
           <Link

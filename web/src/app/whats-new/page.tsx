@@ -53,9 +53,7 @@ export default async function WhatsNewPage({
                 {" "}
                 · <span className="font-medium text-primary">v{newest.version} is ready to install</span>
               </>
-            ) : (
-              ". Here's what changed in each update."
-            )}
+            ) : null}
           </p>
         </div>
         <Suspense>

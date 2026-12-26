@@ -681,13 +681,8 @@ export default function ResumeStudioClient({
   return (
     <div className="h-full flex flex-col min-h-0">
       {/* Header: title, view controls and main actions (fixed; only the panes scroll) */}
-      <header className="shrink-0 pb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">Resume Studio</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your main resume. Every tailored resume starts from this one.
-          </p>
-        </div>
+      <header className="shrink-0 pb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <h1 className="min-w-0 text-2xl font-bold tracking-tight text-foreground">Resume Studio</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className={segmentTrack} role="group" aria-label="What to edit">

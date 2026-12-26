@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { startOfTodayIso } from "@/lib/daily-limits";
 import { decidePlan } from "@/lib/plan/gate";
 import { getPlanState, type PlanState } from "@/lib/plan/store";
 import type { PlanSourceId } from "@/lib/plan/types";
@@ -10,7 +9,7 @@ import { SITE_SOURCES } from "./sites";
 import { getSorterPause } from "./sorter-pause";
 import type { NextCheck, QueueProblem, QueueStatusInfo } from "./status-text";
 
-/** What waits, what today brought, and what happens next. */
+/** What waits, and what happens next. */
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -73,12 +72,10 @@ export async function getQueueStatus(
   const settings = (data ?? {}) as StatusSettings;
   const sources = (enabledSites(state) ?? (Object.keys(SITE_SOURCES) as PlanSourceId[])).flatMap((site) => SITE_SOURCES[site]);
 
-  const count = () => supabase.from("job_queue").select("id", { count: "exact", head: true });
-  const [waiting, good, problem] = await Promise.all([
-    count().eq("status", "waiting").in("source", sources).gte("title_score", STRONG_TITLE).or(`place_fit.is.null,place_fit.gte.${WRONG_PLACE}`),
-    count().eq("status", "good").gte("claimed_at", startOfTodayIso(settings.schedule_timezone, now)),
+  const [waiting, problem] = await Promise.all([
+    supabase.from("job_queue").select("id", { count: "exact", head: true }).eq("status", "waiting").in("source", sources).gte("title_score", STRONG_TITLE).or(`place_fit.is.null,place_fit.gte.${WRONG_PLACE}`),
     sample ? null : findProblem(supabase, settings, state, now),
   ]);
-  if (waiting.error || good.error) throw new Error(`Couldn't read the job queue: ${(waiting.error ?? good.error)!.message}`);
-  return { waiting: waiting.count ?? 0, goodToday: good.count ?? 0, next: nextCheck(settings), problem };
+  if (waiting.error) throw new Error(`Couldn't read the job queue: ${waiting.error.message}`);
+  return { waiting: waiting.count ?? 0, next: nextCheck(settings), problem };
 }

@@ -22,7 +22,7 @@ import { useAnswerEdit } from "./useAnswerEdit";
 /** The parts of the interview, for the page around it to lay out: only the body scrolls. */
 export interface InterviewFrame {
   title: string;
-  description: string;
+  description?: string;
   body: ReactNode;
   actions: ReactNode;
 }
@@ -193,7 +193,6 @@ export function PlanInterview({
   if (showBasics && !thinking) {
     return frame({
       title: "The basics",
-      description: "A few facts first. Then the AI asks about the rest, one question at a time.",
       body: (
         <div ref={top} tabIndex={-1} className={part}>
           <SettingsCard>
@@ -343,7 +342,6 @@ export function PlanInterview({
   if (stage === "recap" && interview?.recap) {
     return frame({
       title: "Did I get this right?",
-      description: "Your plan is made from this, so it's worth a careful look.",
       body: talk(
         <div ref={top} tabIndex={-1} className={`space-y-4 ${part}`}>
           <Recap
@@ -406,7 +404,7 @@ export function PlanInterview({
   };
   return frame({
     title: "Planning your search",
-    description: `Question ${number}${number <= 10 ? ", usually 6 to 10" : ""}. ${SAVED}`,
+    description: `Question ${number}${number <= 10 ? ", usually 6 to 10" : ""}`,
     body: talk(
       <div ref={top} tabIndex={-1} className={`space-y-4 ${part}`}>
         <SettingsCard>

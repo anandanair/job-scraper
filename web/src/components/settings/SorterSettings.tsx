@@ -48,12 +48,7 @@ export default function SorterSettings({
 
   return (
     <SettingsCard className="space-y-4">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">Sorting jobs</h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Every job is compared with your resume and plan. That is a lot of small questions, so a small, fast AI can do it.
-        </p>
-      </div>
+      <h3 className="text-sm font-semibold text-foreground">Sorting jobs</h3>
 
       <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Which AI sorts jobs">
         {CHOICES.map(({ id, title, text }) => (

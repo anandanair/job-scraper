@@ -129,10 +129,7 @@ export function AiEngineSettings({
   return (
     <DemoLock note="Demo mode uses your own AI settings. Exit the demo to change them.">
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="AI model"
-        description="Your main AI explains matches and writes resumes and letters. A second, small one can sort the jobs."
-      />
+      <SettingsSectionHeader title="AI model" />
 
       {/* Provider, Model & Tier */}
       <SettingsCard>
@@ -164,9 +161,6 @@ export function AiEngineSettings({
                 </span>
               )}
             </label>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Kept on your side. Used to explain matches and write resumes, letters and interview prep.
-            </p>
           </div>
           {knownProvider && activeProviderMeta.keyUrl && (
             <a

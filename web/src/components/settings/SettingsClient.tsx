@@ -260,9 +260,6 @@ export default function SettingsClient({
       {/* Minimal Page Header */}
       <header className="mb-4 shrink-0 border-b border-border/70 pb-3.5">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your search plan, saved answers, AI, how jobs are found, and data.
-        </p>
       </header>
 
       {/* 2-Column Layout: Stationary Sidebar + Scrollable Content */}

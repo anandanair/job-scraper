@@ -205,7 +205,6 @@ export function ExecutionLogsTab() {
       <div className="shrink-0">
         <SettingsSectionHeader
           title="Run history"
-          description="Recent automatic and manual runs, kept for the latest 100 executions."
           action={
           <div className="flex flex-wrap items-center gap-2">
             {/* Run task dropdown */}

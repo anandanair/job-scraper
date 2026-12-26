@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -21,7 +21,7 @@ import { useResumeStages } from "./useResumeStages";
 import { useMoveJob } from "@/components/jobs/useMoveJob";
 import { useTellUsWhy } from "@/components/jobs/pass/PassReasonDialog";
 import FindJobsButton from "@/components/phone/FindJobsButton";
-import StatusLine from "@/components/queue/StatusLine";
+import ReportButton from "@/components/queue/ReportButton";
 import JobsPhoneHeader from "@/components/phone/jobs/JobsPhoneHeader";
 
 import { AppSelect } from "@/components/ui/app-select";
@@ -336,16 +336,6 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
     router.push(`${pathname}?${params.toString()}`);
   };
 
-  const headline = useMemo(() => {
-    if (tab === "maybe") return "Close to what you want, but not quite. Each job leaves after two weeks.";
-    if (counts.readyCount > 0)
-      return `${counts.readyCount} ${counts.readyCount === 1 ? "resume is" : "resumes are"} ready. Each one takes about 10 minutes to send.`;
-    if ((counts.matchesTodayCount ?? 0) > 0)
-      return `${counts.matchesTodayCount} new ${counts.matchesTodayCount === 1 ? "match" : "matches"} since yesterday.`;
-    if (tab === "interested") return "The jobs you liked. Each one gets its own resume.";
-    return "Give a thumbs up to the jobs you like. They move to Interested.";
-  }, [counts, tab]);
-
   const empty = EMPTY[tab];
   const filtered = Boolean(
     searchParams.get("query") || searchParams.get("provider") || searchParams.get("interest") || searchParams.get("minScore"),
@@ -356,15 +346,13 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
       {/* Header */}
       <header className="shrink-0 space-y-3 pb-3">
         <JobsPhoneHeader onAddJob={() => setIsImportOpen(true)} />
-        <div className="flex flex-col gap-3 max-md:hidden lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Jobs</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{headline}</p>
-          </div>
+        <div className="flex flex-col gap-3 max-md:hidden lg:flex-row lg:items-center lg:justify-between">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Jobs</h1>
           <div className="flex flex-wrap items-center gap-2">
             <SearchComponent />
             <FilterButton />
             <RefreshButton currentPage={1} />
+            <ReportButton />
             <button
               type="button"
               onClick={() => setIsImportOpen(true)}
@@ -375,8 +363,6 @@ export default function JobsBoard({ tab, initialJobs, total: initialTotal, tabCo
             </button>
           </div>
         </div>
-
-        <StatusLine className="px-1.5 md:px-0" />
 
         <nav className="flex gap-1 overflow-x-auto rounded-full border border-border/70 bg-muted/70 p-1 sm:inline-flex" aria-label="Job lists">
           {TABS.map((t) => {

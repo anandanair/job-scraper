@@ -100,7 +100,7 @@ export function DataSettings() {
     // The real folder path, backups and moves belong to the user's own data.
     return (
       <div className="space-y-5">
-        <SettingsSectionHeader title="Data" description="Where Shortlisted keeps your jobs, resumes and settings." />
+        <SettingsSectionHeader title="Data" />
         <SettingsCard className="flex items-start gap-3 text-sm">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-info-soft text-info">
             <FlaskConical className="size-4" />
@@ -118,10 +118,7 @@ export function DataSettings() {
 
   return (
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="Data"
-        description="Where Shortlisted keeps your jobs, resumes and settings."
-      />
+      <SettingsSectionHeader title="Data" />
 
       {!info ? (
         <SettingsCard className="flex items-center gap-2 text-sm text-muted-foreground">

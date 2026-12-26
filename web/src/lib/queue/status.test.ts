@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 afterAll(() => db.close());
 
-describe("what waits and what today brought", () => {
+describe("what waits", () => {
   it("counts strong titles in places the person can work, on sites that are on", async () => {
     await db.exec(`INSERT INTO job_queue (source, listing_id, title, status, title_score, place_fit, claimed_at) VALUES
       ('linkedin', '1', 'a', 'waiting', 0.9, 0.9, NULL), ('linkedin', '2', 'a', 'waiting', 0.7, NULL, NULL),
@@ -38,9 +38,7 @@ describe("what waits and what today brought", () => {
       ('remote_ok', '5', 'a', 'waiting', 0.9, 0.9, NULL), ('linkedin', '6', 'a', 'waiting', NULL, NULL, NULL),
       ('linkedin', '7', 'a', 'good', 0.9, 0.9, '2026-12-26T09:00:00Z'), ('linkedin', '8', 'a', 'good', 0.9, 0.9, '2026-12-25T23:00:00Z'),
       ('linkedin', '9', 'a', 'maybe', 0.9, 0.9, '2026-12-26T09:00:00Z')`);
-    expect(await getQueueStatus(supabase, { now })).toEqual({ waiting: 2, goodToday: 1, next: { kind: "hourly", at: "2026-12-26T14:30:00.000Z" }, problem: null });
-    await settings("schedule_timezone = 'Asia/Singapore'"); // its day began at 16:00 UTC yesterday
-    expect((await getQueueStatus(supabase, { now })).goodToday).toBe(2);
+    expect(await getQueueStatus(supabase, { now })).toEqual({ waiting: 2, next: { kind: "hourly", at: "2026-12-26T14:30:00.000Z" }, problem: null });
   });
 
   it("follows where the search runs", async () => {
@@ -86,19 +84,19 @@ describe("what is wrong", () => {
 });
 
 describe("the line", () => {
-  const status = (more: Partial<QueueStatusInfo> = {}): QueueStatusInfo => ({ waiting: 12, goodToday: 6, next: { kind: "hourly", at: "2026-12-26T14:58:00Z" }, problem: null, ...more });
+  const status = (more: Partial<QueueStatusInfo> = {}): QueueStatusInfo => ({ waiting: 12, next: { kind: "hourly", at: "2026-12-26T14:58:00Z" }, problem: null, ...more });
   const line = (more?: Partial<QueueStatusInfo>, running = false) => statusParts(status(more), { running, now: now.getTime(), timeZone: "UTC" }).join(" · ");
 
-  it("says what waits, what was good and what comes next", () => {
-    expect(line()).toBe("12 promising jobs waiting · 6 good matches today · next check around 3 PM");
-    expect(line({ waiting: 1, goodToday: 0, next: { kind: "manual" } })).toBe("1 promising job waiting · No good matches today · looks for jobs when you ask");
+  it("says what waits and what comes next", () => {
+    expect(line()).toBe("12 promising jobs waiting · next check around 3 PM");
+    expect(line({ waiting: 1, next: { kind: "manual" } })).toBe("1 promising job waiting · looks for jobs when you ask");
     expect(line({ next: { kind: "hourly", at: "2026-12-26T09:00:00Z" } })).toContain("next check within the hour");
     expect(line({ next: { kind: "github" } })).toContain("GitHub looks every hour");
     expect(line({}, true)).toContain("looking for jobs now");
   });
   it("says what is wrong instead, and until when", () => {
     const limit = (until: string) => line({ problem: { kind: "limit", text: "your AI's daily limit is used up", until } });
-    expect(limit("2026-12-26T16:21:00Z")).toBe("12 promising jobs waiting · 6 good matches today · your AI's daily limit is used up until about 4:20 PM");
+    expect(limit("2026-12-26T16:21:00Z")).toBe("12 promising jobs waiting · your AI's daily limit is used up until about 4:20 PM");
     expect(limit("2026-12-27T08:00:00Z")).toContain("until about tomorrow at 8 AM");
   });
 });

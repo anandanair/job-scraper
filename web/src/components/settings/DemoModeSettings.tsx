@@ -35,10 +35,7 @@ export function DemoModeSettings() {
 
   return (
     <div className="space-y-5">
-      <SettingsSectionHeader
-        title="Demo mode"
-        description="Show Shortlisted with sample data instead of your own."
-      />
+      <SettingsSectionHeader title="Demo mode" />
 
       <SettingsCard className="space-y-4">
         <div className="flex items-start gap-3">
