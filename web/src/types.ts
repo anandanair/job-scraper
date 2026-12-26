@@ -640,6 +640,10 @@ export interface AppSettings {
   llm_api_key?: string | null;
   llm_base_url?: string | null;
   llm_tier: LLMTier;
+  /** Who sorts new jobs. Empty: Google when there is a Google key, otherwise the main AI. */
+  sorter_provider?: "google" | "main" | null;
+  /** Google key for the sorter only. Empty: the main key, when the main AI is Gemini. */
+  sorter_api_key?: string | null;
   linkedin_search_queries: string[];
   linkedin_location: string;
   linkedin_geo_id: string;

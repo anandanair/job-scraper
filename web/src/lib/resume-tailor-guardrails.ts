@@ -325,7 +325,7 @@ function detectUnheldTargetTitleClaim(
 /**
  * Parses fuzzy resume dates ("Jul 2025", "2025-07", "2024", "Present") into fractional years.
  */
-function parseFuzzyYear(raw?: string | null): number | null {
+export function parseFuzzyYear(raw?: string | null): number | null {
   if (!raw || typeof raw !== "string") return null;
   const trimmed = raw.trim().toLowerCase();
   if (!trimmed) return null;
